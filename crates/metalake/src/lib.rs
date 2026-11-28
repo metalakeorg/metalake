@@ -60,5 +60,6 @@ pub use stream::{
 pub use table::{Field, Table};
 pub use watch::{Mark, Watch};
 pub use write::{
-    Merge, MergeReport, NewTable, Outcome, RowLocation, TableChange, TableWriter, Transaction, WriteOptions,
+    Merge, MergeReport, NewTable, Outcome, PartitionSource, PartitionTerm, RowLocation, TableChange, TableWriter,
+    Transaction, WriteOptions,
 };

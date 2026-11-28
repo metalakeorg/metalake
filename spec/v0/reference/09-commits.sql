@@ -376,6 +376,17 @@ begin
     end loop;
 
     if e ? 'partition_spec' and not e ? 'create' then
+      -- ID-5: a partition field id of a new spec was drawn from the table's counter, appears once, and names the source
+      -- and transform it names in every spec of the table.
+      for x in select * from jsonb_array_elements(e -> 'partition_spec') loop
+        if (x ->> 'field_id')::int > (select last_partition_field_id from table_counter where table_id = t)
+           or (select count(*) from jsonb_array_elements(e -> 'partition_spec') y where y -> 'field_id' = x -> 'field_id') > 1
+           or exists (select 1 from partition_spec p, jsonb_array_elements(p.fields) y
+                       where p.table_id = t and y -> 'field_id' = x -> 'field_id'
+                         and (y -> 'source_ids' <> x -> 'source_ids' or y -> 'transform' <> x -> 'transform')) then
+          perform invalid(format('partition field id %s was not drawn for its field', x -> 'field_id'));
+        end if;
+      end loop;
       update partition_spec set end_seq = seq where table_id = t and ref_id = r and end_seq = 9223372036854775807;
       insert into partition_spec values (t, next_id(t, 'spec'), e -> 'partition_spec', r, seq);
     end if;

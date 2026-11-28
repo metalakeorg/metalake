@@ -205,7 +205,9 @@ with Apache Iceberg 1.10.0
 - **TBL-3.** The visible `partition_spec` version is the table's default spec. A `spec_id` denotes one list
   of fields forever: every row with the same `table_id` and `spec_id` has the same `fields`, and a file
   written with a spec that is no longer the default is read with it. `fields` is a JSON array of
-  `{"source_ids": [int], "field_id": int, "name": text, "transform": text}`.
+  `{"source_ids": [int], "field_id": int, "name": text, "transform": text}`. A `field_id` denotes one source and
+  transform in every spec of the table, as in Iceberg: a field of a new spec takes the id its term has in a spec of
+  the table, or one drawn from the table's counter (ID-5), and no two fields of a spec take the same id.
   - Transforms are `identity`, `bucket[N]`, `truncate[W]`, `year`, `month`, `day`, `hour` and `void`, with
     `N` and `W` positive, applied only to the source types Iceberg allows for them. A catalog never holds
     another transform.
@@ -433,7 +435,8 @@ order and the cluster key.
   - its snapshots (CMT-1), and `head.snapshot_id = commit_seq` for every touched table.
 - **CMT-9.** A commit is refused, with SQLSTATE `22023` and the message prefix `metalake invalid:`, if the
   current state of a touched table would break a rule of §6, §7 or §8, if an added file lacks statistics for
-  a field of the cluster key (STA-3), if a new field id was not drawn from the table's counter, if it adds a
+  a field of the cluster key (STA-3), if a new field id, or a partition field id of a new spec, was not drawn from
+  the table's counter or names another term (ID-5, TBL-3), if it adds a
   file whose `intent` has expired (RET-7), or, *0.1*, if it names a namespace that never existed on the ref, or one
   that is not a namespace (NS-1, NS-2), or, *0.2*, if it adds a file or a Puffin whose `path` is in
   `deletion_queue` (RET-8), or, *0.5*, if it adds a file whose `path` is the path of a file of the same table

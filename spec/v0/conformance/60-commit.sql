@@ -268,6 +268,24 @@ select cm(format('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "fi
   :'t', next_id(:'t', 'partition_field'))::jsonb);
 select expect((select spec_id = 1 from default_spec(1, :'t', 9223372036854775806)), 'a new spec takes the next id');
 
+-- case: the partition fields of a new spec keep the ids of their terms and draw new ones from the table's counter
+-- rules: ID-5, TBL-3
+select mk('t') as t \gset
+select next_id(:'t', 'partition_field') as p \gset
+select cm(format('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "field_id": %s, "name": "b", "transform": "bucket[8]"}]}]',
+  :'t', :p)::jsonb);
+select expect_error(format($$select cm('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "field_id": %s, "name": "b", "transform": "bucket[8]"}]}]')$$,
+  :'t', :p + 1), '22023', 'a partition field id that was not drawn');
+select expect_error(format($$select cm('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "field_id": %s, "name": "t", "transform": "truncate[4]"}]}]')$$,
+  :'t', :p), '22023', 'a partition field id that names another term');
+select next_id(:'t', 'partition_field') as q \gset
+select expect_error(format($$select cm('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "field_id": %s, "name": "b", "transform": "bucket[8]"}, {"source_ids": [1], "field_id": %s, "name": "t", "transform": "truncate[4]"}]}]')$$,
+  :'t', :q, :q), '22023', 'a partition field id twice in a spec');
+select cm(format('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "field_id": %s, "name": "t", "transform": "truncate[4]"}, {"source_ids": [1], "field_id": %s, "name": "b", "transform": "bucket[8]"}]}]',
+  :'t', :q, :p)::jsonb);
+select expect((select spec_id = 2 and jsonb_array_length(fields) = 2 from default_spec(1, :'t', 9223372036854775806)),
+  'a spec that keeps one field and draws another');
+
 -- case: a commit deletes the intents of its files and notifies listeners
 -- rules: CMT-10
 select mk('t') as t \gset
