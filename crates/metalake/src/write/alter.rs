@@ -160,7 +160,8 @@ where
             }
             TableChange::DropColumn(name) => {
                 let id = column(&fields, name)?;
-                // The files written with a spec over it read its type to read their partition (STA-4).
+                // The files written with a spec over it read its type to read their partition (STA-4). Specs are the
+                // table's, on every ref (ID-5): a merge brings another branch's files, and their spec, to this one.
                 if let Some(spec_id) = spec_over(table, id) {
                     return Err(Error::Invalid(format!(
                         "{name} is the source of a partition field of spec {spec_id}, which files written with that                          spec read"
@@ -329,7 +330,7 @@ fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecFi
     })
 }
 
-/// A spec of the table with a partition field over the field `id`, if one has one.
+/// A spec of the table, on any ref, with a partition field over the field `id`, if one has one.
 fn spec_over(table: &Table, id: i32) -> Option<i32> {
     let over = |fields: &Value| {
         let fields = fields.as_array().map_or(&[][..], Vec::as_slice);
