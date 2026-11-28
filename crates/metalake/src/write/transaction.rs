@@ -286,6 +286,11 @@ impl Transaction {
         if definition.is_empty() {
             return Ok(self);
         }
+        // A spec is sent whole, built on the one the read saw: a commit that changed the table since conflicts (CMT-7),
+        // rather than replace what it added.
+        if definition.contains_key("partition_spec") {
+            self = self.expect_unchanged(table);
+        }
         let entry = self.changes.entry(table.id().to_string()).or_insert_with(|| json!({}));
         if let Value::Object(entry) = entry {
             entry.extend(definition);

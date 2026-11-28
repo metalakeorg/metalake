@@ -160,6 +160,12 @@ where
             }
             TableChange::DropColumn(name) => {
                 let id = column(&fields, name)?;
+                // The files written with a spec over it read its type to read their partition (STA-4).
+                if let Some(spec_id) = spec_over(table, id) {
+                    return Err(Error::Invalid(format!(
+                        "{name} is the source of a partition field of spec {spec_id}, which files written with that                          spec read"
+                    )));
+                }
                 fields.remove(&id);
                 // A column added by these same changes is never written.
                 if !added.remove(&id) {
@@ -305,12 +311,37 @@ fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecFi
             source.name, source.ty
         )));
     }
+    // A partition value keeps the source's type under identity and truncate (PAR-2): the Iceberg projection serves
+    // these types of them, and a table it cannot serve would be closed to Iceberg's clients.
+    let served = ["boolean", "int", "long", "float", "double", "string", "date"];
+    let keeps_type = matches!(transform, Transform::Identity | Transform::Truncate(_));
+    if keeps_type && !served.contains(&source.ty.as_str()) {
+        return Err(Error::Unsupported(format!(
+            "{transform} of {}, of type {}: a partition of that type is not served to Iceberg clients yet",
+            source.name, source.ty
+        )));
+    }
     Ok(SpecField {
         source_id,
         name: term.name.clone().unwrap_or_else(|| transform.field_name(&source.name)),
         transform,
         field_id: None,
     })
+}
+
+/// A spec of the table with a partition field over the field `id`, if one has one.
+fn spec_over(table: &Table, id: i32) -> Option<i32> {
+    let over = |fields: &Value| {
+        let fields = fields.as_array().map_or(&[][..], Vec::as_slice);
+        fields
+            .iter()
+            .any(|f| f["source_ids"][0].as_i64() == Some(i64::from(id)))
+    };
+    table
+        .specs()
+        .iter()
+        .find(|(_, fields)| over(fields))
+        .map(|(spec_id, _)| *spec_id)
 }
 
 /// Whether a field may be a partition's source: a primitive outside lists and maps (TBL-3).

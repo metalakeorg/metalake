@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use datafusion::arrow::array::RecordBatch;
 use datafusion::arrow::datatypes::SchemaRef;
-use datafusion::common::TableReference;
 use datafusion::dataframe::DataFrame;
 use datafusion::datasource::MemTable;
 use datafusion::datasource::memory::MemorySourceConfig;
@@ -434,14 +433,19 @@ impl Session {
                 answer
             }
             Step::Partition(verb) => {
-                let name = match verb.table.as_slice() {
-                    [table] => TableReference::bare(table.as_str()),
-                    [schema, table] => TableReference::partial(schema.as_str(), table.as_str()),
-                    [catalog, schema, table] => TableReference::full(catalog.as_str(), schema.as_str(), table.as_str()),
-                    _ => return Err(Error::usage(format!("{} is not a table's name", verb.table.join(".")))),
-                };
+                // Folded as the session's `ALTER TABLE` folds its names.
+                let normalize = self
+                    .context
+                    .state()
+                    .config()
+                    .options()
+                    .sql_parser
+                    .enable_ident_normalization;
+                let name = datafusion::sql::sqlparser::ast::ObjectName::from(verb.table.clone());
+                let name = datafusion::sql::planner::object_name_to_table_reference(name, normalize)?;
+                let change = verb.change(normalize);
                 self.engine
-                    .alter_partitioning(&self.context, name, std::slice::from_ref(&verb.change))
+                    .alter_partitioning(&self.context, name, std::slice::from_ref(&change))
                     .await?;
                 Prepared::from_batches(Arc::new(datafusion::arrow::datatypes::Schema::empty()), Vec::new())
             }

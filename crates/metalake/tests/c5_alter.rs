@@ -268,6 +268,13 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
     // Back to month(ts): its term keeps the id it had in spec 0, as Iceberg recycles one.
     let back = TableChange::SetPartitioning(vec![PartitionTerm::new("ts", "month").named("m")]);
     main.transaction().alter(&t, &[back.clone()]).await?.commit().await?;
+    // A spec built on a read the table has changed since conflicts, rather than replace the spec committed meanwhile.
+    let stale = TableChange::AddPartitionField(PartitionTerm::new("k", "bucket[4]"));
+    let conflict = main.transaction().alter(&t, &[stale]).await?.commit().await;
+    assert!(
+        matches!(&conflict, Err(Error::Protocol(e)) if e.kind() == metalake::ErrorKind::Conflict),
+        "{conflict:?}"
+    );
     let t = main.table(&["db"], "t").await?;
     assert_eq!(
         t.specs()[&2],
@@ -312,6 +319,11 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
             TableChange::DropPartitionField(PartitionTerm::new("nope", "identity")),
             "partition field",
         ),
+        (
+            TableChange::AddPartitionField(PartitionTerm::new("ts", "identity").named("at")),
+            "not served to Iceberg",
+        ),
+        (TableChange::DropColumn("ts".into()), "source of a partition field"),
     ];
     for (change, says) in refusals {
         let refused = main

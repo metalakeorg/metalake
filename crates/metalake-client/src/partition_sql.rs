@@ -11,8 +11,10 @@
 //!
 //! A term is a column (`identity`), `bucket(N, col)`, `truncate(W, col)`, `years(col)`, `months(col)`, `days(col)` or
 //! `hours(col)`, each also in the singular, and `date(col)` and `date_hour(col)` for `days` and `hours`, as Iceberg reads
-//! them. The files already written keep their spec; the next ones take the new one.
+//! them. The files already written keep their spec; the next ones take the new one. Names are kept as written and
+//! folded as the session's `ALTER TABLE` folds them.
 
+use datafusion::sql::sqlparser::ast::Ident;
 use datafusion::sql::sqlparser::tokenizer::Token;
 use metalake::{PartitionTerm, TableChange};
 
@@ -22,12 +24,56 @@ use crate::{Error, Result};
 const GRAMMAR: &str = "ALTER TABLE name ADD PARTITION FIELD term [AS name], DROP PARTITION FIELD term, or \
                        REPLACE PARTITION FIELD term WITH term [AS name]";
 
-/// A change of a table's partitioning, as a statement says it.
+/// A change of a table's partitioning, as a statement says it, with its names as written.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartitionVerb {
-    /// The table's name, part by part, each folded as SQL folds a name.
-    pub table: Vec<String>,
-    pub change: TableChange,
+    /// The table's name, part by part.
+    pub table: Vec<Ident>,
+    action: Action,
+}
+
+/// A term as written: its column, its transform, and the name `AS` gives its field.
+#[derive(Debug, Clone, PartialEq)]
+struct Term {
+    column: Ident,
+    transform: String,
+    name: Option<Ident>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Action {
+    Add(Term),
+    Drop(Term),
+    Replace(Term, Term),
+}
+
+impl PartitionVerb {
+    /// The change, its names folded as [`fold`] folds them.
+    pub fn change(&self, normalize: bool) -> TableChange {
+        let term = |t: &Term| {
+            let term = PartitionTerm::new(fold(&t.column, normalize), t.transform.clone());
+            match &t.name {
+                Some(name) => term.named(fold(name, normalize)),
+                None => term,
+            }
+        };
+        match &self.action {
+            Action::Add(t) => TableChange::AddPartitionField(term(t)),
+            Action::Drop(t) => TableChange::DropPartitionField(term(t)),
+            Action::Replace(field, with) => TableChange::ReplacePartitionField {
+                field: term(field),
+                with: term(with),
+            },
+        }
+    }
+}
+
+/// A name as DataFusion reads it: to lowercase unless quoted, when the session normalizes identifiers.
+pub fn fold(ident: &Ident, normalize: bool) -> String {
+    match (normalize, ident.quote_style) {
+        (true, None) => ident.value.to_ascii_lowercase(),
+        _ => ident.value.clone(),
+    }
 }
 
 /// The partitioning change a text says, if it says one: none for every other statement, `ALTER TABLE` among them. One
@@ -51,69 +97,84 @@ pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
     if !(words.take("PARTITION") && words.take("FIELD")) {
         return Ok(None);
     }
-    let change = match action.as_str() {
-        "ADD" => TableChange::AddPartitionField(named(&mut words)?),
-        "DROP" => TableChange::DropPartitionField(term(&mut words)?),
+    let action = match action.as_str() {
+        "ADD" => Action::Add(named(&mut words)?),
+        "DROP" => Action::Drop(term(&mut words)?),
         _ => {
             let field = term(&mut words)?;
             if !words.take("WITH") {
                 return Err(Error::usage(GRAMMAR));
             }
-            TableChange::ReplacePartitionField {
-                field,
-                with: named(&mut words)?,
-            }
+            Action::Replace(field, named(&mut words)?)
         }
     };
     words.end().map_err(|e| Error::usage(format!("{e}: {GRAMMAR}")))?;
-    Ok(Some(PartitionVerb { table, change }))
+    Ok(Some(PartitionVerb { table, action }))
 }
 
-/// A name of parts joined by `.`, each folded or kept as [`Words::name`] does.
-fn parts(words: &mut Words) -> Result<Vec<String>> {
-    let mut parts = vec![words.name("the table")?];
+/// The next word as an identifier, as written.
+fn ident(words: &mut Words, what: &str) -> Result<Ident> {
+    match words.next() {
+        Some(Token::Word(w)) => Ok(Ident {
+            value: w.value,
+            quote_style: w.quote_style,
+            span: datafusion::sql::sqlparser::tokenizer::Span::empty(),
+        }),
+        _ => Err(Error::usage(format!("{what}'s name is missing"))),
+    }
+}
+
+/// A name of parts joined by `.`.
+fn parts(words: &mut Words) -> Result<Vec<Ident>> {
+    let mut parts = vec![ident(words, "the table")?];
     while words.peek() == Some(Token::Period) {
         words.next();
-        parts.push(words.name("the table")?);
+        parts.push(ident(words, "the table")?);
     }
     Ok(parts)
 }
 
 /// A term, and the name `AS` gives its field.
-fn named(words: &mut Words) -> Result<PartitionTerm> {
-    let term = term(words)?;
-    match words.take("AS") {
-        true => Ok(term.named(words.name("the partition field")?)),
-        false => Ok(term),
+fn named(words: &mut Words) -> Result<Term> {
+    let mut term = term(words)?;
+    if words.take("AS") {
+        term.name = Some(ident(words, "the partition field")?);
     }
+    Ok(term)
 }
 
 /// A column, or a transform of one: `bucket(16, id)`, `days(ts)`.
-fn term(words: &mut Words) -> Result<PartitionTerm> {
-    let first = words.name("the partition field's column")?;
+fn term(words: &mut Words) -> Result<Term> {
+    let first = ident(words, "the partition field's column")?;
     if words.peek() == Some(Token::Period) {
         return Err(Error::usage(format!(
             "{first}.…: a partition field's source is a column of the table"
         )));
     }
     if words.peek() != Some(Token::LParen) {
-        return Ok(PartitionTerm::new(first, "identity"));
+        return Ok(Term {
+            column: first,
+            transform: "identity".into(),
+            name: None,
+        });
     }
     words.next();
+    let function = first.value.to_ascii_lowercase();
+    let usage = || Error::usage(format!("{function}(…) takes a column{}", arity(&function)));
     let (mut column, mut width) = (None, None);
     loop {
         match words.peek() {
-            Some(Token::Number(..)) if width.is_none() => width = Some(words.number(&first)?),
-            Some(Token::Word(_)) if column.is_none() => column = Some(words.name(&first)?),
-            _ => return Err(Error::usage(format!("{first}(…) takes a column{}", arity(&first)))),
+            Some(Token::Number(..)) if width.is_none() => width = Some(words.number(&function)?),
+            Some(Token::Word(_)) if column.is_none() => column = Some(ident(words, &function)?),
+            _ => return Err(usage()),
         }
         match words.next() {
             Some(Token::Comma) => continue,
             Some(Token::RParen) => break,
-            _ => return Err(Error::usage(format!("{first}(…) takes a column{}", arity(&first)))),
+            _ => return Err(usage()),
         }
     }
-    let transform = match (first.as_str(), width) {
+    let transform = match (function.as_str(), width) {
         ("bucket", Some(n)) => format!("bucket[{n}]"),
         ("truncate", Some(w)) => format!("truncate[{w}]"),
         ("year" | "years", None) => "year".into(),
@@ -124,15 +185,18 @@ fn term(words: &mut Words) -> Result<PartitionTerm> {
             "bucket" | "truncate" | "year" | "years" | "month" | "months" | "day" | "days" | "date" | "hour" | "hours"
             | "date_hour",
             _,
-        ) => return Err(Error::usage(format!("{first}(…) takes a column{}", arity(&first)))),
+        ) => return Err(usage()),
         (other, _) => {
             return Err(Error::usage(format!(
                 "{other} is not a partition transform: bucket, truncate, years, months, days or hours"
             )));
         }
     };
-    let column = column.ok_or_else(|| Error::usage(format!("{first}(…) takes a column{}", arity(&first))))?;
-    Ok(PartitionTerm::new(column, transform))
+    Ok(Term {
+        column: column.ok_or_else(usage)?,
+        transform,
+        name: None,
+    })
 }
 
 /// What a transform takes besides its column.
@@ -152,30 +216,48 @@ mod tests {
         partition_verb_of(text).unwrap().unwrap()
     }
 
+    fn change(text: &str) -> TableChange {
+        verb(text).change(true)
+    }
+
+    fn table(text: &str, normalize: bool) -> Vec<String> {
+        verb(text).table.iter().map(|part| fold(part, normalize)).collect()
+    }
+
     #[test]
     fn partition_field_statements() {
-        let added = verb("alter table db.Events add partition field bucket(16, id) as shard;");
-        assert_eq!(added.table, ["db", "events"]);
+        let added = "alter table db.Events add partition field bucket(16, id) as shard;";
+        assert_eq!(table(added, true), ["db", "events"]);
         assert_eq!(
-            added.change,
+            change(added),
             TableChange::AddPartitionField(PartitionTerm::new("id", "bucket[16]").named("shard"))
         );
         assert_eq!(
-            verb("ALTER TABLE t ADD PARTITION FIELD truncate(name, 4)").change,
+            change("ALTER TABLE t ADD PARTITION FIELD truncate(name, 4)"),
             TableChange::AddPartitionField(PartitionTerm::new("name", "truncate[4]"))
         );
         assert_eq!(
-            verb("ALTER TABLE t DROP PARTITION FIELD ts_month").change,
+            change("ALTER TABLE t DROP PARTITION FIELD ts_month"),
             TableChange::DropPartitionField(PartitionTerm::new("ts_month", "identity"))
         );
         assert_eq!(
-            verb("ALTER TABLE \"T\" REPLACE PARTITION FIELD months(ts) WITH date(ts) AS ts_day").change,
+            change("ALTER TABLE \"T\" REPLACE PARTITION FIELD Months(ts) WITH date(ts) AS ts_day"),
             TableChange::ReplacePartitionField {
                 field: PartitionTerm::new("ts", "month"),
                 with: PartitionTerm::new("ts", "day").named("ts_day"),
             }
         );
-        assert_eq!(verb("ALTER TABLE \"T\" DROP PARTITION FIELD hours(ts)").table, ["T"]);
+        assert_eq!(table("ALTER TABLE \"T\" DROP PARTITION FIELD hours(ts)", true), ["T"]);
+    }
+
+    #[test]
+    fn names_kept_without_normalization() {
+        let text = "ALTER TABLE Db.Events ADD PARTITION FIELD days(Ts) AS Day";
+        assert_eq!(table(text, false), ["Db", "Events"]);
+        assert_eq!(
+            verb(text).change(false),
+            TableChange::AddPartitionField(PartitionTerm::new("Ts", "day").named("Day"))
+        );
     }
 
     #[test]
