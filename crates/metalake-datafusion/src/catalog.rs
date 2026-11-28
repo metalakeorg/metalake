@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use async_trait::async_trait;
 use datafusion::catalog::{CatalogProvider, CatalogProviderList, SchemaProvider, TableProvider};
+use datafusion::common::TableReference;
 use datafusion::dataframe::DataFrame;
 use datafusion::error::{DataFusionError, Result as DataFusionResult};
 use datafusion::execution::SessionState;
@@ -21,7 +22,7 @@ use datafusion::sql::parser::Statement;
 use datafusion::sql::planner::object_name_to_table_reference;
 use datafusion::sql::sqlparser::ast::Statement as SqlStatement;
 use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE, MAIN, NAMESPACE_SEPARATOR, levels};
-use metalake::{Catalog, Error, Ref, Result, Storage, TablePath};
+use metalake::{Catalog, Error, Ref, Result, Storage, TableChange, TablePath};
 
 use crate::options::MetaLakeOptions;
 use crate::point::{self, OnePoint};
@@ -191,11 +192,8 @@ impl MetaLake {
         if let Statement::Statement(inner) = &statement
             && let SqlStatement::AlterTable(alter) = inner.as_ref()
         {
-            let defaults = context.state().config().options().catalog.clone();
             let normalize = context.state().config().options().sql_parser.enable_ident_normalization;
-            let name = object_name_to_table_reference(alter.name.clone(), normalize)?
-                .resolve(&defaults.default_catalog, &defaults.default_schema);
-            let path = TablePath::from_parts(&on, Some(&name.catalog), Some(&name.schema), &name.table);
+            let path = Self::path_of(context, object_name_to_table_reference(alter.name.clone(), normalize)?);
             let on = self.shared.named(&path.on).await?;
             ddl::alter_table(&on, &path, alter, context).await?;
             self.refreshed().await;
@@ -245,6 +243,34 @@ impl MetaLake {
         self.refreshed().await;
         let done = LogicalPlanBuilder::empty(false).build()?;
         context.execute_logical_plan(done).await
+    }
+
+    /// Evolves the partitioning of the table `name` names, on the session's ref, in one commit (TBL-3): what Iceberg's
+    /// `alter table … add | drop | replace partition field` asks, which DataFusion does not parse and a client reads
+    /// before it. Files written before keep their spec.
+    pub async fn alter_partitioning(
+        &self,
+        context: &SessionContext,
+        name: TableReference,
+        changes: &[TableChange],
+    ) -> DataFusionResult<()> {
+        let path = Self::path_of(context, name);
+        let on = self.shared.named(&path.on).await?;
+        ddl::alter_partitioning(&on, &path, changes, context).await?;
+        self.refreshed().await;
+        Ok(())
+    }
+
+    /// The table a name says, on the session's ref, in the session's default catalog and schema where it says none.
+    fn path_of(context: &SessionContext, name: TableReference) -> TablePath {
+        let defaults = &context.state().config().options().catalog.clone();
+        let name = name.resolve(&defaults.default_catalog, &defaults.default_schema);
+        TablePath::from_parts(
+            &Self::current_ref(context),
+            Some(&name.catalog),
+            Some(&name.schema),
+            &name.table,
+        )
     }
 
     /// Each `read_orc(…)` the statement reads, its directory listed and put in its place as a source.

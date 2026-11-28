@@ -187,6 +187,7 @@ mod tests {
                 Step::Ref(_) => "ref".to_string(),
                 Step::Catalog(_) => "catalog".to_string(),
                 Step::Register(_) => "register".to_string(),
+                Step::Partition(_) => "partition".to_string(),
                 Step::Using(using) => using.engine.clone(),
                 Step::Choose(engine) => format!("choose {engine}"),
             })

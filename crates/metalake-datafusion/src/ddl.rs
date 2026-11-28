@@ -261,6 +261,24 @@ pub(crate) async fn alter_table(
     details::commit(tx, &context.task_ctx()).await.map_err(external)
 }
 
+/// Evolves the partitioning of the table at `path`, in one commit: a new default spec, which the files written before do
+/// not take (TBL-3). A change that leaves the spec as it is commits nothing.
+pub(crate) async fn alter_partitioning(
+    on: &Ref,
+    path: &TablePath,
+    changes: &[TableChange],
+    context: &SessionContext,
+) -> DataFusionResult<()> {
+    let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
+    let table = on.table(&namespace, &path.name).await.map_err(external)?;
+    on.writable().map_err(external)?;
+    let tx = on.transaction().alter(&table, changes).await.map_err(external)?;
+    if tx.is_empty() {
+        return Ok(());
+    }
+    details::commit(tx, &context.task_ctx()).await.map_err(external)
+}
+
 /// The Arrow type a SQL type is, as this session's `create table` takes it.
 async fn arrow_type(context: &SessionContext, ty: &DataType) -> DataFusionResult<ArrowType> {
     let plan = context

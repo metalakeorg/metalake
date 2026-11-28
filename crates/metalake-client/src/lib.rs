@@ -13,6 +13,7 @@ mod ingest;
 mod lake;
 mod maintain;
 mod merge;
+mod partition_sql;
 mod pipeline;
 mod refs;
 mod refs_sql;
