@@ -9,8 +9,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use arrow_array::{ArrayRef, Int64Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
 use futures_util::TryStreamExt;
-use metalake::{Catalog, CatalogConfig, NewTable, Ref, Scan, Storage, TableWriter, WriteOptions};
-use serde_json::json;
+use metalake::{
+    Catalog, CatalogConfig, NewTable, PartitionTerm, Ref, Scan, Storage, TableChange, TableWriter, WriteOptions,
+};
 
 pub type Failure = Box<dyn std::error::Error>;
 
@@ -104,9 +105,8 @@ pub async fn streamed(schema: &str) -> Result<std::path::PathBuf, Failure> {
     create(&main, "evolved", "0", vec![]).await?;
     append(&catalog, &main, &storage, "evolved", 0..2).await?;
     let t = main.table(&["default", "db"], "evolved").await?;
-    let field = json!({"source_ids": [1], "field_id": 1000, "name": "k_trunc", "transform": "truncate[10]"});
-    let spec = json!({"partition_spec": [field]});
-    main.transaction().define(t.id(), spec).commit().await?;
+    let partitioned = TableChange::AddPartitionField(PartitionTerm::new("k", "truncate[10]"));
+    main.transaction().alter(&t, &[partitioned]).await?.commit().await?;
     append(&catalog, &main, &storage, "evolved", 10..12).await?;
     append(&catalog, &main, &storage, "evolved", 20..22).await?;
 
