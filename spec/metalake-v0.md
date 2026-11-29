@@ -205,7 +205,9 @@ with Apache Iceberg 1.10.0
 - **TBL-3.** The visible `partition_spec` version is the table's default spec. A `spec_id` denotes one list
   of fields forever: every row with the same `table_id` and `spec_id` has the same `fields`, and a file
   written with a spec that is no longer the default is read with it. `fields` is a JSON array of
-  `{"source_ids": [int], "field_id": int, "name": text, "transform": text}`.
+  `{"source_ids": [int], "field_id": int, "name": text, "transform": text}`. A `field_id` denotes one source and
+  transform in every spec of the table, as in Iceberg: a field of a new spec takes the id its term has in a spec of
+  the table, or one drawn from the table's counter (ID-5), and no two fields of a spec take the same id.
   - Transforms are `identity`, `bucket[N]`, `truncate[W]`, `year`, `month`, `day`, `hour` and `void`, with
     `N` and `W` positive, applied only to the source types Iceberg allows for them. A catalog never holds
     another transform.
@@ -433,7 +435,8 @@ order and the cluster key.
   - its snapshots (CMT-1), and `head.snapshot_id = commit_seq` for every touched table.
 - **CMT-9.** A commit is refused, with SQLSTATE `22023` and the message prefix `metalake invalid:`, if the
   current state of a touched table would break a rule of §6, §7 or §8, if an added file lacks statistics for
-  a field of the cluster key (STA-3), if a new field id was not drawn from the table's counter, if it adds a
+  a field of the cluster key (STA-3), if a new field id, or a partition field id of a new spec, was not drawn from
+  the table's counter or names another term (ID-5, TBL-3), if it adds a
   file whose `intent` has expired (RET-7), or, *0.1*, if it names a namespace that never existed on the ref, or one
   that is not a namespace (NS-1, NS-2), or, *0.2*, if it adds a file or a Puffin whose `path` is in
   `deletion_queue` (RET-8), or, *0.5*, if it adds a file whose `path` is the path of a file of the same table
@@ -920,7 +923,10 @@ Iceberg REST server of the projection, and are checked by its tests.
   snapshot of it is held to the one the definition was read at, so that a definition changed in between is a 409 too.
   A client sends them to say that what it writes was planned against that definition, as DuckDB does with every
   insert. They are checks: the updates that would change what they assert stay refused (§19), as `assert-table-uuid`
-  and `assert-ref-snapshot-id` stay as REST-3 and ICE-6 hold them.
+  and `assert-ref-snapshot-id` stay as REST-3 and ICE-6 hold them, but for the partition spec: on a table that exists,
+  `add-spec` with `set-default-spec` to it, or `set-default-spec` alone to a spec the table has, is one commit of a new
+  default spec (TBL-3), in a commit that adds no snapshot. Its fields take the ids TBL-3 gives them, whatever ids the
+  client proposed; a spec added and not made the default is refused.
 
 ## 17. Conformance
 
@@ -979,8 +985,9 @@ shows conformance by running them with its own operations in place of the refere
   it. Without it there is no projection to Iceberg format 3 and no native v3 deletion vector (§16).
 - **Equality deletes**, in the catalog or from Iceberg writers: an inbound Iceberg delete file is refused.
 - **Server-side scan planning** in the projection (`planTableScan`).
-- **Inbound Iceberg updates** beyond §16.3: the schema, spec and sort order of an existing table change through
-  MetaLake commits only, and a table is not replaced.
+- **Inbound Iceberg updates** beyond §16.3: the schema and sort order of an existing table change through MetaLake
+  commits only, its spec only to a new default spec (REST-12), an unused spec is not removed, and a table is not
+  replaced.
 - **Position deletes from Iceberg writers,** so that Trino's row-level `DELETE`, `UPDATE` and `MERGE` are refused,
   while its `INSERT` and deletes of whole partitions are not. Turning them into vectors is the first thing after v0.
 - **Credentials narrowed to a query**: *0.4*, credentials are narrowed to a table's prefix and to reading or writing

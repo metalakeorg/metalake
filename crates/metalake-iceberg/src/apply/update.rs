@@ -40,6 +40,16 @@ pub struct Creation {
     pub location: String,
 }
 
+/// The partition spec a commit makes the table's default (TBL-3): one it adds, as Iceberg's clients send a spec that
+/// evolved, or one the table had, as they send a return to it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DefaultSpec {
+    /// The spec of `add-spec`, in Iceberg's shape.
+    Added(Value),
+    /// A spec of the table, by id.
+    Existing(i64),
+}
+
 /// What one table's entry of a commit asks.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
@@ -54,6 +64,8 @@ pub struct Change {
     pub properties: BTreeMap<String, Option<String>>,
     /// What it asserts of the table's definition on the ref (REST-12).
     pub asserted: Vec<Asserted>,
+    /// The partition spec it makes the default of a table that exists.
+    pub default_spec: Option<DefaultSpec>,
 }
 
 /// A requirement on a table's definition, held to the table on the ref as a load would serve it (REST-12).
@@ -204,6 +216,45 @@ impl Definition {
     }
 }
 
+/// What a commit to a table that exists sends of its partition spec: Iceberg's `add-spec` and `set-default-spec`, which a
+/// client sends together when the spec evolves, or the second alone when it goes back to a spec the table had.
+#[derive(Debug, Default)]
+struct Evolved {
+    added: Option<Value>,
+    default: Option<i64>,
+}
+
+impl Evolved {
+    fn add(&mut self, spec: Value) -> Result<(), Refused> {
+        match self.added.replace(spec) {
+            Some(_) => invalid("add-spec is sent once"),
+            None => Ok(()),
+        }
+    }
+
+    fn set_default(&mut self, spec_id: i64) -> Result<(), Refused> {
+        match self.default.replace(spec_id) {
+            Some(_) => invalid("set-default-spec is sent once"),
+            None => Ok(()),
+        }
+    }
+
+    /// The spec made the default. A spec added and not made the default is not served: a table's specs are the
+    /// history of its default (TBL-3).
+    fn default_spec(self) -> Result<Option<DefaultSpec>, Refused> {
+        let added_id = self.added.as_ref().and_then(|spec| spec["spec-id"].as_i64());
+        match (self.added, self.default) {
+            (None, None) => Ok(None),
+            (Some(spec), Some(id)) if id == -1 || Some(id) == added_id => Ok(Some(DefaultSpec::Added(spec))),
+            (None, Some(-1)) => invalid("set-default-spec -1 names the spec the commit adds, and it adds none"),
+            (None, Some(id)) => Ok(Some(DefaultSpec::Existing(id))),
+            (Some(_), _) => {
+                invalid("add-spec is served with set-default-spec to it: a table's specs are its default's history")
+            }
+        }
+    }
+}
+
 /// One value of a definition, which a table has one of when it is created.
 fn set_once<T>(slot: &mut Option<T>, value: T, name: &str, creates: bool) -> Result<(), Refused> {
     if !creates {
@@ -271,6 +322,7 @@ pub fn asserted_uuid(request: &CommitTableRequest) -> Option<String> {
 pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
     let (creates, table_uuid, expected, asserted) = requirements(request.requirements)?;
     let mut definition = Definition::default();
+    let mut evolved = Evolved::default();
     let (mut snapshots, mut moves, mut properties) = (Vec::new(), Vec::new(), BTreeMap::new());
     for entry in request.updates {
         let name = entry.name.as_str();
@@ -281,12 +333,15 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             }
             Update::UpgradeFormatVersion { .. } => {}
             Update::AddSchema { schema } => set_once(&mut definition.schema, schema, name, creates)?,
+            Update::AddSpec { spec } if !creates => evolved.add(spec)?,
             Update::AddSpec { spec } => set_once(&mut definition.spec, spec, name, creates)?,
             Update::AddSortOrder { sort_order } => set_once(&mut definition.sort_order, sort_order, name, creates)?,
             Update::SetLocation { location } => set_once(&mut definition.location, location, name, creates)?,
             // With one of each, there is only the one to make current.
-            Update::SetCurrentSchema {} | Update::SetDefaultSpec {} | Update::SetDefaultSortOrder {} if creates => {}
-            Update::SetCurrentSchema {} | Update::SetDefaultSpec {} | Update::SetDefaultSortOrder {} => {
+            Update::SetCurrentSchema {} | Update::SetDefaultSpec { .. } | Update::SetDefaultSortOrder {} if creates => {
+            }
+            Update::SetDefaultSpec { spec_id } => evolved.set_default(spec_id)?,
+            Update::SetCurrentSchema {} | Update::SetDefaultSortOrder {} => {
                 return invalid(format!(
                     "{name} is not served: a definition changes only when a table is created"
                 ));
@@ -320,6 +375,12 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             Update::Other => return invalid(format!("{name} is not served")),
         }
     }
+    let default_spec = evolved.default_spec()?;
+    if default_spec.is_some() && !snapshots.is_empty() {
+        return invalid(
+            "a commit that evolves the partition spec adds no snapshot: files take the spec once it is the default",
+        );
+    }
     let target = target_ref(&snapshots, &moves)?;
     let (expected_ref, expected) = expected.unzip();
     if target.is_some() && expected_ref.is_some() && target != expected_ref {
@@ -335,6 +396,7 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
         snapshots,
         properties,
         asserted,
+        default_spec,
     })
 }
 
@@ -407,6 +469,29 @@ mod tests {
 
     fn set_ref(name: &str, id: i64) -> Value {
         json!({"action": "set-snapshot-ref", "ref-name": name, "type": "branch", "snapshot-id": id})
+    }
+
+    #[test]
+    fn evolved_spec_request() {
+        let spec =
+            json!({"spec-id": 1, "fields": [{"name": "d", "transform": "day", "source-id": 2, "field-id": 1001}]});
+        let evolve = |updates: Value| with_updates(append(), updates);
+        let added = asked(evolve(json!([{"action": "add-spec", "spec": spec},
+                                          {"action": "set-default-spec", "spec-id": -1}])));
+        assert_eq!(added.unwrap().default_spec, Some(DefaultSpec::Added(spec.clone())));
+        let back = asked(evolve(json!([{"action": "set-default-spec", "spec-id": 0}])));
+        assert_eq!(back.unwrap().default_spec, Some(DefaultSpec::Existing(0)));
+        refused(
+            evolve(json!([{"action": "add-spec", "spec": spec}])),
+            "add-spec is served with set-default-spec",
+        );
+        refused(
+            evolve(json!([{"action": "set-default-spec", "spec-id": -1}])),
+            "it adds none",
+        );
+        let with_snapshot = json!([{"action": "add-spec", "spec": spec}, {"action": "set-default-spec", "spec-id": -1},
+                                   snapshot(77, 5), set_ref("main", 77)]);
+        refused(evolve(with_snapshot), "adds no snapshot");
     }
 
     #[test]
@@ -660,6 +745,7 @@ mod tests {
             snapshots: Vec::new(),
             properties: BTreeMap::new(),
             asserted: Vec::new(),
+            default_spec: None,
         };
         assert_eq!(one_ref([on("b"), on("b")].iter()), Ok("b"));
         assert!(one_ref([on("main"), on("b")].iter()).is_err());

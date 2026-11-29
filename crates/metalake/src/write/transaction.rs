@@ -151,6 +151,16 @@ impl Transaction {
         self
     }
 
+    /// Whether the transaction changes nothing: no file, no deletion, no definition and no namespace, so that a commit
+    /// of it would only touch its tables.
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty()
+            && self.removed.is_empty()
+            && self.deletes.is_empty()
+            && self.changes.is_empty()
+            && self.namespaces.is_empty()
+    }
+
     /// Creates a namespace (NS-1).
     pub fn create_namespace(mut self, namespace: &[&str]) -> Self {
         self.namespaces.push(json!({"namespace": namespace, "create": true}));
@@ -257,19 +267,35 @@ impl Transaction {
     }
 
     /// Changes `table`'s definition as `changes` say, against the table as it was read: columns added, dropped, renamed,
-    /// widened or made optional, and the table renamed (`alter table`). What the format does not allow is refused before
-    /// the commit.
-    pub async fn alter(self, table: &Table, changes: &[TableChange]) -> Result<Self> {
+    /// widened or made optional, the table renamed, and its partitioning evolved (`alter table`). What the format does
+    /// not allow is refused before the commit. What the transaction already changes of the table, such as its
+    /// properties, stays.
+    pub async fn alter(mut self, table: &Table, changes: &[TableChange]) -> Result<Self> {
         let catalog = self.on.catalog().clone();
-        let definition = alter::definition(table, changes, || {
+        let definition = alter::definition(table, changes, |kind| {
             let catalog = catalog.clone();
             async move {
                 let session = catalog.session().await?;
-                Ok(catalog.protocol().next_id(&session, table.id(), "field").await?)
+                Ok(catalog.protocol().next_id(&session, table.id(), kind).await?)
             }
         })
         .await?;
-        Ok(self.define(table.id(), definition))
+        let Value::Object(definition) = definition else {
+            unreachable!("a definition is an object")
+        };
+        if definition.is_empty() {
+            return Ok(self);
+        }
+        // A spec is sent whole, built on the one the read saw: a commit that changed the table since conflicts (CMT-7),
+        // rather than replace what it added.
+        if definition.contains_key("partition_spec") {
+            self = self.expect_unchanged(table);
+        }
+        let entry = self.changes.entry(table.id().to_string()).or_insert_with(|| json!({}));
+        if let Value::Object(entry) = entry {
+            entry.extend(definition);
+        }
+        Ok(self)
     }
 
     /// Changes a namespace by an entry already in the protocol's shape (NS-1 to NS-4).

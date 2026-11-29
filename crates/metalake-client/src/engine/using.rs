@@ -99,14 +99,21 @@ pub(crate) fn place(piece: &str, chosen: &mut Option<String>) -> Result<Placed> 
         }
         Some(UsingOf::Statement { engine, sql }) if engine == OWN => Ok(Placed::Own(sql)),
         Some(UsingOf::Statement { engine, sql }) => Ok(Placed::Other(Using { engine, sql })),
-        // A pipeline's verb, or a ref's, stays the client's, whatever engine is chosen.
-        None => Ok(match chosen {
-            Some(engine) if crate::session::client_verb(piece)?.is_none() => Placed::Other(Using {
-                engine: engine.clone(),
-                sql: piece.trim().to_string(),
-            }),
-            _ => Placed::Own(piece.to_string()),
-        }),
+        // A pipeline's verb, or a ref's, stays the client's, whatever engine is chosen. A partition field's change is
+        // Iceberg's SQL, which the chosen engine speaks too: it goes there, to the table that engine names.
+        None => {
+            let own = match crate::session::client_verb(piece)? {
+                None | Some(crate::session::Step::Partition(_)) => false,
+                Some(_) => true,
+            };
+            Ok(match chosen {
+                Some(engine) if !own => Placed::Other(Using {
+                    engine: engine.clone(),
+                    sql: piece.trim().to_string(),
+                }),
+                _ => Placed::Own(piece.to_string()),
+            })
+        }
     }
 }
 
@@ -187,6 +194,7 @@ mod tests {
                 Step::Ref(_) => "ref".to_string(),
                 Step::Catalog(_) => "catalog".to_string(),
                 Step::Register(_) => "register".to_string(),
+                Step::Partition(_) => "partition".to_string(),
                 Step::Using(using) => using.engine.clone(),
                 Step::Choose(engine) => format!("choose {engine}"),
             })
@@ -225,6 +233,14 @@ mod tests {
             engines("using duckdb; show branches; use branch dev; select 1"),
             ["choose duckdb", "ref", "ref", "duckdb"],
             "a ref's verbs stay the client's under USING, as a pipeline's do"
+        );
+        assert_eq!(
+            engines(
+                "alter table t add partition field days(ts); using spark; \
+                 alter table lake.db.t add partition field days(ts)"
+            ),
+            ["partition", "choose spark", "spark"],
+            "a partition field's change is Iceberg's SQL, which the chosen engine runs"
         );
     }
 

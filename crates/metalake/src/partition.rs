@@ -58,6 +58,33 @@ impl Transform {
         })
     }
 
+    /// Whether the transform applies to a source of the specification's type `ty`, as Iceberg allows (TBL-3). The
+    /// reference's `transform_applies` is the same rule.
+    pub fn applies(&self, ty: &str) -> bool {
+        let time = ["timestamp", "timestamptz", "timestamp_ns", "timestamptz_ns"];
+        let b = base(ty);
+        match self {
+            _ if matches!(b, "struct" | "list" | "map") => false,
+            Self::Identity => !matches!(b, "geometry" | "geography" | "variant"),
+            Self::Bucket(_) => {
+                matches!(
+                    b,
+                    "int" | "long" | "decimal" | "date" | "time" | "string" | "uuid" | "fixed" | "binary"
+                ) || time.contains(&b)
+            }
+            Self::Truncate(_) => matches!(b, "int" | "long" | "decimal" | "string" | "binary"),
+            Self::Year | Self::Month | Self::Day => b == "date" || time.contains(&b),
+            Self::Hour => time.contains(&b),
+            Self::Void => true,
+        }
+    }
+
+    /// Whether the transform counts time: `year`, `month`, `day` or `hour`. Two of them over one source are
+    /// redundant, as Iceberg holds.
+    pub fn is_time(&self) -> bool {
+        matches!(self, Self::Year | Self::Month | Self::Day | Self::Hour)
+    }
+
     /// The name of a partition field over `column`, as Iceberg names them.
     pub fn field_name(&self, column: &str) -> String {
         match self {
@@ -125,6 +152,22 @@ impl Transform {
             }
             Self::Void => Value::Null,
         })
+    }
+}
+
+/// The transform as a partition spec names it (TBL-3).
+impl std::fmt::Display for Transform {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Identity => f.write_str("identity"),
+            Self::Bucket(n) => write!(f, "bucket[{n}]"),
+            Self::Truncate(w) => write!(f, "truncate[{w}]"),
+            Self::Year => f.write_str("year"),
+            Self::Month => f.write_str("month"),
+            Self::Day => f.write_str("day"),
+            Self::Hour => f.write_str("hour"),
+            Self::Void => f.write_str("void"),
+        }
     }
 }
 
@@ -301,6 +344,10 @@ mod tests {
         assert_eq!(Transform::parse("truncate[4]").unwrap(), Transform::Truncate(4));
         assert!(Transform::parse("bucket[0]").is_err() && Transform::parse("hours").is_err());
         assert_eq!(Transform::Day.field_name("at"), "at_day");
+        assert!(Transform::Month.applies("timestamptz") && Transform::Day.applies("date"));
+        assert!(!Transform::Hour.applies("date") && !Transform::Truncate(4).applies("uuid"));
+        assert!(Transform::Bucket(8).applies("decimal(10,2)") && !Transform::Identity.applies("variant"));
+        assert!(!Transform::Identity.applies("struct") && Transform::Void.applies("boolean"));
         assert_eq!(min_be_bytes(-1), [0xFF]);
         assert_eq!(min_be_bytes(128), [0x00, 0x80]);
         assert_eq!(

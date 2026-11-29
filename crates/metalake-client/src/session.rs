@@ -37,6 +37,8 @@ pub enum Step {
     Catalog(crate::catalogs_sql::CatalogVerb),
     /// `REGISTER TABLE`: files in place as a table's, on the session's branch.
     Register(crate::register_sql::RegisterVerb),
+    /// `ALTER TABLE … ADD | DROP | REPLACE PARTITION FIELD`: a table's partitioning evolved, as Iceberg's SQL writes it.
+    Partition(crate::partition_sql::PartitionVerb),
     /// `USING <engine> <statement>`: the statement is the engine's, sent to it as written.
     Using(crate::Using),
     /// `USING <engine>` alone: runs nothing, and chooses the engine for the statements after it. A step of its own, so
@@ -48,7 +50,12 @@ impl Step {
     /// The engine that runs it, when not the lake's own: what a face says beside its answer.
     pub fn engine(&self) -> Option<&str> {
         match self {
-            Step::Statement(_) | Step::Pipeline(_) | Step::Ref(_) | Step::Catalog(_) | Step::Register(_) => None,
+            Step::Statement(_)
+            | Step::Pipeline(_)
+            | Step::Ref(_)
+            | Step::Catalog(_)
+            | Step::Register(_)
+            | Step::Partition(_) => None,
             Step::Using(using) => Some(&using.engine),
             Step::Choose(engine) => (engine != crate::OWN).then_some(engine.as_str()),
         }
@@ -73,6 +80,9 @@ pub(crate) fn client_verb(text: &str) -> Result<Option<Step>> {
     }
     if let Some(verb) = crate::register_sql::register_verb_of(text)? {
         return Ok(Some(Step::Register(verb)));
+    }
+    if let Some(verb) = crate::partition_sql::partition_verb_of(text)? {
+        return Ok(Some(Step::Partition(verb)));
     }
     Ok(crate::refs_sql::ref_verb_of(text)?.map(Step::Ref))
 }
@@ -421,6 +431,23 @@ impl Session {
                 // cannot be taken now does not fail what committed.
                 let _ = self.engine.refresh().await;
                 answer
+            }
+            Step::Partition(verb) => {
+                // Folded as the session's `ALTER TABLE` folds its names.
+                let normalize = self
+                    .context
+                    .state()
+                    .config()
+                    .options()
+                    .sql_parser
+                    .enable_ident_normalization;
+                let name = datafusion::sql::sqlparser::ast::ObjectName::from(verb.table.clone());
+                let name = datafusion::sql::planner::object_name_to_table_reference(name, normalize)?;
+                let change = verb.change(normalize);
+                self.engine
+                    .alter_partitioning(&self.context, name, std::slice::from_ref(&change))
+                    .await?;
+                Prepared::from_batches(Arc::new(datafusion::arrow::datatypes::Schema::empty()), Vec::new())
             }
             Step::Using(using) => {
                 crate::engine::run_using(&self.lake, &self.current_ref(), &using, &self.remotes).await

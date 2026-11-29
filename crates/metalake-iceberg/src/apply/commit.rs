@@ -4,12 +4,12 @@
 use std::collections::{BTreeMap, HashMap};
 
 use metalake::ErrorKind;
-use metalake::{Error, FileAdd, Ref, Table};
+use metalake::{Error, FileAdd, PartitionSource, PartitionTerm, Ref, Table, TableChange};
 use serde_json::{Value as Json, json};
 use uuid::Uuid;
 
 use super::files::{self, ManifestFile};
-use super::update::{Change, one_ref};
+use super::update::{Change, DefaultSpec, one_ref};
 use super::{ApplyError, Refused, create};
 use crate::footers::Job;
 use crate::project::metadata::{definition_ids, is_empty_creation};
@@ -93,6 +93,8 @@ struct Prepared {
     adds: Vec<FileAdd>,
     removed: Vec<i64>,
     definition: Option<Json>,
+    /// The table's new default partition spec, whole, when it evolves.
+    partitioning: Option<Vec<PartitionTerm>>,
     expected: Option<Option<i64>>,
     summary: BTreeMap<String, String>,
     replace: bool,
@@ -198,16 +200,66 @@ async fn prepare(
         (Some(_), None) if on.name() == served.name() => held.map(Some),
         (Some(_), expected) => expected,
     };
+    let partitioning = match (&table, &change.default_spec) {
+        (Some(table), Some(spec)) => evolved_spec(table, spec)?,
+        _ => None,
+    };
     Ok(Prepared {
         table_id,
         table,
         adds,
         removed,
         definition,
+        partitioning,
         expected,
         summary: change.client_summary(),
         replace: change.operation() == Some("replace"),
     })
+}
+
+/// The fields of a partition spec as terms the core evolves a table's spec by (TBL-3): from Iceberg's shape, with
+/// `source-id` (or, from format 3, `source-ids`), or from the catalog's, with `source_ids`.
+fn terms(fields: &[Json]) -> Result<Vec<PartitionTerm>, Refused> {
+    let term = |field: &Json| {
+        let source = field["source-id"]
+            .as_i64()
+            .or_else(|| field["source-ids"][0].as_i64())
+            .or_else(|| field["source_ids"][0].as_i64());
+        let (Some(source), Some(transform), Some(name)) = (source, field["transform"].as_str(), field["name"].as_str())
+        else {
+            return Err(Refused::Invalid(format!(
+                "a partition field names its source, transform and name: {field}"
+            )));
+        };
+        let source = i32::try_from(source).map_err(|_| Refused::Invalid(format!("no field {source}")))?;
+        Ok(PartitionTerm {
+            source: PartitionSource::FieldId(source),
+            transform: transform.to_string(),
+            name: Some(name.to_string()),
+        })
+    };
+    fields.iter().map(term).collect()
+}
+
+/// The terms of the spec a commit makes the default, or `None` if it is the default already: what the core evolves
+/// the table's spec to, keeping the ids of terms the table had and drawing the others (ID-5), whatever ids the client
+/// proposed. A client reads them back from the commit's answer, as it reads any id the catalog assigns.
+fn evolved_spec(table: &Table, spec: &DefaultSpec) -> Result<Option<Vec<PartitionTerm>>, Refused> {
+    let catalog_fields = |id: i64| {
+        let id = i32::try_from(id).ok();
+        let fields = id.and_then(|id| table.specs().get(&id)).and_then(Json::as_array);
+        fields.ok_or_else(|| Refused::Invalid(format!("the table has no partition spec {}", id.unwrap_or(-1))))
+    };
+    let wanted = match spec {
+        DefaultSpec::Existing(id) if Some(*id) == table.spec_id().map(i64::from) => return Ok(None),
+        DefaultSpec::Existing(id) => terms(catalog_fields(*id)?)?,
+        DefaultSpec::Added(spec) => {
+            let fields = spec["fields"].as_array();
+            terms(fields.ok_or_else(|| Refused::Invalid("add-spec names its fields".into()))?)?
+        }
+    };
+    let current = terms(catalog_fields(table.spec_id().unwrap_or(0).into())?)?;
+    Ok((wanted != current).then_some(wanted))
 }
 
 /// The commit's one key: a client keeps its snapshot ids across attempts, so the least of them is the same each time, and
@@ -303,7 +355,8 @@ async fn tables(on: &Ref, targets: &[Target]) -> Result<Vec<Table>, ApplyError> 
 
 /// Commits, and answers the files it added with no footer, for the worker to keep theirs (FTR-1).
 async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Result<Vec<Job>, ApplyError> {
-    let idle = |p: &Prepared| p.adds.is_empty() && p.removed.is_empty() && p.definition.is_none();
+    let idle =
+        |p: &Prepared| p.adds.is_empty() && p.removed.is_empty() && p.definition.is_none() && p.partitioning.is_none();
     if key.is_none() && prepared.iter().all(idle) {
         return Ok(Vec::new());
     }
@@ -328,6 +381,14 @@ async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Resul
         }
         if let Some(definition) = one.definition {
             transaction = transaction.define(one.table_id, definition);
+        }
+        if let (Some(table), Some(terms)) = (&one.table, one.partitioning) {
+            // What the format does not allow of a spec is the client's to correct, as a 400 (REST-2).
+            let change = [TableChange::SetPartitioning(terms)];
+            transaction = transaction.alter(table, &change).await.map_err(|e| match e {
+                Error::Invalid(message) | Error::NotFound(message) => Refused::Invalid(message).into(),
+                other => ApplyError::from(other),
+            })?;
         }
         if let Some(expected) = one.expected {
             transaction = transaction.expect_snapshot(one.table_id, expected);
@@ -371,6 +432,7 @@ mod tests {
                 snapshots: vec![proposed],
                 properties: BTreeMap::new(),
                 asserted: Vec::new(),
+                default_spec: None,
             },
         }
     }

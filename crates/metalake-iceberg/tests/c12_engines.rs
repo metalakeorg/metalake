@@ -110,6 +110,28 @@ async fn spark_lifecycle() -> Result<(), Failure> {
 }
 
 #[tokio::test]
+async fn spark_partition_evolution() -> Result<(), Failure> {
+    if !wanted("spark") {
+        return Ok(());
+    }
+    let schema = fresh_schema();
+    let directory = wide(&schema).await?;
+    let (_server, uri) = server(&schema)?;
+    let said = run("spark_evolve", &uri)?;
+    let catalog = metalake::Catalog::connect(metalake::CatalogConfig::new(common::url(), &schema)).await?;
+    let e = catalog.branch("main").await?.table(&["default", "db"], "e").await?;
+    catalog.close();
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(said["specs"], json!([[0, 2], [1, 2]]), "{said}");
+    assert_eq!(said["rows"], json!([1, 2, 3, 4]));
+    assert_eq!(said["pruned"], json!([4]));
+    assert_eq!(e.spec_id(), Some(1));
+    assert_eq!(e.specs()[&0][0]["transform"], "month");
+    assert_eq!(e.specs()[&1][0]["transform"], "day");
+    Ok(())
+}
+
+#[tokio::test]
 async fn trino_lifecycle() -> Result<(), Failure> {
     if !wanted("trino") {
         return Ok(());

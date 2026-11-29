@@ -82,7 +82,10 @@ pub enum Update {
     AddSpec {
         spec: Value,
     },
-    SetDefaultSpec {},
+    SetDefaultSpec {
+        /// The spec made the default: `-1` is the one the commit adds.
+        spec_id: i64,
+    },
     AddSortOrder {
         sort_order: Value,
     },

@@ -58,6 +58,7 @@ enum Def {
     },
     Spec {
         pick: u16,
+        undrawn: bool,
     },
     Sort {
         pick: u16,
@@ -83,7 +84,7 @@ fn def() -> impl Strategy<Value = Def> {
         1 => any::<u16>().prop_map(|pick| Def::Demote { pick }),
         1 => (any::<u16>(), prop::bool::weighted(0.4)).prop_map(|(pick, missing)| Def::DropField { pick, missing }),
         2 => (any::<u16>(), 0u8..3, any::<bool>()).prop_map(|(pick, key, unset)| Def::Property { pick, key, unset }),
-        1 => any::<u16>().prop_map(|pick| Def::Spec { pick }),
+        1 => (any::<u16>(), prop::bool::weighted(0.2)).prop_map(|(pick, undrawn)| Def::Spec { pick, undrawn }),
         1 => any::<u16>().prop_map(|pick| Def::Sort { pick }),
         1 => (any::<u16>(), prop::bool::weighted(0.3)).prop_map(|(pick, bad)| Def::ClusterKey { pick, bad }),
         2 => any::<u16>().prop_map(|pick| Def::Append { pick }),
@@ -282,10 +283,14 @@ impl Run {
                 };
                 definition.insert("properties".into(), json!({ format!("p{key}"): value }));
             }
-            Def::Spec { pick: p } => {
+            Def::Spec { pick: p, undrawn } => {
                 let Some(t) = pick(p) else { return Ok(None) };
                 change.table_id = t;
-                let id = self.draw(t, "partition_field").await?;
+                let id = if *undrawn {
+                    1999
+                } else {
+                    self.draw(t, "partition_field").await?
+                };
                 definition.insert(
                     "partition_spec".into(),
                     json!([{"source_ids": [1], "field_id": id, "name": format!("k_trunc_{id}"), "transform": "truncate[10]"}]),
