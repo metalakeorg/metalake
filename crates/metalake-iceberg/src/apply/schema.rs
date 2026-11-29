@@ -211,10 +211,12 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
         if row.name != field.name {
             renamed.push((*id, field.name.clone(), row.name.clone()));
         }
-        if row.ty != field.ty && (field.initial_default.is_some() || field.write_default.is_some()) {
-            // Its default would keep the old type's form, which a read of the new type does not take.
+        let defaulted = field.initial_default.is_some() || field.write_default.is_some();
+        if row.ty != field.ty && field.ty == "date" && defaulted {
+            // A date default keeps its form under a timestamp, which a read of the timestamp does not take. The other
+            // widenings (TYP-3) keep a default's form: an integer, a number, a decimal's text.
             return refused(format!(
-                "{}: a column with a default is widened only through MetaLake",
+                "{}: a date column with a default is widened only through MetaLake",
                 field.name
             ));
         }
@@ -232,6 +234,11 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
     }
     if order != kept {
         return refused("the columns keep their order: a column is not moved");
+    }
+    // TYP-2: siblings have distinct names, which the renames below rely on to end.
+    let mut seen = BTreeSet::new();
+    if let Some((_, row)) = asked.iter().find(|(_, row)| !seen.insert(row.name.as_str())) {
+        return refused(format!("a column named {} appears twice", row.name));
     }
     let names = top
         .iter()
@@ -344,10 +351,27 @@ mod tests {
             json!({"id": 1, "name": "v", "required": true, "type": "int", "initial-default": 7, "write-default": 8});
         let widened =
             json!({"id": 1, "name": "v", "required": true, "type": "long", "initial-default": 7, "write-default": 7});
+        assert_eq!(
+            schema_changes(&fields, &schema(json!([widened]))).unwrap(),
+            [TableChange::Widen {
+                column: "v".into(),
+                ty: DataType::Int64
+            }],
+            "an integer default stays one under long"
+        );
+        let mut dated = vec![field(1, None, 0, "d", "date", false)];
+        dated[0].initial_default = Some(json!("2026-01-01"));
+        dated[0].write_default = Some(json!("2026-01-01"));
+        let to_timestamp = json!({"id": 1, "name": "d", "required": false, "type": "timestamp",
+                                  "initial-default": "2026-01-01", "write-default": "2026-01-01"});
+        assert!(schema_changes(&dated, &schema(json!([to_timestamp]))).is_err());
         let cases = [
             (json!([v, given]), "only through MetaLake"),
             (json!([changed]), "defaults change"),
-            (json!([widened]), "widened only"),
+            (
+                json!([v, {"id": 2, "name": "v", "required": false, "type": "long"}]),
+                "appears twice",
+            ),
         ];
         for (asked, says) in cases {
             match schema_changes(&fields, &schema(asked.clone())) {
