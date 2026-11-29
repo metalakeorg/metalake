@@ -115,6 +115,27 @@ def spark_evolve(uri):
     }
 
 
+def spark_schema(uri):
+    """A table's columns evolved by Spark's ALTER TABLE: added, renamed, widened and dropped, the rows written before
+    reading on under each schema."""
+    session = spark_session(uri)
+    session.sql("create table lake.db.s (k bigint, v int) using iceberg")
+    session.sql("insert into lake.db.s values (1, 10)")
+    session.sql("alter table lake.db.s add column c string")
+    session.sql("alter table lake.db.s rename column c to label")
+    session.sql("alter table lake.db.s alter column v type bigint")
+    session.sql("insert into lake.db.s values (2, 20, 'b')")
+    labels = [row[0] for row in session.sql("select label from lake.db.s order by k").collect()]
+    session.sql("alter table lake.db.s drop column label")
+    schema = session.table("lake.db.s").schema
+    return {
+        "labels": labels,
+        "rows": [[row[0], row[1]] for row in session.sql("select k, v from lake.db.s order by k").collect()],
+        "columns": [field.name for field in schema.fields],
+        "v": schema["v"].dataType.simpleString(),
+    }
+
+
 def trino_container(uri):
     """Trino in its image, on the host's network and paths, with one catalog: the server under test."""
     catalog = tempfile.mkdtemp()
@@ -430,7 +451,7 @@ def flink_incremental(uri):
 
 
 if __name__ == "__main__":
-    said = "\n" + json.dumps({"duckdb": duckdb, "duckdb_insert": duckdb_insert, "spark": spark, "spark_insert": spark_insert, "spark_lifecycle": spark_lifecycle, "spark_evolve": spark_evolve, "spark_recovery": spark_recovery, "trino": trino_lifecycle, "flink": flink_lifecycle, "flink_recovery": flink_recovery, "spark_stream": spark_stream, "flink_incremental": flink_incremental}[sys.argv[1]](sys.argv[2]))
+    said = "\n" + json.dumps({"duckdb": duckdb, "duckdb_insert": duckdb_insert, "spark": spark, "spark_insert": spark_insert, "spark_lifecycle": spark_lifecycle, "spark_evolve": spark_evolve, "spark_schema": spark_schema, "spark_recovery": spark_recovery, "trino": trino_lifecycle, "flink": flink_lifecycle, "flink_recovery": flink_recovery, "spark_stream": spark_stream, "flink_incremental": flink_incremental}[sys.argv[1]](sys.argv[2]))
     print(said, flush=True)
     # A JVM an engine left behind may fail the interpreter's exit, after the answer is out.
     sys.stderr.flush()
