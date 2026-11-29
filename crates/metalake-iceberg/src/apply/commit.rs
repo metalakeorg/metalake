@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::files::{self, ManifestFile};
 use super::update::{Change, DefaultSpec, one_ref};
-use super::{ApplyError, Refused, create};
+use super::{ApplyError, Refused, create, schema};
 use crate::footers::Job;
 use crate::project::metadata::{definition_ids, is_empty_creation};
 use crate::state::State;
@@ -95,6 +95,8 @@ struct Prepared {
     definition: Option<Json>,
     /// The table's new default partition spec, whole, when it evolves.
     partitioning: Option<Vec<PartitionTerm>>,
+    /// The changes of its columns that make the client's schema current (TYP-2, TYP-3).
+    columns: Vec<TableChange>,
     expected: Option<Option<i64>>,
     summary: BTreeMap<String, String>,
     replace: bool,
@@ -204,6 +206,21 @@ async fn prepare(
         (Some(table), Some(spec)) => evolved_spec(table, spec)?,
         _ => None,
     };
+    let columns = match (&table, &change.current_schema) {
+        (Some(table), Some(schema)) => schema::schema_changes(table.fields(), schema)?,
+        _ => Vec::new(),
+    };
+    // A column this commit adds takes the id the core draws, which may not be the one the client's spec names.
+    if let (Some(table), Some(terms)) = (&table, &partitioning) {
+        let added = |term: &PartitionTerm| match term.source {
+            PartitionSource::FieldId(id) => !table.fields().iter().any(|f| f.field_id == id),
+            PartitionSource::Column(_) => false,
+        };
+        if !columns.is_empty() && terms.iter().any(added) {
+            let message = "a partition field over a column the same commit adds: add the column, then evolve the spec";
+            return Err(Refused::Invalid(message.into()).into());
+        }
+    }
     Ok(Prepared {
         table_id,
         table,
@@ -211,6 +228,7 @@ async fn prepare(
         removed,
         definition,
         partitioning,
+        columns,
         expected,
         summary: change.client_summary(),
         replace: change.operation() == Some("replace"),
@@ -355,8 +373,13 @@ async fn tables(on: &Ref, targets: &[Target]) -> Result<Vec<Table>, ApplyError> 
 
 /// Commits, and answers the files it added with no footer, for the worker to keep theirs (FTR-1).
 async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Result<Vec<Job>, ApplyError> {
-    let idle =
-        |p: &Prepared| p.adds.is_empty() && p.removed.is_empty() && p.definition.is_none() && p.partitioning.is_none();
+    let idle = |p: &Prepared| {
+        p.adds.is_empty()
+            && p.removed.is_empty()
+            && p.definition.is_none()
+            && p.partitioning.is_none()
+            && p.columns.is_empty()
+    };
     if key.is_none() && prepared.iter().all(idle) {
         return Ok(Vec::new());
     }
@@ -382,11 +405,18 @@ async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Resul
         if let Some(definition) = one.definition {
             transaction = transaction.define(one.table_id, definition);
         }
-        if let (Some(table), Some(terms)) = (&one.table, one.partitioning) {
-            // What the format does not allow of a spec is the client's to correct, as a 400 (REST-2).
-            let change = [TableChange::SetPartitioning(terms)];
-            transaction = transaction.alter(table, &change).await.map_err(|e| match e {
-                Error::Invalid(message) | Error::NotFound(message) => Refused::Invalid(message).into(),
+        let mut changes = one.columns;
+        changes.extend(one.partitioning.map(TableChange::SetPartitioning));
+        if let (Some(table), false) = (&one.table, changes.is_empty()) {
+            // A schema is sent whole, built on the definition the client read: a table changed since conflicts (CMT-7).
+            if changes.iter().any(|c| !matches!(c, TableChange::SetPartitioning(_))) {
+                transaction = transaction.expect_unchanged(table);
+            }
+            // What the format does not allow of a schema or a spec is the client's to correct, as a 400 (REST-2).
+            transaction = transaction.alter(table, &changes).await.map_err(|e| match e {
+                Error::Invalid(message) | Error::NotFound(message) | Error::Unsupported(message) => {
+                    Refused::Invalid(message).into()
+                }
                 other => ApplyError::from(other),
             })?;
         }
@@ -433,6 +463,7 @@ mod tests {
                 properties: BTreeMap::new(),
                 asserted: Vec::new(),
                 default_spec: None,
+                current_schema: None,
             },
         }
     }

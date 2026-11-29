@@ -66,6 +66,8 @@ pub struct Change {
     pub asserted: Vec<Asserted>,
     /// The partition spec it makes the default of a table that exists.
     pub default_spec: Option<DefaultSpec>,
+    /// The schema, in Iceberg's shape, it makes current on a table that exists.
+    pub current_schema: Option<Value>,
 }
 
 /// A requirement on a table's definition, held to the table on the ref as a load would serve it (REST-12).
@@ -255,6 +257,44 @@ impl Evolved {
     }
 }
 
+/// What a commit to a table that exists sends of its schema: Iceberg's `add-schema` and `set-current-schema` to it,
+/// which a client sends together when the schema evolves. A return to an earlier schema is not served: the catalog
+/// keeps one schema, the visible fields (TYP-2), and the schemas a load serves are those of its snapshots.
+#[derive(Debug, Default)]
+struct EvolvedSchema {
+    added: Option<Value>,
+    current: Option<i64>,
+}
+
+impl EvolvedSchema {
+    fn add(&mut self, schema: Value) -> Result<(), Refused> {
+        match self.added.replace(schema) {
+            Some(_) => invalid("add-schema is sent once"),
+            None => Ok(()),
+        }
+    }
+
+    fn set_current(&mut self, schema_id: i64) -> Result<(), Refused> {
+        match self.current.replace(schema_id) {
+            Some(_) => invalid("set-current-schema is sent once"),
+            None => Ok(()),
+        }
+    }
+
+    /// The schema made current.
+    fn current_schema(self) -> Result<Option<Value>, Refused> {
+        let added_id = self.added.as_ref().and_then(|schema| schema["schema-id"].as_i64());
+        match (self.added, self.current) {
+            (None, None) => Ok(None),
+            (Some(schema), Some(id)) if id == -1 || Some(id) == added_id => Ok(Some(schema)),
+            (None, Some(_)) => {
+                invalid("set-current-schema is served to the schema the commit adds, not to an earlier one")
+            }
+            (Some(_), _) => invalid("add-schema is served with set-current-schema to it"),
+        }
+    }
+}
+
 /// One value of a definition, which a table has one of when it is created.
 fn set_once<T>(slot: &mut Option<T>, value: T, name: &str, creates: bool) -> Result<(), Refused> {
     if !creates {
@@ -323,6 +363,7 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
     let (creates, table_uuid, expected, asserted) = requirements(request.requirements)?;
     let mut definition = Definition::default();
     let mut evolved = Evolved::default();
+    let mut evolved_schema = EvolvedSchema::default();
     let (mut snapshots, mut moves, mut properties) = (Vec::new(), Vec::new(), BTreeMap::new());
     for entry in request.updates {
         let name = entry.name.as_str();
@@ -332,16 +373,18 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
                 return invalid(format!("tables are served in format {FORMAT_VERSION}"));
             }
             Update::UpgradeFormatVersion { .. } => {}
+            Update::AddSchema { schema } if !creates => evolved_schema.add(schema)?,
             Update::AddSchema { schema } => set_once(&mut definition.schema, schema, name, creates)?,
             Update::AddSpec { spec } if !creates => evolved.add(spec)?,
             Update::AddSpec { spec } => set_once(&mut definition.spec, spec, name, creates)?,
             Update::AddSortOrder { sort_order } => set_once(&mut definition.sort_order, sort_order, name, creates)?,
             Update::SetLocation { location } => set_once(&mut definition.location, location, name, creates)?,
             // With one of each, there is only the one to make current.
-            Update::SetCurrentSchema {} | Update::SetDefaultSpec { .. } | Update::SetDefaultSortOrder {} if creates => {
-            }
+            Update::SetCurrentSchema { .. } | Update::SetDefaultSpec { .. } | Update::SetDefaultSortOrder {}
+                if creates => {}
             Update::SetDefaultSpec { spec_id } => evolved.set_default(spec_id)?,
-            Update::SetCurrentSchema {} | Update::SetDefaultSortOrder {} => {
+            Update::SetCurrentSchema { schema_id } => evolved_schema.set_current(schema_id)?,
+            Update::SetDefaultSortOrder {} => {
                 return invalid(format!(
                     "{name} is not served: a definition changes only when a table is created"
                 ));
@@ -381,6 +424,10 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             "a commit that evolves the partition spec adds no snapshot: files take the spec once it is the default",
         );
     }
+    let current_schema = evolved_schema.current_schema()?;
+    if current_schema.is_some() && !snapshots.is_empty() {
+        return invalid("a commit that evolves the schema adds no snapshot: files take the schema once it is current");
+    }
     let target = target_ref(&snapshots, &moves)?;
     let (expected_ref, expected) = expected.unzip();
     if target.is_some() && expected_ref.is_some() && target != expected_ref {
@@ -397,6 +444,7 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
         properties,
         asserted,
         default_spec,
+        current_schema,
     })
 }
 
@@ -491,6 +539,27 @@ mod tests {
         );
         let with_snapshot = json!([{"action": "add-spec", "spec": spec}, {"action": "set-default-spec", "spec-id": -1},
                                    snapshot(77, 5), set_ref("main", 77)]);
+        refused(evolve(with_snapshot), "adds no snapshot");
+    }
+
+    #[test]
+    fn evolved_schema_request() {
+        let schema = json!({"type": "struct", "schema-id": 1, "fields": [
+            {"id": 1, "name": "k", "required": true, "type": "long"}]});
+        let evolve = |updates: Value| with_updates(append(), updates);
+        let added = asked(evolve(json!([{"action": "add-schema", "schema": schema},
+                                          {"action": "set-current-schema", "schema-id": -1}])));
+        assert_eq!(added.unwrap().current_schema, Some(schema.clone()));
+        refused(
+            evolve(json!([{"action": "set-current-schema", "schema-id": 0}])),
+            "not to an earlier one",
+        );
+        refused(
+            evolve(json!([{"action": "add-schema", "schema": schema}])),
+            "add-schema is served with set-current-schema",
+        );
+        let with_snapshot = json!([{"action": "add-schema", "schema": schema},
+                                   {"action": "set-current-schema", "schema-id": -1}, snapshot(77, 5), set_ref("main", 77)]);
         refused(evolve(with_snapshot), "adds no snapshot");
     }
 
@@ -746,6 +815,7 @@ mod tests {
             properties: BTreeMap::new(),
             asserted: Vec::new(),
             default_spec: None,
+            current_schema: None,
         };
         assert_eq!(one_ref([on("b"), on("b")].iter()), Ok("b"));
         assert!(one_ref([on("main"), on("b")].iter()).is_err());

@@ -4,6 +4,7 @@ pub mod commit;
 pub mod create;
 pub mod ddl;
 pub mod files;
+pub mod schema;
 pub mod update;
 
 /// Why a request is not committed. Neither has changed anything (REST-2).

@@ -72,16 +72,19 @@ fn push_field(
 fn push_fields(rows: &mut Vec<Value>, parent: Option<i64>, fields: &Value) -> Result<(), Refused> {
     let fields = fields.as_array().ok_or_else(|| invalid("a struct has no fields"))?;
     for (at, field) in fields.iter().enumerate() {
-        if !field["initial-default"].is_null() || !field["write-default"].is_null() {
-            return Err(invalid("default values are not served: tables are format 2"));
-        }
         let name = field["name"].as_str().ok_or_else(|| invalid("a field has no name"))?;
         let required = field["required"].as_bool().unwrap_or(false);
         let id = number(&field["id"], "id")?;
         push_field(rows, parent, at + 1, (id, name, required), &field["type"])?;
-        if !field["doc"].is_null() {
-            let row = rows.iter_mut().find(|row| row["field_id"] == id);
-            row.expect("just pushed")["doc"] = field["doc"].clone();
+        let row = rows.iter_mut().find(|row| row["field_id"] == id).expect("just pushed");
+        for (key, from) in [
+            ("doc", "doc"),
+            ("initial_default", "initial-default"),
+            ("write_default", "write-default"),
+        ] {
+            if !field[from].is_null() {
+                row[key] = field[from].clone();
+            }
         }
     }
     Ok(())
@@ -160,6 +163,18 @@ pub fn field_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
     if identified {
         return Err(invalid("identifier fields are not served"));
     }
+    let rows = schema_rows(schema)?;
+    if rows
+        .iter()
+        .any(|row| row.get("initial_default").is_some() || row.get("write_default").is_some())
+    {
+        return Err(invalid("default values are not served: tables are format 2"));
+    }
+    Ok(rows)
+}
+
+/// A schema as field rows, with the ids, docs and defaults it carries.
+pub fn schema_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
     let mut rows = Vec::new();
     push_fields(&mut rows, None, &schema["fields"])?;
     Ok(rows)

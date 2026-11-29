@@ -132,6 +132,23 @@ async fn spark_partition_evolution() -> Result<(), Failure> {
 }
 
 #[tokio::test]
+async fn spark_schema_evolution() -> Result<(), Failure> {
+    if !wanted("spark") {
+        return Ok(());
+    }
+    let schema = fresh_schema();
+    let directory = wide(&schema).await?;
+    let (_server, uri) = server(&schema)?;
+    let said = run("spark_schema", &uri)?;
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(said["labels"], json!([null, "b"]), "{said}");
+    assert_eq!(said["rows"], json!([[1, 10], [2, 20]]));
+    assert_eq!(said["columns"], json!(["k", "v"]));
+    assert_eq!(said["v"], "bigint");
+    Ok(())
+}
+
+#[tokio::test]
 async fn trino_lifecycle() -> Result<(), Failure> {
     if !wanted("trino") {
         return Ok(());

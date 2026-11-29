@@ -78,7 +78,10 @@ pub enum Update {
     AddSchema {
         schema: Value,
     },
-    SetCurrentSchema {},
+    SetCurrentSchema {
+        /// The schema made current: `-1` is the one the commit adds.
+        schema_id: i64,
+    },
     AddSpec {
         spec: Value,
     },
