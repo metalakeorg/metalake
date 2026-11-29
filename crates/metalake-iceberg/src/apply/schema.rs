@@ -212,11 +212,22 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             renamed.push((*id, field.name.clone(), row.name.clone()));
         }
         let defaulted = field.initial_default.is_some() || field.write_default.is_some();
-        if row.ty != field.ty && matches!(field.ty.as_str(), "date" | "float") && defaulted {
-            // A date default keeps its form under a timestamp, which a read of the timestamp does not take, and a float
-            // default read as a double is another value. An integer and a decimal's text keep their value (TYP-3).
+        // A date default keeps its form under a timestamp, which a read of the timestamp does not take; a float default
+        // is read as a double, which is another value unless the float holds it exactly. An integer and a decimal's
+        // text keep their value (TYP-3).
+        let float_exact = |v: &Option<Value>| {
+            v.as_ref()
+                .and_then(Value::as_f64)
+                .is_none_or(|x| f64::from(x as f32) == x)
+        };
+        let keeps_value = match field.ty.as_str() {
+            "date" => !defaulted,
+            "float" => float_exact(&field.initial_default) && float_exact(&field.write_default),
+            _ => true,
+        };
+        if row.ty != field.ty && !keeps_value {
             return refused(format!(
-                "{}: a {} column with a default is widened only through MetaLake",
+                "{}: a {} column whose default the wider type would read otherwise is widened only through MetaLake",
                 field.name, field.ty
             ));
         }
@@ -371,6 +382,15 @@ mod tests {
         let to_double = json!({"id": 1, "name": "f", "required": false, "type": "double",
                                "initial-default": 0.1, "write-default": 0.1});
         assert!(schema_changes(&floated, &schema(json!([to_double]))).is_err());
+        floated[0].initial_default = Some(json!(0.5));
+        floated[0].write_default = Some(json!(0.5));
+        let exact = json!({"id": 1, "name": "f", "required": false, "type": "double",
+                           "initial-default": 0.5, "write-default": 0.5});
+        assert_eq!(
+            schema_changes(&floated, &schema(json!([exact]))).unwrap().len(),
+            1,
+            "0.5 is the same double"
+        );
         let cases = [
             (json!([v, given]), "only through MetaLake"),
             (json!([changed]), "defaults change"),
