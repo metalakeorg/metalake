@@ -212,12 +212,12 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             renamed.push((*id, field.name.clone(), row.name.clone()));
         }
         let defaulted = field.initial_default.is_some() || field.write_default.is_some();
-        if row.ty != field.ty && field.ty == "date" && defaulted {
-            // A date default keeps its form under a timestamp, which a read of the timestamp does not take. The other
-            // widenings (TYP-3) keep a default's form: an integer, a number, a decimal's text.
+        if row.ty != field.ty && matches!(field.ty.as_str(), "date" | "float") && defaulted {
+            // A date default keeps its form under a timestamp, which a read of the timestamp does not take, and a float
+            // default read as a double is another value. An integer and a decimal's text keep their value (TYP-3).
             return refused(format!(
-                "{}: a date column with a default is widened only through MetaLake",
-                field.name
+                "{}: a {} column with a default is widened only through MetaLake",
+                field.name, field.ty
             ));
         }
         if row.ty != field.ty {
@@ -365,6 +365,12 @@ mod tests {
         let to_timestamp = json!({"id": 1, "name": "d", "required": false, "type": "timestamp",
                                   "initial-default": "2026-01-01", "write-default": "2026-01-01"});
         assert!(schema_changes(&dated, &schema(json!([to_timestamp]))).is_err());
+        let mut floated = vec![field(1, None, 0, "f", "float", false)];
+        floated[0].initial_default = Some(json!(0.1));
+        floated[0].write_default = Some(json!(0.1));
+        let to_double = json!({"id": 1, "name": "f", "required": false, "type": "double",
+                               "initial-default": 0.1, "write-default": 0.1});
+        assert!(schema_changes(&floated, &schema(json!([to_double]))).is_err());
         let cases = [
             (json!([v, given]), "only through MetaLake"),
             (json!([changed]), "defaults change"),
