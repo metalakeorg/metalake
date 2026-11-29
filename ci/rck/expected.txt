@@ -5,7 +5,8 @@
 #
 # <test>  <rule>
 
-# §19, ICE-6: the schema, spec and sort order of an existing table change through MetaLake commits only. The
+# §19, ICE-6: the schema and sort order of an existing table change through MetaLake commits only, and its spec only to
+# a new default spec (REST-12): a return to an earlier spec takes a new id, and an unused spec is not removed. The
 # requirements that guard such changes are refused with them.
 testConcurrentReplaceTransactionPartitionSpec()           §19
 testConcurrentReplaceTransactionPartitionSpecConflict()   §19
@@ -20,7 +21,6 @@ testOverrideTablePropertiesReplaceTransaction()           §19
 testRemoveUnusedSchemas(boolean)[2]                       §19
 testRemoveUnusedSpec(boolean)[2]                          §19
 testReplaceTransaction()                                  §19
-testUpdateTableAssignmentSpecConflict()                   §19
 testUpdateTableOrderThenRevert()                          §19
 testUpdateTableSchema()                                   §19
 testUpdateTableSchemaAssignmentConflict()                 §19
@@ -29,7 +29,6 @@ testUpdateTableSchemaServerSideRetry()                    §19
 testUpdateTableSchemaThenRevert()                         §19
 testUpdateTableSortOrder()                                §19
 testUpdateTableSortOrderServerSideRetry()                 §19
-testUpdateTableSpec()                                     §19
 testUpdateTableSpecConflict()                             §19
 testUpdateTableSpecServerSideRetry()                      §19
 testUpdateTableSpecThenRevert()                           §19
