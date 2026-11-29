@@ -210,6 +210,17 @@ async fn prepare(
         (Some(table), Some(schema)) => schema::schema_changes(table.fields(), schema)?,
         _ => Vec::new(),
     };
+    // A column this commit adds takes the id the core draws, which may not be the one the client's spec names.
+    if let (Some(table), Some(terms)) = (&table, &partitioning) {
+        let added = |term: &PartitionTerm| match term.source {
+            PartitionSource::FieldId(id) => !table.fields().iter().any(|f| f.field_id == id),
+            PartitionSource::Column(_) => false,
+        };
+        if !columns.is_empty() && terms.iter().any(added) {
+            let message = "a partition field over a column the same commit adds: add the column, then evolve the spec";
+            return Err(Refused::Invalid(message.into()).into());
+        }
+    }
     Ok(Prepared {
         table_id,
         table,
