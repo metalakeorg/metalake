@@ -84,8 +84,12 @@ fn renames(mut pending: Vec<(i32, String, String)>, mut names: BTreeSet<String>)
             Some(at) => at,
             None => {
                 // A cycle: one column steps aside under a name no column has, and the chain then starts there.
-                let (id, from, _) = &mut pending[0];
-                let aside = format!("_metalake_rename_{id}");
+                // A name no column has, the names this plan gives included.
+                let mut aside = format!("_metalake_rename_{}", pending[0].0);
+                while names.contains(&aside) || pending.iter().any(|(_, _, to)| *to == aside) {
+                    aside.push('_');
+                }
+                let (_, from, _) = &mut pending[0];
                 changes.push(TableChange::RenameColumn {
                     from: from.clone(),
                     to: aside.clone(),
@@ -174,10 +178,11 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             if matches!(row.ty.as_str(), "struct" | "list" | "map") {
                 return refused(format!("{}: a new column of type {} is not served", row.name, row.ty));
             }
-            // TYP-5: one default, which the rows written before read and the writes that omit the column take.
-            if row.initial_default != row.write_default {
+            // A default is held only to its shape at commit (TYP-5), not to its type's range: it is added through
+            // MetaLake, which takes it as a value of the column's type.
+            if row.initial_default.is_some() || row.write_default.is_some() {
                 return refused(format!(
-                    "{}: a new column's initial and write defaults are one value",
+                    "{}: a new column's default is added only through MetaLake",
                     row.name
                 ));
             }
@@ -185,7 +190,7 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
                 name: row.name.clone(),
                 ty: column_type(&row.ty, &row.name)?,
                 required: row.required,
-                default: row.write_default.clone(),
+                default: None,
                 doc: row.doc.clone(),
             });
             continue;
@@ -205,6 +210,13 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
         }
         if row.name != field.name {
             renamed.push((*id, field.name.clone(), row.name.clone()));
+        }
+        if row.ty != field.ty && (field.initial_default.is_some() || field.write_default.is_some()) {
+            // Its default would keep the old type's form, which a read of the new type does not take.
+            return refused(format!(
+                "{}: a column with a default is widened only through MetaLake",
+                field.name
+            ));
         }
         if row.ty != field.ty {
             in_place.push(TableChange::Widen {
@@ -318,27 +330,31 @@ mod tests {
     }
 
     #[test]
-    fn defaults_kept_and_given() {
+    fn defaults_kept_not_given() {
         let mut fields = vec![field(1, None, 0, "v", "int", true)];
         fields[0].initial_default = Some(json!(7));
         fields[0].write_default = Some(json!(7));
         let v =
             json!({"id": 1, "name": "v", "required": true, "type": "int", "initial-default": 7, "write-default": 7});
-        let added = json!({"id": 2, "name": "n", "required": true, "type": "long",
+        let added = json!({"id": 2, "name": "n", "required": false, "type": "long"});
+        assert_eq!(schema_changes(&fields, &schema(json!([v, added]))).unwrap().len(), 1);
+        let given = json!({"id": 2, "name": "n", "required": true, "type": "long",
                            "initial-default": 1, "write-default": 1});
-        assert_eq!(
-            schema_changes(&fields, &schema(json!([v, added]))).unwrap(),
-            [TableChange::AddColumn {
-                name: "n".into(),
-                ty: DataType::Int64,
-                required: true,
-                default: Some(json!(1)),
-                doc: None
-            }]
-        );
         let changed =
             json!({"id": 1, "name": "v", "required": true, "type": "int", "initial-default": 7, "write-default": 8});
-        assert!(schema_changes(&fields, &schema(json!([changed]))).is_err());
+        let widened =
+            json!({"id": 1, "name": "v", "required": true, "type": "long", "initial-default": 7, "write-default": 7});
+        let cases = [
+            (json!([v, given]), "only through MetaLake"),
+            (json!([changed]), "defaults change"),
+            (json!([widened]), "widened only"),
+        ];
+        for (asked, says) in cases {
+            match schema_changes(&fields, &schema(asked.clone())) {
+                Err(Refused::Invalid(message)) => assert!(message.contains(says), "{asked}: {message}"),
+                other => panic!("{asked}: {other:?}"),
+            }
+        }
     }
 
     #[test]
@@ -365,6 +381,21 @@ mod tests {
                 rename("a", "_metalake_rename_1"),
                 rename("b", "a"),
                 rename("_metalake_rename_1", "b")
+            ]
+        );
+        // A column already has the name the cycle would step aside under.
+        let taken = vec![
+            field(1, None, 0, "_metalake_rename_1", "int", false),
+            field(2, None, 1, "b", "int", false),
+        ];
+        let swap = schema(json!([{"id": 1, "name": "b", "required": false, "type": "int"},
+                                 {"id": 2, "name": "_metalake_rename_1", "required": false, "type": "int"}]));
+        assert_eq!(
+            schema_changes(&taken, &swap).unwrap(),
+            [
+                rename("_metalake_rename_1", "_metalake_rename_1_"),
+                rename("b", "_metalake_rename_1"),
+                rename("_metalake_rename_1_", "b")
             ]
         );
     }
@@ -407,7 +438,7 @@ mod tests {
             (
                 json!([k, s, p(), {"id": 9, "name": "n", "required": false, "type": "int",
                                    "initial-default": 1, "write-default": 2}]),
-                "one value",
+                "only through MetaLake",
             ),
         ];
         for (fields, says) in cases {
