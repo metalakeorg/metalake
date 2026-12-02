@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use metalake::path::{check_ref_name, split_point};
 use metalake::{Ref, RefRow, Table, TableName, Watch};
 use serde::Serialize;
 
@@ -76,15 +77,15 @@ impl Lake {
     }
 
     /// A ref by its name, which must exist; or at a point, a commit sequence or a time (`name@1234`,
-    /// `name@2026-11-04T10:00:00Z`), as `USE BRANCH … AS OF` leaves a session (I7). A ref's own name, `@` included,
-    /// comes first.
+    /// `name@2026-11-04T10:00:00Z`), as `USE BRANCH … AS OF` leaves a session (I7). A ref's own name, `@` included
+    /// before BR-4, comes first; the point is after the last `@`.
     pub async fn find_ref(&self, name: &str) -> Result<Ref> {
         let refs = self.catalog.refs().await?;
         let named = |name: &str| refs.iter().find(|r| r.name() == name).cloned();
         if let Some(found) = named(name) {
             return Ok(found);
         }
-        if let Some((on, at)) = name.split_once('@')
+        if let Some((on, at)) = split_point(name)
             && let Some(found) = named(on)
         {
             // As the engine reads the point `AS OF` gives.
@@ -95,6 +96,8 @@ impl Lake {
 
     /// A new ref, from `main` unless it says otherwise.
     pub async fn create_ref(&self, kind: RefKind, name: &str, from: Option<&str>) -> Result<RefInfo> {
+        // BR-4, before the protocol refuses it: a wrong use, with nothing tried.
+        check_ref_name(name).map_err(|e| Error::usage(e.to_string()))?;
         let from = self.source(from.unwrap_or("main")).await?;
         match kind {
             RefKind::Branch => from.create_branch(name).await?,
@@ -113,17 +116,15 @@ impl Lake {
         Ok(named.delete().await?)
     }
 
-    /// The ref and point a new one starts from: `main`, or `main@1234`. A ref's own name, `@` included, comes first, as
-    /// in SQL. A time has no one sequence to start from, so it is refused here, with what to do.
+    /// The ref and point a new one starts from: `main`, or `main@1234`. A ref's own name, `@` included before BR-4,
+    /// comes first, as in SQL. A time has no one sequence to start from, so it is refused here, with what to do.
     async fn source(&self, from: &str) -> Result<Ref> {
         let refs = self.catalog.refs().await?;
         let named = |name: &str| refs.iter().find(|r| r.name() == name);
         if let Some(on) = named(from) {
             return Ok(on.clone());
         }
-        let (name, at) = from
-            .split_once('@')
-            .ok_or_else(|| Error::failed(format!("no ref {from}")))?;
+        let (name, at) = split_point(from).ok_or_else(|| Error::failed(format!("no ref {from}")))?;
         let on = named(name).ok_or_else(|| Error::failed(format!("no ref {name}")))?;
         let seq = at.parse().map_err(|_| {
             Error::usage(format!(

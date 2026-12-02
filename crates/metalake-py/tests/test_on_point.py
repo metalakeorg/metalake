@@ -61,6 +61,31 @@ def test_on_a_point_takes_no_write(lake):
     assert counts(lake) == before
 
 
+def test_information_schema_at_a_point_lists_what_the_ref_saw_then(lake):
+    mark = lake.log("main", limit=1)[0].seq
+    lake.sql("create table demo.later (k bigint)")
+    sql = "select table_name from information_schema.tables where table_schema = 'demo' order by table_name"
+    lake.on(f"main@{mark}")
+    try:
+        assert [r["table_name"] for r in lake.sql(sql).to_arrow().to_pylist()] == ["t", "u"]
+        lake.refresh()
+        assert [r["table_name"] for r in lake.sql(sql).to_arrow().to_pylist()] == ["t", "u"], "a refresh keeps it"
+    finally:
+        lake.on("main")
+    assert "later" in [r["table_name"] for r in lake.sql(sql).to_arrow().to_pylist()]
+
+
+def test_a_ref_named_with_at_is_refused(lake):
+    """`@` separates a ref from a point (BR-4): a branch named `main@N` would take a session that reads `main` at N."""
+    mark = lake.log("main", limit=1)[0].seq
+    for create in (lake.branch, lake.tag):
+        with pytest.raises(metalake.UsageError, match="is not a valid ref name"):
+            create(f"main@{mark}")
+    with pytest.raises(metalake.UsageError, match="is not a valid ref name"):
+        lake.sql('create branch "team@prod"')
+    assert not [r for r in lake.refs() if "@" in r.name]
+
+
 def test_a_point_that_is_none_changes_nothing(lake):
     with pytest.raises(metalake.UsageError, match="neither a sequence nor a time"):
         lake.on("main@soon")

@@ -11,6 +11,11 @@ declare
   c bigint;
   id int := nextval('ref_id_gen');
 begin
+  -- BR-4: `@` separates a ref from a point in it, as `main@1234`.
+  if strpos(create_ref.name, '@') > 0 then
+    perform refuse_invalid('BR-4', format('%s is not a valid ref name: @ separates a ref from a point, as in main@1234',
+                                          create_ref.name));
+  end if;
   perform lock_ref(parent);
   select * into p from ref x where x.ref_id = parent;
   if p.ref_id is null or p.deleted then

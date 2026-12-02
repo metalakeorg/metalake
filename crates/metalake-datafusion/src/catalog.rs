@@ -21,7 +21,7 @@ use datafusion::prelude::{SessionConfig, SessionContext};
 use datafusion::sql::parser::Statement;
 use datafusion::sql::planner::object_name_to_table_reference;
 use datafusion::sql::sqlparser::ast::Statement as SqlStatement;
-use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE, MAIN, NAMESPACE_SEPARATOR, levels};
+use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE, MAIN, NAMESPACE_SEPARATOR, levels, split_point};
 use metalake::{Catalog, Error, Ref, Result, Storage, TableChange, TablePath};
 
 use crate::options::MetaLakeOptions;
@@ -48,6 +48,9 @@ struct Shared {
     catalog: Catalog,
     storage: Storage,
     listing: RwLock<Listing>,
+    /// What a ref at a point lists, `main@1234`, taken once a session goes there: a point does not change, so a
+    /// refresh, which pictures the refs as they are now, keeps it.
+    points: RwLock<Listing>,
     sources: Mutex<BTreeMap<u64, Arc<dyn TableProvider>>>,
 }
 
@@ -64,6 +67,7 @@ impl MetaLake {
                 catalog,
                 storage,
                 listing: RwLock::default(),
+                points: RwLock::default(),
                 sources: Mutex::default(),
             }),
         };
@@ -134,6 +138,29 @@ impl MetaLake {
             }
         }
         *self.shared.listing.write().expect("a listing is replaced whole") = listing;
+        Ok(())
+    }
+
+    /// Takes the picture of what `on` lists when it is a ref at a point, `main@1234`, so that `information_schema` shows
+    /// the tables a session there reads: those the ref saw then, in their namespaces. A ref's own name, which a refresh
+    /// pictures, takes none, and a point already pictured is not taken again.
+    pub async fn picture_point(&self, on: &str) -> Result<()> {
+        let pictured = |l: &Listing| l.contains_key(on);
+        if self.shared.listed(pictured) || pictured(&self.shared.points.read().expect("a listing is replaced whole")) {
+            return Ok(());
+        }
+        let Some(at) = self.shared.find(on).await? else {
+            return Err(Error::NotFound(format!("ref {on}")));
+        };
+        let mut namespaces: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for table in at.tables().await? {
+            namespaces
+                .entry(table.namespace.join("."))
+                .or_default()
+                .push(table.name);
+        }
+        let mut points = self.shared.points.write().expect("a listing is replaced whole");
+        points.insert(on.to_string(), namespaces);
         Ok(())
     }
 
@@ -317,20 +344,32 @@ impl Shared {
         read(&self.listing.read().expect("a listing is replaced whole"))
     }
 
+    /// The namespaces `on` lists, each with its tables: a ref's as the last refresh pictured it, or a ref at a point's
+    /// as [`MetaLake::picture_point`] did.
+    fn namespaces_of<T>(&self, on: &str, read: impl FnOnce(Option<&BTreeMap<String, Vec<String>>>) -> T) -> T {
+        let listing = self.listing.read().expect("a listing is replaced whole");
+        if let Some(namespaces) = listing.get(on) {
+            return read(Some(namespaces));
+        }
+        drop(listing);
+        read(self.points.read().expect("a listing is replaced whole").get(on))
+    }
+
     /// The ref of a name a statement must find.
     async fn named(&self, name: &str) -> DataFusionResult<Ref> {
         let found = self.find(name).await.map_err(external)?;
         found.ok_or_else(|| external(Error::NotFound(format!("ref {name}"))))
     }
 
-    /// The ref a catalog's name names, at the point it carries, if any: a ref's own name, `@` included, comes first.
+    /// The ref a catalog's name names, at the point it carries, if any: a ref's own name, `@` included before BR-4,
+    /// comes first, and the point is after the last `@`.
     async fn find(&self, name: &str) -> Result<Option<Ref>> {
         let refs = self.catalog.refs().await?;
         let named = |name: &str| refs.iter().find(|r| r.name() == name).cloned();
         if let Some(on) = named(name) {
             return Ok(Some(on));
         }
-        match name.split_once('@') {
+        match split_point(name) {
             Some((on, at)) => named(on).map(|on| point::at(on, at)).transpose(),
             None => Ok(None),
         }
@@ -394,9 +433,8 @@ impl CatalogProviderList for SessionLake {
     /// The first levels of the namespaces the session's ref has tables in.
     fn catalog_names(&self) -> Vec<String> {
         let on = self.on();
-        let names: std::collections::BTreeSet<String> = self.shared.listed(|l| {
-            l.get(&on)
-                .map(|n| n.keys().filter_map(|k| levels(k).into_iter().next()).collect())
+        let names: std::collections::BTreeSet<String> = self.shared.namespaces_of(&on, |n| {
+            n.map(|n| n.keys().filter_map(|k| levels(k).into_iter().next()).collect())
                 .unwrap_or_default()
         });
         names.into_iter().collect()
@@ -430,8 +468,8 @@ impl CatalogProvider for LakeCatalog {
     fn schema_names(&self) -> Vec<String> {
         let prefix = format!("{}{NAMESPACE_SEPARATOR}", self.name);
         self.shared
-            .listed(|l| {
-                l.get(&self.on).map(|n| {
+            .namespaces_of(&self.on, |n| {
+                n.map(|n| {
                     n.keys()
                         .filter_map(|k| k.strip_prefix(&prefix).map(str::to_string))
                         .collect()
@@ -468,7 +506,7 @@ impl SchemaProvider for Namespace {
     fn table_names(&self) -> Vec<String> {
         let namespace = format!("{}{NAMESPACE_SEPARATOR}{}", self.catalog, self.name);
         self.shared
-            .listed(|l| l.get(&self.on).and_then(|n| n.get(&namespace)).cloned())
+            .namespaces_of(&self.on, |n| n.and_then(|n| n.get(&namespace)).cloned())
             .unwrap_or_default()
     }
 

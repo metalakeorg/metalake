@@ -15,6 +15,24 @@ pub const DEFAULT_CATALOG: &str = "default";
 pub const DEFAULT_NAMESPACE: &str = "default";
 /// What separates the levels of a nested namespace, in a name and in an engine's schema name.
 pub const NAMESPACE_SEPARATOR: char = '.';
+/// What separates a ref from a point in it, a sequence or a time: `main@1234`. A ref's name holds none (BR-4).
+pub const POINT_SEPARATOR: char = '@';
+
+/// A ref's name and the point after it, in a name that is not a ref's whole: `main@1234` is `main` at `1234`. The
+/// point is after the last `@`, so a ref named with `@` before BR-4, `team@prod`, is read at one: `team@prod@1234`.
+pub fn split_point(name: &str) -> Option<(&str, &str)> {
+    name.rsplit_once(POINT_SEPARATOR)
+}
+
+/// Refuses a new ref's name that holds `@` (BR-4), as the protocol does, with the same words.
+pub fn check_ref_name(name: &str) -> crate::Result<()> {
+    if name.contains(POINT_SEPARATOR) {
+        return Err(crate::Error::Invalid(format!(
+            "{name} is not a valid ref name: @ separates a ref from a point, as in main@1234"
+        )));
+    }
+    Ok(())
+}
 
 /// A table's name, on a ref: `t` is `default.default.t`, `s.t` is `default.s.t`, `c.s.t` is in catalog `c`, and
 /// `c.a.b.t` in the schema `a.b` of `c`. The ref is not in the name: whoever reads it says it.
@@ -129,6 +147,16 @@ impl fmt::Display for TablePath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn br4_a_point_is_after_the_last_at_and_a_new_name_holds_none() {
+        assert_eq!(split_point("main@1234"), Some(("main", "1234")));
+        assert_eq!(split_point("team@prod@1234"), Some(("team@prod", "1234")));
+        assert_eq!(split_point("main"), None);
+        assert!(check_ref_name("dev").is_ok());
+        let refused = check_ref_name("y@x").unwrap_err().to_string();
+        assert!(refused.contains("y@x is not a valid ref name"), "{refused}");
+    }
 
     fn name(on: &str, namespace: &[&str], table: &str) -> TablePath {
         TablePath {

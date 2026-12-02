@@ -210,6 +210,13 @@ impl Session {
         MetaLake::on_ref(&self.context, name);
     }
 
+    /// Has `information_schema` list what `on`, a ref at a point, saw then, before the session goes there. It only
+    /// lists: a point it cannot picture is refused by the first statement that reads there, as it was before, so a
+    /// failure here changes nothing.
+    pub async fn picture_point(&self, on: &str) {
+        let _ = self.engine.picture_point(on).await;
+    }
+
     /// The ref every name reads and writes on: `main`, unless [`on_ref`](Self::on_ref) said another.
     pub fn current_ref(&self) -> String {
         MetaLake::current_ref(&self.context)
@@ -230,7 +237,7 @@ impl Session {
     /// The name of the ref the session is on, without the point `USE … AS OF` reads it at.
     fn current_ref_name(&self) -> String {
         let on = self.current_ref();
-        on.split_once('@').map_or(on.clone(), |(name, _)| name.to_string())
+        metalake::path::split_point(&on).map_or(on.clone(), |(name, _)| name.to_string())
     }
 
     /// The statements of a text, in order. A text with none is a wrong use.
@@ -517,7 +524,11 @@ impl Session {
                 }
                 // At a point, the ref is read as it was then: `name@point`, as the engine finds it.
                 match at {
-                    Some(at) => self.on_ref(&format!("{name}@{at}")),
+                    Some(at) => {
+                        let on = format!("{name}@{at}");
+                        self.picture_point(&on).await;
+                        self.on_ref(&on);
+                    }
                     None => self.on_ref(&name),
                 }
                 ref_rows(&found)

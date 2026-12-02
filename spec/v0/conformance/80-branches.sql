@@ -83,6 +83,12 @@ select delete_ref(:b);
 select expect((select deleted from ref where ref_id = :b), 'deleted');
 select expect_error('select create_ref(''b'', 1)', '23505', 'the name of a deleted ref');
 
+-- case: a ref's name holds no @, which separates a ref from a point in it
+-- rules: BR-4
+select expect_error('select create_ref(''team@prod'', 1)', '22023', 'a branch named with @');
+select expect_error('select create_ref(''main@1'', 1, ''tag'')', '22023', 'a tag named with @');
+select expect((select count(*) from ref where strpos(name, '@') > 0) = 0, 'no ref was created');
+
 -- case: a branch merges into its parent in one commit of the parent; with nothing to merge, nothing happens
 -- rules: MRG-1
 select mk('t') as t \gset

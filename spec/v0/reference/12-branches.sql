@@ -13,6 +13,10 @@ declare
   id int := nextval('ref_id_gen');
 begin
   perform writable();
+  -- BR-4: `@` separates a ref from a point in it.
+  if strpos(name, '@') > 0 then
+    perform invalid(format('%s is not a valid ref name: @ separates a ref from a point (BR-4)', name));
+  end if;
   select * into parent from ref x where x.ref_id = p for update;
   if parent.ref_id is null or parent.deleted then
     perform invalid(format('ref %s cannot be forked', p));

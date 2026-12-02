@@ -44,6 +44,8 @@ pub use ingest::{Mode, Writer, WriterOptions, Wrote};
 pub use lake::{Lake, LakeFile};
 pub use maintain::{Done, MaintainRequest, MaintainRun, Task};
 pub use merge::{MergeOutcome, MergeRequest};
+/// A ref's name and the point after it, `main@1234`, as every face reads one (BR-4).
+pub use metalake::path::split_point;
 pub use metalake::register::{Refusal, Report, SchemaReport, TableOutcome};
 pub use metalake::{Auth, CommitEntry, Mark, Retention, SnapshotEntry, TableName, Watch};
 pub use pipeline::{

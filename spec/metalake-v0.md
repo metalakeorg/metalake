@@ -4,7 +4,8 @@
 objects, `writer_version`) is in progress: its rules are marked *0.1*. Revision 0.2 (retention in two phases, time
 and changes complete) follows it: its rules are marked *0.2*. Revision 0.3 (footers as hints, the Iceberg REST
 service) follows it: its rules are marked *0.3*. Revision 0.4 (the Iceberg REST service vends credentials, and holds
-a commit's requirements) follows it: its rules are marked *0.4*.
+a commit's requirements) follows it: its rules are marked *0.4*. Revision 0.6 (a ref's name holds no `@`) follows
+revision 0.5: its rules are marked *0.6*.
 
 ## 1. Conventions
 
@@ -520,6 +521,10 @@ blob type `deletion-vector-v1`.
   merged.
 - **BR-3.** Deleting a ref sets `deleted = true`. `main` and protected refs are not deleted. A ref's name is
   never reused, so a name always denotes one ref, past or present.
+- **BR-4.** *0.6.* A ref's name holds no `@`. A client names a read of ref `r` at sequence `s`, or as of time `T`
+  (TT-3), as `r@s` or `r@T`, so a name with `@` could denote both a ref and a point in another. Creating a ref whose
+  name holds `@` is refused with SQLSTATE `22023`. A ref named so before revision 0.6 keeps its name, and a client
+  takes a name that is a ref's whole as that ref.
 
 ### 12.2 Merge
 
@@ -982,6 +987,8 @@ shows conformance by running them with its own operations in place of the refere
     field id alone. Such files come with a name mapping (ENG-4), so the commit that first sets a table's name mapping
     sets `format_version` to `1`, and readers of 0.4 refuse that catalog (LAY-3) rather than misread it. A catalog
     that never sets one stays at `format_version` 0.
+- *0.6.* Revision 0.6 is `writer_version` 4. It adds BR-4, which binds the creation of a ref and no row that
+  exists, so it migrates nothing: a catalog takes BR-4 with the protocol's functions of 0.6.
 
 ## 19. Not in v0
 
