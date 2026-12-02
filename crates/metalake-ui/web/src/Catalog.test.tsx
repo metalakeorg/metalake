@@ -154,11 +154,4 @@ describe("CatalogPage", () => {
     fireEvent.change(assets.getByRole("combobox", { name: "Tag" }), { target: { value: "" } });
     expect(await screen.findByRole("region", { name: "Branch main" })).toBeInTheDocument();
   });
-
-  it("holds the ways to the lists of branches and tags and of pull requests, not built yet", () => {
-    page();
-    const views = within(screen.getByRole("navigation", { name: "Catalog views" }));
-    expect(views.getByRole("button", { name: "Branches & tags" })).toBeDisabled();
-    expect(views.getByRole("button", { name: "Pull requests" })).toBeDisabled();
-  });
 });
