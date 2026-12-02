@@ -377,13 +377,23 @@ impl Protocol {
             ))
             .await?;
         let rows = s.client().query(&statement, &[&on]).await?;
-        Ok(rows
-            .iter()
-            .map(|r| NamespaceRow {
-                namespace: r.get("namespace"),
-                properties: r.get("properties"),
-            })
-            .collect())
+        Ok(rows.iter().map(NamespaceRow::from_row).collect())
+    }
+
+    /// The namespaces visible at a read at a sequence (NS-1), with their properties there (NS-4), in order.
+    pub async fn namespaces_at(&self, s: &impl Session, ref_id: i32, at: i64) -> Result<Vec<NamespaceRow>> {
+        let rows = self
+            .all(s, "namespaces_at(ref_id => $1, at => $2)", &[&ref_id, &at])
+            .await?;
+        Ok(rows.iter().map(NamespaceRow::from_row).collect())
+    }
+
+    /// The namespaces a ref saw as of a time (TT-3), with their properties then, in order.
+    pub async fn namespaces_as_of(&self, s: &impl Session, ref_id: i32, at: SystemTime) -> Result<Vec<NamespaceRow>> {
+        let rows = self
+            .all(s, "namespaces_as_of(ref_id => $1, at => $2)", &[&ref_id, &at])
+            .await?;
+        Ok(rows.iter().map(NamespaceRow::from_row).collect())
     }
 
     /// The namespaces of every ref, by the ref's name, in order. The view computes every ref's before it filters one:

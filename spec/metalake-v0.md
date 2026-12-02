@@ -4,7 +4,8 @@
 objects, `writer_version`) is in progress: its rules are marked *0.1*. Revision 0.2 (retention in two phases, time
 and changes complete) follows it: its rules are marked *0.2*. Revision 0.3 (footers as hints, the Iceberg REST
 service) follows it: its rules are marked *0.3*. Revision 0.4 (the Iceberg REST service vends credentials, and holds
-a commit's requirements) follows it: its rules are marked *0.4*.
+a commit's requirements) follows it: its rules are marked *0.4*. Revision 0.6 (a ref's name holds no `@`) follows
+revision 0.5: its rules are marked *0.6*.
 
 ## 1. Conventions
 
@@ -520,6 +521,10 @@ blob type `deletion-vector-v1`.
   merged.
 - **BR-3.** Deleting a ref sets `deleted = true`. `main` and protected refs are not deleted. A ref's name is
   never reused, so a name always denotes one ref, past or present.
+- **BR-4.** *0.6.* A ref's name holds no `@`. A client names a read of ref `r` at sequence `s`, or as of time `T`
+  (TT-3), as `r@s` or `r@T`, so a name with `@` could denote both a ref and a point in another. Creating a ref whose
+  name holds `@` is refused with SQLSTATE `22023`. A ref named so before revision 0.6 keeps its name, and a client
+  takes a name that is a ref's whole as that ref.
 
 ### 12.2 Merge
 
@@ -705,6 +710,9 @@ MetaLake reads, branches and merges them, and deletes only what the table owns.
     committed by `T`);
   - if there is none, the `begin_seq` of that row, so that `r` reads its parent as of its fork;
   - nothing, if `r` was created after `T`.
+
+  *0.6.* A namespace `ns` on `r` as of `T` is read the same way, with the versions of `ns` and of its properties
+  (NS-4) on `r` in place of the snapshots of `t`.
 
   The sequence is found per table, because one sequence cannot describe the catalog at a time (TT-2). The
   answer is stable once every commit with a timestamp up to `T` is visible: implementations MUST refuse a `T`
@@ -982,6 +990,10 @@ shows conformance by running them with its own operations in place of the refere
     field id alone. Such files come with a name mapping (ENG-4), so the commit that first sets a table's name mapping
     sets `format_version` to `1`, and readers of 0.4 refuse that catalog (LAY-3) rather than misread it. A catalog
     that never sets one stays at `format_version` 0.
+- *0.6.* Revision 0.6 is `writer_version` 4. It adds BR-4, which binds the creation of a ref and no row that
+  exists, so it migrates no row. The protocol that enforces it is `protocol_version` 2: a catalog that installed
+  protocol 1 still creates a ref through a function without BR-4, so a client of 0.6 refuses it and asks for
+  `metalake migrate`, which installs the functions of 0.6.
 
 ## 19. Not in v0
 

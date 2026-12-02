@@ -76,7 +76,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         .query_one(&format!("select * from {p}.versions()"), &[])
         .await
         .map(|r| (r.get(0), r.get(1), r.get(2)))?;
-    if versions != ("0".into(), "4".into(), "1".into()) {
+    if versions != ("0".into(), "4".into(), "2".into()) {
         return Err(format!("versions {versions:?}").into());
     }
 
@@ -93,7 +93,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         on.batch_execute(&format!("update {p}.meta set value = '{value}' where key = '{key}'"))
             .await?;
         let refused = migrate_protocol(&on, &schema).await;
-        let back = if key == "protocol_version" { "1" } else { "0" };
+        let back = if key == "protocol_version" { "2" } else { "0" };
         on.batch_execute(&format!("update {p}.meta set value = '{back}' where key = '{key}'"))
             .await?;
         if !refused.as_ref().is_err_and(|e| {

@@ -257,6 +257,33 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by n.namespace, n.name;
 $$;
 
+-- NS-1, NS-4: the namespaces visible at (ref_id, at), each with its properties there: a namespace with no table yet
+-- too, as at LATEST (latest_namespaces).
+create function @schema@.namespaces_at(ref_id int, at bigint default 9223372036854775806)
+returns table (namespace text[], properties jsonb) language sql stable
+set search_path = @schema@, pg_catalog, pg_temp as $$
+  select n.namespace,
+         (select coalesce(jsonb_object_agg(x.key, x.value), '{}')
+            from visible_namespace_properties($1, n.namespace, $2) x where not x.dropped)
+    from visible_namespaces($1, $2) n
+   order by n.namespace;
+$$;
+
+-- TT-3, NS-1: the namespaces ref_id saw as of time `at`, each read at its own sequence (namespace_as_of_time), with
+-- its properties then: none that was dropped by then or created after.
+create function @schema@.namespaces_as_of(ref_id int, at timestamptz)
+returns table (namespace text[], properties jsonb) language sql stable
+set search_path = @schema@, pg_catalog, pg_temp as $$
+  select k.namespace,
+         (select coalesce(jsonb_object_agg(x.key, x.value), '{}')
+            from visible_namespace_properties($1, k.namespace, s.seq) x where not x.dropped)
+    from (select distinct x.namespace
+            from chain($1, 9223372036854775806) c join namespace x on x.ref_id = c.ref_id) k
+   cross join lateral (select namespace_as_of_time($1, k.namespace, $2) as seq) s
+   where namespace_exists($1, k.namespace, s.seq)
+   order by k.namespace;
+$$;
+
 -- OWN-1, RET-7b: the prefixes a table owns besides its location, for a collector that lists them.
 create function @schema@.owned_prefixes(table_id uuid) returns setof text language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$

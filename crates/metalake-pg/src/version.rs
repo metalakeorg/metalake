@@ -13,8 +13,9 @@ pub const FORMAT_VERSIONS: &[&str] = &["0", "1"];
 /// The newest writer version this SDK writes (revision 0.5). A catalog with a newer one is read, never written.
 pub const WRITER_VERSION: u32 = 4;
 /// The protocol these sources install. `1` collects only what a table owns (OWN-1): a catalog that installed `0`
-/// would delete files it only references, so it is refused until migrated.
-pub const PROTOCOL_VERSION: &str = "1";
+/// would delete files it only references. `2` refuses a ref's name with `@` (BR-4): a catalog that installed `1`
+/// would create one through its own `create_ref`. Each is refused until migrated.
+pub const PROTOCOL_VERSION: &str = "2";
 
 /// The three versions of a catalog, as `versions()` answers them.
 #[derive(Debug, Clone, PartialEq, Eq)]

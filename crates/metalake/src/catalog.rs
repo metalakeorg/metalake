@@ -447,10 +447,16 @@ impl Ref {
         Ok(p.key_version(&self.catalog.session().await?, self.id(), app_id).await?)
     }
 
-    /// The namespaces this ref sees, in order.
+    /// The namespaces this ref sees at its read point, in order: at a sequence those visible there (NS-1), as of a time
+    /// each as TT-3 reads it.
     pub async fn namespaces(&self) -> Result<Vec<NamespaceRow>> {
         let p = self.catalog.protocol();
-        Ok(p.namespaces(&self.catalog.session().await?, &self.name).await?)
+        let session = self.catalog.session().await?;
+        Ok(match self.at {
+            Point::Latest => p.namespaces(&session, &self.name).await?,
+            Point::Seq(seq) => p.namespaces_at(&session, self.id, seq).await?,
+            Point::Time(time) => p.namespaces_as_of(&session, self.id, time).await?,
+        })
     }
 
     /// This ref's own commits, the latest first: what it inherited is its parent's, up to its `fork_seq`.

@@ -48,6 +48,31 @@ begin
   return coalesce(own, base.begin_seq);
 end $$;
 
+-- TT-3 for namespace ns on ref r as of time `at`: found as a table's is, with the versions of the namespace and of its
+-- properties in place of the table's snapshots; NULL if r did not exist then.
+create function @schema@.namespace_as_of_time(r int, ns text[], at timestamptz) returns bigint language plpgsql stable
+set search_path = @schema@, pg_catalog, pg_temp as $$
+declare
+  base ref_base;
+  own bigint;
+begin
+  if at > now() - interval '1 second' then
+    perform refuse_invalid('TT-3', format('%s is less than one second ago', at));
+  end if;
+  select * into base from ref_base b
+   where b.ref_id = r and committed_time(b.begin_seq) <= at
+     and (b.end_seq = 9223372036854775807 or committed_time(b.end_seq) > at);
+  own := (select max(v.begin_seq) from (
+            select x.begin_seq from namespace x where x.namespace = ns and x.ref_id = r
+            union all
+            select x.begin_seq from namespace_property x where x.namespace = ns and x.ref_id = r) v
+           where v.begin_seq >= coalesce(base.begin_seq, 0) and committed_time(v.begin_seq) <= at);
+  if coalesce(own, base.begin_seq) < retention_floor(r) then
+    perform refuse_invalid('TT-3', format('%s is older than what ref %s keeps', at, r));
+  end if;
+  return coalesce(own, base.begin_seq);
+end $$;
+
 -- CHG-1: up to `lim` commits after the cursor (after_at, after_seq), in catalog order, committed more than one
 -- second ago; given a table, only those that made a snapshot of it. A commit without a time is refused (TT-1).
 -- LANGUAGE sql without SET and qualified throughout, like plan, so that the caller's query inlines it.

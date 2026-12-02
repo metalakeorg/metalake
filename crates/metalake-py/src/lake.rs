@@ -287,7 +287,7 @@ impl PyLake {
             if lake.has_ref(&name).await? {
                 return Ok::<_, Error>(Some(false));
             }
-            let Some((on, _)) = name.split_once('@') else {
+            let Some((on, _)) = metalake_client::split_point(&name) else {
                 return Ok(None);
             };
             if !lake.has_ref(on).await? {
@@ -311,6 +311,10 @@ impl PyLake {
                     r#ref
                 )),
             ));
+        }
+        if at_point {
+            let (session, on) = (self.session.clone(), r#ref.clone());
+            wait(py, async move { session.picture_point(&on).await })?;
         }
         self.session.on_ref(&r#ref);
         self.tell_iceberg(py)
