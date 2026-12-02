@@ -1,0 +1,78 @@
+"""`lake.on` at a point (I7): `"main@1234"` reads every table as of that commit, as `USE BRANCH main AS OF 1234` does,
+and takes no write. A point that is none, or a ref that is not there, is refused, and `lake` stays where it was."""
+
+import pytest
+
+import metalake
+
+# The answers are read as Arrow: a `metalake` installed with no extra skips this.
+pyarrow = pytest.importorskip("pyarrow")
+
+
+@pytest.fixture(scope="module")
+def directory(tmp_path_factory):
+    directory = tmp_path_factory.mktemp("on_point")
+    yield directory
+    metalake._cli(["metalake", "--lake", str(directory / "lake"), "stop"])
+
+
+@pytest.fixture(scope="module")
+def lake(directory):
+    lake = metalake.init(directory / "lake")
+    lake.sql("create schema demo; create table demo.t (k bigint); create table demo.u (k bigint)")
+    lake.sql("insert into demo.t values (1), (2); insert into demo.u values (1)")
+    yield lake
+    lake.on("main")
+
+
+def counts(lake):
+    sql = "select (select count(*) from demo.t) as t, (select count(*) from demo.u) as u"
+    return lake.sql(sql).to_arrow().to_pylist()[0]
+
+
+def test_on_a_point_reads_every_table_as_of_it(lake):
+    mark = lake.log("main", limit=1)[0].seq
+    then = counts(lake)
+    lake.sql("insert into demo.t values (3); insert into demo.u values (2)")
+    now = counts(lake)
+
+    lake.on(f"main@{mark}")
+    try:
+        assert lake.ref == f"main@{mark}"
+        assert counts(lake) == then, "both tables, at the same commit"
+        lake.sql(f"use branch main as of {mark}")
+        assert counts(lake) == then, "as USE BRANCH main AS OF reads it"
+    finally:
+        lake.on("main")
+    assert counts(lake) == now
+
+
+def test_on_a_point_takes_no_write(lake):
+    mark = lake.log("main", limit=1)[0].seq
+    before = counts(lake)
+    lake.on(f"main@{mark}")
+    try:
+        with pytest.raises(metalake.MetaLakeError, match="past"):
+            lake.sql("insert into demo.t values (9)")
+        with pytest.raises(metalake.MetaLakeError, match="past"):
+            lake.table("demo.t").append(pyarrow.table({"k": [9]}))
+    finally:
+        lake.on("main")
+    assert counts(lake) == before
+
+
+def test_a_point_that_is_none_changes_nothing(lake):
+    with pytest.raises(metalake.UsageError, match="neither a sequence nor a time"):
+        lake.on("main@soon")
+    with pytest.raises(metalake.UsageError, match="no ref nothing@1"):
+        lake.on("nothing@1")
+    assert lake.ref == "main"
+
+
+def test_the_engines_lake_iceberg_connected_take_no_point(lake):
+    pytest.importorskip("duckdb")
+    mark = lake.log("main", limit=1)[0].seq
+    lake.iceberg.duckdb()
+    with pytest.raises(metalake.UsageError, match="follow a ref"):
+        lake.on(f"main@{mark}")
+    assert lake.ref == "main"

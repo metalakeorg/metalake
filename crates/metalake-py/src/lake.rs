@@ -274,15 +274,43 @@ impl PyLake {
 
     /// Names that say no ref read and write on `ref` from now: `default.t` is `ref.default.t`, as it is
     /// `main.default.t` until this is called; a name that says its ref keeps it. On a tag, reads see the lake as it was
-    /// when tagged, and writes are refused. A ref that does not exist is refused, and nothing changes. The engines
-    /// `lake.iceberg` connected follow it too, from their next statement (I6).
+    /// when tagged, and writes are refused. At a point, `main@1234` (a commit sequence) or `main@2026-11-04T10:00:00Z`
+    /// (a time), every table reads as of that point and writes are refused, as after `USE BRANCH main AS OF 1234`. A ref
+    /// that does not exist, or a point that is neither, is refused, and nothing changes. The engines `lake.iceberg`
+    /// connected follow it too, from their next statement (I6); they follow a ref, so a point is refused while they do.
     #[pyo3(name = "on")]
     fn on_ref(&self, py: Python<'_>, r#ref: String) -> PyResult<()> {
         self.owner.check(py, "Lake")?;
         let (lake, name) = (self.lake.clone(), r#ref.clone());
-        let exists = wait(py, async move { lake.has_ref(&name).await })?.map_err(|e| to_python(py, e))?;
-        if !exists {
+        // A ref's own name, `@` included, comes first, as in `find_ref`; then a ref and a point.
+        let at_point = wait(py, async move {
+            if lake.has_ref(&name).await? {
+                return Ok::<_, Error>(Some(false));
+            }
+            let Some((on, _)) = name.split_once('@') else {
+                return Ok(None);
+            };
+            if !lake.has_ref(on).await? {
+                return Ok(None);
+            }
+            // The ref is there: what is left to refuse is the point.
+            match lake.find_ref(&name).await {
+                Ok(_) => Ok(Some(true)),
+                Err(e) => Err(Error::usage(e.to_string())),
+            }
+        })?
+        .map_err(|e| to_python(py, e))?;
+        let Some(at_point) = at_point else {
             return Err(to_python(py, Error::usage(format!("no ref {}", r#ref))));
+        };
+        if at_point && self.following.engaged.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(to_python(
+                py,
+                Error::usage(format!(
+                    "{}: the engines lake.iceberg connected follow a ref, not a point in it; a tag at that point is one",
+                    r#ref
+                )),
+            ));
         }
         self.session.on_ref(&r#ref);
         self.tell_iceberg(py)
