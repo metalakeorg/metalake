@@ -76,7 +76,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         .query_one(&format!("select * from {p}.versions()"), &[])
         .await
         .map(|r| (r.get(0), r.get(1), r.get(2)))?;
-    if versions != ("0".into(), "4".into(), "1".into()) {
+    if versions != ("0".into(), "4".into(), "2".into()) {
         return Err(format!("versions {versions:?}").into());
     }
 
