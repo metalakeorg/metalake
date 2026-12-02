@@ -75,6 +75,38 @@ def test_information_schema_at_a_point_lists_what_the_ref_saw_then(lake):
     assert "later" in [r["table_name"] for r in lake.sql(sql).to_arrow().to_pylist()]
 
 
+def test_information_schema_at_a_point_lists_a_schema_with_no_table_then(lake):
+    lake.sql("create schema bare")
+    mark = lake.log("main", limit=1)[0].seq
+    lake.sql("create table bare.t (k bigint)")
+    sql = "select schema_name from information_schema.schemata where schema_name = 'bare'"
+    tables = "select table_name from information_schema.tables where table_schema = 'bare'"
+    lake.on(f"main@{mark}")
+    try:
+        assert [r["schema_name"] for r in lake.sql(sql).to_arrow().to_pylist()] == ["bare"]
+        assert lake.sql(tables).to_arrow().to_pylist() == []
+    finally:
+        lake.on("main")
+
+
+def test_a_point_past_the_last_commit_lists_the_commits_made_up_to_it_since(lake):
+    point = lake.log("main", limit=1)[0].seq + 2
+    sql = "select table_name from information_schema.tables where table_schema = 'demo'"
+    lake.on(f"main@{point}")
+    try:
+        assert "ahead" not in [r["table_name"] for r in lake.sql(sql).to_arrow().to_pylist()]
+    finally:
+        lake.on("main")
+    lake.sql("create table demo.ahead (k bigint); insert into demo.ahead values (7)")
+    assert lake.log("main", limit=1)[0].seq <= point, "both commits are at or below the point"
+    lake.on(f"main@{point}")
+    try:
+        assert "ahead" in [r["table_name"] for r in lake.sql(sql).to_arrow().to_pylist()]
+        assert lake.sql("select k from demo.ahead").to_arrow().to_pylist() == [{"k": 7}]
+    finally:
+        lake.on("main")
+
+
 def test_a_ref_named_with_at_is_refused(lake):
     """`@` separates a ref from a point (BR-4): a branch named `main@N` would take a session that reads `main` at N."""
     mark = lake.log("main", limit=1)[0].seq

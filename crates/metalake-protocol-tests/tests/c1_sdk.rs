@@ -21,7 +21,7 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
             found.writer_version.as_str(),
             found.protocol_version.as_deref()
         ),
-        ("0", "4", Some("1"))
+        ("0", "4", Some("2"))
     );
     assert!(found.writable());
 
@@ -41,9 +41,10 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     // An older protocol is refused until migrated: its `expire` would delete files a table only references.
     for (key, value, back) in [
         ("format_version", "2", "0"),
-        ("protocol_version", "0", "1"),
-        ("protocol_version", "2", "1"),
-        ("protocol_version", "x", "1"),
+        ("protocol_version", "0", "2"),
+        ("protocol_version", "1", "2"),
+        ("protocol_version", "3", "2"),
+        ("protocol_version", "x", "2"),
     ] {
         on.execute(
             &format!("update {p}.meta set value = $1 where key = $2"),

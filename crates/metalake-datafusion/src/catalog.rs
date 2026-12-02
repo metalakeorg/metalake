@@ -142,17 +142,20 @@ impl MetaLake {
     }
 
     /// Takes the picture of what `on` lists when it is a ref at a point, `main@1234`, so that `information_schema` shows
-    /// the tables a session there reads: those the ref saw then, in their namespaces. A ref's own name, which a refresh
-    /// pictures, takes none, and a point already pictured is not taken again.
+    /// the tables a session there reads: the namespaces the ref saw then, a schema with no table yet too, each with its
+    /// tables, as a refresh lists a ref. A ref's own name, which a refresh pictures, takes none. A point is taken anew on
+    /// each call: one past the last commit sees the commits made up to it since.
     pub async fn picture_point(&self, on: &str) -> Result<()> {
-        let pictured = |l: &Listing| l.contains_key(on);
-        if self.shared.listed(pictured) || pictured(&self.shared.points.read().expect("a listing is replaced whole")) {
+        if self.shared.listed(|l| l.contains_key(on)) {
             return Ok(());
         }
         let Some(at) = self.shared.find(on).await? else {
             return Err(Error::NotFound(format!("ref {on}")));
         };
         let mut namespaces: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for row in at.namespaces().await? {
+            namespaces.entry(row.namespace.join(".")).or_default();
+        }
         for table in at.tables().await? {
             namespaces
                 .entry(table.namespace.join("."))

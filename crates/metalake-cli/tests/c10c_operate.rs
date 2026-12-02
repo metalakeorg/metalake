@@ -62,7 +62,42 @@ fn outdated_catalog_refused() {
     );
 
     ok(&dir, &["migrate"]);
-    assert!(ok(&dir, &["status"]).contains("protocol   1"));
+    assert!(ok(&dir, &["status"]).contains("protocol   2"));
+    assert_eq!(rows(&dir), "k\n1\n");
+}
+
+/// A catalog of protocol 1 has a `create_ref` from before BR-4, which a writer may call past the client: the client
+/// refuses the catalog until it is migrated, and migrating installs the `create_ref` that refuses a name with `@`.
+#[test]
+fn protocol_one_catalog_refused() {
+    let (dir, schema) = lake();
+    sql(&dir, "create table t (k int); insert into t values (1)", "csv");
+    postgres(&format!(
+        "update {schema}.meta set value = '1' where key = 'protocol_version'; \
+         create or replace function {schema}.create_ref(name text, parent int, kind text default 'branch', \
+         at bigint default null, author text default 'metalake') returns int language sql as $$ select 0 $$"
+    ));
+
+    let refused = run(&dir, &["status"]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(
+        text(&refused.stderr).contains("run `metalake migrate`"),
+        "{}",
+        text(&refused.stderr)
+    );
+
+    ok(&dir, &["migrate"]);
+    assert!(ok(&dir, &["status"]).contains("protocol   2"));
+    let output = Command::new("docker")
+        .args(["exec", "metalake-protocol-pg", "psql", "-U", "postgres", "-c"])
+        .arg(format!("select {schema}.create_ref('dev@1', 1)"))
+        .output()
+        .unwrap();
+    assert!(
+        !output.status.success() && text(&output.stderr).contains("not a valid ref name"),
+        "{}",
+        text(&output.stderr)
+    );
     assert_eq!(rows(&dir), "k\n1\n");
 }
 
@@ -89,7 +124,7 @@ fn newer_catalog_refused() {
 
     // It touched nothing.
     postgres(&format!(
-        "update {schema}.meta set value = '1' where key = 'protocol_version'"
+        "update {schema}.meta set value = '2' where key = 'protocol_version'"
     ));
     assert_eq!(rows(&dir), "k\n1\n");
 }

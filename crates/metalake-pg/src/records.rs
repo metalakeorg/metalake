@@ -308,6 +308,15 @@ pub struct NamespaceRow {
     pub properties: Value,
 }
 
+impl NamespaceRow {
+    pub(crate) fn from_row(row: &Row) -> Self {
+        Self {
+            namespace: row.get("namespace"),
+            properties: row.get("properties"),
+        }
+    }
+}
+
 /// A ref of the catalog, as the view `refs` shows it (BR-1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefRow {

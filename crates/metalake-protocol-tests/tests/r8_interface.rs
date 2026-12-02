@@ -93,7 +93,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         on.batch_execute(&format!("update {p}.meta set value = '{value}' where key = '{key}'"))
             .await?;
         let refused = migrate_protocol(&on, &schema).await;
-        let back = if key == "protocol_version" { "1" } else { "0" };
+        let back = if key == "protocol_version" { "2" } else { "0" };
         on.batch_execute(&format!("update {p}.meta set value = '{back}' where key = '{key}'"))
             .await?;
         if !refused.as_ref().is_err_and(|e| {

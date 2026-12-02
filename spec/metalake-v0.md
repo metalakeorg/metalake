@@ -711,6 +711,9 @@ MetaLake reads, branches and merges them, and deletes only what the table owns.
   - if there is none, the `begin_seq` of that row, so that `r` reads its parent as of its fork;
   - nothing, if `r` was created after `T`.
 
+  *0.6.* A namespace `ns` on `r` as of `T` is read the same way, with the versions of `ns` and of its properties
+  (NS-4) on `r` in place of the snapshots of `t`.
+
   The sequence is found per table, because one sequence cannot describe the catalog at a time (TT-2). The
   answer is stable once every commit with a timestamp up to `T` is visible: implementations MUST refuse a `T`
   later than one second before the current time. *0.2.* They MUST also refuse, with SQLSTATE `22023`, a `T`
@@ -988,7 +991,9 @@ shows conformance by running them with its own operations in place of the refere
     sets `format_version` to `1`, and readers of 0.4 refuse that catalog (LAY-3) rather than misread it. A catalog
     that never sets one stays at `format_version` 0.
 - *0.6.* Revision 0.6 is `writer_version` 4. It adds BR-4, which binds the creation of a ref and no row that
-  exists, so it migrates nothing: a catalog takes BR-4 with the protocol's functions of 0.6.
+  exists, so it migrates no row. The protocol that enforces it is `protocol_version` 2: a catalog that installed
+  protocol 1 still creates a ref through a function without BR-4, so a client of 0.6 refuses it and asks for
+  `metalake migrate`, which installs the functions of 0.6.
 
 ## 19. Not in v0
 
