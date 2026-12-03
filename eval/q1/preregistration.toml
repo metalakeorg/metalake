@@ -7,7 +7,7 @@ question = "Does PostgreSQL stay off the data path when an engine scans a MetaLa
 status = "frozen"                    # draft | frozen
 registered = "2026-12-03"
 metalake = "0.9.0"
-harness_commit = "2f99e2764acbde43c0eded3c6301a90d280d2510"  # the harness frozen with this file; frozen in the commit after it
+harness_commit = "dfd08fb902d1ea75aaa32c7b693d3d43f83f0870"  # the harness frozen with this file; frozen in the commit after it
 
 [[hypothesis]]
 id = "H1"
