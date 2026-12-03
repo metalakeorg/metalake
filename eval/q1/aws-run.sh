@@ -46,17 +46,18 @@ up() {
   log "session ${session} at ${commit}, levels ${levels}"
 
   # The harness image, built here from the frozen commit and uploaded before anything costs: the session loads this
-  # very image and checks its digest.
+  # very archive, checked by its SHA-256.
   log "harness image: build, save, upload"
   docker build -q -t q1-harness "$here" > /dev/null
   local digest bucket image_dir="$here/results/$session/image"
-  digest=$(docker image inspect --format '{{.Id}}' q1-harness | tr -d '\r')
   mkdir -p "$image_dir"
-  echo "$digest" > "$image_dir/q1-harness.digest"
+  docker image inspect --format '{{.Id}}' q1-harness | tr -d '\r' > "$image_dir/q1-harness.built-id"
   docker save q1-harness | gzip -1 > "$image_dir/q1-harness.tar.gz"
+  digest=$(sha256sum "$image_dir/q1-harness.tar.gz" | cut -d' ' -f1)
+  echo "$digest" > "$image_dir/q1-harness.tar.gz.sha256"
   bucket="metalake-eval-$(aws_ sts get-caller-identity --query Account --output text)-results"
   aws_ s3 cp --only-show-errors --recursive "$image_dir" "s3://${bucket}/q1/${session}/image"
-  log "image ${digest}, $(du -h "$image_dir/q1-harness.tar.gz" | cut -f1), in s3://${bucket}/q1/${session}/image/"
+  log "image archive sha256 ${digest}, $(du -h "$image_dir/q1-harness.tar.gz" | cut -f1), in s3://${bucket}/q1/${session}/image/"
 
   log "testbed: init, plan, apply"
   (cd "$testbed" && TERRAFORM="$TF" AWS_CLI="$AWS" ./init.sh >/dev/null)
@@ -123,7 +124,7 @@ down() {
   local_dir="$here/results/$session"
   log "fetching s3://${results}/q1/${session}/"
   aws_ s3 sync --only-show-errors "s3://${results}/q1/${session}" "$local_dir" || true
-  for f in session.log q1.jsonl image/q1-harness.tar.gz image/q1-harness.loaded-digest results/q1.json \
+  for f in session.log q1.jsonl image/q1-harness.tar.gz image/q1-harness.tar.gz.loaded-sha256 results/q1.json \
            results/q1.md ended.json; do
     [[ -s "$local_dir/$f" ]] || missing+=("$f")
   done

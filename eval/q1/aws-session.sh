@@ -11,7 +11,7 @@
 #
 #   session.log            this script's whole output, the tools' included (q1-scan's stderr through the runner's)
 #   image/                 the harness image (docker save) aws-run.sh uploaded before the testbed existed, its
-#                          digest as loaded here, and postgres:17's
+#                          archive SHA-256 as checked here, and postgres:17's
 #   q1.jsonl               the runner's raw log, one line per run, flushed as each run ends
 #   results/               the analysis: q1.json, q1.md, the figures
 #   data/                  the levels' manifests and seeding reports (also kept in the data bucket)
@@ -52,13 +52,16 @@ curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metada
   | xargs -I{} curl -s -m 2 -H "X-aws-ec2-metadata-token: {}" \
       http://169.254.169.254/latest/meta-data/instance-type > "$here/host/instance-type.txt" || true
 
-# 1. The harness image aws-run.sh built from the frozen commit and uploaded: loaded, and checked against its digest.
-log "harness image ${digest}"
+# 1. The harness image aws-run.sh built from the frozen commit and uploaded: the very file checked by its SHA-256
+# before it is loaded. (An image's Id is no check across hosts: Docker Desktop's containerd store gives the index's
+# digest, this host's Docker the configuration's. Both are recorded.)
+log "harness image, archive sha256 ${digest}"
 aws s3 cp --region "$region" --only-show-errors "${dest}/image/q1-harness.tar.gz" "$work/q1-harness.tar.gz"
+archive=$(sha256sum "$work/q1-harness.tar.gz" | cut -d' ' -f1)
+echo "$archive" > "$here/image/q1-harness.tar.gz.loaded-sha256"
+[[ "$archive" == "$digest" ]] || { log "the archive downloaded is ${archive}, not ${digest}"; exit 1; }
 gunzip -c "$work/q1-harness.tar.gz" | docker load > "$here/image/load.log"
-loaded=$(docker image inspect --format '{{.Id}}' q1-harness)
-echo "$loaded" > "$here/image/q1-harness.loaded-digest"
-[[ "$loaded" == "$digest" ]] || { log "the loaded image is ${loaded}, not ${digest}"; exit 1; }
+docker image inspect --format '{{.Id}}' q1-harness > "$here/image/q1-harness.loaded-id"
 docker pull -q postgres:17 > /dev/null
 docker image inspect --format '{{index .RepoDigests 0}}' postgres:17 > "$here/image/postgres.digest"
 sync_up
