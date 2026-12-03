@@ -46,7 +46,7 @@ def main(analysis: Path, out: Path) -> None:
     fig.savefig(out / "q1-bytes.pdf")
 
     fig, ax = plt.subplots(figsize=SIZE)
-    for case, label, marker in (("A", "Floor", "^"), ("B", "MetaLake", "o")):
+    for case, label, marker in (("A", "DataFusion, Parquet", "^"), ("B", "DataFusion, MetaLake", "o")):
         cells = [stats[f"{case}/{lv}"]["t_total_ms"] for lv in levels]
         ys = [c["median"] / 1e3 for c in cells]
         err = [[(c["median"] - c["low"]) / 1e3 for c in cells], [(c["high"] - c["median"]) / 1e3 for c in cells]]
