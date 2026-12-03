@@ -1,0 +1,2 @@
+# A session's outputs are kept in the results bucket; the image tarball stays there, out of git.
+*/image/*.tar.gz

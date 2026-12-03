@@ -42,7 +42,7 @@ variable "engine_ami" {
 variable "max_lifetime_minutes" {
   description = "The engine host powers off after this long, whatever the session does; powering off terminates it."
   type        = number
-  default     = 240
+  default     = 360
 
   validation {
     condition     = var.max_lifetime_minutes >= 30 && var.max_lifetime_minutes <= 720
