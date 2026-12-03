@@ -39,8 +39,9 @@ levels_gb = [1, 10, 100]
 files = 200                          # equal at every level
 row_groups_per_file = 4              # equal at every level: footers and statistics stay constant
 columns = { id = "int64", x = "float64", y = "int64", s = "utf8, 16 hex characters" }
-values = "id sequential; x, y, s uniform random"
+values = "id sequential from 0; x uniform in [0, 1); y uniform in [0, 2^20); s uniform hex"
 compression = "snappy"
+dictionary = false                   # random values: no dictionary, so pages and footers do not vary by level
 seed = 20261203
 query = "SELECT sum(id), sum(x), sum(y), sum(length(s)) FROM bench.t"
 query_rule = "every column is read; no aggregate is answerable from file statistics"
@@ -63,7 +64,7 @@ seeding = [
   "register them in place as bench.t_<level>gb (lake.register)",
   "store their footers in the catalog (lake.maintain('footers'))",
 ]
-seeding_check = "200 files registered, 200 footer rows, 0 inline files; otherwise abort"
+seeding_check = "200 files registered, 200 footer rows, 0 inline files, footer sizes within 64 bytes across levels; otherwise abort"
 session = "one MetaLake session, opened once before any measured run"
 warmup_runs = 1                      # per case and level, discarded
 runs = 6                             # per case and level
@@ -82,7 +83,7 @@ inline_files = "data files of the table with no path (INL-1), counted once after
 checksum = "the four sums of the query"
 
 [validity]
-invalid_run = "a checksum different from the generator's expected sums"
+invalid_run = "a checksum different from the generator's expected sums: integer sums exactly, sum(x) beyond a relative 1e-9"
 retry = "an invalid or failed run is repeated once; a cell left with fewer than 6 valid runs is reported incomplete"
 exclusions = "none beyond invalid runs; no outlier removal"
 deviations = "every deviation from this file is reported with the results"
@@ -103,4 +104,4 @@ engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
 catalog_host = "RDS for PostgreSQL 17, db.r7g.2xlarge, Single-AZ"
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "all" }
 storage = "S3 Standard in the same region, through a gateway endpoint"
-software = "metalake 0.9.0 from PyPI; the harness image pinned by digest, recorded with every run"
+software = "metalake 0.9.0 from PyPI; generator on pyarrow 26.0.1 and numpy 2.5.5; the harness image pinned by digest, recorded with every run"

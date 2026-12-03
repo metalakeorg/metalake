@@ -1,0 +1,5 @@
+# Q1's generator and its tests, pinned (preregistration.toml [environment]).
+numpy==2.5.5
+pyarrow==26.0.1
+datafusion==55.0.0
+pytest==9.2.0
