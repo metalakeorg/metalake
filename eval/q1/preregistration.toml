@@ -7,7 +7,7 @@ question = "Does PostgreSQL stay off the data path when an engine scans a MetaLa
 status = "frozen"                    # draft | frozen
 registered = "2026-12-03"
 metalake = "0.9.0"
-harness_commit = "7893737aedf8614f70cf7ba7f43f3b0c4485bdc8"  # the harness frozen with this file; frozen in the commit after it
+harness_commit = "68450ec2b82f50871d2da1db37447f2d8945c3db"  # the harness frozen with this file; frozen in the commit after it
 
 [[hypothesis]]
 id = "H1"
@@ -68,7 +68,7 @@ seeding = [
   "register them in place as bench.t_<level>gb (lake.register)",
   "store their footers in the catalog through the protocol's add_footers (FTR-1), as MetaLake's writer does in its commits; in 0.9.0 lake.maintain('footers') fills only files with no footer_size, which register records",
 ]
-seeding_check = "200 files registered, 200 footer rows, 0 inline files, footer sizes within 64 bytes across levels; otherwise abort"
+seeding_check = "200 files registered, 200 footer rows, 0 inline files, footer sizes within 10 % of the smallest across levels (deviation 1); otherwise abort"
 session = "one MetaLake session, opened once before any measured run"
 warmup_runs = 1                      # per case and level, discarded
 runs = 6                             # per case and level
@@ -109,3 +109,14 @@ catalog_host = "RDS for PostgreSQL 17, db.r7g.2xlarge, Single-AZ"
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint"
 software = "metalake 0.9.0 from PyPI; generator on pyarrow 26.0.1 and numpy 2.5.5; the harness image pinned by digest, recorded with every run"
+
+# Deviations from the frozen file, each declared before the measured run it affects and reported with the results.
+[[deviation]]
+id = 1
+date = "2026-12-03"
+section = "procedure.seeding_check"
+frozen = "footer sizes within 64 bytes across levels"
+now = "footer sizes within 10 % of the smallest across levels"
+observed = "footers of 2,162 B (1 GB), 2,202 B (10 GB) and 2,271 B (100 GB): 109 B, 5.04 %, constant within each level"
+cause = "Parquet's footer encodes row counts, offsets and sizes as varints, which take more bytes as the files grow; the 64 bytes were set on the pilot's small files, which did not span the levels' range"
+effect = "the session stopped at the check, before any measured run; the hypotheses and their thresholds are unchanged, H1 included, and H1 now carries this growth of about 21.8 kB per query in its own measure"
