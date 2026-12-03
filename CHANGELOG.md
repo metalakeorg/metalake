@@ -3,6 +3,21 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.10.1
+
+Released on 2026-12-03.
+
+Planning no longer grows with the size of a table, and a session opens in tens of milliseconds.
+
+### Upgrading from 0.10.0
+
+- **Run `metalake migrate` to get the new planning index.** Catalogs created by 0.10.0 work without it, and plan as slowly as before until migrated ([#98](https://github.com/metalakeorg/metalake/pull/98))
+
+### Fixes
+
+- **Fix performance issue where planning a pruned query read every file of the catalog.** A query selecting 100 files of a table of 100,000 spent 217 ms in PostgreSQL, and now spends under 1 ms ([#98](https://github.com/metalakeorg/metalake/pull/98))
+- **Fix slow session start caused by PostgreSQL JIT compilation of catalog queries.** MetaLake's connections now turn JIT off: opening a session took about 800 ms, and now takes about 60 ms ([#99](https://github.com/metalakeorg/metalake/pull/99))
+
 ## 0.10.0
 
 Released on 2026-12-03.
