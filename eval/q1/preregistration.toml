@@ -1,0 +1,106 @@
+# Pre-registration of experiment Q1. Frozen in git before the measured run; a deviation is reported with the results.
+
+[meta]
+id = "q1"
+title = "Control plane off the data path"
+question = "Does PostgreSQL stay off the data path when an engine scans a MetaLake table?"
+status = "draft"                     # draft | frozen
+registered = "2026-12-03"
+metalake = "0.9.0"
+harness_commit = ""                  # set when frozen
+
+[[hypothesis]]
+id = "H1"
+name = "invariance"
+claim = "The work PostgreSQL does per query does not grow with the bytes scanned."
+measure = ["pg_calls", "pg_bytes"]
+pass = "pg_calls per query is equal at every level; max/min of the median pg_bytes across levels <= 1.05"
+refuted_by = "pg_calls differing between levels, or median pg_bytes varying by more than 5 %"
+
+[[hypothesis]]
+id = "H2"
+name = "bound"
+claim = "PostgreSQL serves bounded metadata per query and no data."
+measure = ["pg_bytes", "inline_files"]
+pass = "pg_bytes <= 1048576 in every valid run of case B; inline_files = 0"
+refuted_by = "any valid run of case B above 1 MiB on the PostgreSQL connection"
+
+[[hypothesis]]
+id = "H3"
+name = "parity"
+claim = "MetaLake scans at the speed of the engine reading the same files without a catalog."
+measure = ["t_total_ms"]
+pass = "at 100 GB, median(B) / median(A) <= 1.05"
+refuted_by = "a ratio of medians above 1.05 at 100 GB"
+
+[design]
+independent = "data bytes per table"
+levels_gb = [1, 10, 100]
+files = 200                          # equal at every level
+row_groups_per_file = 4              # equal at every level: footers and statistics stay constant
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8, 16 hex characters" }
+values = "id sequential; x, y, s uniform random"
+compression = "snappy"
+seed = 20261203
+query = "SELECT sum(id), sum(x), sum(y), sum(length(s)) FROM bench.t"
+query_rule = "every column is read; no aggregate is answerable from file statistics"
+
+[[design.case]]
+id = "A"
+name = "floor"
+engine = "DataFusion 55.2.0, object_store 0.13.2, parquet 59.3.2 (the versions of metalake 0.9.0)"
+plan = "the generator's list of the 200 paths, given to the engine"
+
+[[design.case]]
+id = "B"
+name = "metalake"
+engine = "metalake 0.9.0, lake.sql"
+plan = "plan() in PostgreSQL, footers included (FTR-1)"
+
+[procedure]
+seeding = [
+  "generate the level's 200 files and upload them to S3",
+  "register them in place as bench.t_<level>gb (lake.register)",
+  "store their footers in the catalog (lake.maintain('footers'))",
+]
+seeding_check = "200 files registered, 200 footer rows, 0 inline files; otherwise abort"
+session = "one MetaLake session, opened once before any measured run"
+warmup_runs = 1                      # per case and level, discarded
+runs = 6                             # per case and level
+order = "measured runs shuffled across case, level and repetition with the design seed"
+run_timeout_minutes = 30
+cache_state = "warm session; every run reads the data from S3 anew"
+
+[measures]
+t_total_ms = "client wall clock, from submitting the query to its last batch"
+pg_calls = "statements executed by PostgreSQL during the run (pg_stat_statements delta)"
+pg_rows = "rows returned by PostgreSQL during the run (pg_stat_statements delta)"
+pg_exec_ms = "execution time inside PostgreSQL during the run (pg_stat_statements delta)"
+pg_bytes = "TCP bytes on port 5432 in both directions on the engine host (kernel counters)"
+s3_bytes = "TCP bytes on port 443 in both directions on the engine host (kernel counters)"
+inline_files = "data files of the table with no path (INL-1), counted once after seeding"
+checksum = "the four sums of the query"
+
+[validity]
+invalid_run = "a checksum different from the generator's expected sums"
+retry = "an invalid or failed run is repeated once; a cell left with fewer than 6 valid runs is reported incomplete"
+exclusions = "none beyond invalid runs; no outlier removal"
+deviations = "every deviation from this file is reported with the results"
+
+[analysis]
+statistic = "median per case and level"
+interval = "95 % CI of the median from order statistics: with 6 runs, [min, max] at 96.9 %"
+ratio_interval = "95 % bootstrap CI of median(B) / median(A): 10,000 resamples, design seed"
+verdict = "each hypothesis passes or fails by its rule; all three are reported"
+figures = [
+  "F1: bytes per query on port 5432 and on port 443 against the level, log-log",
+  "F2: t_total_ms of A and B against the level, medians with intervals",
+]
+
+[environment]
+region = "us-east-1, one availability zone"
+engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
+catalog_host = "RDS for PostgreSQL 17, db.r7g.2xlarge, Single-AZ"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "all" }
+storage = "S3 Standard in the same region, through a gateway endpoint"
+software = "metalake 0.9.0 from PyPI; the harness image pinned by digest, recorded with every run"
