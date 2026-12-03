@@ -3097,7 +3097,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "metalake"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.0#5f3c8b879fc216d71ba060ff3a43f3dc21881eaa"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -3125,8 +3125,8 @@ dependencies = [
 
 [[package]]
 name = "metalake-client"
-version = "0.10.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.0#5f3c8b879fc216d71ba060ff3a43f3dc21881eaa"
+version = "0.10.1"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
 dependencies = [
  "base64 0.22.1",
  "datafusion",
@@ -3155,7 +3155,7 @@ dependencies = [
 [[package]]
 name = "metalake-datafusion"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.0#5f3c8b879fc216d71ba060ff3a43f3dc21881eaa"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
 dependencies = [
  "async-trait",
  "datafusion",
@@ -3173,7 +3173,7 @@ dependencies = [
 [[package]]
 name = "metalake-local"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.0#5f3c8b879fc216d71ba060ff3a43f3dc21881eaa"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
 dependencies = [
  "postgresql_archive",
  "thiserror 2.0.21",
@@ -3183,7 +3183,7 @@ dependencies = [
 [[package]]
 name = "metalake-pg"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.0#5f3c8b879fc216d71ba060ff3a43f3dc21881eaa"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
 dependencies = [
  "deadpool-postgres",
  "futures-util",
