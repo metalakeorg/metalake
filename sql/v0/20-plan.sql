@@ -4,6 +4,11 @@
 -- query: its rows stream, and its plan is cached with the caller's prepared statement. Its parameters are read by
 -- position, since their names are those of columns.
 
+-- The files of a table by the field their statistics lead with: plan reads those led by another field through it, in
+-- ranges, as data_file_bound serves those led by the predicate's. Created again by migrate, so a catalog made before it
+-- has it once migrated.
+create index if not exists data_file_first_field on @schema@.data_file (table_id, ref_id, (stat_field_ids[1]));
+
 -- VIS-1 to VIS-10, DV-1, STA-10: the files of table $2 a read of ref $1 at sequence $3 opens, with their vectors,
 -- pruned to those that may hold a value of field $4 in [$5, $6]. Without a field, or on a field that is not
 -- visible or whose bounds are not ordered values, every visible file.
@@ -51,11 +56,12 @@ returns setof @schema@.planned_file language sql stable as $$
        and f.stat_field_ids[1] = $4
      where q.prunes and q.dated and (coalesce(length(f.lower[1]) = 4 or length(f.upper[1]) = 4, false))
     union all
-    -- Files whose first statistics field is another, or that have none.
+    -- Files whose first statistics field is another, or that have none: below the predicate's, above it, or none,
+    -- three ranges of data_file_first_field, so that a table whose files all lead with it reads none of them here.
     select c.level, f.*
       from q, c join @schema@.data_file f
         on f.table_id = $2 and f.ref_id = c.ref_id and f.begin_seq <= c.seq and c.seq < f.end_seq
-       and f.stat_field_ids[1] is distinct from $4
+       and (f.stat_field_ids[1] < $4 or f.stat_field_ids[1] > $4 or f.stat_field_ids[1] is null)
      where q.prunes
     union all
     -- No pruning: every file.
