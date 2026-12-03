@@ -14,6 +14,7 @@ The probes never run during a run: a reading is a snapshot, and a run's cost is 
 from __future__ import annotations
 
 import json
+import os
 import platform
 import subprocess
 import urllib.request
@@ -119,7 +120,7 @@ def environment(container: str, image: str, postgres: PostgresProbe) -> dict:
         "host": platform.platform(),
         "image": image,
         "image_digest": _run("docker", "image", "inspect", "--format", "{{.Id}}", image),
-        "harness_commit": _run("git", "rev-parse", "HEAD"),
+        "harness_commit": os.environ.get("Q1_HARNESS_COMMIT") or _run("git", "rev-parse", "HEAD"),
         "kernel": _run("docker", "exec", container, "uname", "-r"),
         "cpu": cpu.strip() if cpu else None,
         "cpus": _run("docker", "exec", container, "nproc"),

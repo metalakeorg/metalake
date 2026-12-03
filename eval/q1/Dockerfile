@@ -23,6 +23,8 @@ WORKDIR /q1
 COPY requirements.txt .
 RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
 COPY --from=build /q1-scan /usr/local/bin/q1-scan
+# The runner starts q1-scan's container beside its own, through the host's Docker socket.
+COPY --from=docker:28.5.1-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY scan-entry.sh /usr/local/bin/scan
-COPY preregistration.toml generate.py seed.py ./
+COPY preregistration.toml generate.py seed.py probes.py validate.py runner.py analyze.py ./
 RUN chmod +x /usr/local/bin/scan
