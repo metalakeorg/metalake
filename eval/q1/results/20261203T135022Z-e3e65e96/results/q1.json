@@ -1,0 +1,343 @@
+{
+  "session": "0537c640543e",
+  "preregistration_sha256": "b7d0345993f2ebcdbf936ed6f8156738138489c3fb8a9a3118771e24e5097f0f",
+  "environment": {
+    "recorded_at": "2026-12-03T14:06:22+00:00",
+    "instance_type": "i3.2xlarge",
+    "host": "Linux-6.18.62-127.181.amzn2023.x86_64-x86_64-with-glibc2.36",
+    "image": "q1-harness",
+    "image_digest": "sha256:ee38e76627e15e46172bd47c5728b4cba6178f38ad2772c7cf36eb01299f562b",
+    "harness_commit": "e3e65e96a684b8d00250044e3364298e1a43fb61",
+    "kernel": "6.18.62-127.181.amzn2023.x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz",
+    "cpus": "8",
+    "postgres": {
+      "server_version": "17.12",
+      "track_commit_timestamp": "on",
+      "shared_buffers": "16113496kB",
+      "work_mem": "4MB",
+      "ssl": "on",
+      "pg_stat_statements.track": "top",
+      "max_connections": "5000"
+    }
+  },
+  "levels": [
+    "1gb",
+    "10gb",
+    "100gb"
+  ],
+  "incomplete": [],
+  "statistics": {
+    "A/100gb": {
+      "t_total_ms": {
+        "median": 203256.41619000002,
+        "low": 195204.916737,
+        "high": 210356.027247,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_calls": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 12.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_rows": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 9.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_exec_ms": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 55.401,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_bytes": {
+        "median": 52.0,
+        "low": 0.0,
+        "high": 104.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "s3_bytes": {
+        "median": 100762235501.5,
+        "low": 100682286611.0,
+        "high": 100816415257.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "data_bytes": 99996685971
+    },
+    "A/10gb": {
+      "t_total_ms": {
+        "median": 26973.736285,
+        "low": 25853.252638,
+        "high": 27803.820916,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_calls": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_rows": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_exec_ms": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_bytes": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "s3_bytes": {
+        "median": 10081270362.0,
+        "low": 10073163532.0,
+        "high": 10089936762.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "data_bytes": 9999440201
+    },
+    "A/1gb": {
+      "t_total_ms": {
+        "median": 6860.2763815,
+        "low": 5192.433408,
+        "high": 7652.062037,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_calls": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_rows": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_exec_ms": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_bytes": {
+        "median": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "s3_bytes": {
+        "median": 1011377842.5,
+        "low": 1010344443.0,
+        "high": 1011913599.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "data_bytes": 999775318
+    },
+    "B/100gb": {
+      "t_total_ms": {
+        "median": 194631.9284225,
+        "low": 183636.616041,
+        "high": 205977.724645,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_calls": {
+        "median": 4.0,
+        "low": 4.0,
+        "high": 4.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_rows": {
+        "median": 203.0,
+        "low": 203.0,
+        "high": 203.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_exec_ms": {
+        "median": 4.204000000000001,
+        "low": 4.115,
+        "high": 4.294,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_bytes": {
+        "median": 499231.0,
+        "low": 498815.0,
+        "high": 499751.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "s3_bytes": {
+        "median": 100756763383.0,
+        "low": 100640065731.0,
+        "high": 100829269531.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "data_bytes": 99996685971
+    },
+    "B/10gb": {
+      "t_total_ms": {
+        "median": 25366.5867,
+        "low": 23209.655517,
+        "high": 27884.098912,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_calls": {
+        "median": 4.0,
+        "low": 4.0,
+        "high": 4.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_rows": {
+        "median": 203.0,
+        "low": 203.0,
+        "high": 203.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_exec_ms": {
+        "median": 4.2225,
+        "low": 4.076,
+        "high": 4.317,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_bytes": {
+        "median": 484872.0,
+        "low": 484560.0,
+        "high": 486848.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "s3_bytes": {
+        "median": 10076249421.5,
+        "low": 10073178414.0,
+        "high": 10084455735.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "data_bytes": 9999440201
+    },
+    "B/1gb": {
+      "t_total_ms": {
+        "median": 5718.5029065,
+        "low": 3680.84494,
+        "high": 6272.688772,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_calls": {
+        "median": 4.0,
+        "low": 4.0,
+        "high": 4.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_rows": {
+        "median": 203.0,
+        "low": 203.0,
+        "high": 203.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_exec_ms": {
+        "median": 4.1705,
+        "low": 4.042,
+        "high": 4.451,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "pg_bytes": {
+        "median": 477583.0,
+        "low": 476699.0,
+        "high": 478623.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "s3_bytes": {
+        "median": 1009891280.5,
+        "low": 1008843584.0,
+        "high": 1010763268.0,
+        "coverage": 0.96875,
+        "n": 6
+      },
+      "data_bytes": 999775318
+    }
+  },
+  "ratios": {
+    "1gb": {
+      "ratio": 0.8335674233068798,
+      "low": 0.6395164773289681,
+      "high": 0.980980251408166
+    },
+    "10gb": {
+      "ratio": 0.9404179840709079,
+      "low": 0.8799615359529301,
+      "high": 1.0019535664768995
+    },
+    "100gb": {
+      "ratio": 0.9575684353332393,
+      "low": 0.903472665135157,
+      "high": 1.0322285424275546
+    }
+  },
+  "verdicts": {
+    "H1": {
+      "pass": true,
+      "pg_calls_by_level": [
+        4.0,
+        4.0,
+        4.0
+      ],
+      "pg_bytes_max_over_min": 1.045328246608443
+    },
+    "H2": {
+      "pass": true,
+      "pg_bytes_max": 499751,
+      "bound": 1048576,
+      "inline_files": 0
+    },
+    "H3": {
+      "pass": true,
+      "level": "100gb",
+      "ratio": 0.9575684353332393,
+      "low": 0.903472665135157,
+      "high": 1.0322285424275546
+    }
+  }
+}

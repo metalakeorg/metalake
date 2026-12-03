@@ -1,0 +1,78 @@
+[13:50:22] session 20261203T135022Z-e3e65e96 at e3e65e96a684b8d00250044e3364298e1a43fb61, levels 1,10,100
+[13:50:23] harness image: build, save, upload
+[13:51:35] image archive sha256 779f698a7b813adde276f00dba2afcdfae467b5b757853862e338f90b1d91a6e, 358M, in s3://metalake-eval-<account>-results/q1/20261203T135022Z-e3e65e96/image/
+[13:51:35] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-0aebd50ee37dd70dc"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[14:00:08] engine host i-0aebd50ee37dd70dc: waiting for SSM
+[14:00:11] launching the session
+[14:00:14] SSM command 984f8960-52f1-4918-a7c1-2e6a64c7bf02; outputs in s3://metalake-eval-<account>-results/q1/20261203T135022Z-e3e65e96/
+[14:00:21] status InProgress | 
+[14:01:26] status InProgress | [14:01:14] level 10 GB: generate
+[14:02:31] status InProgress | [14:02:00] level 100 GB: generate
+[14:03:37] status InProgress | [14:02:00] level 100 GB: generate
+[14:04:43] status InProgress | [14:02:00] level 100 GB: generate
+[14:05:48] status InProgress | [14:02:00] level 100 GB: generate
+[14:06:54] status InProgress | [14:06:20] runner
+[14:07:59] status InProgress | [14:06:20] runner
+[14:09:05] status InProgress | [14:06:20] runner
+[14:10:11] status InProgress | [14:06:20] runner
+[14:11:17] status InProgress | [14:06:20] runner
+[14:12:23] status InProgress | [14:06:20] runner
+[14:13:29] status InProgress | [14:06:20] runner
+[14:14:33] status InProgress | [14:06:20] runner
+[14:15:38] status InProgress | [14:06:20] runner
+[14:16:44] status InProgress | [14:06:20] runner
+[14:17:50] status InProgress | [14:06:20] runner
+[14:18:55] status InProgress | [14:06:20] runner
+[14:20:01] status InProgress | [14:06:20] runner
+[14:21:06] status InProgress | [14:06:20] runner
+[14:22:12] status InProgress | [14:06:20] runner
+[14:23:17] status InProgress | [14:06:20] runner
+[14:24:23] status InProgress | [14:06:20] runner
+[14:25:28] status InProgress | [14:06:20] runner
+[14:26:34] status InProgress | [14:06:20] runner
+[14:27:39] status InProgress | [14:06:20] runner
+[14:28:44] status InProgress | [14:06:20] runner
+[14:29:49] status InProgress | [14:06:20] runner
+[14:30:54] status InProgress | [14:06:20] runner
+[14:32:00] status InProgress | [14:06:20] runner
+[14:33:06] status InProgress | [14:06:20] runner
+[14:34:11] status InProgress | [14:06:20] runner
+[14:35:17] status InProgress | [14:06:20] runner
+[14:36:22] status InProgress | [14:06:20] runner
+[14:37:28] status InProgress | [14:06:20] runner
+[14:38:34] status InProgress | [14:06:20] runner
+[14:39:39] status InProgress | [14:06:20] runner
+[14:40:45] status InProgress | [14:06:20] runner
+[14:41:51] status InProgress | [14:06:20] runner
+[14:42:57] status InProgress | [14:06:20] runner
+[14:44:02] status InProgress | [14:06:20] runner
+[14:45:08] status InProgress | [14:06:20] runner
+[14:46:14] status InProgress | [14:06:20] runner
+[14:47:19] status InProgress | [14:06:20] runner
+[14:48:25] status InProgress | [14:06:20] runner
+[14:49:30] status InProgress | [14:06:20] runner
+[14:50:36] status InProgress | [14:06:20] runner
+[14:51:41] status InProgress | [14:06:20] runner
+[14:52:47] status InProgress | [14:06:20] runner
+[14:53:53] status InProgress | [14:06:20] runner
+[14:54:58] status InProgress | [14:06:20] runner
+[14:56:04] status InProgress | [14:06:20] runner
+[14:57:10] status InProgress | [14:06:20] runner
+[14:58:15] status InProgress | [14:06:20] runner
+[14:59:21] status InProgress | [14:06:20] runner
+[15:00:27] status InProgress | [14:06:20] runner
+[15:01:32] status InProgress | [15:01:14] session exits with status 0
+[15:02:38] status Success | [15:01:14] session exits with status 0
+[15:02:38] fetching s3://metalake-eval-<account>-results/q1/20261203T135022Z-e3e65e96/
+[15:02:42] every output fetched and present
+[15:02:42] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[15:05:43] testbed instances left: 0; databases left: 0
+upload failed: eval\q1\results\20261203T135022Z-e3e65e96\driver.log to s3://metalake-eval-<account>-results/q1/20261203T135022Z-e3e65e96/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.
