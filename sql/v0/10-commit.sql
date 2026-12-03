@@ -183,7 +183,9 @@ begin
   select format('%s', e) into problem from unnest(defined) t, table_errors(r, t, latest) e limit 1;
   if problem is not null then return problem; end if;
 
-  with a as (select f, fid from (select adds[n] as f, ids[n] as fid from generate_subscripts(adds, 1) n) u),
+  -- The files with their ids, in order. Subscripting adds would walk the array from its start at each file, a
+  -- file_add being of variable length: two set-returning calls in the select list read both arrays once, in step.
+  with a as (select unnest(adds) as f, unnest(ids) as fid),
   -- Each table's cluster key, once.
   ck as (select t, k.field_ids from (select distinct (f).table_id as t from a) x,
                 lateral visible_cluster_key(r, x.t, latest) k)
@@ -262,10 +264,13 @@ begin
     select format('RET-8: %s is queued for deletion', q.path) from a join deletion_queue q on q.path = (a.f).path
     union all
     select format('RET-8: %s is queued for deletion', q.path) from unnest(vecs) v join deletion_queue q on q.path = v.path
-    -- CMT-9: a path the table already sees on the ref, or twice in the commit.
+    -- CMT-9: a path the table already sees on the ref, or twice in the commit. From each path to the few files of
+    -- the table that bear it (data_file_path), then whether the ref sees them (visible_file reads that file's rows
+    -- only): the check grows with the files added, not with the table.
     union all
-    select format('CMT-9: %s is already file %s of the table', (a.f).path, v.file_id) from a
-      join visible_files(r, (a.f).table_id, latest) v on v.path = (a.f).path and v.file_id <> a.fid
+    select format('CMT-9: %s is already file %s of the table', (a.f).path, d.file_id) from a
+      join data_file d on d.path = (a.f).path and d.table_id = (a.f).table_id and d.file_id <> a.fid
+     where file_visible(r, d.table_id, latest, d.file_id)
     -- OWN-2: a prefix of a store the table holds files on, with no query or fragment.
     union all
     select format('OWN-2: %s is no prefix of a store the table holds files on', o.prefix) from owned_prefix o
@@ -514,9 +519,9 @@ begin
          (f).sort_order_id, (f).record_count, (f).file_size, (f).footer_size, (f).first_row_id,
          coalesce((f).stat_field_ids, '{}'), coalesce((f).lower, '{}'), coalesce((f).upper, '{}'),
          coalesce((f).null_count, '{}'), coalesce((f).nan_count, '{}'), (f).value_count
-    from (select adds[n] as f, ids[n] as fid from generate_subscripts(adds, 1) n) u;
-  insert into inline_file select (f).table_id, fid, (f).content from (select adds[n] as f, ids[n] as fid from generate_subscripts(adds, 1) n) u where (f).content is not null;
-  insert into file_footer select (f).table_id, fid, (f).footer from (select adds[n] as f, ids[n] as fid from generate_subscripts(adds, 1) n) u where (f).footer is not null;
+    from (select unnest(adds) as f, unnest(ids) as fid) u;
+  insert into inline_file select (f).table_id, fid, (f).content from (select unnest(adds) as f, unnest(ids) as fid) u where (f).content is not null;
+  insert into file_footer select (f).table_id, fid, (f).footer from (select unnest(adds) as f, unnest(ids) as fid) u where (f).footer is not null;
 
   with closed as (
     update data_file d set end_seq = seq from unnest(rems) x
