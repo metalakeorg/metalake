@@ -55,14 +55,18 @@ plan = "the generator's list of the 200 paths, given to the engine"
 [[design.case]]
 id = "B"
 name = "metalake"
-engine = "metalake 0.9.0, lake.sql"
+engine = "MetaLake's Rust client at tag v0.9.0 (Session::run), the code PyPI's metalake 0.9.0 is built from"
 plan = "plan() in PostgreSQL, footers included (FTR-1)"
+
+[design.timing]
+process = "q1-scan: one process holds both cases; one MetaLake session and one floor context per level, opened once"
+boundary = "from submitting the SQL text to holding the last Arrow batch, the same instant pair in A and B"
 
 [procedure]
 seeding = [
   "generate the level's 200 files and upload them to S3",
   "register them in place as bench.t_<level>gb (lake.register)",
-  "store their footers in the catalog (lake.maintain('footers'))",
+  "store their footers in the catalog through the protocol's add_footers (FTR-1), as MetaLake's writer does in its commits; in 0.9.0 lake.maintain('footers') fills only files with no footer_size, which register records",
 ]
 seeding_check = "200 files registered, 200 footer rows, 0 inline files, footer sizes within 64 bytes across levels; otherwise abort"
 session = "one MetaLake session, opened once before any measured run"
