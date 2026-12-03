@@ -20,8 +20,9 @@ export AWS_REGION=${AWS_REGION:-us-east-1} MSYS2_ENV_CONV_EXCL='*' AWS_PAGER=""
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 aws_() { "$AWS" --region "$AWS_REGION" "$@" | tr -d '\r'; }
-# Terraform reads the CLI's session (aws login) as variables, fresh for each call: a long session outlives them.
-tf() { (eval "$("$AWS" configure export-credentials --format env | tr -d '\r')"; cd "$testbed"; "$TF" "$@"); }
+# Terraform reads the CLI's session (aws login) itself and renews it as it goes. Credentials exported from it last 15
+# minutes, less than RDS takes to create: none are exported, and any in the environment are left out.
+tf() { (unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; cd "$testbed"; "$TF" "$@"); }
 output() { tf output -raw "$1" | tr -d '\r'; }
 state_file() { echo "$here/results/$1/run.json"; }
 

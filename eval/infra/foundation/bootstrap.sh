@@ -13,12 +13,9 @@ cd "$(dirname "$0")"
 TF=${TERRAFORM:-terraform}
 AWS=${AWS_CLI:-aws}
 region=${AWS_REGION:-us-east-1}
-# Terraform's provider reads the CLI's session (aws login) as environment variables. Git Bash would rewrite a value
-# that looks like a path, as a secret key with a slash, on its way to a Windows program: not here.
+# Terraform reads the CLI's session (aws login) itself and renews it; credentials exported from it would last 15
+# minutes. Git Bash would rewrite an environment value that looks like a path on its way to a Windows program: not here.
 export MSYS2_ENV_CONV_EXCL='*'
-if [[ -z "${AWS_ACCESS_KEY_ID:-}" ]]; then
-  eval "$("$AWS" configure export-credentials --format env | tr -d '\r')"
-fi
 account=$("$AWS" sts get-caller-identity --query Account --output text | tr -d '\r')
 state="metalake-eval-${account}-state"
 
