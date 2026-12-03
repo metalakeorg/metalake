@@ -2,10 +2,16 @@
 //!
 //!     q2-plan seed --size N --out s3://bucket/q2 --catalog postgresql://user@host/db [--schema S]
 //!     q2-plan run  --case D|M --query pruned|full --size N --out ... --catalog ... [--schema S]
+//!     q2-plan verify --size N --out ... --catalog ... [--schema S]
 //!
 //! `seed` writes the same N synthetic files, metadata only, as a Delta table in `<out>/delta/files=N/` (commits of
 //! 100,000 adds, checkpointed at its last version; kept when it is already there with the same files) and as
-//! `bench.files_N` in MetaLake's catalog, through the protocol in the same batches. It prints one JSON report.
+//! `bench.files_N` in MetaLake's catalog, through the protocol in the same batches. It prints one JSON report, which
+//! holds `verify`'s and is ok only when both formats plan the pruned query into its files and hold the design's.
+//!
+//! `verify` reads every file back from each format, Delta's adds from its checkpoint and log and MetaLake's from the
+//! catalog, and compares each with the design's: its object, rows, bytes, the bounds of every column and their null
+//! counts. Both formats hold the same table when each holds the design's n files, each once and as designed.
 //!
 //! `run` is one cold run: a new process opens the table (D, from its checkpoint) or the lake's session (M), plans
 //! the query into a physical plan, executes nothing, and prints one JSON line: the time from opening to holding the
@@ -114,15 +120,37 @@ impl Spec {
         range.map(|i| self.object(i)).collect()
     }
 
-    /// The identity of these files: every path with its rows, bytes and bounds.
+    /// File i as the seeding check compares it (`line`).
+    fn line(&self, i: u64) -> String {
+        line(&self.object(i), ROWS, BYTES, Self::ids(i), (0.0, 1.0), (0, Y_MAX), (S_MIN, S_MAX), &[0; 4])
+    }
+
+    /// The file of an object of this table, by its name: none for an object that is not one of its files.
+    fn index(&self, object: &str) -> Option<u64> {
+        let name = object.strip_prefix(&self.root_path)?.strip_prefix("/part-")?.strip_suffix(".parquet")?;
+        let i = name.parse::<u64>().ok()?;
+        (i < self.n && Self::name(i) == format!("part-{name}.parquet")).then_some(i)
+    }
+
+    /// The identity of these files: every file's line, in order.
     fn sha256(&self) -> String {
         let mut h = Sha256::new();
         for i in 0..self.n {
-            let (lo, hi) = Self::ids(i);
-            h.update(format!("{}|{ROWS}|{BYTES}|{lo}|{hi}\n", self.object(i)));
+            h.update(self.line(i));
+            h.update("\n");
         }
         format!("{:x}", h.finalize())
     }
+}
+
+/// A file as both formats describe it: its object within the bucket, rows, bytes, the bounds of each column and their
+/// null counts. Two descriptions of a file are the same when their lines are.
+#[allow(clippy::too_many_arguments)]
+fn line(object: &str, rows: i64, bytes: i64, id: (i64, i64), x: (f64, f64), y: (i64, i64), s: (&str, &str),
+        nulls: &[i64]) -> String {
+    let nulls: Vec<String> = nulls.iter().map(i64::to_string).collect();
+    format!("{object}|rows={rows}|bytes={bytes}|id={}..{}|x={}..{}|y={}..{}|s={}..{}|nulls={}", id.0, id.1, x.0, x.1,
+            y.0, y.1, s.0, s.1, nulls.join(","))
 }
 
 fn checksum(paths: &BTreeSet<String>) -> String {
@@ -437,6 +465,153 @@ async fn plan_metalake(spec: &Spec, query: &str, args: &Args, store: Arc<dyn Obj
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The seeding check: each format's files read back, every one against the design's.
+
+/// What a format holds against the design: each of its files seen once, and described as the design says.
+struct Tally<'a> {
+    spec: &'a Spec,
+    seen: Vec<bool>,
+    matched: u64,
+    duplicates: u64,
+    unexpected: u64,
+    mismatched: u64,
+    examples: Vec<String>,
+}
+
+impl<'a> Tally<'a> {
+    fn new(spec: &'a Spec) -> Self {
+        Self { spec, seen: vec![false; spec.n as usize], matched: 0, duplicates: 0, unexpected: 0, mismatched: 0,
+               examples: Vec::new() }
+    }
+
+    fn add(&mut self, object: &str, got: String) {
+        let Some(i) = self.spec.index(object) else {
+            self.unexpected += 1;
+            self.example(format!("not a file of the table: {got}"));
+            return;
+        };
+        if std::mem::replace(&mut self.seen[i as usize], true) {
+            self.duplicates += 1;
+            self.example(format!("twice: {got}"));
+        } else if got == self.spec.line(i) {
+            self.matched += 1;
+        } else {
+            self.mismatched += 1;
+            self.example(format!("held {got}, designed {}", self.spec.line(i)));
+        }
+    }
+
+    fn example(&mut self, what: String) {
+        if self.examples.len() < 3 {
+            self.examples.push(what);
+        }
+    }
+
+    fn report(&self) -> Value {
+        let missing = self.seen.iter().filter(|s| !**s).count();
+        let same = self.matched == self.spec.n && self.duplicates == 0 && self.unexpected == 0;
+        json!({"same": same, "matched": self.matched, "missing": missing, "duplicates": self.duplicates,
+               "unexpected": self.unexpected, "mismatched": self.mismatched, "examples": self.examples})
+    }
+}
+
+/// An object's path within the bucket, from a URL or a path relative to the table's root.
+fn object_of(spec: &Spec, path: &str) -> String {
+    match path.split_once("://") {
+        Some((_, rest)) => rest.split_once('/').map(|(_, p)| p.to_string()).unwrap_or_default(),
+        None => format!("{}/{}", spec.root_path, path.trim_start_matches('/')),
+    }
+}
+
+/// The Delta table's files, from its checkpoint and log, with the statistics of their adds.
+async fn verify_delta(spec: &Spec, store: Arc<dyn ObjectStore>) -> Result<Value, Error> {
+    let mut table = delta_table(spec, store).await?;
+    table.load().await?;
+    let snapshot = table.snapshot()?;
+    let mut tally = Tally::new(spec);
+    for view in snapshot.log_data().iter() {
+        let object = object_of(spec, &view.path());
+        let stats: Value = match view.stats() {
+            Some(s) => serde_json::from_str(&s)?,
+            None => Value::Null,
+        };
+        let (min, max, nulls) = (&stats["minValues"], &stats["maxValues"], &stats["nullCount"]);
+        let long = |v: &Value| v.as_i64().unwrap_or(i64::MIN);
+        let double = |v: &Value| v.as_f64().unwrap_or(f64::NAN);
+        let text = |v: &'static str, at: &Value| at[v].as_str().map(str::to_string).unwrap_or_else(|| "?".into());
+        let (s_lo, s_hi) = (text("s", min), text("s", max));
+        let got = line(&object, long(&stats["numRecords"]), view.size(), (long(&min["id"]), long(&max["id"])),
+                       (double(&min["x"]), double(&max["x"])), (long(&min["y"]), long(&max["y"])), (&s_lo, &s_hi),
+                       &[long(&nulls["id"]), long(&nulls["x"]), long(&nulls["y"]), long(&nulls["s"])]);
+        tally.add(&object, got);
+    }
+    Ok(tally.report())
+}
+
+/// MetaLake's table's files, as the catalog holds them for main's latest state (visible_files), read through
+/// MetaLake's own connection (its TLS included). Bounds of longs are decoded by the catalog; those of the double and
+/// the string are compared with the design's, encoded as MetaLake encodes them.
+async fn verify_metalake(spec: &Spec, args: &Args) -> Result<Value, Error> {
+    let catalog = Catalog::connect(config(args)).await?;
+    let table = catalog.branch("main").await?.table(&NAMESPACE, &table_name(spec.n)).await?;
+    let (ref_id, table_id) = (table.ref_id(), table.id().to_string());
+    let ids: HashMap<&str, i32> = table.fields().iter().map(|f| (f.name.as_str(), f.field_id)).collect();
+    let fields: Vec<i32> = ["id", "x", "y", "s"].iter().filter_map(|n| ids.get(n).copied()).collect();
+    catalog.close();
+    let password = env::var(metalake::environment::PASSWORD).ok();
+    let pool = metalake_pg::Pool::new(&metalake::environment::with_password(&args.catalog, password.as_deref()), 1)?;
+    let session = pool.get().await?;
+    let s = format!("\"{}\"", args.schema.clone().unwrap_or_else(|| "metalake".into()).replace('"', "\"\""));
+    let sql = format!(
+        "select f.path, f.record_count, f.file_size, f.stat_field_ids, {s}.decode_long(f.lower[1]),
+                {s}.decode_long(f.upper[1]), f.lower[2], f.upper[2], {s}.decode_long(f.lower[3]),
+                {s}.decode_long(f.upper[3]), f.lower[4], f.upper[4], f.null_count
+           from {s}.visible_files($1, $2::text::uuid, 9223372036854775806) f");
+    // visible_files reads the catalog's other functions through the search path, as the protocol's callers set it.
+    session.batch_execute(&format!("set search_path = {s}")).await?;
+    let rows = session.query_raw(&sql, [&ref_id as &(dyn tokio_postgres::types::ToSql + Sync), &table_id]).await?;
+    futures::pin_mut!(rows);
+    let x = (bounds::double(0.0), bounds::double(1.0));
+    let s_lo = bounds::truncate_lower(bounds::Truncation::of("string"), &bounds::string(S_MIN));
+    let s_hi = bounds::truncate_upper(bounds::Truncation::of("string"), &bounds::string(S_MAX));
+    let hex = |b: &Option<Vec<u8>>| b.as_ref().map(|b| b.iter().map(|v| format!("{v:02x}")).collect()).unwrap_or_default();
+    let mut tally = Tally::new(spec);
+    while let Some(row) = futures::StreamExt::next(&mut rows).await {
+        let row = row?;
+        let path: Option<String> = row.get(0);
+        let object = object_of(spec, path.as_deref().unwrap_or(""));
+        let (x_lo, x_hi): (Option<Vec<u8>>, Option<Vec<u8>>) = (row.get(6), row.get(7));
+        let (sl, sh): (Option<Vec<u8>>, Option<Vec<u8>>) = (row.get(10), row.get(11));
+        let x_got = if (x_lo.clone(), x_hi.clone()) == x { (0.0, 1.0) } else { (f64::NAN, f64::NAN) };
+        let (s_got_lo, s_got_hi) = if Some(&s_lo) == sl.as_ref() && s_hi == sh {
+            (S_MIN.to_string(), S_MAX.to_string())
+        } else {
+            (hex(&sl), hex(&sh))
+        };
+        let stat_ids: Vec<i32> = row.get(3);
+        let nulls: Vec<Option<i64>> = row.get(12);
+        let mut got = line(&object, row.get(1), row.get(2), (row.get(4), row.get(5)), x_got, (row.get(8), row.get(9)),
+                           (&s_got_lo, &s_got_hi), &nulls.iter().map(|n| n.unwrap_or(-1)).collect::<Vec<_>>());
+        if stat_ids != fields {
+            got.push_str(&format!("|fields={stat_ids:?}"));
+        }
+        tally.add(&object, got);
+    }
+    Ok(tally.report())
+}
+
+/// Both formats against the design, file by file.
+async fn verify(args: &Args) -> Result<Value, Error> {
+    let spec = Spec::new(&args.out, args.size)?;
+    let (store, _, _) = store(&args.out)?;
+    let delta = verify_delta(&spec, store).await?;
+    let metalake = verify_metalake(&spec, args).await?;
+    let same = delta["same"] == json!(true) && metalake["same"] == json!(true);
+    Ok(json!({"size": args.size, "spec_sha256": spec.sha256(), "same": same, "ok": same, "delta": delta,
+              "metalake": metalake}))
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // What a plan reads.
 
 /// The files of every Parquet scan in a plan, by their paths within the bucket.
@@ -521,10 +696,13 @@ async fn seed(args: &Args) -> Result<Value, Error> {
                          out: args.out.clone(), catalog: args.catalog.clone(), schema: args.schema.clone() };
         check.push(run(&one).await?);
     }
+    let verified = verify(args).await?;
     let ok = check.iter().all(|c| c["planned_as_expected"] == json!(true))
-        && check[0]["planned_checksum"] == check[1]["planned_checksum"];
+        && check[0]["planned_checksum"] == check[1]["planned_checksum"]
+        && verified["same"] == json!(true);
     Ok(json!({"size": args.size, "spec_sha256": spec.sha256(), "delta": delta, "delta_seconds": delta_s,
-              "metalake": metalake, "seconds": started.elapsed().as_secs_f64(), "check": check, "ok": ok}))
+              "metalake": metalake, "seconds": started.elapsed().as_secs_f64(), "check": check,
+              "verify": verified, "ok": ok}))
 }
 
 #[tokio::main]
@@ -535,7 +713,8 @@ async fn main() {
         match args.command.as_str() {
             "seed" => seed(&args).await,
             "run" => run(&args).await,
-            other => Err(format!("no command {other:?}: seed or run").into()),
+            "verify" => verify(&args).await,
+            other => Err(format!("no command {other:?}: seed, verify or run").into()),
         }
     }
     .await;

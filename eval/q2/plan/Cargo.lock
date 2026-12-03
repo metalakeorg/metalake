@@ -3810,10 +3810,12 @@ dependencies = [
  "metalake",
  "metalake-client",
  "metalake-datafusion",
+ "metalake-pg",
  "object_store",
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+ "tokio-postgres",
  "url",
  "uuid",
 ]
