@@ -165,7 +165,8 @@ def main(argv: list[str] | None = None) -> Path:
         log.write("session", preregistration_sha256=hashlib.sha256(prereg_text.encode()).hexdigest(),
                   levels=levels, runs=runs, seed=design["seed"],
                   environment=probes.environment(name, args.image, postgres),
-                  manifests={level: {k: m[k] for k in ("bytes", "rows", "expected")} for level, m in manifests.items()})
+                  manifests={level: {k: m[k] for k in ("bytes", "rows", "expected")} for level, m in manifests.items()},
+                  seeding={level: seeding.seeding_report(args.out, level) for level in levels})
         for case in ("A", "B"):
             for level in levels:
                 log.write("plan", case=case, level=level, plan=scan.ask({"op": "explain", "case": case,

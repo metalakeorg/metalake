@@ -78,3 +78,14 @@ def test_a_second_session_resumes(session):
     after = len([r for r in rows if r["kind"] == "run" and not r["warmup"]])
     assert after == before
     assert len({r["session"] for r in rows}) == 2
+
+
+def test_the_log_analyzes(session, tmp_path):
+    import analyze
+
+    result = analyze.main(["--prereg", session["argv"][1], "--log", str(session["path"]),
+                           "--results", str(tmp_path / "results")])
+    # The counts are the stand-in's as they will be AWS's: H1 and H2 hold on them. Times here say nothing (H3).
+    assert result["verdicts"]["H1"]["pass"] and result["verdicts"]["H2"]["pass"], result["verdicts"]
+    assert result["incomplete"] == []
+    print("\n" + (tmp_path / "results" / "q1.md").read_text(encoding="utf-8"))

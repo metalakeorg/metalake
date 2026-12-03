@@ -78,7 +78,7 @@ cache_state = "warm session; every run reads the data from S3 anew"
 
 [measures]
 t_total_ms = "client wall clock, from submitting the query to its last batch"
-pg_calls = "statements executed by PostgreSQL during the run (pg_stat_statements delta)"
+pg_calls = "statements the client sent to PostgreSQL during the run (pg_stat_statements delta, track = top: statements nested in the protocol's functions are timed in their caller, not counted apart, as the plan cache would make their count vary)"
 pg_rows = "rows returned by PostgreSQL during the run (pg_stat_statements delta)"
 pg_exec_ms = "execution time inside PostgreSQL during the run (pg_stat_statements delta)"
 pg_bytes = "TCP bytes on port 5432 in both directions on the engine host (kernel counters)"
@@ -106,6 +106,6 @@ figures = [
 region = "us-east-1, one availability zone"
 engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
 catalog_host = "RDS for PostgreSQL 17, db.r7g.2xlarge, Single-AZ"
-catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "all" }
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint"
 software = "metalake 0.9.0 from PyPI; generator on pyarrow 26.0.1 and numpy 2.5.5; the harness image pinned by digest, recorded with every run"

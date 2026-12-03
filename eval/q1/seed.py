@@ -29,6 +29,19 @@ def manifest(out: str, label: str) -> dict:
         return json.loads(stream.read())
 
 
+def write_report(out: str, label: str, report: dict) -> None:
+    """The seeding report next to the manifests, where the runner reads it into the session's first line."""
+    fs, root = generate.filesystem(out.rstrip("/"))
+    with fs.open_output_stream(f"{root}/seeding/level={label}.json") as stream:
+        stream.write(json.dumps(report).encode())
+
+
+def seeding_report(out: str, label: str) -> dict:
+    fs, root = generate.filesystem(out.rstrip("/"))
+    with fs.open_input_stream(f"{root}/seeding/level={label}.json") as stream:
+        return json.loads(stream.read())
+
+
 def table_name(label: str) -> str:
     return "t_" + label.replace("-", "_")
 
@@ -128,6 +141,7 @@ def main(argv: list[str] | None = None) -> dict:
                   "refused": [list(r) for r in registered.refused][:5], "footers_stored": stored}
         report |= check(made, planned(args.catalog, args.schema, name), design["files"])
         report["ok"] = report["ok"] and not registered.refused
+        write_report(args.out, label, report)
     print(json.dumps(report))
     if not report["ok"]:
         raise SystemExit(f"seeding check failed: {json.dumps(report)}")

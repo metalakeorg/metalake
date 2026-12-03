@@ -13,7 +13,7 @@ fi
 docker rm -f q1-pg q1-minio >/dev/null 2>&1 || true
 docker network create q1net >/dev/null 2>&1 || true
 docker run -d --name q1-pg --network q1net -p 55432:5432 -e POSTGRES_PASSWORD=q1 -e POSTGRES_DB=lake postgres:17 \
-  -c track_commit_timestamp=on -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=all >/dev/null
+  -c track_commit_timestamp=on -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=top >/dev/null
 docker run -d --name q1-minio --network q1net -u 0 -p 59000:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
   cgr.dev/chainguard/minio:latest server /data >/dev/null
 
