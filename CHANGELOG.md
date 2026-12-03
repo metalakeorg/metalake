@@ -18,10 +18,6 @@ pull request; the decisions, in the ADRs.
 
 - **See `REGISTER TABLE` and `CREATE CATALOG` coloured in the Query editor.** Their words are keywords there, as SQL's and MetaLake's other verbs are ([#87](https://github.com/metalakeorg/metalake/pull/87))
 
-### Fixes
-
-- **Fix commits that slowed down as their table grew.** A commit checked each file it added against every file of its table, so adding 1,000 files to a table of 20,000 took 17 s; it now takes what the files added take, 0.2 s there, whatever the table holds ([#96](https://github.com/metalakeorg/metalake/pull/96))
-
 ## 0.9.0
 
 Released on 2026-11-18.
