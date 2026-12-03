@@ -5,18 +5,45 @@ pull request; the decisions, in the ADRs.
 
 ## 0.10.0
 
+Released on 2026-12-03.
+
+Register existing tables and schemas from SQL, and evolve a table's partitioning and schema from SQL and the Iceberg service.
+
+### Upgrading from 0.9.0
+
+- **This release requires running catalog migration.** MetaLake will not open a lake if its catalog's protocol version isn't compatible with the client. Before running the new version you will be required to run `metalake migrate`, with the new version. The older version of MetaLake will not work with the new catalog version ([#94](https://github.com/metalakeorg/metalake/pull/94))
+- **No longer allow `@` in branch and tag names** ([#94](https://github.com/metalakeorg/metalake/pull/94))
+
 ### Migration
 
-- **Register files in place from SQL.** `REGISTER TABLE tienda.ventas FROM '/user/hive/warehouse/tienda.db/ventas'` in `lake.sql`, `metalake sql` or the Query editor does what `metalake register` does, on the session's branch, and answers its report as a row. `PARTITIONED BY (dt DATE)`, `LOCATION`, `ADOPT` and `CHECK` say what the command line's flags say ([#86](https://github.com/metalakeorg/metalake/pull/86))
-- **Give the source as a path in the lake's store.** `/user/hive/warehouse/sales` or `raw/orders` is put after the store's scheme and authority, in every face; a URL of the store still works ([#86](https://github.com/metalakeorg/metalake/pull/86))
-- **Leave the partition out.** A new table's partition columns are found in its `k=v` directories, typed by their values (`date`, `int`, `long`, else `string`, so `007` stays a string), and the run says what it found; files laid out otherwise are refused. Declaring one corrects what is found ([#86](https://github.com/metalakeorg/metalake/pull/86))
-- **Register again with no source.** A table keeps where it was registered from, so `REGISTER TABLE tienda.ventas`, `metalake register --as tienda.ventas` or `lake.register(table="tienda.ventas")` adds what is new there. A table registered by 0.9.0 keeps its source the first time a run gives one ([#86](https://github.com/metalakeorg/metalake/pull/86), [#88](https://github.com/metalakeorg/metalake/pull/88))
-- **Register a whole schema from a prefix.** `REGISTER SCHEMA curated FROM '/user/hive/warehouse/curated.db'`, `metalake register-schema <prefix> --as curated` or `lake.register_schema(prefix, "curated")` makes each prefix right under it a table, named as its prefix is, its partition found: a Hive database's directory, or any prefix of S3, GCS, Azure or HDFS laid out so. Each table is registered in its own commits, so one refused leaves the others registered, and the answer says each one's outcome. Run again, it registers the tables new under the prefix and adds what is new to each ([#90](https://github.com/metalakeorg/metalake/pull/90))
-- **Bring ORC files into a table from SQL.** `CREATE TABLE marts.top_clientes AS SELECT * FROM read_orc('/user/hive/warehouse/marts.db/top_clientes')` reads a directory of ORC files in the lake's store, as Hive writes them, and writes a Parquet table: ORC is read, never a table's format. A Hive transactional (ACID) table, and a partitioned directory, are refused, saying why ([#89](https://github.com/metalakeorg/metalake/pull/89))
+- **Add support for the `REGISTER TABLE` statement to register existing Parquet files as a table.** `REGISTER TABLE tienda.ventas FROM '/user/hive/warehouse/tienda.db/ventas'` does what `metalake register` does, on the session's branch ([#86](https://github.com/metalakeorg/metalake/pull/86))
+- **Add support for the `REGISTER SCHEMA` statement to register every table under a prefix.** Also `metalake register-schema` and `lake.register_schema` ([#90](https://github.com/metalakeorg/metalake/pull/90))
+- **Add support for paths relative to the lake's store.** `/user/hive/warehouse/sales` resolves against the store's scheme and authority; a full URL still works ([#86](https://github.com/metalakeorg/metalake/pull/86))
+- **Add support for inferring partition columns from `k=v` directories.** Partition types are inferred as `date`, `int`, `long` or `string`; a declared partition overrides them ([#86](https://github.com/metalakeorg/metalake/pull/86))
+- **Add support for incremental registration.** Running `REGISTER TABLE tienda.ventas` again with no source adds only the new files from the table's recorded source ([#86](https://github.com/metalakeorg/metalake/pull/86), [#88](https://github.com/metalakeorg/metalake/pull/88))
+- **Add `read_orc` table function for reading ORC files written by Hive.** Hive transactional (ACID) tables and partitioned directories are not supported ([#89](https://github.com/metalakeorg/metalake/pull/89))
+
+### SQL
+
+- **Add support for `ALTER TABLE ... ADD PARTITION FIELD`, `DROP PARTITION FIELD` and `REPLACE PARTITION FIELD`** ([#91](https://github.com/metalakeorg/metalake/pull/91))
+
+### Iceberg
+
+- **Add support for the `add-spec` and `set-default-spec` table updates** ([#91](https://github.com/metalakeorg/metalake/pull/91))
+- **Add support for the `add-schema` and `set-current-schema` table updates.** Clients can add, drop and rename top-level columns, widen a type and drop a not-null constraint; other changes are rejected with `400 Bad Request` ([#92](https://github.com/metalakeorg/metalake/pull/92))
+
+### Python API
+
+- **Add support for `ref@point` in `lake.on`.** `lake.on("main@1234")` reads every table as of commit 1234, as `USE BRANCH main AS OF 1234` does; writes are rejected ([#93](https://github.com/metalakeorg/metalake/pull/93))
 
 ### UI
 
-- **See `REGISTER TABLE` and `CREATE CATALOG` coloured in the Query editor.** Their words are keywords there, as SQL's and MetaLake's other verbs are ([#87](https://github.com/metalakeorg/metalake/pull/87))
+- **Add syntax highlighting for `REGISTER TABLE` and `CREATE CATALOG` to the Query editor** ([#87](https://github.com/metalakeorg/metalake/pull/87))
+
+### Fixes
+
+- **Fix incorrect results when listing schemas and tables in `information_schema` at a point.** Schemas with no tables were missing, and tables committed after the first listing were not shown ([#94](https://github.com/metalakeorg/metalake/pull/94))
+- **Fix performance issue due to redundant processing in commits to large tables.** A commit checked each added file against every file of its table: adding 1,000 files to a table of 20,000 took 17 s, and now takes 0.2 s ([#96](https://github.com/metalakeorg/metalake/pull/96))
 
 ## 0.9.0
 
