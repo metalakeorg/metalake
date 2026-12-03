@@ -6,7 +6,7 @@ title = "Planning cost against table size"
 question = "How does the time to plan a query grow with the number of files of a table, in MetaLake and in Delta Lake?"
 status = "draft"                     # draft | frozen
 registered = "2026-12-03"
-metalake = "0.9.0"
+metalake = "0.10.0"                  # 0.9.0 checked CMT-9 against every file of the table: seeding 10^7 files would not end
 delta = "deltalake-core 1.1.5"
 harness_commit = ""                  # set when frozen
 
@@ -67,9 +67,9 @@ layout = "written in commits of commit_batch files and checkpointed at its last 
 [[design.case]]
 id = "M"
 name = "metalake"
-engine = "DataFusion 55 in MetaLake's Rust client at tag v0.9.0"
+engine = "DataFusion 55 in MetaLake's Rust client at tag v0.10.0"
 plan = "the lake's session opened, then plan() in PostgreSQL"
-layout = "committed through the protocol in the same batches"
+layout = "committed through the protocol in the same batches, cluster key id: MetaLake prunes on the bounds of its first cluster-key column"
 
 [design.timing]
 process = "a new process for every run: the client starts cold, nothing of the table in memory"
@@ -122,4 +122,4 @@ engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
 catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ"
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint; the Delta tables in the data bucket"
-software = "metalake 0.9.0 (tag v0.9.0) and deltalake-core 1.1.5 on DataFusion 55, object_store 0.13.2, parquet 59; the harness image pinned by its archive's SHA-256, recorded with every run"
+software = "metalake 0.10.0 (tag v0.10.0) and deltalake-core 1.1.5 on DataFusion 55, object_store 0.13.2, parquet 59; the harness image pinned by its archive's SHA-256, recorded with every run"
