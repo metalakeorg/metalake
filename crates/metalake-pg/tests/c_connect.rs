@@ -182,3 +182,14 @@ async fn each_connection_opens_with_the_password_of_its_time() {
     idle.simple_query("select 1").await.unwrap();
     drop((idle, second));
 }
+
+/// A connection of the pool compiles nothing: the catalog's statements are short, and Postgres would compile them to
+/// machine code by costs it overestimates.
+#[tokio::test]
+async fn a_connection_compiles_nothing() {
+    let url = std::env::var("DATABASE_URL").unwrap();
+    let pool = Pool::new(&url, 1).unwrap();
+    let session = pool.get().await.unwrap();
+    let jit: String = session.query_one("show jit", &[]).await.unwrap().get(0);
+    assert_eq!(jit, "off");
+}

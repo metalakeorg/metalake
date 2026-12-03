@@ -10,7 +10,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use deadpool_postgres::{Connect, Manager, ManagerConfig, RecyclingMethod, Runtime};
+use deadpool_postgres::{ClientWrapper, Connect, Hook, HookError, Manager, ManagerConfig, RecyclingMethod, Runtime};
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
 use tokio::sync::{Mutex, mpsc};
@@ -23,6 +23,12 @@ use crate::{Error, ErrorKind, Result, tls};
 const WAIT: Duration = Duration::from_secs(60);
 /// How long before a password expires a new one is asked for, so that none expires while a connection opens with it.
 const MARGIN: Duration = Duration::from_secs(60);
+
+/// What each connection runs once opened. The catalog's statements take milliseconds through indexes; Postgres judges
+/// them by costs its estimates of set-returning functions inflate, and would compile them to machine code, hundreds of
+/// milliseconds for a statement of three rows. Set on the session only: the server and its other clients keep their
+/// own, and a connection string's `options=-c jit=on` is read before it, so this one holds.
+const NO_JIT: &str = "set jit = off";
 
 /// A pooled connection: a [`Session`](crate::Session) that prepares each statement once.
 pub type PooledSession = deadpool_postgres::Client;
@@ -195,6 +201,9 @@ impl Pool {
         let pool = deadpool_postgres::Pool::builder(manager)
             .max_size(size)
             .runtime(Runtime::Tokio1)
+            .post_create(Hook::async_fn(|client: &mut ClientWrapper, _| {
+                Box::pin(async move { client.batch_execute(NO_JIT).await.map_err(HookError::Backend) })
+            }))
             .wait_timeout(Some(wait))
             .build()
             .map_err(|e| Error::new(ErrorKind::Postgres, e.to_string()))?;
