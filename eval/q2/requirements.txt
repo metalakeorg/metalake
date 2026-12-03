@@ -1,0 +1,6 @@
+# Q2's harness in Python (catalog init, probe, runner, analyzer) and its tests, pinned (preregistration.toml [environment]).
+metalake==0.10.1
+numpy==2.5.5
+matplotlib==3.11.2
+psycopg[binary]==3.3.9
+pytest==9.2.0
