@@ -1,0 +1,8 @@
+# State lives in its S3 bucket; plans and the local values that name the account stay on this machine.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+backend.hcl
+terraform.tfvars
+backend.tf.off
