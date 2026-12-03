@@ -1,0 +1,125 @@
+# Pre-registration of experiment Q2. Frozen in git before the measured run; a deviation is reported with the results.
+
+[meta]
+id = "q2"
+title = "Planning cost against table size"
+question = "How does the time to plan a query grow with the number of files of a table, in MetaLake and in Delta Lake?"
+status = "draft"                     # draft | frozen
+registered = "2026-12-03"
+metalake = "0.9.0"
+delta = "deltalake-core 1.1.5"
+harness_commit = ""                  # set when frozen
+
+[[hypothesis]]
+id = "H1"
+name = "metalake flat"
+claim = "MetaLake's time to plan the pruned query does not grow with the number of files of the table."
+measure = ["t_plan_ms", "pg_rows"]
+pass = "from 10^3 to 10^7 files, median t_plan_ms of case M grows by at most 1.5x; pg_rows per run is equal at every size"
+refuted_by = "a ratio above 1.5 between the largest and the smallest size, or pg_rows differing between sizes"
+
+[[hypothesis]]
+id = "H2"
+name = "delta grows"
+claim = "Delta Lake's time to plan the pruned query, and the metadata it reads, grow with the number of files."
+measure = ["t_plan_ms", "store_bytes"]
+pass = "from 10^3 to 10^7 files, median t_plan_ms of case D grows by at least 10x, and median store_bytes grows at every size"
+refuted_by = "a ratio below 10, or store_bytes not growing from one size to the next"
+
+[[hypothesis]]
+id = "H3"
+name = "advantage at scale"
+claim = "At 10^7 files MetaLake plans the pruned query faster than Delta Lake."
+measure = ["t_plan_ms"]
+pass = "at 10^7 files, median(D) / median(M) > 1 and the lower end of its 95 % bootstrap CI > 1"
+refuted_by = "a ratio at or below 1, or a CI that holds 1"
+note = "Nothing is predicted at smaller sizes, where Delta needs no round trip to a database; every ratio is reported."
+
+[design]
+independent = "files per table"
+sizes = [1000, 10000, 100000, 1000000, 10000000]
+seed = 20261204
+data_objects = "none: both formats describe files whose objects do not exist; planning reads metadata alone"
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8" }
+file = { rows = 1000000, bytes = 100000000 }
+id_ranges = "file i holds id in [i * rows, (i + 1) * rows - 1]: disjoint, ordered, so a range of id selects whole files"
+statistics = "the same in both formats: row count, null counts (0) and the minimum and maximum of every column"
+commit_batch = 100000               # files per commit; a table of fewer files is one commit
+partitioning = "none"
+
+[[design.query]]
+id = "pruned"
+sql = "SELECT sum(x) FROM {table} WHERE id BETWEEN {lo} AND {hi}"
+selects = "the 100 files around the middle of the table, the same count at every size: files n/2 - 50 to n/2 + 49"
+
+[[design.query]]
+id = "full"
+sql = "SELECT sum(x) FROM {table}"
+selects = "every file; reported, with no hypothesis"
+
+[[design.case]]
+id = "D"
+name = "delta"
+engine = "DataFusion 55, deltalake-core 1.1.5's table provider, object_store 0.13.2"
+plan = "the table loaded from S3 (its last checkpoint and any log after it), then planned"
+layout = "written in commits of commit_batch files and checkpointed at its last version: no log to replay after the checkpoint, Delta Lake's best case"
+
+[[design.case]]
+id = "M"
+name = "metalake"
+engine = "DataFusion 55 in MetaLake's Rust client at tag v0.9.0"
+plan = "the lake's session opened, then plan() in PostgreSQL"
+layout = "committed through the protocol in the same batches"
+
+[design.timing]
+process = "a new process for every run: the client starts cold, nothing of the table in memory"
+boundary = "t_plan_ms from opening the table (D) or the session (M) to holding the physical plan, nothing executed; t_open_ms its first part, reported apart"
+server = "PostgreSQL stays up and warm across runs, as a catalog in service is; S3 keeps no cache to clear"
+
+[procedure]
+seeding = [
+  "for each size, the files' metadata generated from the design seed",
+  "written as a Delta table in s3://<data bucket>/q2/delta/files=<n>, checkpointed at its last version",
+  "committed as bench.files_<n> in the lake's catalog through the protocol",
+]
+seeding_check = "both formats hold n files with the same paths, row counts and bounds; both plan the expected 100 files for the pruned query; otherwise abort"
+warmup_runs = 1                      # per case, size and query, discarded
+runs = 6                             # per case, size and query
+order = "measured runs shuffled across case, size, query and repetition with the design seed"
+run_timeout_minutes = 30
+
+[measures]
+t_plan_ms = "from opening the table or the session to holding the physical plan, in the process, nothing executed"
+t_open_ms = "the part of t_plan_ms that opens the table (D: loading the checkpoint and log) or the session (M)"
+planned_files = "files in the physical plan, and a checksum of their paths"
+store_requests = "GET, HEAD and LIST requests to S3 during the run, counted by a layer around the client's object store"
+store_bytes = "bytes those requests returned"
+pg_calls = "statements MetaLake's role sent to PostgreSQL during the run (pg_stat_statements, track = top, its role alone)"
+pg_rows = "rows PostgreSQL returned to MetaLake's role during the run"
+pg_exec_ms = "execution time inside PostgreSQL for MetaLake's role during the run"
+pg_bytes = "TCP bytes on port 5432 in both directions in the run's network namespace (kernel counters)"
+
+[validity]
+invalid_run = "planned_files differs from the expected set of the query and size, or the run fails"
+retry = "an invalid or failed run is repeated once; a cell left with fewer than 6 valid runs is reported incomplete"
+exclusions = "none beyond invalid runs; no outlier removal"
+control = "case M makes no request to S3 to plan; a run of M with store_requests above 0 is reported"
+deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"
+
+[analysis]
+statistic = "median per case, size and query"
+interval = "95 % CI of the median from order statistics: with 6 runs, [min, max] at 96.9 %"
+ratio_interval = "95 % bootstrap CI of median(D) / median(M) at every size and query: 10,000 resamples, design seed"
+verdict = "each hypothesis passes or fails by its rule; all three are reported"
+figures = [
+  "F1: t_plan_ms of D and M against the number of files, pruned and full queries, log-log",
+  "F2: metadata read per run against the number of files: D's store_bytes and store_requests, M's pg_bytes and pg_rows",
+]
+
+[environment]
+region = "us-east-1, one availability zone"
+engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, through a gateway endpoint; the Delta tables in the data bucket"
+software = "metalake 0.9.0 (tag v0.9.0) and deltalake-core 1.1.5 on DataFusion 55, object_store 0.13.2, parquet 59; the harness image pinned by its archive's SHA-256, recorded with every run"
