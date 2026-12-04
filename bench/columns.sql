@@ -1,8 +1,4 @@
--- MetaLake · preliminary study 2.1: the schema with branches. On top of `schema.sql` + `merge.sql`. Throwaway prototype.
---
--- Columns use the same model as files (o1): each version of a column is a row of its ref, with a validity range.
--- A branch stores only what changes (add, rename, promote the type, drop); everything else it inherits.
--- Field ids come from ONE sequence for the whole catalog: two branches that add columns never hand out the same id.
+-- Study 2.1 prototype: branch schemas (on schema.sql + merge.sql). Field ids from one catalog-wide sequence.
 
 create sequence if not exists field_seq;
 create table if not exists o1_column (
@@ -11,7 +7,7 @@ create table if not exists o1_column (
   begin_seq bigint not null, end_seq bigint not null default 9223372036854775807);
 create index if not exists o1_column_f on o1_column (tbl, field_id, ref);
 
--- The live schema of (r, t) at s: for each field, the version of the nearest level of the chain.
+-- live schema of (r, t) at s: nearest level per field
 create or replace function schema_of(r int, t int, s bigint)
 returns table (field_id int, name text, type text) language sql stable as $$
   with recursive chain (lvl, ref, upto_s) as (
@@ -25,12 +21,11 @@ returns table (field_id int, name text, type text) language sql stable as $$
   select field_id, name, type from versions where not dropped order by field_id;
 $$;
 
--- Allowed promotions: Iceberg's (int→long, float→double; wider decimal is left out of the prototype).
+-- Iceberg promotions only (int→long, float→double)
 create or replace function valid_promotion(src text, dst text) returns boolean language sql immutable as $$
   select src = dst or (src, dst) in (('int', 'long'), ('float', 'double'));
 $$;
 
--- A new version of a field in r: one's own live version (if any) is closed and another is opened. Inherited ones are not touched.
 create or replace function col_version(t int, r int, f int, n text, ty text, b boolean) returns void language plpgsql as $$
 declare s bigint := begin_commit(t, r);
 begin
@@ -70,16 +65,13 @@ begin
   perform col_version(t, r, f, v.name, v.type, true);
 end $$;
 
--- Where the schemas of b and of its parent conflict since the fork.
 create or replace function schema_conflicts(b int) returns table (tbl int, field_id int, what text)
 language sql stable as $$
   with r as (select parent as p, fork_seq as bif from ref where id = b),
-  -- the latest version of each field changed in b, and in the parent since the fork
   cb as (select distinct on (k.tbl, k.field_id) k.tbl, k.field_id, k.name, k.type, k.dropped
            from o1_column k where k.ref = b order by k.tbl, k.field_id, k.begin_seq desc),
   cp as (select distinct on (k.tbl, k.field_id) k.tbl, k.field_id, k.name, k.type, k.dropped
            from o1_column k, r where k.ref = r.p and k.begin_seq > r.bif order by k.tbl, k.field_id, k.begin_seq desc),
-  -- the parent's schema after merging: its own, with b's changes on top
   tbls as (select distinct tbl from cb),
   after_merge as (
     select coalesce(cb.tbl, t.tbl) as tbl, coalesce(cb.field_id, e.field_id) as field_id, coalesce(cb.name, e.name) as name,
@@ -96,7 +88,7 @@ language sql stable as $$
     from after_merge where not dropped group by tbl, name having count(distinct field_id) > 1;
 $$;
 
--- Merges b's schema into its parent (in the product, inside the same transaction as `merge_branch`).
+-- in the product: same transaction as merge_branch
 create or replace function merge_schema(b int) returns int language plpgsql as $$
 declare p int; s bigint; n int;
 begin

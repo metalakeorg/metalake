@@ -1,5 +1,4 @@
--- Preliminary study of the implementation: :n files on main of table 0, file i holding keys [10 i, 10 i + 9], and
--- :tables small tables. Loaded after spec/v0 (schema, then reference) and proto.sql.
+-- ADR 0003 §8 setup: :n files on table 0, :tables small tables. After spec/v0 and proto.sql.
 select bench_table(0);
 select bench_table(n) from generate_series(1, :tables) n;
 select setval('commit_seq_gen', (select last_value from commit_seq_gen) + 1);

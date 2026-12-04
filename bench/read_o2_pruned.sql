@@ -1,4 +1,4 @@
--- o2, pruned by statistics.
+-- o2 pruned
 with recursive chain (lvl, ref, upto_s) as (
   select 0, :b, cast(:s as bigint)
   union all

@@ -1,5 +1,4 @@
--- S12 · the statements a merge of a branch that only adds and removes files requires (MRG-1 to MRG-4 for files),
--- set based. The reference merge() defines the right answer; this is the shape of a fast one, checked against it.
+-- S12 · set-based merge of add/remove-only branches (MRG-1..4), checked against reference merge()
 create function bench_merge(b int, t uuid) returns bigint language plpgsql as $$
 declare
   open constant bigint := 9223372036854775807;
@@ -12,7 +11,7 @@ begin
   perform 1 from ref where ref_id = p for update;
   perform 1 from ref where ref_id = b for update;
   perform 1 from head where ref_id = p and table_id = t for update;
-  -- MRG-3: a file b removed is still visible on p, with the vector it had at the fork.
+  -- MRG-3
   if exists (select 1 from tombstone x where x.table_id = t and x.ref_id = b and x.end_seq = open
               and (not file_visible(p, t, latest, x.file_id)
                    or (file_dv(p, t, f, x.file_id)).begin_seq is distinct from (file_dv(p, t, latest, x.file_id)).begin_seq)) then
@@ -20,7 +19,7 @@ begin
   end if;
   m := nextval('commit_seq_gen');
   insert into commit values (m, p, pg_current_xact_id(), null, 'bench', 'bench', 'merge', null, null, null, null);
-  -- MRG-4: b's tombstones close p's rows or become p's tombstones; b's files are copied to p.
+  -- MRG-4
   create temp table removed on commit drop as
     with x as (update tombstone set end_seq = m where table_id = t and ref_id = b and end_seq = open returning file_id)
     select file_id from x;

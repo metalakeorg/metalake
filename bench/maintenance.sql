@@ -1,18 +1,11 @@
--- MetaLake · preliminary study 2.6: garbage collection and retention with branches. On top of `schema.sql` +
--- `merge.sql`. Prototype.
---
--- A file (table, ref R, begin_seq, end_seq) is seen by:
---   · the snapshots of R in [begin_seq, end_seq);
---   · each direct child branch D of R (and all its descendants, which see R through D) if begin_seq <= D.fork_seq < end_seq.
--- Retention: each ref expires its snapshots older than its horizon. A file can be collected when no retained snapshot
--- of R sees it (end_seq <= horizon of R) and no live child of R sees it at its fork point.
--- A deleted branch whose descendants are still alive stays «hidden»: its rows remain, because its children read through it.
--- Tombstones do not count (keeping more is safe).
+-- Study 2.6 prototype: GC and retention with branches (on schema.sql + merge.sql).
+-- Collectable: end_seq <= horizon of R and no live child forked inside [begin_seq, end_seq).
+-- Deleted branches with live descendants stay hidden.
 
 alter table ref add column if not exists deleted boolean not null default false;
 create table if not exists retention (ref int primary key, horizon bigint not null);
 
--- The live refs: not deleted, or with some live descendant.
+-- live: not deleted, or with a live descendant
 create or replace function is_live(r int) returns boolean language sql stable as $$
   with recursive d (id) as (select r union all select x.id from ref x join d on x.parent = d.id)
   select exists (select 1 from d join ref x on x.id = d.id where not x.deleted);

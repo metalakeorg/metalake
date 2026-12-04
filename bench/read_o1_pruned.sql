@@ -1,4 +1,4 @@
--- o1, pruned by statistics: the files that overlap [:lo, :hi].
+-- o1 pruned to [:lo, :hi]
 with recursive chain (lvl, ref, upto_s) as (
   select 0, :b, cast(:s as bigint)
   union all

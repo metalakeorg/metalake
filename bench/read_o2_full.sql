@@ -1,4 +1,4 @@
--- o2: what was added in the chain that nobody removed at its level or the levels below.
+-- o2 full read
 with recursive chain (lvl, ref, upto_s) as (
   select 0, :b, cast(:s as bigint)
   union all

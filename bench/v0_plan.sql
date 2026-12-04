@@ -1,5 +1,4 @@
--- S12 · the files of the large table visible at (:r, LATEST) whose first bound overlaps [:lo, :hi]: the index the v0
--- DDL recommends (data_file_bound) finds the candidates by key range, and the bounds themselves are rechecked.
+-- S12 · plan by key range via data_file_bound; bounds rechecked
 with recursive c (level, ref_id, seq) as (
   select 0, :r, 9223372036854775806::bigint
   union all

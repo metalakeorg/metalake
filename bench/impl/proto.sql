@@ -1,9 +1,6 @@
--- Preliminary study of the implementation (ADR 0003 §8): a prototype of the protocol's append, in three call
--- shapes, over the reference DDL of spec/v0. Each takes the files of one commit to table t on ref r and does what
--- the format requires: the locks of CMT-4, the rows of CMT-3, CMT-8 and CMT-1. Bounds are of field 1, the
--- cluster key. Throwaway: the protocol proper is designed after this study.
+-- ADR 0003 §8 prototype: append in three call shapes over spec/v0 DDL (CMT-1, CMT-3, CMT-4, CMT-8). Throwaway.
 
--- 8.1 · parallel arrays, one element per file.
+-- 8.1 · parallel arrays
 create function p_append(t uuid, r int, paths text[], record_counts bigint[], sizes bigint[], footers int[],
                          lowers bytea[], uppers bytea[]) returns bigint language plpgsql as $$
 declare s bigint;
@@ -27,14 +24,14 @@ begin
   return s;
 end $$;
 
--- 8.1 · the same, from one JSON array of objects {path, rc, size, footer, lo, hi}, bounds in hex.
+-- 8.1 · JSON array, bounds in hex
 create function p_append_json(t uuid, r int, files jsonb) returns bigint language sql as $$
   select p_append(t, r, array_agg(x.path), array_agg(x.rc), array_agg(x.size), array_agg(x.footer),
                   array_agg(decode(x.lo, 'hex')), array_agg(decode(x.hi, 'hex')))
     from jsonb_to_recordset(files) x(path text, rc bigint, size bigint, footer int, lo text, hi text);
 $$;
 
--- 8.1 · the same, from the rows a client copied into its session's `staged` table.
+-- 8.1 · COPY into session table `staged`
 create function p_append_staged(t uuid, r int) returns bigint language plpgsql as $$
 declare s bigint;
 begin
@@ -45,12 +42,11 @@ begin
   return s;
 end $$;
 
--- The id of bench table n; table 0 is the large one.
+-- table 0 is the large one
 create function bench_id(n int) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
 $$;
 
--- Creates bench table n with one long column, its cluster key.
 create function bench_table(n int) returns bigint language sql as $$
   select commit(jsonb_build_object('ref', 1, 'author', 'bench', 'actor', 'bench', 'operation', 'append',
     'tables', jsonb_build_array(jsonb_build_object('table_id', bench_id(n),

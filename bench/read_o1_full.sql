@@ -1,4 +1,4 @@
--- o1: the live set of ref :b at :s walking its ancestors; the tombstones that apply are computed once (the highest level that covers each file).
+-- o1 full read
 with recursive chain (lvl, ref, upto_s) as (
   select 0, :b, cast(:s as bigint)
   union all
