@@ -1,7 +1,3 @@
-//! `PUT /metalake/sessions/{id}`: a session says which ref it is on, so that a client connected to it (`sessions/<id>`,
-//! [`super::prefix`]) reads and writes that ref from its next request (I6). MetaLake's own route, outside Iceberg's, as
-//! `/metalake/shutdown` is; it answers only a request that bears the lake's token.
-
 use axum::Extension;
 use axum::extract::{Path, State as Shared};
 use axum::{Json, body::Bytes};
@@ -13,7 +9,6 @@ use super::tables::decoded;
 use crate::caller::Caller;
 use crate::state::State;
 
-/// The route's path.
 pub(crate) const PATH: &str = "/metalake/sessions/{id}";
 
 #[derive(Deserialize)]
@@ -22,8 +17,6 @@ struct Said {
     on: String,
 }
 
-/// Session `id` is on the ref the body names, `{"ref": "dev"}`, from now on. A ref the lake has not is refused, and the
-/// session keeps the one it had.
 pub(crate) async fn put(
     Shared(state): Shared<State>,
     caller: Option<Extension<Caller>>,

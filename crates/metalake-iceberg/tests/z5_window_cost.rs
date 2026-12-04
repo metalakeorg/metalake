@@ -1,7 +1,3 @@
-//! Z5: what serving a table's history costs a load. One table with a commit per snapshot, each with the keys Spark leaves
-//! in a summary, loaded with windows of several lengths: the first load, which generates the window; a load of what has
-//! not changed; and a load after a commit. A measurement: run it with `--ignored`, and `--release` to believe it.
-
 mod common;
 
 use std::process::Command;
@@ -11,12 +7,9 @@ use metalake::{TableWriter, WriteOptions};
 use serde_json::{Value, json};
 
 const SNAPSHOTS: i64 = 10_000;
-/// The snapshots to keep, and the age past which the rest expire. The last asks as a load of a table with no properties does,
-/// which looks at the time of every snapshot: the others keep theirs by count.
 const WINDOWS: [(i32, i64); 5] = [(11, 1), (100, 1), (1_000, 1), (10_000, 1), (1, 5 * 24 * 60 * 60 * 1000)];
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/load_cost.py");
 
-/// What a client takes to load the table `times` times: milliseconds of each, and the bytes of the answer.
 fn loads(uri: &str, times: u32) -> Result<Value, Failure> {
     let python = std::env::var("METALAKE_TEST_PYTHON").expect("METALAKE_TEST_PYTHON");
     let run = Command::new(python).args([SCRIPT, uri, &times.to_string()]).output()?;
@@ -35,7 +28,6 @@ fn median(said: &Value) -> f64 {
     times[times.len() / 2]
 }
 
-/// The keys a streaming query of Spark leaves in a summary (CMT-12).
 fn keys(epoch: i64) -> Vec<(String, String)> {
     [
         (

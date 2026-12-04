@@ -1,7 +1,3 @@
-//! `POST /metalake/shutdown`: how the process that started a server stops it, on any system and with no signal. The
-//! route exists only when the server was given a token, and answers only to a request that bears it; it is MetaLake's
-//! own, outside Iceberg's routes, as Jupyter's `/api/shutdown` is outside notebooks'.
-
 use std::sync::Arc;
 
 use axum::Router;
@@ -12,7 +8,6 @@ use tokio::sync::Notify;
 
 use crate::caller::{bearer, same};
 
-/// The route's path.
 pub const PATH: &str = "/metalake/shutdown";
 
 #[derive(Clone)]
@@ -21,7 +16,6 @@ struct Shutdown {
     stop: Arc<Notify>,
 }
 
-/// The route, which wakes `stop` when a request bears `token` as its bearer.
 pub(crate) fn router(token: &str, stop: Arc<Notify>) -> Router {
     let shutdown = Shutdown {
         token: token.into(),
@@ -49,7 +43,6 @@ mod tests {
 
     use super::*;
 
-    /// The status line's code of one request to `address`.
     async fn post(address: std::net::SocketAddr, authorization: Option<&str>) -> u16 {
         let mut stream = TcpStream::connect(address).await.unwrap();
         let header = authorization

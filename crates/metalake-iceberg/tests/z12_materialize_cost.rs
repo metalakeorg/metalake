@@ -1,8 +1,3 @@
-//! Z12: what materializing on commit costs and gives. One table of a thousand commits, read by a client first unmarked,
-//! as REST-6 generates it on its first load, then marked, once the worker has generated it; and then the lag of each new
-//! commit, from the commit to its metadata file, with no client loading. A measurement: run it with `--ignored`, and
-//! `--release` to believe it.
-
 mod common;
 
 use std::path::{Path, PathBuf};
@@ -14,12 +9,10 @@ use metalake::{Catalog, Ref, Storage};
 use serde_json::{Value, json};
 
 const SNAPSHOTS: i64 = 1_000;
-/// Commits whose lag is measured.
 const LAGS: usize = 20;
 const KEY: &str = "metalake.iceberg.metadata";
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/load_cost.py");
 
-/// What a client takes to load `db.long` once, in milliseconds.
 fn load_ms(uri: &str) -> Result<f64, Failure> {
     let python = std::env::var("METALAKE_TEST_PYTHON").expect("METALAKE_TEST_PYTHON");
     let run = Command::new(python).args([SCRIPT, uri, "1"]).output()?;
@@ -37,7 +30,6 @@ fn table_dir(directory: &Path) -> PathBuf {
     found.expect("the table's directory").path()
 }
 
-/// Whether commit `seq` is materialized: its list, and a metadata file that serves it.
 fn materialized(table: &Path, seq: i64) -> bool {
     let listed = table
         .join("metalake-manifests")
@@ -55,7 +47,6 @@ fn materialized(table: &Path, seq: i64) -> bool {
             .any(|served| served >= seq)
 }
 
-/// Waits for commit `seq` to be materialized, polling, and answers how long it took.
 async fn until_materialized(table: &Path, seq: i64) -> Duration {
     let started = Instant::now();
     while !materialized(table, seq) {
@@ -96,7 +87,6 @@ async fn rest6_materialize_cost() -> Result<(), Failure> {
     }
     let table = table_dir(&directory);
 
-    // Not marked: the first load generates the history.
     let unmarked = {
         let (_server, uri) = server(&schema)?;
         load_ms(&uri)?
@@ -104,7 +94,6 @@ async fn rest6_materialize_cost() -> Result<(), Failure> {
     let _ = std::fs::remove_dir_all(table.join("metalake-manifests"));
     let _ = std::fs::remove_dir_all(table.join("metalake-metadata"));
 
-    // Marked: the worker generates it when it starts, and a client's first load finds it there.
     let t = main.table(&["default", "db"], "long").await?;
     main.transaction()
         .define(t.id(), json!({"properties": {KEY: "on-commit"}}))
@@ -119,7 +108,6 @@ async fn rest6_materialize_cost() -> Result<(), Failure> {
     let backfill = until_materialized(&table, marked.max(last)).await;
     let marked_load = load_ms(&uri)?;
 
-    // The lag of each new commit, with no client loading, and what the commit itself takes.
     let (mut lags, mut commits) = (Vec::new(), Vec::new());
     for k in 0..LAGS as i64 {
         let started = Instant::now();

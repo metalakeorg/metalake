@@ -1,6 +1,3 @@
-//! `updateTable` and `transactions/commit` as one commit of the protocol (ICE-6, REST-9), on what `update` and `files`
-//! established.
-
 use std::collections::{BTreeMap, HashMap};
 
 use metalake::ErrorKind;
@@ -15,10 +12,8 @@ use crate::footers::Job;
 use crate::project::metadata::{definition_ids, is_empty_creation};
 use crate::state::State;
 
-/// The version of every Iceberg idempotency key: a key names one proposed snapshot (REST-3).
 const APP_VERSION: i64 = 1;
 
-/// The type of each field of a definition.
 fn field_types(definition: &Json) -> HashMap<i32, String> {
     let fields = definition["fields"].as_array().map_or(&[][..], Vec::as_slice);
     let typed = |f: &Json| Some((f["field_id"].as_i64()? as i32, f["type"].as_str()?.to_string()));
@@ -35,7 +30,6 @@ fn file_adds(table_id: Uuid, definition: &Json, files: &[ManifestFile]) -> Resul
     files.iter().map(add).collect()
 }
 
-/// The id in a path the projection serves for an inline file (ICE-5).
 fn inline_id(location: &str, path: &str) -> Option<i64> {
     let served = path.strip_prefix(location.trim_end_matches('/'))?;
     served
@@ -45,7 +39,6 @@ fn inline_id(location: &str, path: &str) -> Option<i64> {
         .ok()
 }
 
-/// Splits removed paths into those the catalog holds as paths, and the ids of inline files.
 fn by_kind(location: &str, removed: &[String]) -> (Vec<String>, Vec<i64>) {
     let (mut paths, mut ids) = (Vec::new(), Vec::new());
     for path in removed {
@@ -57,7 +50,6 @@ fn by_kind(location: &str, removed: &[String]) -> (Vec<String>, Vec<i64>) {
     (paths, ids)
 }
 
-/// The ids of the files named, or `None` if one is not visible.
 fn resolved(paths: &[String], ids: &[i64], found: &[(Option<String>, i64)]) -> Option<Vec<i64>> {
     let at: HashMap<&str, i64> = found.iter().filter_map(|(p, id)| Some((p.as_deref()?, *id))).collect();
     let mut resolved = Vec::with_capacity(paths.len() + ids.len());
@@ -71,7 +63,6 @@ fn resolved(paths: &[String], ids: &[i64], found: &[(Option<String>, i64)]) -> O
     Some(resolved)
 }
 
-/// A table a commit changes, as a client names it.
 #[derive(Debug)]
 pub struct Target {
     pub namespace: Vec<String>,
@@ -85,7 +76,6 @@ impl Target {
     }
 }
 
-/// What one table adds to a commit.
 #[derive(Debug)]
 struct Prepared {
     table_id: Uuid,
@@ -93,16 +83,13 @@ struct Prepared {
     adds: Vec<FileAdd>,
     removed: Vec<i64>,
     definition: Option<Json>,
-    /// The table's new default partition spec, whole, when it evolves.
     partitioning: Option<Vec<PartitionTerm>>,
-    /// The changes of its columns that make the client's schema current (TYP-2, TYP-3).
     columns: Vec<TableChange>,
     expected: Option<Option<i64>>,
     summary: BTreeMap<String, String>,
     replace: bool,
 }
 
-/// The table a change names, or the id a stage-create gave it.
 async fn resolve(on: &Ref, target: &Target) -> Result<(Uuid, Option<Table>), ApplyError> {
     if let Some(creation) = &target.change.creation {
         let id = Uuid::parse_str(&creation.table_id)
@@ -114,10 +101,6 @@ async fn resolve(on: &Ref, target: &Target) -> Result<(Uuid, Option<Table>), App
     Ok((table.id(), Some(table)))
 }
 
-/// Holds what a change asserts of the table's definition to the table on the ref, as a load would serve it (REST-12).
-/// The definition is that of the ref the client is connected to, `served`, as a load serves it whatever the ref a client
-/// writes to (ICE-1, I6). Answers the snapshot of `served` it was held at, which a commit to `served` then expects, so
-/// that a definition changed in between conflicts under the commit's lock rather than slipping past the check.
 async fn check_asserted(
     served: &Ref,
     state: &State,
@@ -131,7 +114,6 @@ async fn check_asserted(
     let head = definition["snapshot_id"].as_i64();
     let heads: Vec<i64> = head.into_iter().collect();
     let found = state.catalog().ancestors(table, &heads, 1, None).await?;
-    // The current snapshot's schema, as the load finds it among the snapshots it serves.
     let current = found.iter().find(|s| Some(s.snapshot_id) == head);
     let ids = definition_ids(&definition, current.map(|s| s.schema_seq));
     for asserted in &change.asserted {
@@ -140,8 +122,6 @@ async fn check_asserted(
     Ok(head)
 }
 
-/// What a client that saw a table with no snapshot expects: the snapshot its creation wrote, which it is not served
-/// (ICE-1). A table that has been written since keeps `None`, so the commit conflicts.
 async fn base_of_unwritten(state: &State, table: &Table) -> Result<Option<i64>, ApplyError> {
     let heads: Vec<i64> = table.snapshot_id().into_iter().collect();
     let snapshots = state.catalog().ancestors(table, &heads, 1, None).await?;
@@ -149,7 +129,6 @@ async fn base_of_unwritten(state: &State, table: &Table) -> Result<Option<i64>, 
     Ok(unwritten.map(|s| s.snapshot_id))
 }
 
-/// The files of a change, and its definition: what a stage-create sends back, or the properties it changes.
 async fn prepare(
     state: &State,
     served: &Ref,
@@ -210,7 +189,6 @@ async fn prepare(
         (Some(table), Some(schema)) => schema::schema_changes(table.fields(), schema)?,
         _ => Vec::new(),
     };
-    // A column this commit adds takes the id the core draws, which may not be the one the client's spec names.
     if let (Some(table), Some(terms)) = (&table, &partitioning) {
         let added = |term: &PartitionTerm| match term.source {
             PartitionSource::FieldId(id) => !table.fields().iter().any(|f| f.field_id == id),
@@ -235,8 +213,6 @@ async fn prepare(
     })
 }
 
-/// The fields of a partition spec as terms the core evolves a table's spec by (TBL-3): from Iceberg's shape, with
-/// `source-id` (or, from format 3, `source-ids`), or from the catalog's, with `source_ids`.
 fn terms(fields: &[Json]) -> Result<Vec<PartitionTerm>, Refused> {
     let term = |field: &Json| {
         let source = field["source-id"]
@@ -259,9 +235,6 @@ fn terms(fields: &[Json]) -> Result<Vec<PartitionTerm>, Refused> {
     fields.iter().map(term).collect()
 }
 
-/// The terms of the spec a commit makes the default, or `None` if it is the default already: what the core evolves
-/// the table's spec to, keeping the ids of terms the table had and drawing the others (ID-5), whatever ids the client
-/// proposed. A client reads them back from the commit's answer, as it reads any id the catalog assigns.
 fn evolved_spec(table: &Table, spec: &DefaultSpec) -> Result<Option<Vec<PartitionTerm>>, Refused> {
     let catalog_fields = |id: i64| {
         let id = i32::try_from(id).ok();
@@ -280,8 +253,6 @@ fn evolved_spec(table: &Table, spec: &DefaultSpec) -> Result<Option<Vec<Partitio
     Ok((wanted != current).then_some(wanted))
 }
 
-/// The commit's one key: a client keeps its snapshot ids across attempts, so the least of them is the same each time, and
-/// any of them names the commit (REST-3).
 fn commit_key(targets: &[Target], ids: &[Uuid]) -> Option<String> {
     let keys = targets
         .iter()
@@ -290,11 +261,6 @@ fn commit_key(targets: &[Target], ids: &[Uuid]) -> Option<String> {
     keys.min()
 }
 
-/// Commits the changes of several tables as one commit on one ref (ICE-6, REST-9), for a client connected to `served`.
-/// A key already applied answers at once, whatever the client has since done with its files (REST-3).
-///
-/// Iceberg's `main`, which a client writes to unless told another branch, is `served` (I6); any other name, the lake's
-/// ref of that name.
 pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Vec<Table>, ApplyError> {
     let ref_name = one_ref(targets.iter().map(|t| &t.change))?;
     let on = match ref_name {
@@ -316,7 +282,7 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
         for (target, (id, table)) in targets.iter().zip(resolved) {
             match prepare(state, served, &on, target, id, table).await {
                 Ok(one) => prepared.push(one),
-                // The files may be gone because a first attempt of this commit took them, after the check above.
+                // files may be gone because a first attempt of this commit took them
                 Err(ApplyError::Refused(Refused::Conflict(_))) if was_applied(&on, key.as_deref()).await? => {
                     return tables(&on, targets).await;
                 }
@@ -341,12 +307,9 @@ fn is_conflict(failure: &ApplyError) -> bool {
     matches!(failure, ApplyError::Core(Error::Protocol(e)) if e.kind() == ErrorKind::Conflict)
 }
 
-/// Why a commit that creates a table conflicted, when another took its name first: as Iceberg's catalogs word the
-/// failed `assert-create`, which a client reads.
 async fn taken(on: &Ref, targets: &[Target]) -> Option<ApplyError> {
     for target in targets.iter().filter(|t| t.change.creation.is_some()) {
         if on.table(&target.levels(), &target.name).await.is_ok() {
-            // As the client named it: its namespace past the lake's catalog, which the client does not say (I7).
             let shown = target.namespace.get(1..).unwrap_or(&target.namespace);
             let name = format!("{}.{}", shown.join("."), target.name);
             let message = format!("Requirement failed: table already exists: {name}");
@@ -371,7 +334,6 @@ async fn tables(on: &Ref, targets: &[Target]) -> Result<Vec<Table>, ApplyError> 
     Ok(found)
 }
 
-/// Commits, and answers the files it added with no footer, for the worker to keep theirs (FTR-1).
 async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Result<Vec<Job>, ApplyError> {
     let idle = |p: &Prepared| {
         p.adds.is_empty()

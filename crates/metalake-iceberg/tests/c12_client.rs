@@ -1,6 +1,3 @@
-//! The server as a process, and a real client: PyIceberg connects and lists what Postgres holds, and stopping leaves no
-//! connection behind.
-
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -25,8 +22,6 @@ fn fresh_schema() -> String {
     )
 }
 
-/// A catalog with namespaces in it: schemas of the catalog `default`, which a client that asks for no warehouse sees
-/// from the schema down (I7).
 async fn catalog(schema: &str) -> Result<(), Box<dyn std::error::Error>> {
     let config = CatalogConfig::new(url(), schema).warehouse("memory:///wh");
     let catalog = Catalog::init(config, None).await?;
@@ -41,7 +36,6 @@ async fn catalog(schema: &str) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Ends the process however the test does.
 struct Running(Child);
 
 impl Drop for Running {

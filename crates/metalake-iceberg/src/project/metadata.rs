@@ -1,5 +1,3 @@
-//! The rows of a table as `TableMetadata` (ICE-1). The reference's `iceberg_metadata` is the oracle this is tested against.
-
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
@@ -10,20 +8,15 @@ use crate::wire::metadata::{
     PartitionField, PartitionSpec, Snapshot, SnapshotRef, SortField, SortOrder, TableMetadata,
 };
 
-/// What the catalog says of a table.
 #[derive(Debug)]
 pub struct Rows {
     pub table_id: String,
-    /// `describe` of the table on `main`, at its latest.
     pub definition: Value,
-    /// Each schema served, by its `schema_seq`: the `fields` of `describe` at a snapshot that has it.
     pub schemas: BTreeMap<i64, Value>,
     pub snapshots: Vec<TableSnapshot>,
-    /// Each ref that sees the table: its name, its kind and its current snapshot.
     pub refs: Vec<(String, String, Option<i64>)>,
 }
 
-/// A malformed row: the catalog broke its own format.
 #[derive(Debug)]
 pub struct Malformed(pub String);
 
@@ -75,7 +68,6 @@ fn struct_of(fields: &[Value], parent: &Value) -> Value {
     json!({"type": "struct", "fields": rendered})
 }
 
-/// A schema of TYP-6, from the fields of `describe`, with its id.
 pub fn schema(id: i64, fields: &Value) -> Value {
     let empty = Vec::new();
     let mut rendered = struct_of(fields.as_array().unwrap_or(&empty), &Value::Null);
@@ -83,7 +75,6 @@ pub fn schema(id: i64, fields: &Value) -> Value {
     rendered
 }
 
-/// The ids of a table's definition on a ref, as a load serves them (ICE-1) and as REST-12 holds a commit to them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DefinitionIds {
     pub current_schema_id: i64,
@@ -93,7 +84,6 @@ pub struct DefinitionIds {
     pub default_sort_order_id: i32,
 }
 
-/// The ids of `definition`, what `describe` answers, whose current snapshot has the schema `current_schema`.
 pub fn definition_ids(definition: &Value, current_schema: Option<i64>) -> DefinitionIds {
     DefinitionIds {
         current_schema_id: current_schema.unwrap_or(0),
@@ -108,7 +98,6 @@ fn int(value: &Value) -> i32 {
     value.as_i64().unwrap_or(0) as i32
 }
 
-/// The fields of a partition spec, from the catalog's shape.
 pub fn partition_fields(fields: &[Value]) -> Vec<PartitionField> {
     fields
         .iter()
@@ -166,19 +155,15 @@ fn sort_orders(definition: &Value) -> Vec<SortOrder> {
     orders
 }
 
-/// Whether a merge only added: a reader takes a snapshot's added files for all it did, and applies no deletes to them.
 fn only_added(summary: &Value) -> bool {
     let none = |key: &str| summary[key].as_i64() == Some(0);
     none("deleted-data-files") && none("changed-vectors")
 }
 
-/// Whether a snapshot's files are its parent's and those it added, as that schema has them: its manifests are then those
-/// of its parent and what it added (ICE-2).
 pub fn adds_only(snapshot: &TableSnapshot) -> bool {
     only_added(&snapshot.summary) && snapshot.schema_seq != snapshot.snapshot_id
 }
 
-/// A snapshot's `operation`, as Iceberg names what it does: it has no merge, and what is not its own is an append.
 fn operation(summary: &Value) -> &'static str {
     match summary["operation"].as_str() {
         Some("merge") if only_added(summary) => "append",
@@ -207,13 +192,11 @@ fn summary(of: &TableSnapshot) -> BTreeMap<String, String> {
     said
 }
 
-/// A table's property, if it is a positive number: a table any client wrote is still served.
 fn positive<T: FromStr + PartialOrd + Default>(definition: &Value, key: &str) -> Option<T> {
     let value = definition["properties"][key].as_str()?.parse().ok()?;
     (value > T::default()).then_some(value)
 }
 
-/// Which snapshots a client sees as not expired (REST-5), by Iceberg's own properties and defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Expiry {
     pub keep: i32,
@@ -227,32 +210,24 @@ pub fn expiry(definition: &Value) -> Expiry {
     }
 }
 
-/// How many metadata files a table keeps before its latest (REST-6).
 pub fn previous_versions(definition: &Value) -> usize {
     positive(definition, "write.metadata.previous-versions-max").unwrap_or(100)
 }
 
-/// The size a manifest stops rolling up at, as a client's merge stops there.
 pub fn manifest_target_size(definition: &Value) -> i64 {
     positive(definition, "commit.manifest.target-size-bytes").unwrap_or(8 * 1024 * 1024)
 }
 
-/// The property that says when a table's Iceberg metadata is materialized (REST-6, REST-9). A table property, so it is
-/// set on a ref, a branch inherits it, and it is served to a client as any other.
 pub use metalake::ICEBERG_METADATA;
 
-/// When a table's Iceberg metadata is materialized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Materialize {
-    /// When a client loads the table, what is new since the last load (REST-6). Every table, unless marked.
     #[default]
     OnLoad,
-    /// After each commit, by the service, so that a load finds it there.
     OnCommit,
 }
 
 impl Materialize {
-    /// The value the property names, if it names one.
     pub fn named(value: &str) -> Option<Self> {
         match value {
             "on-load" => Some(Self::OnLoad),
@@ -261,18 +236,14 @@ impl Materialize {
         }
     }
 
-    /// The value of a table with `definition`: on load when it is absent, and when it names nothing, as another engine
-    /// may have set it, which the protocol does not check.
     pub fn of(definition: &Value) -> Self {
         let value = definition["properties"][ICEBERG_METADATA].as_str();
         value.and_then(Self::named).unwrap_or_default()
     }
 }
 
-/// The write modes every table is served with: a client that wrote position deletes would be refused (REST-4).
 pub const COPY_ON_WRITE: [&str; 3] = ["write.delete.mode", "write.update.mode", "write.merge.mode"];
 
-/// The metadata of a table that is staged: a definition in the shape of `describe`, with no snapshot and no ref.
 pub fn staged(table_id: String, definition: Value) -> TableMetadata {
     let fields = definition["fields"].clone();
     let rows = Rows {
@@ -285,17 +256,11 @@ pub fn staged(table_id: String, definition: Value) -> TableMetadata {
     metadata(&rows, |_| String::new())
 }
 
-/// Whether a snapshot is the one a table was created with and nothing else: CMT-1 writes it, and Iceberg has no such thing,
-/// so a client takes it as data already written. Trino skips its first files on seeing one.
 pub fn is_empty_creation(snapshot: &TableSnapshot) -> bool {
     let added = snapshot.summary["added-data-files"].as_i64().unwrap_or(0);
     snapshot.parent_snapshot_id.is_none() && added == 0
 }
 
-/// The history of the table's current snapshot, oldest first: `main`'s, whose snapshots each follow the one before, so
-/// that history is the ancestry of its current snapshot among those served (ICE-1). An engine reads a table as of a time
-/// by it, at the last entry not after that time, which is the snapshot MetaLake reads at that time (TT-3). The snapshots
-/// not served are expired, and their entries go with them, as Iceberg has it.
 fn snapshot_log(rows: &Rows, current: Option<i64>, unwritten: Option<i64>) -> Vec<Value> {
     let served: HashMap<i64, &TableSnapshot> = rows
         .snapshots
@@ -313,7 +278,6 @@ fn snapshot_log(rows: &Rows, current: Option<i64>, unwritten: Option<i64>) -> Ve
     log
 }
 
-/// The table's metadata, each snapshot naming the manifest list `manifest_list` gives it.
 pub fn metadata(rows: &Rows, manifest_list: impl Fn(i64) -> String) -> TableMetadata {
     let d = &rows.definition;
     let head = rows
@@ -498,7 +462,6 @@ mod tests {
             ..snapshot(id, parent, 1)
         };
         let log = |rows: &Rows| metadata(rows, |_| String::new()).snapshot_log;
-        // 2 was expired, so 3 heads what is served; 6 is a branch's, off 4.
         let chain = vec![
             at(3, Some(2), 300),
             at(4, Some(3), 400),
@@ -574,7 +537,6 @@ mod tests {
         );
         assert_eq!(Materialize::of(&json!({})), Materialize::OnLoad, "no properties");
 
-        // served as any other property, to a client that ignores what it does not know
         let rows = Rows {
             table_id: "t".into(),
             definition: json!({"properties": {ICEBERG_METADATA: "on-commit"}}),

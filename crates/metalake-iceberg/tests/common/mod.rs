@@ -1,4 +1,3 @@
-//! What the tests that run the server share: a catalog with tables in a directory of its own, and the server as a process.
 #![allow(dead_code)]
 
 use std::path::PathBuf;
@@ -34,14 +33,12 @@ pub fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
     RecordBatch::try_new(Arc::new(schema), columns).unwrap()
 }
 
-/// A catalog in a directory of its own, whose files a client reads.
 pub async fn local_catalog(schema: &str) -> Result<(Catalog, Storage, PathBuf), Failure> {
     let directory = std::env::temp_dir().join(schema);
     std::fs::create_dir_all(&directory)?;
     let path = directory.display().to_string().replace('\\', "/");
     let warehouse = format!("file:///{}", path.trim_start_matches('/'));
     let catalog = Catalog::init(CatalogConfig::new(url(), schema).warehouse(&warehouse), None).await?;
-    // The catalog `default`, which a client that asks for no warehouse sees (I7): its schemas are the client's namespaces.
     let main = catalog.branch("main").await?;
     main.transaction().create_namespace(&["default"]).commit().await?;
     let storage = Storage::new(&warehouse, Vec::<(String, String)>::new())?;
@@ -78,9 +75,6 @@ pub async fn append(
     Ok(())
 }
 
-/// What a reader of a stream meets, each in a table of `db`: `merged`, a merge of added files between appends; `removed`,
-/// a merge that removes a file; `evolved`, a second spec between appends; `long`, sixty commits, whose first list
-/// rolls up.
 pub async fn streamed(schema: &str) -> Result<std::path::PathBuf, Failure> {
     let (catalog, storage, directory) = local_catalog(schema).await?;
     let main = catalog.branch("main").await?;
@@ -131,7 +125,6 @@ pub fn server(schema: &str) -> Result<(Running, String), Failure> {
     server_with(schema, &[])
 }
 
-/// The server, with `more` arguments.
 pub fn server_with(schema: &str, more: &[&str]) -> Result<(Running, String), Failure> {
     use std::io::{BufRead, BufReader};
     let mut running = Running(

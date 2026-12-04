@@ -1,8 +1,3 @@
-//! Partition evolution through the service, end to end with the server as a process: an `updateTable` with `add-spec`
-//! and `set-default-spec`, as Spark's `ALTER TABLE … REPLACE PARTITION FIELD` sends it, is one commit of a new default
-//! spec (TBL-3); its requirements on the definition are held (REST-12); the files written before keep their spec, and
-//! the metadata lists every spec the table had.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -12,7 +7,6 @@ use futures_util::TryStreamExt;
 use metalake::Scan;
 use serde_json::{Value, json};
 
-/// A request to the server at `uri`, and its status and body.
 fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(u16, Value), Failure> {
     let address = uri.trim_start_matches("http://");
     let body = body.map(|b| b.to_string()).unwrap_or_default();
@@ -30,7 +24,6 @@ fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(
     Ok((status, serde_json::from_str(payload).unwrap_or(Value::Null)))
 }
 
-/// The requirements Iceberg's `UpdateRequirements` derives for a spec that evolves, from the metadata it loaded.
 fn asserted(metadata: &Value) -> Value {
     json!([{"type": "assert-table-uuid", "uuid": metadata["table-uuid"]},
            {"type": "assert-last-assigned-partition-id", "last-assigned-partition-id": metadata["last-partition-id"]},
@@ -49,7 +42,6 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
     append(&catalog, &main, &storage, "t", 0..5).await?;
     let (_server, uri) = server(&schema)?;
 
-    // truncate(10, k) replaced by bucket(4, k): Spark's spec 1, with the next partition field id.
     let (_, loaded) = request(&uri, "GET", TABLE, None)?;
     let metadata = loaded["metadata"].clone();
     assert_eq!(
@@ -75,11 +67,9 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
         json!([{"name": "k_bucket", "transform": "bucket[4]", "source-id": 1, "field-id": 1001}])
     );
 
-    // The same commit again was planned against spec 0: its requirements fail, and nothing applies.
     let (status, answer) = request(&uri, "POST", TABLE, Some(replace))?;
     assert_eq!(status, 409, "{answer}");
 
-    // Files written now take spec 1; those written before keep spec 0.
     append(&catalog, &main, &storage, "t", 10..13).await?;
     let t = main.table(&["default", "db"], "t").await?;
     let tasks: Vec<_> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
@@ -94,7 +84,6 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
         3
     );
 
-    // Back to the spec the table had, as a client sends it: set-default-spec alone. The term keeps its field id.
     let (_, loaded) = request(&uri, "GET", TABLE, None)?;
     let back = json!({"requirements": asserted(&loaded["metadata"]), "updates": [
         {"action": "set-default-spec", "spec-id": 0}]});
@@ -112,7 +101,6 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
     );
     assert_eq!(served["last-partition-id"], 1001, "nothing drawn");
 
-    // What the format does not allow is a 400, and so is a spec added but not made the default.
     let (_, loaded) = request(&uri, "GET", TABLE, None)?;
     for (updates, says) in [
         (

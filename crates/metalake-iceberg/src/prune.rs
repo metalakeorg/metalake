@@ -1,10 +1,3 @@
-//! Pruning what is generated (REST-6, RET-7b): the lists, manifests, delete files and inline files of a table's
-//! projection that no snapshot it keeps reaches any more. A projection is derived, so only reading it says what is live:
-//! the lists of the snapshots served, the manifests they name, and the files those name, as Iceberg's `ExpireSnapshots`
-//! reaches them from the snapshots it retains. What is not reached is deleted once older than the catalog's grace
-//! (RET-9), as Iceberg's `RemoveOrphanFiles` waits `older_than`, so that a load writing meanwhile, or a reader of what was
-//! served, loses nothing. Metadata files are pruned by the load that writes them (`write.metadata.previous-versions-max`).
-
 use std::collections::HashSet;
 use std::time::Duration;
 
@@ -14,16 +7,10 @@ use metalake::{Result, Storage};
 use crate::load::{generated, list_path};
 use crate::project::manifest::{listed_manifests, manifest_files};
 
-/// How often, at most, a process prunes one table's projection: a load of a table committed to every second would
-/// otherwise list it as often.
 pub(crate) const PRUNE_EVERY: Duration = Duration::from_secs(3600);
-/// Objects read at once while finding what is live.
 const GETS: usize = 16;
-/// The directories of a table's projection that are pruned: what its lists and manifests name.
 const PRUNED: [&str; 3] = ["metalake-manifests", "metalake-deletes", "metalake-inline"];
 
-/// Where an object lies in a table's projection, as `metalake-manifests/snap-1.avro`: the same however its URL is
-/// spelled, by a load or by a listing. None for an object outside it, as a data file a manifest names.
 fn key(url: &str) -> Option<&str> {
     let at = url.rfind("/metalake-")? + 1;
     let key = &url[at..];
@@ -33,8 +20,6 @@ fn key(url: &str) -> Option<&str> {
         .then_some(key)
 }
 
-/// The objects of the projection that the snapshots `kept` reach: their lists, the manifests those name, and the delete
-/// and inline files those name. A snapshot kept whose list is not there yet reaches nothing: no load wrote it.
 async fn reachable(storage: &Storage, location: &str, kept: &[i64]) -> Result<HashSet<String>> {
     let lists: Vec<String> = kept.iter().map(|id| list_path(location, *id)).collect();
     let lists = read_all(storage, lists).await?;
@@ -55,7 +40,6 @@ async fn reachable(storage: &Storage, location: &str, kept: &[i64]) -> Result<Ha
     Ok(live)
 }
 
-/// The objects at `paths` that are there, with their bytes, [`GETS`] at once.
 async fn read_all(storage: &Storage, paths: Vec<String>) -> Result<Vec<(String, bytes::Bytes)>> {
     let read: Vec<Option<(String, bytes::Bytes)>> = stream::iter(paths)
         .map(|path| {
@@ -74,7 +58,6 @@ async fn read_all(storage: &Storage, paths: Vec<String>) -> Result<Vec<(String, 
     Ok(read.into_iter().flatten().collect())
 }
 
-/// Of the objects `found`, each a URL and its age in seconds, those to delete: not `live`, and older than `grace`.
 fn doomed(found: Vec<(String, i64)>, live: &HashSet<String>, grace: Duration) -> Vec<String> {
     found
         .into_iter()
@@ -86,8 +69,6 @@ fn doomed(found: Vec<(String, i64)>, live: &HashSet<String>, grace: Duration) ->
         .collect()
 }
 
-/// Deletes what the projection of the table at `location` holds that the snapshots `kept` do not reach and that is
-/// older than `grace`, and answers how many objects.
 pub(crate) async fn prune(storage: &Storage, location: &str, kept: &[i64], grace: Duration) -> Result<usize> {
     let live = reachable(storage, location, kept).await?;
     let root = generated(location);

@@ -1,7 +1,3 @@
-//! Conversion between the catalog's order-preserving bounds (STA-5) and Iceberg's single-value serialization (ICE-3,
-//! ICE-6). The reference's `iceberg_bound` and `iceberg_bound_in` are the oracles of both directions.
-
-/// A bound of a field of type `ty`, as it is stored, in Iceberg's serialization; none if the type has no such thing.
 pub fn to_iceberg(ty: &str, bound: &[u8]) -> Option<Vec<u8>> {
     let base = ty.split(['(', '[']).next().unwrap_or(ty);
     let widened = widened(base, bound);
@@ -26,8 +22,6 @@ pub fn to_iceberg(ty: &str, bound: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// Converts an Iceberg bound of a field of type `ty` to the catalog's encoding. `None` drops the bound: a NaN (STA-6), a
-/// type without bounds (STA-9), or bytes of the wrong length. A missing bound only costs pruning.
 pub fn from_iceberg(ty: &str, bound: &[u8]) -> Option<Vec<u8>> {
     use metalake::bounds as encode;
     let base = ty.split(['(', '[']).next().unwrap_or(ty);
@@ -45,7 +39,6 @@ pub fn from_iceberg(ty: &str, bound: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// An integer of 4 or 8 bytes, little-endian.
 fn little_endian(bound: &[u8]) -> Option<i64> {
     match bound.len() {
         4 => Some(i64::from(i32::from_le_bytes(bound.try_into().ok()?))),
@@ -54,7 +47,6 @@ fn little_endian(bound: &[u8]) -> Option<i64> {
     }
 }
 
-/// Two's complement, big-endian, of up to 16 bytes.
 fn two_complement(bound: &[u8]) -> Option<i128> {
     if bound.is_empty() || bound.len() > 16 {
         return None;
@@ -65,7 +57,6 @@ fn two_complement(bound: &[u8]) -> Option<i128> {
     Some(i128::from_be_bytes(wide))
 }
 
-/// A `date` promoted to a timestamp keeps its bounds of 4 bytes, in days (STA-7).
 fn widened(base: &str, bound: &[u8]) -> Option<Vec<u8>> {
     let per_day: i64 = match base {
         "timestamp" | "timestamptz" => 86_400_000_000,
@@ -87,7 +78,6 @@ fn decimal(bound: &[u8]) -> Option<i128> {
     Some((u128::from_be_bytes(bound.try_into().ok()?) ^ (1 << 127)) as i128)
 }
 
-/// The inverse of `totalOrder`'s encoding: a positive has the sign flipped, and a negative every bit.
 fn double(bound: &[u8]) -> Option<f64> {
     let ordered = u64::from_be_bytes(bound.try_into().ok()?);
     let bits = if ordered >> 63 == 1 {
@@ -98,7 +88,6 @@ fn double(bound: &[u8]) -> Option<f64> {
     Some(f64::from_bits(bits))
 }
 
-/// The fewest bytes of two's complement, big-endian.
 fn shortest(unscaled: i128) -> Vec<u8> {
     let bytes = unscaled.to_be_bytes();
     let redundant = |pair: &[u8]| {

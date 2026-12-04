@@ -1,6 +1,3 @@
-//! The routes: each takes a request, calls what answers it, and turns the answer or the failure into HTTP. What a client
-//! is told lives here, and what it means does not.
-
 mod config;
 pub(crate) mod errors;
 mod namespaces;
@@ -14,7 +11,6 @@ use axum::routing::{get, post, put};
 use crate::state::State;
 use errors::Failure;
 
-/// The routes, under no prefix, on `main`, and under a ref's prefix, on that ref ([`prefix`]).
 pub(crate) fn router(state: State) -> Router {
     let routes = routes(state.clone());
     Router::new()

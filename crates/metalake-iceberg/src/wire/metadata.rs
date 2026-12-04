@@ -1,5 +1,3 @@
-//! A table as `loadTable` answers it (ICE-1).
-
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -10,12 +8,10 @@ use super::credentials::StorageCredential;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct LoadTableResult {
-    /// None for a staged table, which has no metadata yet (REST-7).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata_location: Option<String>,
     pub metadata: TableMetadata,
     pub config: BTreeMap<String, String>,
-    /// For the table's files, when a client asks and is given them (REST-11).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub storage_credentials: Vec<StorageCredential>,
 }

@@ -1,6 +1,3 @@
-//! Tables read through the server, by a real client, and what it was answered held to the reference: `iceberg_metadata` as
-//! a whole (ICE-1), `iceberg_bound` value for value (ICE-3).
-
 mod common;
 
 use std::process::Command;
@@ -25,8 +22,6 @@ fn client(step: &str, uri: &str) -> Result<Value, Failure> {
     Ok(serde_json::from_slice(&run.stdout)?)
 }
 
-/// Each snapshot's `manifest-list` is the server's to name, as the reference leaves it to who writes the files, and the
-/// write modes are the server's to serve (REST-4).
 fn as_the_reference_has_it(mut metadata: Value) -> Value {
     for snapshot in metadata["snapshots"].as_array_mut().unwrap() {
         snapshot.as_object_mut().unwrap().remove("manifest-list");
@@ -142,7 +137,6 @@ async fn pyiceberg_read_partitions_vectors_branch_schemas() -> Result<(), Failur
     Ok(())
 }
 
-/// The fields a manifest states as its schema, and its schema's id: what its key-value metadata holds.
 fn manifest_schema(path: &std::path::Path) -> Result<(Vec<String>, String), Failure> {
     let reader = apache_avro::Reader::new(std::fs::File::open(path)?)?;
     let meta = reader.user_metadata();
@@ -191,7 +185,6 @@ async fn rest6_manifest_schema_matches_snapshot() -> Result<(), Failure> {
     main.transaction().append(writer.finish().await?).commit().await?;
     let after = main.table(&["default", "db"], "grown").await?.snapshot_id().unwrap();
 
-    // one load generates both, the first on the schema it was written with
     let (_server, uri) = server(&schema)?;
     let python = std::env::var("METALAKE_TEST_PYTHON").expect("METALAKE_TEST_PYTHON");
     let load = format!("import urllib.request; urllib.request.urlopen('{uri}/v1/namespaces/db/tables/grown').read()");
@@ -263,7 +256,6 @@ async fn ice2_manifests_roll_up() -> Result<(), Failure> {
     Ok(())
 }
 
-/// The keys of `t` as MetaLake reads it, sorted.
 async fn keys_of(catalog: &Catalog, storage: &metalake::Storage, t: &metalake::Table) -> Result<Vec<i64>, Failure> {
     let scan = Scan::new(catalog, t);
     let read: Vec<RecordBatch> = scan.read(scan.plan().await?, storage).try_collect().await?;
@@ -288,7 +280,7 @@ async fn tt3_pyiceberg_as_of_time_matches_metalake() -> Result<(), Failure> {
     main.transaction().create_namespace(&["default", "db"]).commit().await?;
     create(&main, "plain", "0", vec![]).await?;
     for keys in [0..5, 100..103] {
-        // Commits a millisecond apart or more, so that each has a time of its own in the log.
+        // at least 1 ms apart so each commit has its own timestamp
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         append(&catalog, &main, &storage, "plain", keys).await?;
     }
@@ -476,7 +468,6 @@ async fn ice3_bounds_match_reference() -> Result<(), Failure> {
     Ok(())
 }
 
-/// The objects a table's generation wrote that an overwrite need not touch, each with when it was last written.
 fn derived(directory: &std::path::Path) -> std::collections::BTreeMap<String, std::time::SystemTime> {
     fn walk(dir: &std::path::Path, found: &mut std::collections::BTreeMap<String, std::time::SystemTime>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -496,7 +487,6 @@ fn derived(directory: &std::path::Path) -> std::collections::BTreeMap<String, st
     found
 }
 
-/// Deletes the row of key `k`, as an engine does: by its file and position.
 async fn delete_key(catalog: &Catalog, on: &metalake::Ref, storage: &metalake::Storage, k: i64) -> Result<(), Failure> {
     use arrow_array::cast::AsArray;
     use arrow_array::types::Int64Type;
@@ -524,7 +514,6 @@ async fn ice4_overwrite_writes_only_new_objects() -> Result<(), Failure> {
     let main = catalog.branch("main").await?;
     main.transaction().create_namespace(&["default", "db"]).commit().await?;
     create(&main, "plain", "65536", vec![]).await?;
-    // four inline files, and rows deleted in two of them
     for keys in [0..3, 3..6, 6..9, 9..12] {
         append(&catalog, &main, &storage, "plain", keys).await?;
     }
@@ -535,7 +524,6 @@ async fn ice4_overwrite_writes_only_new_objects() -> Result<(), Failure> {
     let first = client("rows", &uri)?;
     let before = derived(&directory);
 
-    // one more row deleted, in a third file: only its delete file is new, and nothing else is written again
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     delete_key(&catalog, &main, &storage, 7).await?;
     let second = client("rows", &uri)?;
@@ -562,7 +550,6 @@ async fn ice4_overwrite_writes_only_new_objects() -> Result<(), Failure> {
     Ok(())
 }
 
-/// A `loadTable`, asked as any client asks it.
 fn load_table(uri: &str, name: &str) -> Result<(), Failure> {
     use std::io::{Read, Write};
     let address = uri.trim_start_matches("http://");
@@ -580,8 +567,6 @@ fn load_table(uri: &str, name: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// What a table's manifests and lists hold, by name: their key-value metadata and their records. An Avro file's sync
-/// marker is drawn anew each time it is written, so their bytes are not what they hold.
 fn manifests_of(directory: &std::path::Path) -> Result<std::collections::BTreeMap<String, String>, Failure> {
     let table = directory
         .join("default")
@@ -608,8 +593,6 @@ fn manifests_of(directory: &std::path::Path) -> Result<std::collections::BTreeMa
     Ok(found)
 }
 
-/// A history generated at once writes what it writes generated a snapshot at a time, byte for byte: appends past a roll-up,
-/// inline files, a delete, and a branch with its own chain.
 #[tokio::test]
 async fn rest6_batch_generation_matches_incremental() -> Result<(), Failure> {
     let schema = fresh_schema();

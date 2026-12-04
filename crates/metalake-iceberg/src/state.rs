@@ -1,6 +1,3 @@
-//! What every request shares: the catalog, reached once, the ref an Iceberg catalog's tables are read on, the worker
-//! that keeps the footers of what clients commit, and the one that materializes tables marked on commit.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -18,35 +15,25 @@ use crate::vend::gcs::Gcs;
 use crate::vend::s3::S3;
 use crate::vend::{Minter, Vendor};
 
-/// How long stopping waits for footers still queued, which are maintenance's after it.
 const FOOTERS_DRAIN: Duration = Duration::from_secs(10);
 
-/// A connection to a catalog, for as long as the server runs.
 #[derive(Debug, Clone)]
 pub struct State {
     catalog: Catalog,
     main: Ref,
     footers: Footers,
     materializer: Option<Materializer>,
-    /// When each table's projection was last pruned, or began to be, by this process.
     pruned: Arc<Mutex<HashMap<Uuid, Instant>>>,
-    /// The tables a load of this process is generating, one load at a time each (REST-6).
     generations: Generations,
-    /// How the credentials for tables' files are minted, by their store (REST-11).
     vendor: Vendor,
-    /// The ref each session is on, by the session's id, as the session last said (I6): what a client connected to a
-    /// session, rather than to a ref, reads and writes. Held in this process alone.
     sessions: Arc<Mutex<HashMap<String, String>>>,
 }
 
 impl State {
-    /// Reaches the catalog of `schema` in `postgres`, and refuses one whose versions it does not speak.
     pub async fn connect(postgres: &str, schema: &str) -> Result<Self> {
         Self::connect_with(postgres, schema, Auth::Password).await
     }
 
-    /// The same, signing in as `auth` says: with a cloud's token for the server's own identity, it reaches the catalog
-    /// as the client that runs it does.
     pub async fn connect_with(postgres: &str, schema: &str, auth: Auth) -> Result<Self> {
         let catalog = Catalog::connect(CatalogConfig::new(postgres, schema).auth(auth)).await?;
         let main = catalog.branch("main").await?;
@@ -72,10 +59,6 @@ impl State {
         })
     }
 
-    /// The same, materializing the tables marked `on-commit` after each of their commits (REST-6), when this process
-    /// leads the catalog's, as the service does unless told not to. A load is what a client's load is, of the table on
-    /// `main`, as the service serves its tables there.
-    /// Vends credentials for tables whose location is of `scheme`, through `minter` (REST-11).
     pub fn vending(mut self, scheme: &str, minter: std::sync::Arc<dyn Minter>) -> Self {
         self.vendor = self.vendor.with(scheme, minter);
         self
@@ -99,13 +82,10 @@ impl State {
         self
     }
 
-    /// The tables a load of this process is generating.
     pub(crate) fn generations(&self) -> &Generations {
         &self.generations
     }
 
-    /// Prunes, off the request's path, what the projection of `table` holds that the snapshots `kept` do not reach, unless
-    /// this process did within [`PRUNE_EVERY`]: a table committed to every second would list its projection as often.
     pub(crate) fn prune_later(&self, table: &Table, kept: Vec<i64>) {
         let now = Instant::now();
         {
@@ -133,8 +113,6 @@ impl State {
         });
     }
 
-    /// Tells the worker that materializes on commit, if this process runs one, that a commit changed which tables are
-    /// marked: it looks at the feed at once, rather than within its pause.
     pub(crate) fn wake_materializer(&self) {
         if let Some(materializer) = &self.materializer {
             materializer.wake();
@@ -149,7 +127,6 @@ impl State {
         &self.catalog
     }
 
-    /// A ref by name, branch or tag.
     pub(crate) async fn named(&self, name: &str) -> Result<Ref> {
         match self.catalog.branch(name).await {
             Err(Error::NotFound(_)) => self.catalog.tag(name).await,
@@ -157,7 +134,6 @@ impl State {
         }
     }
 
-    /// The store of the catalog's warehouse, with the credentials of the environment, as a native client has them.
     pub(crate) fn storage(&self) -> Result<Storage> {
         warehouse(&self.catalog)
     }
@@ -166,18 +142,15 @@ impl State {
         &self.main
     }
 
-    /// Says that session `id` is on the ref named `on`, from now on.
     pub(crate) fn follow(&self, id: &str, on: &str) {
         let mut sessions = self.sessions.lock().expect("not poisoned");
         sessions.insert(id.to_string(), on.to_string());
     }
 
-    /// The name of the ref session `id` is on, if it has said one.
     pub(crate) fn session(&self, id: &str) -> Option<String> {
         self.sessions.lock().expect("not poisoned").get(id).cloned()
     }
 
-    /// Stops materializing, lets the footers queued finish for a while, then closes the catalog's connections.
     pub(crate) async fn close(&self) {
         if let Some(materializer) = &self.materializer {
             materializer.stop().await;
@@ -187,7 +160,6 @@ impl State {
     }
 }
 
-/// The stores a server mints credentials for (REST-11), each from the credential its own store finds.
 fn stores() -> Vendor {
     let s3: Arc<dyn Minter> = Arc::new(S3::from_env());
     let azure: Arc<dyn Minter> = Arc::new(Azure::from_env());

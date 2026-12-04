@@ -1,5 +1,3 @@
-//! Tables (ICE-1), on the ref a client reads.
-
 use std::collections::BTreeMap;
 
 use axum::body::Bytes;
@@ -27,7 +25,6 @@ use crate::wire::commit::{CommitTableRequest, CommitTransactionRequest, CreateTa
 use crate::wire::credentials::{LoadCredentialsResponse, StorageCredential};
 use crate::wire::metadata::LoadTableResult;
 
-/// Whether a request asks for credentials for a table's files (REST-11).
 fn asks(headers: &HeaderMap) -> bool {
     headers
         .get_all("x-iceberg-access-delegation")
@@ -37,8 +34,6 @@ fn asks(headers: &HeaderMap) -> bool {
         .any(|mode| mode.trim().eq_ignore_ascii_case("vended-credentials"))
 }
 
-/// The endpoint a client renews a table's credentials at: under the prefix of the ref and the catalog it is connected
-/// to, so that it renews them for the same table (I6, I7).
 fn renewal(on: &Ref, catalog: &Catalog, namespace: &str, name: &str) -> String {
     match (on.name(), catalog.0.as_str()) {
         (MAIN, DEFAULT_CATALOG) => refresh_path(namespace, name),
@@ -50,8 +45,6 @@ fn renewal(on: &Ref, catalog: &Catalog, namespace: &str, name: &str) -> String {
     }
 }
 
-/// The credentials for a table at `location` (REST-11): none when they are not asked for or its files are local; a
-/// writer's when its token says so; refused when it bears none. `refresh` is the endpoint that renews them, if any.
 async fn credentials_for(
     state: &State,
     caller: Option<Caller>,
@@ -77,23 +70,18 @@ pub(super) fn levels(namespace: &str) -> Vec<&str> {
     namespace.split(SEPARATOR).collect()
 }
 
-/// The lake's namespace of one a client names on a route: under the catalog it sees (I7).
 pub(super) fn inside(catalog: &Catalog, namespace: &str) -> Vec<String> {
     catalog.inside(&levels(namespace))
 }
 
-/// A namespace of the lake as the client named it: past its catalog, which the client does not say (I7). What a client
-/// is told names it as it asked.
 pub(super) fn shown<'a>(namespace: &'a [&'a str]) -> &'a [&'a str] {
     namespace.get(1..).unwrap_or(namespace)
 }
 
-/// Levels, borrowed.
 pub(super) fn strs(levels: &[String]) -> Vec<&str> {
     levels.iter().map(String::as_str).collect()
 }
 
-/// `GET /v1/namespaces/{namespace}/tables`.
 pub(crate) async fn list(On(on, catalog): On, Path(namespace): Path<String>) -> Result<Json<Value>, Failure> {
     let full = inside(&catalog, &namespace);
     let wanted = strs(&full);
@@ -109,13 +97,11 @@ pub(crate) async fn list(On(on, catalog): On, Path(namespace): Path<String>) -> 
     Ok(Json(json!({"identifiers": identifiers})))
 }
 
-/// A table as a client names it: its namespace's levels and its name, joined with dots.
 fn qualified<S: AsRef<str>>(namespace: &[S], name: &str) -> String {
     let levels: Vec<&str> = namespace.iter().map(AsRef::as_ref).collect();
     format!("{}.{name}", levels.join("."))
 }
 
-/// The table a client names on the ref, or Iceberg's `NoSuchTableException` naming it.
 async fn found(on: &Ref, namespace: &[&str], name: &str) -> Result<Table, Failure> {
     on.table(namespace, name).await.map_err(|e| match e {
         Error::NotFound(_) => Failure::no_table(&qualified(shown(namespace), name)),
@@ -128,8 +114,6 @@ pub(super) fn decoded<T: DeserializeOwned>(body: &Bytes) -> Result<T, Failure> {
     Ok(serde_json::from_slice(body).map_err(malformed)?)
 }
 
-/// `POST /v1/namespaces/{namespace}/tables`: `createTable` (REST-7). A staged one writes nothing: what its client commits
-/// later brings the definition back whole.
 pub(crate) async fn create(
     Shared(state): Shared<State>,
     On(on, catalog): On,
@@ -154,8 +138,7 @@ pub(crate) async fn create(
     if new.stage {
         let described = create::described(&new.definition);
         let metadata = staged(new.table_id.to_string(), described);
-        // A staged table's files are written before its commit: its client is given credentials for them now. They
-        // name no endpoint to refresh them, as `loadCredentials` finds only a table committed.
+        // staged files are written before commit: vend credentials now (no refresh endpoint yet)
         let storage_credentials = credentials_for(&state, caller, asked, &metadata.location, None).await?;
         return Ok(Json(LoadTableResult {
             metadata_location: None,
@@ -164,8 +147,7 @@ pub(crate) async fn create(
             storage_credentials,
         }));
     }
-    // Minted before the commit: a create that cannot be given the credentials it asked for leaves no table behind, so
-    // that the client's retry finds none.
+    // mint before commit so a failed create leaves no table
     let location = new.definition["create"]["location"]
         .as_str()
         .unwrap_or_default()
@@ -191,7 +173,6 @@ pub(crate) async fn create(
     Ok(Json(loaded))
 }
 
-/// `GET /v1/namespaces/{namespace}/tables/{table}`.
 pub(crate) async fn get(
     Shared(state): Shared<State>,
     On(on, catalog): On,
@@ -214,8 +195,6 @@ pub(crate) async fn get(
     Ok(Json(loaded))
 }
 
-/// `GET /v1/namespaces/{namespace}/tables/{table}/credentials`: `loadCredentials`, fresh credentials for a table's files,
-/// as a client asks when its own expire (REST-11). Asking is what it is: none for a table whose files are local.
 pub(crate) async fn credentials(
     Shared(state): Shared<State>,
     On(on, catalog): On,
@@ -236,8 +215,6 @@ pub(crate) async fn credentials(
     Ok(Json(LoadCredentialsResponse { storage_credentials }))
 }
 
-/// What a commit asks of one table. Refused, it answers first that the table is not the one the client asserts, if so
-/// (REST-3): reading the table is left to that case alone.
 async fn checked(on: &Ref, namespace: &[String], name: &str, request: CommitTableRequest) -> Result<Change, Failure> {
     let asserted = asserted_uuid(&request);
     let refused = match change(request) {
@@ -253,7 +230,6 @@ async fn checked(on: &Ref, namespace: &[String], name: &str, request: CommitTabl
     Err(refused.into())
 }
 
-/// `POST /v1/namespaces/{namespace}/tables/{table}`: `updateTable`, one commit (ICE-6).
 pub(crate) async fn update(
     Shared(state): Shared<State>,
     On(on, catalog): On,
@@ -272,7 +248,6 @@ pub(crate) async fn update(
     Ok(Json(load(&state, &on, &tables[0]).await?))
 }
 
-/// `POST /v1/transactions/commit`: one commit of several tables, on one ref (REST-9).
 pub(crate) async fn commit_transaction(
     Shared(state): Shared<State>,
     On(on, catalog): On,
@@ -295,7 +270,6 @@ pub(crate) async fn commit_transaction(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `HEAD /v1/namespaces/{namespace}/tables/{table}`, which generates nothing, unlike a load.
 pub(crate) async fn exists(
     On(on, catalog): On,
     Path((namespace, name)): Path<(String, String)>,
@@ -304,7 +278,6 @@ pub(crate) async fn exists(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `DELETE /v1/namespaces/{namespace}/tables/{table}`. `purgeRequested` changes nothing (REST-8), so it is not read.
 pub(crate) async fn drop(
     On(on, catalog): On,
     Path((namespace, name)): Path<(String, String)>,
@@ -314,7 +287,6 @@ pub(crate) async fn drop(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /v1/tables/rename`.
 pub(crate) async fn rename(On(on, catalog): On, body: Bytes) -> Result<StatusCode, Failure> {
     let request: RenameTableRequest = decoded(&body)?;
     let source = catalog.inside(&request.source.namespace);

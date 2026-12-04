@@ -1,6 +1,3 @@
-//! Translates a table's Iceberg definition to the protocol's (REST-7): the schema tree to field rows, and the spec and sort
-//! order to their catalog shape. `project::metadata::schema` is the inverse, and is what the tests hold this to.
-
 use std::collections::{BTreeMap, HashMap};
 
 use metalake::{Ref, Table};
@@ -13,7 +10,6 @@ use crate::project::metadata::ICEBERG_METADATA;
 use crate::state::State;
 use crate::wire::commit::CreateTableRequest;
 
-/// Where a partition field's ids start when a table has none: Iceberg's convention.
 const NO_PARTITION_FIELD: i64 = 999;
 const FIRST_PARTITION_FIELD: i64 = 1000;
 
@@ -25,7 +21,6 @@ fn number(value: &Value, what: &str) -> Result<i64, Refused> {
     value.as_i64().ok_or_else(|| invalid(format!("a schema has no {what}")))
 }
 
-/// One field and its descendants, as rows, which is what a list's element and a map's key and value are too.
 fn push_field(
     rows: &mut Vec<Value>,
     parent: Option<i64>,
@@ -90,7 +85,6 @@ fn push_fields(rows: &mut Vec<Value>, parent: Option<i64>, fields: &Value) -> Re
     Ok(())
 }
 
-/// Gives every field of a struct its id, and only then those below, as Iceberg does.
 fn renumber_struct(parent: &mut Value, next: &mut i64, new_ids: &mut HashMap<i64, i64>) {
     let Some(fields) = parent["fields"].as_array_mut() else {
         return;
@@ -130,8 +124,6 @@ fn renumber_type(field_type: &mut Value, next: &mut i64, new_ids: &mut HashMap<i
     }
 }
 
-/// Assigns a table's ids from 1, as an Iceberg catalog does on `createTable`: what a client sends is only a shape, and it
-/// takes the ids from the answer. Spark, for one, numbers from 0, which TYP-2 refuses.
 fn assign_fresh_ids(creation: &mut Creation) -> Result<(), Refused> {
     let mut new_ids = HashMap::new();
     let mut next = 1;
@@ -155,7 +147,6 @@ fn assign_fresh_ids(creation: &mut Creation) -> Result<(), Refused> {
     Ok(())
 }
 
-/// A schema as field rows, with the ids it carries, which CMT-9 takes as a created table's.
 pub fn field_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
     let identified = schema["identifier-field-ids"]
         .as_array()
@@ -173,7 +164,6 @@ pub fn field_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
     Ok(rows)
 }
 
-/// A schema as field rows, with the ids, docs and defaults it carries.
 pub fn schema_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
     let mut rows = Vec::new();
     push_fields(&mut rows, None, &schema["fields"])?;
@@ -205,8 +195,6 @@ fn sort_fields(order: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// Property changes in the protocol's shape, a removal being a null. `format-version` is the server's to serve, so it is
-/// checked and not stored.
 pub(super) fn properties(given: &BTreeMap<String, Option<String>>) -> Result<Map<String, Value>, Refused> {
     let mut kept = Map::new();
     for (key, value) in given {
@@ -226,7 +214,6 @@ pub(super) fn properties(given: &BTreeMap<String, Option<String>>) -> Result<Map
     Ok(kept)
 }
 
-/// What the protocol commits to create the table `name` of `namespace`.
 pub fn definition(
     namespace: &[&str],
     name: &str,
@@ -253,7 +240,6 @@ pub fn definition(
     Ok(definition)
 }
 
-/// A definition about to be committed, in the shape of `describe` after its commit.
 pub fn described(definition: &Value) -> Value {
     let fields = definition["fields"].as_array().map_or(&[][..], Vec::as_slice);
     let last = |rows: &[Value], key: &str| rows.iter().filter_map(|r| r[key].as_i64()).max();
@@ -275,7 +261,6 @@ pub fn described(definition: &Value) -> Value {
     })
 }
 
-/// What a `createTable` asks.
 #[derive(Debug)]
 pub struct Requested {
     pub table_id: Uuid,
@@ -283,7 +268,6 @@ pub struct Requested {
     pub stage: bool,
 }
 
-/// A request as a definition, with a new id, and a location unless the client gave one.
 pub fn requested(state: &State, namespace: &[&str], request: CreateTableRequest) -> Result<Requested, ApplyError> {
     let table_id = Uuid::new_v4();
     let location = match request.location {
@@ -312,7 +296,6 @@ pub fn requested(state: &State, namespace: &[&str], request: CreateTableRequest)
     })
 }
 
-/// Commits a `createTable` that is not staged, on `main`, the ref the client is connected to.
 pub async fn create(
     state: &State,
     main: &Ref,

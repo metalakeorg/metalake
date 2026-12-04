@@ -1,7 +1,3 @@
-//! Engines that are not PyIceberg: Spark through Iceberg's Java library, whose reader is the strictest, and DuckDB with a
-//! reader of its own. They need what `METALAKE_TEST_ENGINES` names, as `protocol.yml` installs, and a local path a Linux
-//! client can read.
-
 mod common;
 
 use std::process::Command;
@@ -18,7 +14,6 @@ fn wanted(engine: &str) -> bool {
     wanted.split(',').any(|name| name == engine)
 }
 
-/// One engine at a time: two Sparks race for Ivy's cache as they download the same jar, and fail.
 static ONE_ENGINE: Mutex<()> = Mutex::new(());
 
 fn run(engine: &str, uri: &str) -> Result<Value, Failure> {
@@ -31,7 +26,6 @@ fn run(engine: &str, uri: &str) -> Result<Value, Failure> {
     Ok(serde_json::from_str(out.lines().last().expect("a line"))?)
 }
 
-/// A partitioned table, a vector on `main`, and a branch with one more row.
 async fn wide(schema: &str) -> Result<std::path::PathBuf, Failure> {
     let (catalog, storage, directory) = local_catalog(schema).await?;
     let main = catalog.branch("main").await?;
@@ -286,7 +280,6 @@ async fn duckdb_read_partition_vector() -> Result<(), Failure> {
     Ok(())
 }
 
-/// DuckDB's insert, which DuckDB 2 commits with `assert-current-schema-id` and its kin: held, not refused (REST-12).
 #[tokio::test]
 async fn duckdb_insert() -> Result<(), Failure> {
     if !wanted("duckdb") {

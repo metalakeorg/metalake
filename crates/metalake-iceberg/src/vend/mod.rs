@@ -1,8 +1,3 @@
-//! Credentials vended for a table's files (REST-11), what every store shares: which store a table's files lie on, by its
-//! location; the prefix a credential is for; the endpoint a client renews it at; and a credential kept while it has
-//! time left, so that loads of a table ask the store's token service once. How a credential is minted is each store's
-//! [`Minter`]: a store with none vends nothing, as a local table does.
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,32 +11,24 @@ use futures_util::future::BoxFuture;
 
 use crate::wire::credentials::StorageCredential;
 
-/// What a credential lets its holder do with the files under its prefix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Access {
-    /// A `reader`'s (REST-10).
     Read,
-    /// A `writer`'s.
     ReadWrite,
 }
 
-/// A credential a store's token service minted: what a client sets for it, and when it expires, in milliseconds since
-/// the epoch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Minted {
     pub config: BTreeMap<String, String>,
     pub expires_at_ms: i64,
 }
 
-/// How one store mints a credential narrowed to a prefix and an access (REST-11).
 pub trait Minter: Send + Sync {
     fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>>;
 }
 
-/// How long before it expires a kept credential is minted again: a client given one renews it no sooner.
 const MARGIN_MS: i64 = 5 * 60 * 1000;
 
-/// The minters of the stores a server vends for, by the scheme of a table's location, and what they minted.
 #[derive(Clone, Default)]
 pub struct Vendor {
     minters: HashMap<String, Arc<dyn Minter>>,
@@ -57,7 +44,6 @@ impl std::fmt::Debug for Vendor {
 }
 
 impl Vendor {
-    /// Vends for locations of `scheme` through `minter`.
     pub fn with(mut self, scheme: &str, minter: Arc<dyn Minter>) -> Self {
         self.minters.insert(scheme.to_string(), minter);
         self
@@ -67,13 +53,10 @@ impl Vendor {
         self.minters.get(scheme(location)?)
     }
 
-    /// Whether a table at `location` is given credentials: its files lie on a store this server mints for.
     pub fn serves(&self, location: &str) -> bool {
         self.minter(location).is_some()
     }
 
-    /// The credentials for a table at `location`, with `access`, each saying `refresh` as where a client renews it; none
-    /// for a store this server does not mint for.
     pub async fn vend(
         &self,
         location: &str,
@@ -102,7 +85,6 @@ impl Vendor {
     }
 }
 
-/// The text of an element of a token service's XML answer.
 pub(crate) fn element<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
     let open = format!("<{name}>");
     let start = xml.find(&open)? + open.len();
@@ -114,13 +96,10 @@ fn scheme(location: &str) -> Option<&str> {
     location.split_once("://").map(|(scheme, _)| scheme)
 }
 
-/// The prefix a credential for a table at `location` is for: its location as a directory, so that a table's credential
-/// does not open another whose name starts with its own.
 pub fn prefix(location: &str) -> String {
     format!("{}/", location.trim_end_matches('/'))
 }
 
-/// The key under which Iceberg's client for the store reads where to renew a credential.
 fn refresh_key(location: &str) -> &'static str {
     match scheme(location) {
         Some("gs") => "gcs.oauth2.refresh-credentials-endpoint",
@@ -134,8 +113,6 @@ fn now_ms() -> i64 {
     i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
 }
 
-/// `loadCredentials`'s path for a table, relative to the catalog's URI, as Iceberg's clients call it to renew. A
-/// namespace's levels are joined by the unit separator, as in every route.
 pub fn refresh_path(namespace: &str, table: &str) -> String {
     format!(
         "v1/namespaces/{}/tables/{}/credentials",
@@ -144,7 +121,6 @@ pub fn refresh_path(namespace: &str, table: &str) -> String {
     )
 }
 
-/// A path segment, with every byte but the unreserved ones percent-encoded.
 fn encoded(segment: &str) -> String {
     segment
         .bytes()
@@ -161,7 +137,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// A minter that says what it was asked, and counts how often; its credentials expire `lasting` ms from now.
     pub(crate) struct Fake {
         pub(crate) minted: AtomicUsize,
         pub(crate) lasting: i64,

@@ -1,14 +1,3 @@
-//! Credentials for a table's files on Azure (REST-11): a SAS on the table's directory (`sr=d`), read and list for a
-//! reader, and add, create, write and delete besides for a writer, signed one of two ways, as the server's own store is
-//! reached:
-//!
-//! - with the storage account's key (`AZURE_STORAGE_ACCOUNT_KEY` or its aliases; an emulator's, given none), a service
-//!   SAS <https://learn.microsoft.com/en-us/rest/api/storageservices/create-service-sas>;
-//! - with an Entra identity (a managed identity, a service principal, a workload identity, as `object_store` finds it),
-//!   a user delegation SAS, signed with a key Azure delegates to that identity, which is kept while it lasts
-//!   <https://learn.microsoft.com/en-us/rest/api/storageservices/create-user-delegation-sas>. Accounts that refuse
-//!   their keys, as Microsoft advises, are reached this way alone.
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
@@ -21,33 +10,24 @@ use sha2::Sha256;
 
 use super::{Access, Minted, Minter, element};
 
-/// The version a SAS is signed for, as Azure's own SDKs sign today.
 const VERSION: &str = "2026-10-06";
-/// How long a credential lasts, and how far before now it starts, for clocks that disagree.
 const LASTING_S: i64 = 3600;
 const SKEW_S: i64 = 60;
-/// How long a delegated key is asked for, and how long before it expires it is asked for again.
 const DELEGATION_S: i64 = 24 * 3600;
 const DELEGATION_MARGIN_S: i64 = 2 * LASTING_S;
-/// The key of an emulator's account, as Azurite and Floci-az hold it.
 const EMULATOR_KEY: &str = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
 
-/// How the server signs, and where its store is.
 #[derive(Debug, Clone)]
 pub struct Azure {
     key: Option<String>,
-    /// The account of a location that names none, as `az://container/path` does.
     account: Option<String>,
-    /// The Blob endpoint of a store of its own, as an emulator's, instead of the account's on Azure.
     endpoint: Option<String>,
     http: bool,
     client: reqwest::Client,
-    /// The keys delegated to the server's identity, by account.
     delegated: Arc<Mutex<HashMap<String, Delegated>>>,
 }
 
 impl Azure {
-    /// As the environment says, as the server's store reads it.
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
         let emulator = var("AZURE_STORAGE_USE_EMULATOR").is_some_and(|v| v.eq_ignore_ascii_case("true"));
@@ -78,7 +58,6 @@ impl Azure {
             }
             None => {
                 let delegated = self.delegated(&place).await?;
-                // A SAS lasts no longer than the key it is signed with.
                 let expiry = (now + Duration::seconds(LASTING_S)).min(delegated.expiry);
                 (
                     user_delegation_sas(&delegated, &place, access, start, expiry, protocol)?,
@@ -92,7 +71,6 @@ impl Azure {
                 format!("adls.sas-token-expires-at-ms.{}", place.host),
                 expiry.timestamp_millis().to_string(),
             ),
-            // As Iceberg before 1.8 reads it, by the account alone.
             (format!("adls.sas-token.{}", place.account), sas),
         ]);
         Ok(Minted {
@@ -101,7 +79,6 @@ impl Azure {
         })
     }
 
-    /// The key delegated to the server's identity for `place`'s account: the one kept, while it has time left.
     async fn delegated(&self, place: &Place) -> Result<Delegated, String> {
         let kept = self
             .delegated
@@ -121,7 +98,6 @@ impl Azure {
         Ok(delegated)
     }
 
-    /// The Entra token the server's store reaches its account with.
     async fn identity_token(&self, place: &Place) -> Result<String, String> {
         let store = MicrosoftAzureBuilder::from_env()
             .with_account(&place.account)
@@ -143,7 +119,6 @@ impl Azure {
         }
     }
 
-    /// A key Azure delegates to the identity `token` is of, for a day.
     async fn ask_delegation(&self, account: &str, token: &str) -> Result<Delegated, String> {
         let blobs = match &self.endpoint {
             Some(endpoint) => endpoint.trim_end_matches('/').to_string(),
@@ -183,7 +158,6 @@ impl Minter for Azure {
     }
 }
 
-/// A key Azure delegated to an identity, as it answers `Get User Delegation Key`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Delegated {
     oid: String,
@@ -217,7 +191,6 @@ impl Delegated {
     }
 }
 
-/// Where a prefix's files are: an account, its host as clients key credentials by, a container and a directory.
 #[derive(Debug, PartialEq, Eq)]
 struct Place {
     account: String,
@@ -227,7 +200,6 @@ struct Place {
 }
 
 impl Place {
-    /// `abfss://container@account.dfs.core.windows.net/dir/`, or `az://container/dir/` of `account`.
     fn of(prefix: &str, account: Option<&str>) -> Result<Self, String> {
         let (scheme, rest) = prefix
             .split_once("://")
@@ -286,7 +258,6 @@ fn sign(key: &str, fields: &[&str]) -> Result<String, String> {
     Ok(engine.encode(mac.finalize().into_bytes()))
 }
 
-/// A service SAS on `place`'s directory, signed with the account's key, as its query string.
 fn service_sas(
     key: &str,
     place: &Place,
@@ -296,8 +267,6 @@ fn service_sas(
     protocol: &str,
 ) -> Result<String, String> {
     let (sp, st, se, resource) = (permissions(access), stamp(start), stamp(expiry), place.resource());
-    // Permissions, start, expiry, resource, identifier, IP range, protocol, version, resource kind, snapshot time,
-    // encryption scope, and the five response headers (version 2020-12-06 on).
     let fields = [
         sp, &st, &se, &resource, "", "", protocol, VERSION, "d", "", "", "", "", "", "", "",
     ];
@@ -315,7 +284,6 @@ fn service_sas(
     Ok(query.finish())
 }
 
-/// A user delegation SAS on `place`'s directory, signed with a key delegated to an identity, as its query string.
 fn user_delegation_sas(
     delegated: &Delegated,
     place: &Place,
@@ -326,10 +294,6 @@ fn user_delegation_sas(
 ) -> Result<String, String> {
     let (sp, st, se, resource) = (permissions(access), stamp(start), stamp(expiry), place.resource());
     let key_expiry = stamp(delegated.expiry);
-    // Permissions, start, expiry, resource; the delegated key's object id, tenant id, start, expiry, service and
-    // version; the authorized and unauthorized object ids, correlation id, delegated user's tenant and object ids; IP
-    // range, protocol, version, resource kind, snapshot time, encryption scope; the request's headers and query; and the
-    // five response headers (version 2026-04-06 on).
     let fields = [
         sp,
         &st,
@@ -408,7 +372,6 @@ mod tests {
         Place::of("abfss://lake@devstoreaccount1.dfs.core.windows.net/db/t/", None).unwrap()
     }
 
-    /// The signatures Azure's own SDK (`azure-storage-file-datalake`, `generate_directory_sas`) gives the same SAS.
     #[test]
     fn service_sas_as_azure_sdk() {
         let (start, expiry) = hour();
@@ -435,8 +398,6 @@ mod tests {
         .unwrap()
     }
 
-    /// The same, for a user delegation SAS signed with a key delegated to an identity (`generate_directory_sas` given a
-    /// `UserDelegationKey` with these fields).
     #[test]
     fn user_delegation_sas_as_azure_sdk() {
         let (start, expiry) = hour();

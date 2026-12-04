@@ -1,6 +1,3 @@
-//! A snapshot's files as manifests, one per partition spec and kind, and its manifests as a manifest list (ICE-2, ICE-3,
-//! ICE-4). Unknown to these: where a file comes from, and when it is written.
-
 use std::collections::{BTreeMap, HashMap};
 
 use apache_avro::schema::RecordField;
@@ -20,21 +17,17 @@ const EXISTING: i32 = 0;
 const DATA: i32 = 0;
 const POSITION_DELETES: i32 = 1;
 
-/// What a manifest's file says of the table it belongs to, and what serving a statistic or a partition takes.
 #[derive(Debug)]
 pub struct Context<'a> {
     pub location: &'a str,
     pub snapshot: i64,
-    /// The type of each field at the snapshot.
     pub types: &'a HashMap<i32, String>,
     pub schema: &'a Json,
     pub schema_id: i64,
     pub spec_id: i32,
-    /// The spec's fields, in the catalog's shape.
     pub spec: &'a [Json],
 }
 
-/// A vector, as the position delete file it is served as (ICE-4).
 #[derive(Debug)]
 pub struct Delete<'a> {
     pub file: &'a ListedFile,
@@ -42,7 +35,6 @@ pub struct Delete<'a> {
     pub size: i64,
 }
 
-/// A manifest as a manifest list names it.
 #[derive(Debug)]
 pub struct Listed {
     pub path: String,
@@ -54,11 +46,9 @@ pub struct Listed {
     pub added_rows: i64,
     pub existing_rows: i64,
     pub min_sequence: i64,
-    /// The snapshot that added it, which a reader compares with the one it reads (ICE-2).
     pub added_snapshot: i64,
 }
 
-/// Iceberg's default for manifests, which every reader has: DuckDB reads no other.
 fn codec() -> Codec {
     Codec::Deflate(DeflateSettings::default())
 }
@@ -95,7 +85,6 @@ fn bounds(file: &ListedFile, of: &[Option<Vec<u8>>], types: &HashMap<i32, String
     some(Value::Array(pairs.collect()))
 }
 
-/// The path a file is served at: its own, or where its inline bytes are materialized (ICE-5).
 pub fn served_path(location: &str, file: &ListedFile) -> String {
     match &file.path {
         Some(path) => path.clone(),
@@ -107,8 +96,6 @@ pub fn served_path(location: &str, file: &ListedFile) -> String {
     }
 }
 
-/// The type a partition field's values have in a manifest: the source's for `identity` and `truncate`, Iceberg's `date`
-/// for `day`, as clients read it, and `int` for the others (PAR-2).
 pub(crate) fn result_type<'a>(field: &Json, types: &'a HashMap<i32, String>) -> Result<&'a str> {
     let transform = field["transform"].as_str().unwrap_or_default();
     if transform == "identity" || transform.starts_with("truncate") {
@@ -154,7 +141,6 @@ fn partition_value(ty: &str, value: &Json) -> Option<Value> {
     })
 }
 
-/// Converts one partition value of a client's manifest to the catalog's JSON (PAR-2). `None` when the type is not served.
 pub(crate) fn partition_json(ty: &str, field: &Json, value: &Value) -> Option<Json> {
     let value = match value {
         Value::Union(_, inner) => inner.as_ref(),
@@ -287,7 +273,6 @@ fn entry_schema(context: &Context<'_>) -> Result<Schema> {
     Ok(avro::manifest_entry(fields))
 }
 
-/// The data manifest of `files`, as the snapshot of `context` lists them.
 pub fn data_manifest(files: &[&ListedFile], context: &Context<'_>) -> Result<Vec<u8>> {
     let schema = entry_schema(context)?;
     let mut writer = writer(&schema, context, "data")?;
@@ -297,7 +282,6 @@ pub fn data_manifest(files: &[&ListedFile], context: &Context<'_>) -> Result<Vec
     writer.into_inner().map_err(avro_failed)
 }
 
-/// The delete manifest of `deletes`, as the snapshot of `context` lists them.
 pub fn delete_manifest(deletes: &[Delete<'_>], context: &Context<'_>) -> Result<Vec<u8>> {
     let schema = entry_schema(context)?;
     let mut writer = writer(&schema, context, "deletes")?;
@@ -310,11 +294,8 @@ pub fn delete_manifest(deletes: &[Delete<'_>], context: &Context<'_>) -> Result<
     writer.into_inner().map_err(avro_failed)
 }
 
-/// How many manifests of one spec and level a list holds before they become one, so that it stays short for who plans a
-/// read. It is below Iceberg's `commit.manifest.min-count-to-merge`, so that a client's commit rewrites none of them.
 pub const ROLL_UP: usize = 50;
 
-/// A row of a parent's manifest list, which a snapshot lists again as it is (ICE-2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Inherited {
     pub row: Value,
@@ -356,8 +337,6 @@ impl Inherited {
         })
     }
 
-    /// How many times its files were rolled up: none for what one snapshot added, and no level at all for what a snapshot
-    /// wrote of all it saw, which has no bound worth keeping.
     fn level(&self) -> Option<u32> {
         let name = self.path.rsplit('/').next().unwrap_or_default();
         if name.starts_with("a-") {
@@ -366,19 +345,16 @@ impl Inherited {
         name.strip_prefix('r')?.split('-').next()?.parse().ok()
     }
 
-    /// Its level, if it rolls up: not one of deletes, and not one that reached the size a manifest stops at.
     fn rolls_up_at(&self, target: i64) -> Option<u32> {
         self.level().filter(|_| !self.deletes && self.length < target)
     }
 }
 
-/// The rows of a manifest list this server wrote, to be listed again as they are (ICE-2).
 pub fn listed_manifests(bytes: &[u8]) -> Result<Vec<Inherited>> {
     let reader = Reader::new(bytes).map_err(avro_failed)?;
     reader.map(|row| Inherited::of(row.map_err(avro_failed)?)).collect()
 }
 
-/// The paths a manifest this server wrote names: each entry's `data_file.file_path`, a data file or a delete file.
 pub fn manifest_files(bytes: &[u8]) -> Result<Vec<String>> {
     let mut paths = Vec::new();
     for entry in Reader::new(bytes).map_err(avro_failed)? {
@@ -397,7 +373,6 @@ pub fn manifest_files(bytes: &[u8]) -> Result<Vec<String>> {
     Ok(paths)
 }
 
-/// The spec and level of manifests that are due to become one, if any.
 pub fn roll_up_due(manifests: &[Inherited], target: i64) -> Option<(i32, u32)> {
     let mut counts = BTreeMap::new();
     for manifest in manifests {
@@ -409,7 +384,6 @@ pub fn roll_up_due(manifests: &[Inherited], target: i64) -> Option<(i32, u32)> {
     due.map(|(at, _)| at)
 }
 
-/// Takes from `manifests` those of a spec and a level.
 pub fn taken(manifests: &mut Vec<Inherited>, spec_id: i32, level: u32, target: i64) -> Vec<Inherited> {
     let (parts, rest) = std::mem::take(manifests)
         .into_iter()
@@ -418,9 +392,6 @@ pub fn taken(manifests: &mut Vec<Inherited>, spec_id: i32, level: u32, target: i
     parts
 }
 
-/// One data manifest of what the manifests `parts` hold, as files `snapshot` found there. Its files are not touched, and each
-/// entry keeps the snapshot and the sequence that added it. A list's manifests share a schema, as one that changes it writes
-/// them all.
 pub fn rolled_manifest(parts: &[Bytes], context: &Context<'_>) -> Result<Vec<u8>> {
     let schema = entry_schema(context)?;
     let mut writer = writer(&schema, context, "data")?;
@@ -440,7 +411,6 @@ pub fn rolled_manifest(parts: &[Bytes], context: &Context<'_>) -> Result<Vec<u8>
     writer.into_inner().map_err(avro_failed)
 }
 
-/// How a list shows the manifest of the files of `parts`, of `spec_id`, which `snapshot` rolled up.
 pub fn rolled_up(parts: &[Inherited], path: String, length: usize, spec_id: i32, snapshot: i64) -> Result<Inherited> {
     let listed = Listed {
         path,
@@ -478,7 +448,6 @@ fn list_row(m: &Listed, snapshot: i64) -> Value {
     ])
 }
 
-/// The manifest list of `snapshot`, whose parent, if any, is `parent`: its own manifests, and those it carries.
 pub fn manifest_list(
     snapshot: i64,
     parent: Option<i64>,

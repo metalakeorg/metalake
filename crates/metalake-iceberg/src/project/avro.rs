@@ -1,6 +1,3 @@
-//! The Avro schemas of Iceberg's manifests (the spec's "Manifests" and "Manifest Lists"), built in code: `apache-avro` does
-//! not read a `logicalType` of an array from JSON, and Iceberg's maps need it. Each field states its id, as the spec does.
-
 use std::collections::BTreeMap;
 
 use apache_avro::Schema;
@@ -28,7 +25,6 @@ fn record(name: &str, fields: Vec<RecordField>) -> Schema {
     Schema::Record(RecordSchema::builder().name(name).fields(fields).build())
 }
 
-/// Iceberg's map of a column to a value: an array of pairs, which Avro's own map cannot be, as its keys are strings.
 fn map(name: &str, id: i64, key_id: i64, value_id: i64, value: Schema) -> RecordField {
     let pair = record(
         &format!("k{key_id}_v{value_id}"),
@@ -45,7 +41,6 @@ fn map(name: &str, id: i64, key_id: i64, value_id: i64, value: Schema) -> Record
     )
 }
 
-/// A manifest's entry, whose partition is the record of the spec it is written for.
 pub fn manifest_entry(partition: Vec<RecordField>) -> Schema {
     let data_file = record(
         "r2",
@@ -77,7 +72,6 @@ pub fn manifest_entry(partition: Vec<RecordField>) -> Schema {
     )
 }
 
-/// An entry of a manifest list.
 pub fn manifest_file() -> Schema {
     record(
         "manifest_file",

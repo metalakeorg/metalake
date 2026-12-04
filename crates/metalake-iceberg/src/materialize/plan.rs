@@ -1,66 +1,34 @@
-//! What the worker that materializes on commit decides, apart from what it does: told which tables are marked, which
-//! commits touched which tables, how each load ended and what time it is, it answers which tables to load and how long
-//! to wait before looking at the feed again. It holds nothing that outlives the process: a worker that starts again
-//! loads every table marked once, and that brings each up to date.
-//!
-//! - A table is loaded, not a commit: one load generates every snapshot a table is missing (REST-6). A table is marked
-//!   on a ref, so a commit of it there makes it due, and one on a ref where it is not marked does not.
-//! - A table is loaded once at a time. A commit of it while it loads only says to load it again once that load is done,
-//!   however many commits come: what is due is a set, and never grows with the commits.
-//! - At most [`AT_ONCE`] tables load at once, and a load that fails is tried again after a wait that doubles.
-//! - With no table marked the feed is looked at seldom; with some, every second while commits come and for [`WARM`]
-//!   after the last, as more tend to follow, and then less often as reads find none.
-//! - A table's lag is how long it waited, from the first commit a load had not taken to the load that took it: what a
-//!   table marked costs a reader that comes meanwhile, and what the worker reports.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
-/// Tables loaded at once at most.
 pub(crate) const AT_ONCE: usize = 4;
-/// How often the feed is looked at while commits come: it delivers a commit one second after it (CHG-1).
 pub(crate) const ACTIVE: Duration = Duration::from_secs(1);
-/// How long after a commit of a table marked the feed is still looked at every second.
 pub(crate) const WARM: Duration = Duration::from_secs(10);
-/// How seldom it is looked at, at most, while reads find nothing.
 pub(crate) const QUIET: Duration = Duration::from_secs(30);
-/// How often a worker with no table marked looks for one.
 pub(crate) const UNMARKED: Duration = Duration::from_secs(60);
-/// The first wait after a load that failed, which doubles with each failure, up to [`RETRY_MAX`].
 pub(crate) const RETRY: Duration = Duration::from_secs(1);
 pub(crate) const RETRY_MAX: Duration = Duration::from_secs(60);
 
-/// Since when a table waits, and after how many loads that failed in a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Due {
-    /// When the first commit no load has taken came, or the table was marked.
     since: Instant,
     failures: u32,
 }
 
-/// What a table that is not idle is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
-    /// Loading what was due; `again`, since when, once a commit of it came meanwhile.
     Loading { due: Due, again: Option<Instant> },
-    /// Waiting to be tried again after a load that failed.
     Waiting { until: Instant, due: Due },
 }
 
-/// The worker's decisions.
 #[derive(Debug)]
 pub(crate) struct Plan {
-    /// Each table marked, and the refs it is marked on.
     marked: BTreeMap<Uuid, BTreeSet<i32>>,
-    /// The tables that are not idle.
     states: BTreeMap<Uuid, State>,
-    /// The tables to load as soon as there is room.
     due: BTreeMap<Uuid, Due>,
-    /// How long to wait before looking at the feed again.
     pause: Duration,
-    /// When a commit of a table marked last came, or a table was marked.
     active: Option<Instant>,
 }
 
@@ -77,8 +45,6 @@ impl Default for Plan {
 }
 
 impl Plan {
-    /// The refs and tables marked at `now`, as the protocol lists them (`tables_with_property`). A table newly marked is
-    /// due, so that what it misses is generated; one no longer marked is left, once a load of it is done.
     pub(crate) fn marked(&mut self, marked: impl IntoIterator<Item = (i32, Uuid)>, now: Instant) {
         let mut by_table: BTreeMap<Uuid, BTreeSet<i32>> = BTreeMap::new();
         for (ref_id, table) in marked {
@@ -105,9 +71,6 @@ impl Plan {
         }
     }
 
-    /// What a read of the feed found at `now`: each commit's ref and a table it made a snapshot of (`commit_tables`). A
-    /// table marked on that ref is due. Commits of a table marked keep the feed looked at every second, and reads with
-    /// none make it seldom: commits of tables not marked are no reason to look sooner.
     pub(crate) fn committed(&mut self, touched: &[(i32, Uuid)], now: Instant) {
         let mut any = false;
         for (ref_id, table) in touched {
@@ -127,13 +90,10 @@ impl Plan {
         };
     }
 
-    /// A table was marked through the service itself: the feed is looked at again at once.
     pub(crate) fn woken(&mut self) {
         self.pause = ACTIVE;
     }
 
-    /// A load of `table` ended, at `now`. Done, it answers the table's lag, and the table is loaded again if a commit
-    /// came meanwhile; failed, it is tried again after a wait, and still waits since when it did.
     pub(crate) fn done(&mut self, table: Uuid, loaded: bool, now: Instant) -> Option<Duration> {
         let Some(State::Loading { due, again }) = self.states.remove(&table) else {
             return None;
@@ -158,7 +118,6 @@ impl Plan {
         None
     }
 
-    /// The tables to start loading at `now`: those due, and those whose wait is over, while fewer than [`AT_ONCE`] load.
     pub(crate) fn start(&mut self, now: Instant) -> Vec<Uuid> {
         let over: Vec<(Uuid, Due)> = self
             .states
@@ -181,7 +140,6 @@ impl Plan {
         started.into_iter().map(|(table, _)| table).collect()
     }
 
-    /// How long `table` has waited at `now`, if it waits: since the first commit no load has taken.
     pub(crate) fn lag(&self, table: Uuid, now: Instant) -> Option<Duration> {
         let since = match (self.due.get(&table), self.states.get(&table)) {
             (Some(due), _) => due.since,
@@ -191,12 +149,10 @@ impl Plan {
         Some(now.saturating_duration_since(since))
     }
 
-    /// How long to wait before looking at the feed again.
     pub(crate) fn pause(&self) -> Duration {
         self.pause
     }
 
-    /// When the first wait after a failure is over, if any, so that the worker wakes for it.
     pub(crate) fn wake_at(&self) -> Option<Instant> {
         self.states
             .values()
@@ -207,7 +163,6 @@ impl Plan {
             .min()
     }
 
-    /// Whether any table is marked: a worker with none only looks for one.
     pub(crate) fn any_marked(&self) -> bool {
         !self.marked.is_empty()
     }
@@ -219,8 +174,6 @@ impl Plan {
             .count()
     }
 
-    /// Makes `table` due at `now`, or, if it is loading, to be loaded again once done. One already due, or waiting
-    /// after a failure, keeps since when it waits: its next load takes what came.
     fn make_due(&mut self, table: Uuid, now: Instant) {
         match self.states.get_mut(&table) {
             Some(State::Loading { again, .. }) => {
@@ -248,7 +201,6 @@ mod tests {
         Uuid::from_u128(n)
     }
 
-    /// A plan with `tables` marked on main, every one started and loading.
     fn loading(tables: &[Uuid], now: Instant) -> Plan {
         let mut plan = Plan::default();
         plan.marked(tables.iter().map(|t| (MAIN, *t)), now);

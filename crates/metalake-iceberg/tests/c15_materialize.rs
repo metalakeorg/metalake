@@ -1,8 +1,3 @@
-//! Materializing on commit (REST-6, REST-9), end to end: the server, as a process, over a catalog on local disk, and what
-//! it writes with no client loading anything. A table marked `on-commit` on a ref has its lists and a metadata file after
-//! each of its commits there; one not marked, or a commit on a ref where it is not, has nothing; one process of a catalog
-//! does it, another takes over, and one that starts again catches up.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -14,14 +9,10 @@ use metalake::{Catalog, CatalogConfig, Ref, Storage};
 use serde_json::json;
 
 const KEY: &str = "metalake.iceberg.metadata";
-/// How long a commit takes to be materialized at most, here: the feed delivers it a second after it (CHG-1).
 const SOON: Duration = Duration::from_secs(10);
-/// How long a test waits to say that nothing was materialized.
 const QUIET: Duration = Duration::from_secs(4);
-/// How long a process standing by takes to lead, at most, once the leader is gone.
 const TAKEOVER: Duration = Duration::from_secs(40);
 
-/// The directory of table `name`.
 fn table_dir(directory: &Path, name: &str) -> PathBuf {
     let found = std::fs::read_dir(directory.join("default").join("db"))
         .into_iter()
@@ -31,7 +22,6 @@ fn table_dir(directory: &Path, name: &str) -> PathBuf {
     found.expect("the table's directory").path()
 }
 
-/// Whether the snapshot of commit `seq` of table `name` is materialized: its list, and a metadata file that serves it.
 fn materialized(directory: &Path, name: &str, seq: i64) -> bool {
     let table = table_dir(directory, name);
     let listed = table
@@ -50,7 +40,6 @@ fn materialized(directory: &Path, name: &str, seq: i64) -> bool {
     listed && served
 }
 
-/// The metadata files of table `name`: a load that changed anything writes one more.
 fn metadata_files(directory: &Path, name: &str) -> Vec<String> {
     let table = table_dir(directory, name);
     let mut found: Vec<String> = std::fs::read_dir(table.join("metalake-metadata"))
@@ -63,12 +52,10 @@ fn metadata_files(directory: &Path, name: &str) -> Vec<String> {
     found
 }
 
-/// Whether anything was materialized for table `name`.
 fn anything(directory: &Path, name: &str) -> bool {
     table_dir(directory, name).join("metalake-manifests").exists()
 }
 
-/// Waits `within` for `done`, and answers whether it came.
 async fn eventually(within: Duration, done: impl Fn() -> bool) -> bool {
     let until = Instant::now() + within;
     while Instant::now() < until {
@@ -87,7 +74,6 @@ async fn mark(on: &Ref, name: &str, value: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Appends a row to table `name` on `on`, and answers its commit's sequence, the snapshot's id.
 async fn commit(catalog: &Catalog, on: &Ref, storage: &Storage, name: &str, k: i64) -> Result<i64, Failure> {
     append(catalog, on, storage, name, k..k + 1).await?;
     Ok(on
@@ -97,7 +83,6 @@ async fn commit(catalog: &Catalog, on: &Ref, storage: &Storage, name: &str, k: i
         .expect("a snapshot"))
 }
 
-/// A catalog with tables `names` in `db`, on local disk.
 async fn lake(names: &[&str]) -> Result<(String, Catalog, Ref, Storage, PathBuf), Failure> {
     let schema = fresh_schema();
     let (catalog, storage, directory) = local_catalog(&schema).await?;
@@ -109,7 +94,6 @@ async fn lake(names: &[&str]) -> Result<(String, Catalog, Ref, Storage, PathBuf)
     Ok((schema, catalog, main, storage, directory))
 }
 
-/// An `updateTable` that sets properties, as an Iceberg client sends it.
 fn set_properties(uri: &str, name: &str, properties: serde_json::Value) -> Result<(), Failure> {
     let address = uri.trim_start_matches("http://");
     let body =
@@ -131,7 +115,6 @@ fn set_properties(uri: &str, name: &str, properties: serde_json::Value) -> Resul
     Ok(())
 }
 
-/// Whether a process of the catalog of `schema` leads it.
 async fn led(schema: &str) -> Result<bool, Failure> {
     let catalog = Catalog::connect(CatalogConfig::new(url(), schema)).await?;
     let free = catalog.lead("materialize").await?;
@@ -166,9 +149,7 @@ async fn rest6_marking_through_service_wakes_worker() -> Result<(), Failure> {
     let (schema, catalog, main, storage, directory) = lake(&["t"]).await?;
     commit(&catalog, &main, &storage, "t", 0).await?;
     let (_server, uri) = server(&schema)?;
-    // nothing marked: the worker looks for a table marked once a minute
     tokio::time::sleep(Duration::from_secs(2)).await;
-    // the answer to the commit is a load, which materializes what there is; the commit after it is the worker's
     set_properties(&uri, "t", json!({KEY: "on-commit"}))?;
     let next = commit(&catalog, &main, &storage, "t", 1).await?;
     assert!(
@@ -255,7 +236,6 @@ async fn rest6_materialize_off_skips() -> Result<(), Failure> {
     Ok(())
 }
 
-/// [`led`], for [`eventually`]: blocks on it.
 fn futures_led(schema: &str) -> bool {
     let schema = schema.to_string();
     std::thread::spawn(move || {

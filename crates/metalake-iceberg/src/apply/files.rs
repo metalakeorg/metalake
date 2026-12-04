@@ -1,6 +1,3 @@
-//! The files an Iceberg commit proposes (ICE-6): reads the client's manifest lists and manifests, and converts each new
-//! data file to the protocol's `FileAdd`. Reads only; nothing here commits.
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use apache_avro::Reader;
@@ -20,10 +17,8 @@ const EXISTING: i32 = 0;
 const ADDED: i32 = 1;
 const DELETED: i32 = 2;
 const DATA: i32 = 0;
-/// Requests in flight per commit.
 const CONCURRENCY: usize = 16;
 
-/// One column's statistics, as a manifest carries them.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct ColumnStatistics {
     lower: Option<Vec<u8>>,
@@ -33,7 +28,6 @@ struct ColumnStatistics {
     value_count: Option<i64>,
 }
 
-/// A data file as a client's manifest describes it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ManifestFile {
     pub path: String,
@@ -45,7 +39,6 @@ pub struct ManifestFile {
     statistics: BTreeMap<i32, ColumnStatistics>,
 }
 
-/// What a commit's snapshots add and remove, once those that cancel out are gone.
 #[derive(Debug, Default, PartialEq)]
 pub struct ProposedFiles {
     pub added: Vec<ManifestFile>,
@@ -89,7 +82,6 @@ fn required_string<'a>(record: &'a [(String, Value)], name: &str) -> Result<&'a 
     }
 }
 
-/// The records of an Avro file.
 fn records(bytes: &[u8]) -> Result<Vec<Vec<(String, Value)>>, Refused> {
     let unreadable = |e: apache_avro::Error| invalid(format!("an unreadable manifest: {e}"));
     let reader = Reader::new(bytes).map_err(unreadable)?;
@@ -103,7 +95,6 @@ fn records(bytes: &[u8]) -> Result<Vec<Vec<(String, Value)>>, Refused> {
     Ok(found)
 }
 
-/// The manifests that `snapshot_id` wrote, with their spec: the others are the table's, as served.
 fn manifests_of(bytes: &[u8], snapshot_id: i64) -> Result<Vec<(String, i32)>, Refused> {
     let mut manifests = Vec::new();
     for record in records(bytes)? {
@@ -116,7 +107,6 @@ fn manifests_of(bytes: &[u8], snapshot_id: i64) -> Result<Vec<(String, i32)>, Re
     Ok(manifests)
 }
 
-/// Applies `apply` to the value of each key in a map of a data file, which Avro holds as `key` and `value` records.
 fn each_pair(data_file: &[(String, Value)], name: &str, mut apply: impl FnMut(i32, &Value)) {
     let Some(Value::Array(pairs)) = field(data_file, name) else {
         return;
@@ -154,7 +144,6 @@ fn statistics(data_file: &[(String, Value)]) -> BTreeMap<i32, ColumnStatistics> 
     columns
 }
 
-/// The entries of a manifest, as a status and a file.
 fn entries(bytes: &[u8], spec_id: i32) -> Result<Vec<(i32, ManifestFile)>, Refused> {
     let mut found = Vec::new();
     for record in records(bytes)? {
@@ -166,7 +155,6 @@ fn entries(bytes: &[u8], spec_id: i32) -> Result<Vec<(i32, ManifestFile)>, Refus
             if status == ADDED {
                 return Err(invalid("delete files are not served: tables are copy-on-write"));
             }
-            // A vector goes with its data file, so a client's removal of its delete file says nothing more.
             continue;
         }
         let path = required_string(data_file, "file_path")?;
@@ -187,8 +175,6 @@ fn entries(bytes: &[u8], spec_id: i32) -> Result<Vec<(i32, ManifestFile)>, Refus
     Ok(found)
 }
 
-/// Folds the entries of a commit's snapshots, in order: a file added and then deleted within the commit never existed.
-/// Each entry costs the same whatever the commit holds.
 fn folded(entries: impl IntoIterator<Item = (i32, ManifestFile)>) -> ProposedFiles {
     let mut added: Vec<Option<ManifestFile>> = Vec::new();
     let mut by_path: HashMap<String, usize> = HashMap::new();
@@ -212,7 +198,6 @@ fn folded(entries: impl IntoIterator<Item = (i32, ManifestFile)>) -> ProposedFil
     }
 }
 
-/// An object a client said it wrote. One that is not there is the request's fault, and will not be there on a retry.
 async fn client_object(storage: &Storage, url: &str) -> Result<Bytes, ApplyError> {
     storage.get(url).await.map_err(|e| {
         if e.is_missing_object() {
@@ -223,7 +208,6 @@ async fn client_object(storage: &Storage, url: &str) -> Result<Bytes, ApplyError
     })
 }
 
-/// What the snapshots of a commit add and remove.
 pub async fn proposed(storage: &Storage, snapshots: &[ProposedSnapshot]) -> Result<ProposedFiles, ApplyError> {
     let mut all = Vec::new();
     for snapshot in snapshots {
@@ -242,7 +226,6 @@ pub async fn proposed(storage: &Storage, snapshots: &[ProposedSnapshot]) -> Resu
     Ok(folded(all))
 }
 
-/// The partition of a file as the catalog holds it, one value per field of its spec.
 fn partition(file: &ManifestFile, spec: &[Json], types: &HashMap<i32, String>) -> Result<Json, Refused> {
     let Value::Record(values) = unwrapped(&file.partition) else {
         return Err(invalid(format!("{} has no partition record", file.path)));
@@ -260,8 +243,6 @@ fn partition(file: &ManifestFile, spec: &[Json], types: &HashMap<i32, String>) -
     Ok(Json::Array(held))
 }
 
-/// A proposed file as the protocol adds it. Statistics of a field the table does not have are dropped. A manifest does
-/// not carry the footer's size, so it is not known (STA-1): the commit reads no file, and the footer is kept after it.
 pub fn file_add(
     table_id: Uuid,
     file: &ManifestFile,
@@ -484,7 +465,6 @@ mod tests {
         assert_eq!(added, ["b"]);
         assert_eq!(files.removed, ["old"]);
 
-        // a rewrite of 20,000 files, each added then deleted: as many steps as entries
         let n = 20_000;
         let entries = (0..n)
             .map(|i| (ADDED, file(&format!("n{i}"))))

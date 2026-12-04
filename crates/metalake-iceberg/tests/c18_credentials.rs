@@ -1,9 +1,3 @@
-//! Credentials for a table's files (REST-11), what every store shares, end to end: the server in this process, holding
-//! the lake's token, with a minter for local files that mints what it is asked, as no store's would. A load that asks is
-//! given one credential for the table's directory, saying where to renew it; one that does not ask is given none; one
-//! that bears no token is refused, and one that bears another; `loadCredentials` answers where the credential says. A
-//! create whose credentials cannot be minted commits no table; a staged one is given none to refresh by.
-
 mod common;
 
 use std::collections::BTreeMap;
@@ -18,7 +12,6 @@ use serde_json::Value;
 
 const TOKEN: &str = "the-lake-token";
 
-/// Mints what it is asked, for an hour.
 struct Fake;
 
 impl Minter for Fake {
@@ -39,7 +32,6 @@ impl Minter for Fake {
     }
 }
 
-/// Mints nothing, as a token service that is down.
 struct Down;
 
 impl Minter for Down {
@@ -48,7 +40,6 @@ impl Minter for Down {
     }
 }
 
-/// A catalog with table `db.t`, served in this process with the lake's token and the fake minter.
 async fn served() -> Result<String, Failure> {
     served_with(Arc::new(Fake)).await
 }
@@ -71,12 +62,10 @@ async fn served_with(minter: Arc<dyn Minter>) -> Result<String, Failure> {
     Ok(address.to_string())
 }
 
-/// A GET of `path` with `headers`, and its status and body.
 fn get(address: &str, path: &str, headers: &[(&str, &str)]) -> Result<(u16, Value), Failure> {
     sent(address, "GET", path, headers, "")
 }
 
-/// A request, and its status and body.
 fn sent(
     address: &str,
     method: &str,
@@ -121,7 +110,6 @@ async fn rest11_load_vends_to_writer() -> Result<(), Failure> {
     let refresh = config["client.refresh-credentials-endpoint"].as_str().unwrap();
     assert_eq!(refresh, "v1/namespaces/db/tables/t/credentials");
 
-    // Where the credential says to renew it, relative to the catalog's URI, a writer renews it.
     let (status, renewed) = get(&address, &format!("/{refresh}"), &[(token.0, &token.1)])?;
     assert_eq!(status, 200, "{renewed}");
     assert_eq!(renewed["storage-credentials"][0]["prefix"], vended[0]["prefix"]);
@@ -161,7 +149,6 @@ async fn rest11_vends_only_when_asked_with_token() -> Result<(), Failure> {
     Ok(())
 }
 
-/// A `createTable` of `db.u`, staged or not, by a writer that asks for credentials.
 fn create_u(address: &str, stage: bool) -> Result<(u16, Value), Failure> {
     let token = bearer(TOKEN);
     let body = serde_json::json!({

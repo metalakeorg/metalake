@@ -1,6 +1,3 @@
-//! Commits with no files: namespaces (ICE-7), and dropping and renaming tables (REST-8). Objects follow retention, as
-//! another ref may read them, so nothing here reaches storage.
-
 use std::collections::BTreeMap;
 
 use metalake::{Ref, Table};
@@ -8,7 +5,6 @@ use serde_json::{Map, Value, json};
 
 use super::{ApplyError, Refused, writable};
 
-/// Creates a namespace with its properties (NS-1).
 pub async fn create_namespace(
     on: &Ref,
     namespace: &[String],
@@ -21,7 +17,6 @@ pub async fn create_namespace(
     Ok(())
 }
 
-/// A namespace's property changes, a removal being a null (NS-4). A key both set and removed has no meaning.
 pub fn property_changes(
     updates: &BTreeMap<String, String>,
     removals: &[String],
@@ -36,14 +31,12 @@ pub fn property_changes(
     Ok(changes)
 }
 
-/// What `updateProperties` answers: `current` is the namespace's properties before the change.
 pub fn update_summary(current: &Value, updates: &BTreeMap<String, String>, removals: &[String]) -> Value {
     let (removed, missing): (Vec<&String>, Vec<&String>) = removals.iter().partition(|key| !current[key].is_null());
     let updated: Vec<&String> = updates.keys().collect();
     json!({"updated": updated, "removed": removed, "missing": missing})
 }
 
-/// Applies property changes to a namespace, unless there are none.
 pub async fn update_namespace(on: &Ref, namespace: &[&str], changes: Map<String, Value>) -> Result<(), ApplyError> {
     if changes.is_empty() {
         return Ok(());
@@ -55,7 +48,6 @@ pub async fn update_namespace(on: &Ref, namespace: &[&str], changes: Map<String,
     Ok(())
 }
 
-/// Drops a namespace. One that is not empty is a conflict the protocol raises (NS-3).
 pub async fn drop_namespace(on: &Ref, namespace: &[&str]) -> Result<(), ApplyError> {
     let change = json!({"namespace": namespace, "drop": true});
     writable(on)?;
@@ -64,7 +56,6 @@ pub async fn drop_namespace(on: &Ref, namespace: &[&str]) -> Result<(), ApplyErr
     Ok(())
 }
 
-/// Drops a table on `on`. A purge changes nothing: its objects are retention's (REST-8).
 pub async fn drop_table(on: &Ref, table: &Table) -> Result<(), ApplyError> {
     writable(on)?;
     let transaction = on.transaction().define(table.id(), json!({"drop": true}));
@@ -72,7 +63,6 @@ pub async fn drop_table(on: &Ref, table: &Table) -> Result<(), ApplyError> {
     Ok(())
 }
 
-/// Renames a table on `on`, which moves no data.
 pub async fn rename_table(on: &Ref, table: &Table, namespace: &[String], name: &str) -> Result<(), ApplyError> {
     let rename = json!({"rename": {"namespace": namespace, "name": name}});
     writable(on)?;

@@ -1,6 +1,3 @@
-//! What a client sends to change a catalog: `updateTable`, `createTable`, `renameTable` and `transactions/commit`, in the
-//! OpenAPI's names. What is not listed here is kept by name, so that a refusal can say what it refused.
-
 use std::collections::BTreeMap;
 
 use serde::de::{DeserializeOwned, Error};
@@ -14,7 +11,6 @@ pub struct TableIdentifier {
     pub name: String,
 }
 
-/// An entry of a list of requirements or updates: what the client calls it, and what it says if it is known here.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry<T> {
     pub name: String,
@@ -79,14 +75,12 @@ pub enum Update {
         schema: Value,
     },
     SetCurrentSchema {
-        /// The schema made current: `-1` is the one the commit adds.
         schema_id: i64,
     },
     AddSpec {
         spec: Value,
     },
     SetDefaultSpec {
-        /// The spec made the default: `-1` is the one the commit adds.
         spec_id: i64,
     },
     AddSortOrder {
@@ -119,7 +113,6 @@ pub enum Update {
     Other,
 }
 
-/// A snapshot as a client proposes it: its id is the client's and its files are in `manifest_list`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ProposedSnapshot {
@@ -131,7 +124,6 @@ pub struct ProposedSnapshot {
     pub summary: BTreeMap<String, String>,
 }
 
-/// `updateTable`, or an entry of `transactions/commit`, which names its table.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct CommitTableRequest {
     #[serde(default)]

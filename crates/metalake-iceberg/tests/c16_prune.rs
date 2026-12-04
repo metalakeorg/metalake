@@ -1,7 +1,3 @@
-//! Pruning what is generated (REST-6, RET-7b), end to end: the server, as a process, over a catalog on local disk. What a
-//! snapshot kept reaches stays, its delete files with it; what expired goes once past the catalog's grace, and a client
-//! still reads the table.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -18,7 +14,6 @@ use metalake::vectors::{Deletes, FILE_ID, POSITION};
 use metalake::{Catalog, Ref, Scan, Storage};
 use serde_json::{Value, json};
 
-/// How long the pruning a load starts takes, at most, here.
 const SOON: Duration = Duration::from_secs(10);
 
 fn table_dir(directory: &Path) -> PathBuf {
@@ -30,7 +25,6 @@ fn table_dir(directory: &Path) -> PathBuf {
     found.expect("the table's directory").path()
 }
 
-/// The names of the objects in `dir` of the table's projection.
 fn names(directory: &Path, dir: &str) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(table_dir(directory).join(dir))
         .into_iter()
@@ -42,7 +36,6 @@ fn names(directory: &Path, dir: &str) -> Vec<String> {
     found
 }
 
-/// A `loadTable`, as any client asks it.
 fn load_table(uri: &str) -> Result<(), Failure> {
     let address = uri.trim_start_matches("http://");
     let mut stream = std::net::TcpStream::connect(address)?;
@@ -59,7 +52,6 @@ fn load_table(uri: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The keys a real client reads of `db.plain`.
 fn rows(uri: &str) -> Result<Value, Failure> {
     let python = std::env::var("METALAKE_TEST_PYTHON").expect("METALAKE_TEST_PYTHON: a Python with pyiceberg");
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/client.py");
@@ -85,7 +77,6 @@ async fn delete_key(catalog: &Catalog, on: &Ref, storage: &Storage, k: i64) -> R
     Ok(())
 }
 
-/// Keeps the last `keep` snapshots of the table, whatever their age: a commit of the definition, which is a snapshot.
 async fn keep(main: &Ref, keep: usize) -> Result<(), Failure> {
     let t = main.table(&["default", "db"], "plain").await?;
     let properties = json!({"properties": {
@@ -96,7 +87,6 @@ async fn keep(main: &Ref, keep: usize) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Waits for `done`, and answers whether it came.
 async fn eventually(done: impl Fn() -> bool) -> bool {
     let until = Instant::now() + SOON;
     while Instant::now() < until {
@@ -108,8 +98,6 @@ async fn eventually(done: impl Fn() -> bool) -> bool {
     done()
 }
 
-/// A table of one file of three rows, two of them deleted one at a time: the second deletion vector takes the place of
-/// the first, so the first's delete file is reached only by the snapshot that set it. Loaded after each commit.
 async fn history(grace: Option<Duration>) -> Result<(String, Catalog, Ref, PathBuf), Failure> {
     let schema = fresh_schema();
     let (catalog, storage, directory) = local_catalog(&schema).await?;
@@ -142,7 +130,6 @@ async fn rest6_prune_expired_snapshots() -> Result<(), Failure> {
         .filter(|n| n.starts_with("snap-"))
         .count();
 
-    // Three kept: the first vector's snapshot among them, so its delete file stays, as the list that names it does.
     keep(&main, 3).await?;
     {
         let (_server, uri) = server(&schema)?;
@@ -157,7 +144,6 @@ async fn rest6_prune_expired_snapshots() -> Result<(), Failure> {
         assert_eq!(names(&directory, "metalake-deletes").len(), 2, "both reached");
     }
 
-    // One kept: the first vector's delete file goes; the second, which the last snapshot reaches, stays.
     keep(&main, 1).await?;
     let (_server, uri) = server(&schema)?;
     load_table(&uri)?;

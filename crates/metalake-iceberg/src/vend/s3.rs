@@ -1,9 +1,3 @@
-//! Credentials for a table's files on S3 (REST-11): minted by the store's token service (STS) from the credential the
-//! server's own store uses, which `object_store` finds wherever it is (the environment, a profile, an instance's role,
-//! a web identity). Narrowed to the table's prefix and access by a session policy of `AssumeRole`, given a role to
-//! assume (`METALAKE_S3_ROLE_ARN`) or a store of its own endpoint, whose token service takes the caller's credential as
-//! the role, as MinIO's does. With neither, `GetSessionToken`, which takes no policy: unnarrowed, for a writer alone.
-
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
@@ -14,24 +8,19 @@ use serde_json::{Value, json};
 use super::sigv4::{Signed, Signer};
 use super::{Access, Minted, Minter, element};
 
-/// The variable naming the role whose session a credential is, narrowed by a policy.
 pub const ROLE: &str = "METALAKE_S3_ROLE_ARN";
-/// How long a credential lasts: an hour, as the field's catalogs mint them.
 const LASTING_S: u32 = 3600;
 const STS_VERSION: &str = "2011-06-15";
 
-/// Where S3's token service is, and how to sign for it, as the environment says.
 #[derive(Debug, Clone)]
 pub struct S3 {
     role: Option<String>,
-    /// A store's own endpoint, as MinIO's, whose token service is at its root.
     endpoint: Option<String>,
     region: String,
     client: reqwest::Client,
 }
 
 impl S3 {
-    /// As the environment says, as the server's store reads it.
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
         Self {
@@ -44,7 +33,6 @@ impl S3 {
         }
     }
 
-    /// Whether credentials are narrowed: with a role, or by a store's own token service.
     fn narrows(&self) -> bool {
         self.role.is_some() || self.endpoint.is_some()
     }
@@ -145,7 +133,6 @@ impl S3 {
         })
     }
 
-    /// What a client sets for a credential, in every spelling clients read (REST-11).
     fn config(&self, issued: &Issued) -> BTreeMap<String, String> {
         let mut config = BTreeMap::from([
             ("s3.access-key-id".to_string(), issued.key_id.clone()),
@@ -172,8 +159,6 @@ impl Minter for S3 {
     }
 }
 
-/// Why a credential cannot be minted unnarrowed, with `GetSessionToken`, if it cannot: one narrowed to reading needs a
-/// role, and AWS refuses that call to a temporary credential, as an instance's or a web identity's is.
 fn unnarrowed_refused(access: Access, temporary: bool) -> Option<String> {
     if access == Access::Read {
         return Some(format!(
@@ -187,7 +172,6 @@ fn unnarrowed_refused(access: Access, temporary: bool) -> Option<String> {
     })
 }
 
-/// The bucket and the key a prefix such as `s3://bucket/lake/db/t/` names.
 fn bucket_and_key(prefix: &str) -> Result<(&str, &str), String> {
     let rest = prefix
         .split_once("://")
@@ -196,7 +180,6 @@ fn bucket_and_key(prefix: &str) -> Result<(&str, &str), String> {
     Ok(rest.split_once('/').unwrap_or((rest, "")))
 }
 
-/// The session policy narrowing a credential to `key` in `bucket`, and to reading or to reading and writing.
 pub fn policy(bucket: &str, key: &str, access: Access) -> Value {
     let mut objects = vec!["s3:GetObject", "s3:GetObjectVersion"];
     if access == Access::ReadWrite {
@@ -222,7 +205,6 @@ pub fn policy(bucket: &str, key: &str, access: Access) -> Value {
     })
 }
 
-/// A credential the token service issued.
 #[derive(Debug, PartialEq, Eq)]
 struct Issued {
     key_id: String,
@@ -231,7 +213,6 @@ struct Issued {
     expires_at_ms: i64,
 }
 
-/// The credential in an answer of `AssumeRole` or `GetSessionToken`.
 fn issued(xml: &str) -> Result<Issued, String> {
     let field = |name: &str| {
         element(xml, name)
@@ -248,7 +229,6 @@ fn issued(xml: &str) -> Result<Issued, String> {
     })
 }
 
-/// What a token service says when it refuses.
 fn refusal(xml: &str) -> String {
     match (element(xml, "Code"), element(xml, "Message")) {
         (Some(code), Some(message)) => format!("{code}: {message}"),

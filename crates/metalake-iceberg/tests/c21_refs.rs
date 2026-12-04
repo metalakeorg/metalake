@@ -1,9 +1,3 @@
-//! A lake's refs through the Iceberg service (I6), end to end: the server, as a process. `GET /v1/config` hands a
-//! client that asks for a warehouse, `catalog@ref` (I7), the prefix of that ref and catalog, whatever its characters; a
-//! request under a prefix is on that ref, in that catalog, and one under a prefix no ref has is refused before anything reads. Under a prefix, every
-//! name is the ref's: its namespaces, its tables, its current snapshot, which is Iceberg's `main`; what is created or
-//! dropped there is the ref's alone; and a tag takes no commit.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -11,12 +5,10 @@ use std::io::{Read, Write};
 use common::{Failure, append, create, fresh_schema, local_catalog, server};
 use serde_json::{Value, json};
 
-/// A `GET` to the server at `uri`, and its status and body.
 fn get(uri: &str, path: &str) -> Result<(u16, Value), Failure> {
     request(uri, "GET", path, None)
 }
 
-/// A request to the server at `uri`, and its status and body.
 fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(u16, Value), Failure> {
     let address = uri.trim_start_matches("http://");
     let body = body.map(|b| b.to_string()).unwrap_or_default();
@@ -34,8 +26,6 @@ fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(
     Ok((status, serde_json::from_str(payload).unwrap_or(Value::Null)))
 }
 
-/// A lake with schema `db` of the catalog `default` and catalog `ventas` with schema `eu` on `main`, branches `dev` and
-/// `feature/x` and tag `v1` from it, and the server on it.
 async fn served() -> Result<(common::Running, String), Failure> {
     let schema = fresh_schema();
     let (catalog, _, _) = local_catalog(&schema).await?;
@@ -59,17 +49,14 @@ async fn i7_config_hands_the_prefix_of_the_catalog_and_ref_a_warehouse_names() -
     for (warehouse, overrides) in [
         ("", json!({})),
         ("?warehouse=", json!({})),
-        // The catalog `default` on `main` is what no warehouse is: no prefix.
         ("?warehouse=default", json!({})),
         ("?warehouse=default@main", json!({})),
         ("?warehouse=default@dev", json!({"prefix": "refs/dev"})),
         ("?warehouse=@dev", json!({"prefix": "refs/dev"})),
         ("?warehouse=default@v1", json!({"prefix": "refs/v1"})),
         ("?warehouse=default@feature%2Fx", json!({"prefix": "refs/feature%2Fx"})),
-        // Another catalog, on `main` or on a ref.
         ("?warehouse=ventas", json!({"prefix": "refs/main/catalogs/ventas"})),
         ("?warehouse=ventas@dev", json!({"prefix": "refs/dev/catalogs/ventas"})),
-        // A location, as Iceberg's Java catalogs set `warehouse`: `main`, as before refs were served.
         ("?warehouse=%2Ftmp%2Fwarehouse", json!({})),
         ("?warehouse=s3%3A%2F%2Fbucket%2Fwh", json!({})),
     ] {
@@ -78,7 +65,6 @@ async fn i7_config_hands_the_prefix_of_the_catalog_and_ref_a_warehouse_names() -
         assert_eq!(body["overrides"], overrides, "{warehouse}");
         assert_eq!(body["defaults"], json!({}), "{warehouse}");
     }
-    // A bare name is a catalog now, on `main`: `dev` is no catalog; a ref the lake has not is refused as before.
     for (warehouse, said) in [
         ("dev", "no catalog dev on main"),
         ("nope", "no catalog nope on main"),
@@ -104,7 +90,6 @@ async fn i6_a_request_under_a_prefix_is_routed_and_one_under_no_ref_refused() ->
         assert_eq!(status, 200, "{prefix}: {body}");
         assert_eq!(body["namespaces"], json!([["db"]]), "{prefix}");
     }
-    // Under a catalog's prefix, its schemas are the namespaces (I7).
     for prefix in ["refs/main/catalogs/ventas", "refs/dev/catalogs/ventas"] {
         let (status, body) = get(&uri, &format!("/v1/{prefix}/namespaces"))?;
         assert_eq!(status, 200, "{prefix}: {body}");
@@ -118,8 +103,6 @@ async fn i6_a_request_under_a_prefix_is_routed_and_one_under_no_ref_refused() ->
     Ok(())
 }
 
-/// `db.t` on `main` with one append; `dev` from it, where `t` has one more and `db.only_dev` is created; tag `v1` of
-/// `main`. The server on it.
 async fn written() -> Result<(common::Running, String), Failure> {
     let schema = fresh_schema();
     let (catalog, storage, _) = local_catalog(&schema).await?;
@@ -176,7 +159,6 @@ async fn i6_reads_under_a_prefix_are_the_refs() -> Result<(), Failure> {
     );
     assert_eq!(refs(&main_t)["main"]["snapshot-id"].as_i64(), current(&main_t));
 
-    // Loads of either ref, one after another, each finds its metadata file: what one prunes, the other does not need.
     for path in ["/v1/namespaces/db/tables/t", "/v1/refs/dev/namespaces/db/tables/t"].repeat(3) {
         let (status, loaded) = get(&uri, path)?;
         assert_eq!(status, 200, "{path}");
@@ -237,7 +219,6 @@ async fn i6_writes_under_a_prefix_are_the_refs_alone_and_a_tag_takes_none() -> R
 
 const TOKEN: &str = "the-lakes-token";
 
-/// `written`'s catalog, served in this process with the lake's token, which a session's ref is set with.
 async fn with_token() -> Result<String, Failure> {
     let schema = fresh_schema();
     let (catalog, storage, _) = local_catalog(&schema).await?;
@@ -260,7 +241,6 @@ async fn with_token() -> Result<String, Failure> {
     Ok(format!("http://{address}"))
 }
 
-/// Session `id` says it is on `on`, bearing `token`.
 fn say(uri: &str, id: &str, on: &str, token: Option<&str>) -> Result<(u16, Value), Failure> {
     let address = uri.trim_start_matches("http://");
     let body = json!({"ref": on}).to_string();
@@ -281,9 +261,6 @@ fn say(uri: &str, id: &str, on: &str, token: Option<&str>) -> Result<(u16, Value
     Ok((status, serde_json::from_str(payload).unwrap_or(Value::Null)))
 }
 
-/// A client connected to a session, rather than to a ref, follows the ref the session says it is on, request by
-/// request, by the same prefix: as `HEAD` follows the branch checked out.
-// Multi-threaded: the server runs in this process, and the test's requests block a thread of their own.
 #[tokio::test(flavor = "multi_thread")]
 async fn i6_a_session_prefix_follows_the_ref_the_session_is_on() -> Result<(), Failure> {
     let uri = with_token().await?;

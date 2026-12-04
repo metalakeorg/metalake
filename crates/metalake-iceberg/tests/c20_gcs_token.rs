@@ -1,15 +1,8 @@
-//! Credentials for a table's files on GCS (REST-11), against a store that holds a downscoped token to its boundary: the
-//! server's service account is given a token at its `token_uri`, which Google's STS downscopes to a table's prefix; it
-//! reads that table's objects and not another table's, and writes them only when minted for a writer. Needs an emulator
-//! that serves both and enforces boundaries, as Floci-gcp does, named by STORAGE_EMULATOR_HOST, and the service account's
-//! key in GOOGLE_SERVICE_ACCOUNT_KEY with its `token_uri` there.
-
 use metalake_iceberg::vend::gcs::Gcs;
 use metalake_iceberg::vend::{Access, Minter};
 
 type Failure = Box<dyn std::error::Error>;
 
-/// The token a minter gives for `directory` of bucket `lake`, with `access`.
 async fn token(directory: &str, access: Access) -> Result<String, Failure> {
     let minted = Gcs::from_env().mint(&format!("gs://lake/{directory}/"), access).await?;
     Ok(minted.config["gcs.oauth2.token"].clone())
@@ -22,7 +15,7 @@ async fn rest11_gcs_token_downscoped() -> Result<(), Failure> {
         return Ok(());
     };
     let client = reqwest::Client::new();
-    // Set up with a token the emulator does not check, as it checks only those it downscoped.
+    // emulator only checks downscoped tokens
     let any = "Bearer unchecked";
     let made = client
         .post(format!("{host}/storage/v1/b?project=floci-local"))

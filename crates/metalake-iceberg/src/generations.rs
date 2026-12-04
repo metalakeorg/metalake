@@ -1,21 +1,14 @@
-//! The tables whose projection a load of this process is generating (REST-6), one load at a time each: loads of a table
-//! that come together generate it once, as each that waited finds what the one before wrote, and generates only what is
-//! still missing. Loads of different tables do not wait for each other. Other processes are not seen: they generate the
-//! same files, as REST-6 allows.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::{Mutex as Turn, OwnedMutexGuard};
 use uuid::Uuid;
 
-/// Each table being generated, and the turn its loads wait for. An entry goes when its last load does.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Generations {
     tables: Arc<Mutex<HashMap<Uuid, Arc<Turn<()>>>>>,
 }
 
-/// A load's turn to generate `table`, held until it is dropped.
 #[derive(Debug)]
 pub(crate) struct Generating {
     table: Uuid,
@@ -24,7 +17,6 @@ pub(crate) struct Generating {
 }
 
 impl Generations {
-    /// Waits for the turn of `table`: at once if no load of this process generates it, or when the one before is done.
     pub(crate) async fn turn(&self, table: Uuid) -> Generating {
         let turn = {
             let mut tables = self.tables.lock().expect("not poisoned");
@@ -46,7 +38,6 @@ impl Generations {
 impl Drop for Generating {
     fn drop(&mut self) {
         let mut tables = self.tables.lock().expect("not poisoned");
-        // The map holds one, and this turn another: any more is a load waiting, which keeps the entry.
         if tables.get(&self.table).is_some_and(|turn| Arc::strong_count(turn) == 2) {
             tables.remove(&self.table);
         }

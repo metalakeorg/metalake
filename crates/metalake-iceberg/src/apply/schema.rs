@@ -1,8 +1,3 @@
-//! A schema an Iceberg client makes current, as the core's changes of a table's columns (TYP-2, TYP-3, TYP-5, ID-5):
-//! the client's schema held to the table's fields by field id, as Iceberg's `SchemaUpdate` builds it. A column added
-//! last, one dropped, renamed, widened or made optional is a change the core makes; anything else is refused, and the
-//! client hears what, rather than a schema the catalog would not hold.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use metalake::schema::{arrow_type, spec_type};
@@ -16,7 +11,6 @@ fn refused<T>(message: impl Into<String>) -> Result<T, Refused> {
     Err(Refused::Invalid(message.into()))
 }
 
-/// A field of the client's schema, as the catalog's rows hold it.
 #[derive(Debug, Clone, PartialEq)]
 struct Row {
     parent: Option<i32>,
@@ -48,7 +42,6 @@ impl Row {
         ))
     }
 
-    /// Whether it is the field as the table has it, but for its place among its siblings.
     fn is(&self, field: &Field) -> bool {
         self.parent == field.parent_field_id
             && self.name == field.name
@@ -60,7 +53,6 @@ impl Row {
     }
 }
 
-/// The Arrow type of a primitive type, if the core writes it back as the same type: what a new or widened column takes.
 fn column_type(ty: &str, column: &str) -> Result<arrow_schema::DataType, Refused> {
     let arrow = arrow_type(ty)
         .ok()
@@ -74,8 +66,6 @@ fn below_a_column<T>(name: &str) -> Result<T, Refused> {
     ))
 }
 
-/// The renames that take each column from its name to the one asked, in an order where no name is taken while another
-/// column still has it: a chain goes from its free end, and a cycle goes through a name of its own.
 fn renames(mut pending: Vec<(i32, String, String)>, mut names: BTreeSet<String>) -> Vec<TableChange> {
     let mut changes = Vec::new();
     while !pending.is_empty() {
@@ -83,8 +73,6 @@ fn renames(mut pending: Vec<(i32, String, String)>, mut names: BTreeSet<String>)
         let at = match free {
             Some(at) => at,
             None => {
-                // A cycle: one column steps aside under a name no column has, and the chain then starts there.
-                // A name no column has, the names this plan gives included.
                 let mut aside = format!("_metalake_rename_{}", pending[0].0);
                 while names.contains(&aside) || pending.iter().any(|(_, _, to)| *to == aside) {
                     aside.push('_');
@@ -108,9 +96,6 @@ fn renames(mut pending: Vec<(i32, String, String)>, mut names: BTreeSet<String>)
     changes
 }
 
-/// The changes that make `fields`, a table's visible fields, the client's `schema`: drops first, then renames, then the
-/// columns that stay changed in place, then the new ones, last, in the client's order. The ids of new columns are the
-/// core's to draw, whatever the client proposed.
 pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChange>, Refused> {
     if schema["identifier-field-ids"]
         .as_array()
@@ -125,7 +110,6 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
     }
     let have: BTreeMap<i32, &Field> = fields.iter().map(|f| (f.field_id, f)).collect();
 
-    // Below a column, the schema stays as it is, the order of siblings with it: the core changes a table's columns.
     for field in fields.iter().filter(|f| f.parent_field_id.is_some()) {
         if !wanted.get(&field.field_id).is_some_and(|row| row.is(field)) {
             return below_a_column(&field.name);
@@ -283,7 +267,6 @@ mod tests {
         }
     }
 
-    /// `k long required, s string, p struct<x int, y int>`.
     fn table() -> Vec<Field> {
         vec![
             field(1, None, 0, "k", "long", true),
@@ -433,7 +416,6 @@ mod tests {
                 rename("_metalake_rename_1", "b")
             ]
         );
-        // A column already has the name the cycle would step aside under.
         let taken = vec![
             field(1, None, 0, "_metalake_rename_1", "int", false),
             field(2, None, 1, "b", "int", false),

@@ -1,7 +1,3 @@
-//! A failure, as an Iceberg client reads it (REST-2). The code is a contract: a client rebuilds its commit on a 409, and on
-//! a 5xx it cannot know whether its commit went in and cleans nothing. So 409 means that nothing was applied, and what is
-//! not known is a 5xx.
-
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -10,7 +6,6 @@ use serde_json::json;
 
 use crate::apply::{ApplyError, Refused};
 
-/// What a request failed with: its code, the name of the exception a client raises, and what to tell the person.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Failure {
     code: StatusCode,
@@ -27,7 +22,6 @@ impl Failure {
         }
     }
 
-    /// A bearer that is not the server's token: the engine was given another (REST-10).
     pub(crate) fn unknown_token() -> Self {
         Self::new(
             StatusCode::UNAUTHORIZED,
@@ -36,7 +30,6 @@ impl Failure {
         )
     }
 
-    /// Credentials asked for by a request no token makes a writer's (REST-11).
     pub(crate) fn credentials_refused() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,
@@ -45,7 +38,6 @@ impl Failure {
         )
     }
 
-    /// Credentials a store's token service did not mint.
     pub(crate) fn not_minted(message: impl Into<String>) -> Self {
         let message = format!("credentials could not be minted: {}", message.into());
         Self::new(StatusCode::SERVICE_UNAVAILABLE, "ServiceUnavailableException", message)
@@ -55,9 +47,6 @@ impl Failure {
         Self::new(StatusCode::NOT_FOUND, "NoSuchEndpointException", "no such route")
     }
 
-    // The messages are Iceberg's: a client, and Iceberg's own compatibility kit, read them as its catalogs word them.
-
-    /// `name` as a client names it, its namespace's levels and its own name joined with dots.
     pub(crate) fn already_exists(name: &str) -> Self {
         let message = format!("Table already exists: {name}");
         Self::new(StatusCode::CONFLICT, "AlreadyExistsException", message)
@@ -68,7 +57,6 @@ impl Failure {
         Self::new(StatusCode::NOT_FOUND, "NoSuchTableException", message)
     }
 
-    /// Whether a commit was refused because the state moved.
     pub(crate) fn is_conflict(&self) -> bool {
         self.code == StatusCode::CONFLICT
     }
@@ -88,13 +76,11 @@ impl Failure {
         Self::new(StatusCode::NOT_FOUND, "NoSuchNamespaceException", message)
     }
 
-    /// A prefix, or a warehouse asked for, that names no branch or tag of the lake (I6).
     pub(crate) fn no_ref(name: &str) -> Self {
         let message = format!("no ref {name}: the warehouse names a branch or a tag of the lake");
         Self::new(StatusCode::NOT_FOUND, "NotFoundException", message)
     }
 
-    /// A session that has said no ref to this server: one that names its ref first, as `lake.on` does, is known (I6).
     pub(crate) fn no_session(id: &str, code: StatusCode) -> Self {
         let message = format!("no session {id} here: the session says its ref first, as lake.on(...) does");
         let kind = if code == StatusCode::BAD_REQUEST {
@@ -105,7 +91,6 @@ impl Failure {
         Self::new(code, kind, message)
     }
 
-    /// A session's ref set by a request that does not bear the lake's token.
     pub(crate) fn session_refused() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,
@@ -114,13 +99,11 @@ impl Failure {
         )
     }
 
-    /// The same, asked for of `GET /v1/config`, which answers a 400 for what it is asked wrongly.
     pub(crate) fn no_warehouse(name: &str) -> Self {
         let message = format!("no ref {name}: the warehouse names a branch or a tag of the lake");
         Self::new(StatusCode::BAD_REQUEST, "BadRequestException", message)
     }
 
-    /// A warehouse that names a catalog the ref has not (I7): `catalog`, `catalog@ref` or `catalog@session:<id>`.
     pub(crate) fn no_catalog(catalog: &str, on: &str) -> Self {
         let message =
             format!("no catalog {catalog} on {on}: the warehouse is catalog, catalog@ref or catalog@session:<id>");
@@ -128,7 +111,6 @@ impl Failure {
     }
 }
 
-/// The code and exception of what the protocol answered.
 fn of_protocol(kind: ErrorKind) -> (StatusCode, &'static str) {
     match kind {
         ErrorKind::Conflict | ErrorKind::Serialization => (StatusCode::CONFLICT, "CommitFailedException"),

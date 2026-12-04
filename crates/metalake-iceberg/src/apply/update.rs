@@ -1,6 +1,3 @@
-//! An `updateTable` as one commit (ICE-6): what it asks, checked before anything is read. A commit may carry several
-//! snapshots, as a client's transaction does when it deletes and then appends, and they are still one commit.
-
 use std::collections::BTreeMap;
 
 use serde_json::Value;
@@ -9,11 +6,8 @@ use super::Refused;
 use crate::project::metadata::{COPY_ON_WRITE, DefinitionIds, ICEBERG_METADATA, Materialize};
 use crate::wire::commit::{CommitTableRequest, Entry, ProposedSnapshot, Requirement, Update};
 
-/// The format a table is served in (ICE-1).
 const FORMAT_VERSION: i32 = 2;
 
-/// What Iceberg computes for a snapshot's summary over the client's base and its manifests: the catalog states these
-/// itself or has no use for them (CMT-1), and any other key stays the client's (CMT-12).
 const COMPUTED_KEYS: [&str; 4] = [
     "operation",
     "changed-partition-count",
@@ -30,7 +24,6 @@ const COMPUTED_PREFIXES: [&str; 7] = [
     "partitions.",
 ];
 
-/// The definition of a table that a stage-create left with its client, sent back whole (REST-7).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Creation {
     pub table_id: String,
@@ -40,37 +33,25 @@ pub struct Creation {
     pub location: String,
 }
 
-/// The partition spec a commit makes the table's default (TBL-3): one it adds, as Iceberg's clients send a spec that
-/// evolved, or one the table had, as they send a return to it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DefaultSpec {
-    /// The spec of `add-spec`, in Iceberg's shape.
     Added(Value),
-    /// A spec of the table, by id.
     Existing(i64),
 }
 
-/// What one table's entry of a commit asks.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
     pub ref_name: String,
-    /// What `assert-ref-snapshot-id` expects of the ref, which may be that it has none.
     pub expected: Option<Option<i64>>,
     pub table_uuid: Option<String>,
     pub creation: Option<Creation>,
-    /// The snapshots proposed, in order: each the parent of the next.
     pub snapshots: Vec<ProposedSnapshot>,
-    /// By key: its new value, or `None` when it goes (REST-9).
     pub properties: BTreeMap<String, Option<String>>,
-    /// What it asserts of the table's definition on the ref (REST-12).
     pub asserted: Vec<Asserted>,
-    /// The partition spec it makes the default of a table that exists.
     pub default_spec: Option<DefaultSpec>,
-    /// The schema, in Iceberg's shape, it makes current on a table that exists.
     pub current_schema: Option<Value>,
 }
 
-/// A requirement on a table's definition, held to the table on the ref as a load would serve it (REST-12).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asserted {
     CurrentSchemaId(i64),
@@ -81,8 +62,6 @@ pub enum Asserted {
 }
 
 impl Asserted {
-    /// Whether the table's definition is as asserted: one that is not is a conflict, worded as Iceberg's catalogs word
-    /// a requirement that failed, and nothing is applied (REST-2).
     pub fn check(self, ids: &DefinitionIds) -> Result<(), Refused> {
         let (what, expected, actual) = match self {
             Asserted::CurrentSchemaId(id) => ("current schema id", id, ids.current_schema_id),
@@ -101,14 +80,10 @@ impl Asserted {
 }
 
 impl Change {
-    /// Whether the commit sets or removes when the table is materialized (REST-9), which the worker that materializes
-    /// on commit is told of at once.
     pub fn changes_materialize(&self) -> bool {
         self.properties.contains_key(ICEBERG_METADATA)
     }
 
-    /// The key that makes a repeat of this commit apply nothing (REST-3). A change of properties has none, as repeating
-    /// it changes nothing.
     pub fn app_id(&self, table_id: &str) -> Option<String> {
         match (self.snapshots.last(), &self.creation) {
             (Some(last), _) => Some(format!("iceberg:{table_id}:{}", last.snapshot_id)),
@@ -117,12 +92,10 @@ impl Change {
         }
     }
 
-    /// The operation the last snapshot's summary states.
     pub fn operation(&self) -> Option<&str> {
         self.snapshots.last()?.summary.get("operation").map(String::as_str)
     }
 
-    /// What the last snapshot's summary keeps of the client's: how an engine finds what it committed (CMT-12).
     pub fn client_summary(&self) -> BTreeMap<String, String> {
         let computed =
             |key: &str| COMPUTED_KEYS.contains(&key) || COMPUTED_PREFIXES.iter().any(|prefix| key.starts_with(prefix));
@@ -131,13 +104,11 @@ impl Change {
         kept.map(|(key, value)| (key.clone(), value.clone())).collect()
     }
 
-    /// Holds `assert-table-uuid` to the table the name resolved to. A table's id never changes, so this needs no lock.
     pub fn check_table(&self, table_id: &str) -> Result<(), Refused> {
         check_uuid(self.table_uuid.as_deref(), table_id)
     }
 }
 
-/// Holds an asserted uuid to the table's id: another table under the name is a conflict, as the client's is gone.
 pub fn check_uuid(asserted: Option<&str>, table_id: &str) -> Result<(), Refused> {
     match asserted {
         Some(uuid) if !uuid.eq_ignore_ascii_case(table_id) => Err(Refused::Conflict(format!(
@@ -151,8 +122,6 @@ fn invalid<T>(message: impl Into<String>) -> Result<T, Refused> {
     Err(Refused::Invalid(message.into()))
 }
 
-/// The requirements of a commit: whether it creates, its uuid, the ref it expects, with what it expects of it, and what
-/// it asserts of the definition.
 type Required = (bool, Option<String>, Option<(String, Option<i64>)>, Vec<Asserted>);
 
 fn requirements(entries: Vec<Entry<Requirement>>) -> Result<Required, Refused> {
@@ -192,7 +161,6 @@ fn requirements(entries: Vec<Entry<Requirement>>) -> Result<Required, Refused> {
     Ok((creates, uuid, expected, asserted))
 }
 
-/// What the updates of a stage-create carry, as they arrive.
 #[derive(Debug, Default)]
 struct Definition {
     uuid: Option<String>,
@@ -218,8 +186,6 @@ impl Definition {
     }
 }
 
-/// What a commit to a table that exists sends of its partition spec: Iceberg's `add-spec` and `set-default-spec`, which a
-/// client sends together when the spec evolves, or the second alone when it goes back to a spec the table had.
 #[derive(Debug, Default)]
 struct Evolved {
     added: Option<Value>,
@@ -241,8 +207,6 @@ impl Evolved {
         }
     }
 
-    /// The spec made the default. A spec added and not made the default is not served: a table's specs are the
-    /// history of its default (TBL-3).
     fn default_spec(self) -> Result<Option<DefaultSpec>, Refused> {
         let added_id = self.added.as_ref().and_then(|spec| spec["spec-id"].as_i64());
         match (self.added, self.default) {
@@ -257,9 +221,6 @@ impl Evolved {
     }
 }
 
-/// What a commit to a table that exists sends of its schema: Iceberg's `add-schema` and `set-current-schema` to it,
-/// which a client sends together when the schema evolves. A return to an earlier schema is not served: the catalog
-/// keeps one schema, the visible fields (TYP-2), and the schemas a load serves are those of its snapshots.
 #[derive(Debug, Default)]
 struct EvolvedSchema {
     added: Option<Value>,
@@ -281,7 +242,6 @@ impl EvolvedSchema {
         }
     }
 
-    /// The schema made current.
     fn current_schema(self) -> Result<Option<Value>, Refused> {
         let added_id = self.added.as_ref().and_then(|schema| schema["schema-id"].as_i64());
         match (self.added, self.current) {
@@ -295,7 +255,6 @@ impl EvolvedSchema {
     }
 }
 
-/// One value of a definition, which a table has one of when it is created.
 fn set_once<T>(slot: &mut Option<T>, value: T, name: &str, creates: bool) -> Result<(), Refused> {
     if !creates {
         return invalid(format!(
@@ -308,12 +267,10 @@ fn set_once<T>(slot: &mut Option<T>, value: T, name: &str, creates: bool) -> Res
     Ok(())
 }
 
-/// REST-4 and REST-9: a table's write modes are the server's.
 fn is_reserved_property(key: &str) -> bool {
     COPY_ON_WRITE.contains(&key)
 }
 
-/// REST-4 and REST-9: a property may be anything but another write mode, or a time to materialize that is none.
 pub(super) fn check_property(key: &str, value: &str) -> Result<(), Refused> {
     if is_reserved_property(key) && value != "copy-on-write" {
         return invalid(format!("{key} is copy-on-write: Iceberg clients write no deletes here"));
@@ -324,8 +281,6 @@ pub(super) fn check_property(key: &str, value: &str) -> Result<(), Refused> {
     Ok(())
 }
 
-/// The ref a commit moves. Its snapshots must end at what the ref is set to, each the parent of the next: anything else
-/// is a stage, a rollback or a fast-forward, which ICE-6 does not make a commit of files.
 fn target_ref(snapshots: &[ProposedSnapshot], moves: &[(String, i64)]) -> Result<Option<String>, Refused> {
     let (Some((name, to)), Some(last)) = (moves.last(), snapshots.last()) else {
         return match (moves.is_empty(), snapshots.is_empty()) {
@@ -349,9 +304,6 @@ fn target_ref(snapshots: &[ProposedSnapshot], moves: &[(String, i64)]) -> Result
     Ok(Some(name.clone()))
 }
 
-/// What a commit asks, or why it is refused: no read of the table can change the answer.
-/// The uuid a commit asserts of its table, read apart so that it is held before anything the commit asks is refused: a
-/// client told its table is another rebuilds on it, where one told only what it may not ask fails (REST-3).
 pub fn asserted_uuid(request: &CommitTableRequest) -> Option<String> {
     request.requirements.iter().find_map(|entry| match &entry.known {
         Requirement::AssertTableUuid { uuid } => Some(uuid.clone()),
@@ -379,7 +331,6 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             Update::AddSpec { spec } => set_once(&mut definition.spec, spec, name, creates)?,
             Update::AddSortOrder { sort_order } => set_once(&mut definition.sort_order, sort_order, name, creates)?,
             Update::SetLocation { location } => set_once(&mut definition.location, location, name, creates)?,
-            // With one of each, there is only the one to make current.
             Update::SetCurrentSchema { .. } | Update::SetDefaultSpec { .. } | Update::SetDefaultSortOrder {}
                 if creates => {}
             Update::SetDefaultSpec { spec_id } => evolved.set_default(spec_id)?,
@@ -404,7 +355,6 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
                 }
             }
             Update::AddSnapshot { snapshot } => snapshots.push(snapshot),
-            // Hints a client may recompute, which Trino sends with every write. The catalog keeps its own statistics.
             Update::SetStatistics {}
             | Update::RemoveStatistics {}
             | Update::SetPartitionStatistics {}
@@ -448,7 +398,6 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
     })
 }
 
-/// REST-9: a commit of several tables is on one ref.
 pub fn one_ref<'a>(mut changes: impl Iterator<Item = &'a Change>) -> Result<&'a str, Refused> {
     let Some(first) = changes.next() else {
         return invalid("a transaction changes a table");
@@ -465,7 +414,6 @@ mod tests {
 
     use super::*;
 
-    /// As PyIceberg 0.12 serializes an append.
     fn append() -> Value {
         json!({"identifier": {"namespace": ["db"], "name": "t"}, "requirements": [
                 {"type": "assert-table-uuid", "uuid": "00000000-0000-0000-0000-000000000001"},
@@ -477,7 +425,6 @@ mod tests {
                 {"action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": 77}]})
     }
 
-    /// As PyIceberg 0.12 serializes the commit of a stage-create.
     fn create() -> Value {
         json!({"identifier": {"namespace": ["db"], "name": "t"}, "requirements": [{"type": "assert-create"}], "updates": [
                 {"action": "assign-uuid", "uuid": "00000000-0000-0000-0000-000000000002"},
@@ -732,7 +679,6 @@ mod tests {
         let remove = json!([{"action": "remove-properties", "removals": ["write.update.mode"]}]);
         refused(with_updates(append(), remove), "write.update.mode");
 
-        // when to materialize is one of two, and removing it is on load again
         let set = |value: &str| json!([{"action": "set-properties", "updates": {ICEBERG_METADATA: value}}]);
         for named in ["on-load", "on-commit"] {
             let change = asked(with_updates(append(), set(named))).unwrap();

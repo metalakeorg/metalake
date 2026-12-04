@@ -1,5 +1,3 @@
-//! A deletion vector as the position delete file a client of format 2 reads (ICE-4).
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -8,7 +6,6 @@ use arrow_schema::{DataType, Field, Schema};
 use metalake::{Error, Result};
 use parquet::arrow::ArrowWriter;
 
-/// The ids Iceberg reserves for a position delete file's columns.
 const FILE_PATH: i32 = 2147483546;
 const POS: i32 = 2147483545;
 
@@ -17,7 +14,6 @@ fn column(name: &str, ty: DataType, id: i32) -> Field {
     Field::new(name, ty, false).with_metadata(metadata)
 }
 
-/// A Parquet file of one row per position, in order, of the data file at `path`.
 pub fn position_deletes(path: &str, positions: impl Iterator<Item = u64>) -> Result<Vec<u8>> {
     let positions: Vec<i64> = positions.map(|p| p as i64).collect();
     let paths = vec![path; positions.len()];

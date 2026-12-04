@@ -1,5 +1,3 @@
-//! Namespaces (ICE-7), on the ref a client reads.
-
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Path, Query};
@@ -14,7 +12,6 @@ use super::tables::{decoded, inside, levels, shown, strs};
 use crate::apply::ddl;
 use crate::wire::commit::{CreateNamespaceRequest, UpdateNamespaceRequest};
 
-/// How the OpenAPI joins the levels of a namespace in a query.
 pub(super) const SEPARATOR: char = '\x1f';
 
 #[derive(Deserialize)]
@@ -22,7 +19,6 @@ pub(crate) struct Listing {
     parent: Option<String>,
 }
 
-/// The namespaces directly under `parent`, or none if `parent` is not one. The top level has no parent.
 fn children<'a>(all: &'a [Vec<String>], parent: &[&str]) -> Option<Vec<&'a [String]>> {
     if !parent.is_empty() && !all.iter().any(|n| n.iter().eq(parent)) {
         return None;
@@ -31,9 +27,7 @@ fn children<'a>(all: &'a [Vec<String>], parent: &[&str]) -> Option<Vec<&'a [Stri
     Some(all.iter().filter(directly_under).map(Vec::as_slice).collect())
 }
 
-/// `GET /v1/namespaces`.
 pub(crate) async fn list(On(on, catalog): On, Query(listing): Query<Listing>) -> Result<Json<Value>, Failure> {
-    // Under the catalog the client sees: its top level is that catalog's schemas (I7).
     let asked: Vec<&str> = listing.parent.iter().flat_map(|p| p.split(SEPARATOR)).collect();
     let parent = catalog.inside(&asked);
     let namespaces = on.namespaces().await?;
@@ -43,14 +37,12 @@ pub(crate) async fn list(On(on, catalog): On, Query(listing): Query<Listing>) ->
     Ok(Json(json!({"namespaces": found})))
 }
 
-/// A namespace of the ref, or a 404.
 async fn found(on: &Ref, wanted: &[&str]) -> Result<NamespaceRow, Failure> {
     let namespaces = on.namespaces().await?;
     let row = namespaces.into_iter().find(|n| n.namespace.iter().eq(wanted));
     row.ok_or_else(|| Failure::no_namespace(&shown(wanted).join(".")))
 }
 
-/// `POST /v1/namespaces`.
 pub(crate) async fn create(On(on, catalog): On, body: Bytes) -> Result<Json<Value>, Failure> {
     let request: CreateNamespaceRequest = decoded(&body)?;
     ddl::create_namespace(&on, &catalog.inside(&request.namespace), &request.properties)
@@ -64,7 +56,6 @@ pub(crate) async fn create(On(on, catalog): On, body: Bytes) -> Result<Json<Valu
     ))
 }
 
-/// `GET /v1/namespaces/{namespace}`.
 pub(crate) async fn load(On(on, catalog): On, Path(namespace): Path<String>) -> Result<Json<Value>, Failure> {
     let row = found(&on, &strs(&inside(&catalog, &namespace))).await?;
     Ok(Json(
@@ -72,13 +63,11 @@ pub(crate) async fn load(On(on, catalog): On, Path(namespace): Path<String>) -> 
     ))
 }
 
-/// `HEAD /v1/namespaces/{namespace}`.
 pub(crate) async fn exists(On(on, catalog): On, Path(namespace): Path<String>) -> Result<StatusCode, Failure> {
     found(&on, &strs(&inside(&catalog, &namespace))).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /v1/namespaces/{namespace}/properties`.
 pub(crate) async fn update(
     On(on, catalog): On,
     Path(namespace): Path<String>,
@@ -97,7 +86,6 @@ pub(crate) async fn update(
     )))
 }
 
-/// `DELETE /v1/namespaces/{namespace}`. Refused while it holds a table or a namespace (NS-3).
 pub(crate) async fn drop(On(on, catalog): On, Path(namespace): Path<String>) -> Result<StatusCode, Failure> {
     let full = inside(&catalog, &namespace);
     let wanted = strs(&full);

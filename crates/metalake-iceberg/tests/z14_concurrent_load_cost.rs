@@ -1,7 +1,3 @@
-//! Z14: what first loads that come together cost. One table with a commit per snapshot, its projection removed, then
-//! loaded by one client and by several at once: each answer, and how long the last of them took. A measurement: run it
-//! with `--ignored`, and `--release` to believe it.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -14,7 +10,6 @@ use serde_json::json;
 const SNAPSHOTS: i64 = 1_000;
 const CLIENTS: [usize; 3] = [1, 4, 8];
 
-/// One `loadTable` of `db.long`, and the metadata location it answered.
 fn load(uri: &str) -> Result<String, Failure> {
     let address = uri.trim_start_matches("http://");
     let request = format!("GET /v1/namespaces/db/tables/long HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");

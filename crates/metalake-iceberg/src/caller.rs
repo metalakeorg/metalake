@@ -1,8 +1,3 @@
-//! Who calls (REST-10, REST-11): a request that bears the server's own token as its bearer is a `writer`'s, one that bears
-//! none is anonymous, and one that bears another is refused with 401, so that an engine given the wrong token says so at
-//! once rather than later, when it asks for what only a writer is given. A lake's own server holds its lake's token,
-//! kept where that lake's user alone reads it, which that user's engines bear (REST-11).
-
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
@@ -12,16 +7,12 @@ use axum::response::{IntoResponse, Response};
 
 use crate::rest::errors::Failure;
 
-/// Who a request is from, as the request's extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Caller {
-    /// It bears the server's token.
     Writer,
-    /// It bears none.
     Anonymous,
 }
 
-/// The bearer of a request, if it bears one.
 pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::AUTHORIZATION)
@@ -29,17 +20,14 @@ pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
         .and_then(|value| value.strip_prefix("Bearer "))
 }
 
-/// Who a request bearing `bearer` is, to a server holding `token`; `None` when it bears a token that is not the server's.
 pub(crate) fn caller(bearer: Option<&str>, token: &str) -> Option<Caller> {
     match bearer {
-        // PyIceberg 0.12, given no token, sends `Bearer None`: no token, not a wrong one.
         None | Some("None") => Some(Caller::Anonymous),
         Some(given) if same(given.as_bytes(), token.as_bytes()) => Some(Caller::Writer),
         Some(_) => None,
     }
 }
 
-/// The layer that says who each request is from, before any route.
 pub(crate) async fn identify(State(token): State<Arc<str>>, mut request: Request, next: Next) -> Response {
     match caller(bearer(request.headers()), &token) {
         Some(found) => {
@@ -50,7 +38,6 @@ pub(crate) async fn identify(State(token): State<Arc<str>>, mut request: Request
     }
 }
 
-/// Whether two secrets are equal, in a time that does not say how much of them is.
 pub(crate) fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |differ, (x, y)| differ | (x ^ y)) == 0
 }
@@ -64,7 +51,6 @@ mod tests {
 
     use super::*;
 
-    /// The status and body of one request to `address`.
     async fn ask(address: std::net::SocketAddr, authorization: Option<&str>) -> (u16, String) {
         let mut stream = TcpStream::connect(address).await.unwrap();
         let header = authorization

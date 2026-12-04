@@ -1,5 +1,3 @@
-//! This crate translates, and only the SDK speaks to Postgres: it reaches no engine, no face and no driver.
-
 const OUT_OF_BOUNDS: [&str; 5] = [
     "datafusion",
     "metalake-client",

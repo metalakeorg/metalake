@@ -1,11 +1,6 @@
-//! AWS Signature Version 4, for the requests the server makes to a token service (STS): what is signed is the
-//! request's method, path, query, the headers named, and its body's hash, under a key derived from the secret, the day,
-//! the region and the service. <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html>
-
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 
-/// What a request is signed with.
 pub struct Signer<'a> {
     pub key_id: &'a str,
     pub secret: &'a str,
@@ -13,19 +8,16 @@ pub struct Signer<'a> {
     pub service: &'a str,
 }
 
-/// A request to sign: its headers lowercase and sorted by name, `host` and `x-amz-date` among them.
 pub struct Signed<'a> {
     pub method: &'a str,
     pub path: &'a str,
     pub query: &'a str,
     pub headers: &'a [(&'a str, &'a str)],
     pub body: &'a [u8],
-    /// `YYYYMMDDTHHMMSSZ`, as `x-amz-date` says it.
     pub at: &'a str,
 }
 
 impl Signer<'_> {
-    /// The `Authorization` header of `request`.
     pub fn authorization(&self, request: &Signed<'_>) -> String {
         let day = &request.at[..8];
         let names: Vec<&str> = request.headers.iter().map(|(name, _)| *name).collect();
@@ -75,7 +67,6 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// AWS's own example of a signed request, IAM's `ListUsers`, and the signature it gives.
     #[test]
     fn sigv4_aws_example() {
         let signer = Signer {

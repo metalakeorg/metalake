@@ -1,13 +1,3 @@
-//! Credentials for a table's files on GCS (REST-11): an OAuth2 access token downscoped by Google's token service (STS)
-//! with a Credential Access Boundary, which narrows the server's own token to the table's prefix, and to reading or to
-//! reading and writing, as Polaris writes it (`legacyObjectReader` and `objectViewer` to read, `legacyBucketWriter` to
-//! write). <https://cloud.google.com/iam/docs/downscoping-short-lived-credentials>
-//!
-//! The server's own token: a service account's key is exchanged for one at its `token_uri`, by a JWT the server signs
-//! (`object_store` signs its own JWT and uses it as is, which STS does not take); otherwise the one the server's store
-//! gets, from application default credentials or an instance's metadata server. An emulator, as Floci-gcp, is named by
-//! `STORAGE_EMULATOR_HOST`, which serves the token service too.
-
 use std::collections::BTreeMap;
 
 use base64::Engine as _;
@@ -24,10 +14,8 @@ use super::{Access, Minted, Minter};
 const SCOPE: &str = "https://www.googleapis.com/auth/cloud-platform";
 const STS: &str = "https://sts.googleapis.com/v1/token";
 const ACCESS_TOKEN: &str = "urn:ietf:params:oauth:token-type:access_token";
-/// How long the token the server asks for itself lasts.
 const LASTING_S: i64 = 3600;
 
-/// A service account's key, as its JSON file has it.
 #[derive(Debug, Clone, Deserialize)]
 struct ServiceAccount {
     client_email: String,
@@ -42,17 +30,14 @@ fn default_token_uri() -> String {
     "https://oauth2.googleapis.com/token".into()
 }
 
-/// Where Google's services are, and the server's own service account if it has one.
 #[derive(Debug, Clone)]
 pub struct Gcs {
     account: Option<ServiceAccount>,
-    /// An emulator's address, which serves storage and the token service at once.
     emulator: Option<String>,
     client: reqwest::Client,
 }
 
 impl Gcs {
-    /// As the environment says, as the server's store reads it.
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
         let key = var("GOOGLE_SERVICE_ACCOUNT_KEY").or_else(|| {
@@ -74,7 +59,6 @@ impl Gcs {
         }
     }
 
-    /// The server's own access token.
     async fn own_token(&self, bucket: &str) -> Result<String, String> {
         if let Some(account) = &self.account {
             return self.exchange_jwt(account).await;
@@ -91,7 +75,6 @@ impl Gcs {
         Ok(credential.bearer.clone())
     }
 
-    /// A service account's access token, for a JWT it signs (RFC 7523).
     async fn exchange_jwt(&self, account: &ServiceAccount) -> Result<String, String> {
         let assertion = jwt(account, chrono::Utc::now().timestamp())?;
         let form = [
@@ -161,7 +144,6 @@ fn token_of(answer: &Value) -> Result<String, String> {
         .ok_or_else(|| "the token service answered no access_token".to_string())
 }
 
-/// A JWT a service account signs to be given an access token, issued at `now`.
 fn jwt(account: &ServiceAccount, now: i64) -> Result<String, String> {
     let header = json!({"alg": "RS256", "typ": "JWT", "kid": account.private_key_id});
     let claims = json!({
@@ -189,7 +171,6 @@ fn jwt(account: &ServiceAccount, now: i64) -> Result<String, String> {
     Ok(format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature)))
 }
 
-/// The DER of a PEM key, its lines between the markers.
 fn pem_der(pem: &str) -> Result<Vec<u8>, String> {
     let body: String = pem.lines().filter(|line| !line.starts_with("-----")).collect();
     base64::engine::general_purpose::STANDARD
@@ -197,7 +178,6 @@ fn pem_der(pem: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("the service account's key is not PEM: {e}"))
 }
 
-/// The bucket and the object path a prefix such as `gs://bucket/lake/db/t/` names.
 fn bucket_and_path(prefix: &str) -> Result<(&str, &str), String> {
     let rest = prefix
         .strip_prefix("gs://")
@@ -205,12 +185,10 @@ fn bucket_and_path(prefix: &str) -> Result<(&str, &str), String> {
     Ok(rest.split_once('/').unwrap_or((rest, "")))
 }
 
-/// A CEL string literal.
 fn cel(value: &str) -> String {
     format!("'{}'", value.replace('\\', "\\\\").replace('\'', "\\'"))
 }
 
-/// The Credential Access Boundary narrowing a token to `path` in `bucket`, and to reading or to reading and writing.
 pub fn boundary(bucket: &str, path: &str, access: Access) -> Value {
     let resource = format!("//storage.googleapis.com/projects/_/buckets/{bucket}");
     let objects = format!(
@@ -242,7 +220,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// A key made for these tests alone, which nothing trusts.
     pub(crate) const TEST_KEY: &str = include_str!("gcs_test_key.pem");
 
     #[test]
@@ -283,7 +260,6 @@ pub(crate) mod tests {
         assert_eq!(claims["iss"], "lake@project.iam.gserviceaccount.com");
         assert_eq!(claims["aud"], "https://oauth2.googleapis.com/token");
         assert_eq!(claims["exp"], 1_794_412_800 + LASTING_S);
-        // Its signature is the key's.
         let key = RsaKeyPair::from_pkcs8(&pem_der(TEST_KEY).unwrap()).unwrap();
         let public = UnparsedPublicKey::new(&RSA_PKCS1_2048_8192_SHA256, key.public().as_ref());
         let signature = URL_SAFE_NO_PAD.decode(parts[2]).unwrap();

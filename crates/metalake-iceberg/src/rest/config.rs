@@ -1,5 +1,3 @@
-//! `GET /v1/config` (REST-1): what a client learns on connecting, above all which routes exist, so that it calls no other.
-
 use axum::Json;
 use axum::extract::{Query, State as Shared};
 use metalake::Error;
@@ -11,7 +9,6 @@ use super::errors::Failure;
 use super::prefix::{prefix_of, session_prefix};
 use crate::state::State;
 
-/// What this server serves, as the OpenAPI spells a route. `{prefix}` is a ref's, when the client asks for one.
 const ENDPOINTS: [&str; 15] = [
     "GET /v1/{prefix}/namespaces",
     "POST /v1/{prefix}/namespaces",
@@ -35,19 +32,12 @@ pub(crate) struct Asked {
     warehouse: Option<String>,
 }
 
-/// What a warehouse starts with that asks for a session rather than a ref: `session:<id>`.
 pub(crate) const SESSION: &str = "session:";
 
-/// Whether a warehouse a client asks for is a place, as Iceberg's Java catalogs mostly mean it (`s3://b/w`, `/tmp/w`),
-/// rather than a ref's name: such a client is on `main`, as before refs were served.
 fn is_a_location(warehouse: &str) -> bool {
     warehouse.contains("://") || warehouse.starts_with('/')
 }
 
-/// What a client is told to connect to the warehouse it asks for (I7): `catalog`, `catalog@ref` or
-/// `catalog@session:<id>`, by its prefix in `overrides`, so that the client's own configuration does not override it
-/// (I6). None asked for, or a location, is the catalog `default` on `main`, under no prefix; a catalog the ref has not,
-/// or a ref the lake has not, is refused rather than read as another.
 pub(crate) async fn config(Shared(state): Shared<State>, Query(asked): Query<Asked>) -> Result<Json<Value>, Failure> {
     let asked = asked
         .warehouse
@@ -58,12 +48,10 @@ pub(crate) async fn config(Shared(state): Shared<State>, Query(asked): Query<Ask
         Some(warehouse) => {
             let (catalog, on) = match warehouse.split_once('@') {
                 Some((catalog, on)) => (catalog, on),
-                // A session asked for as before catalogs (I6): in the catalog `default`.
                 None if warehouse.starts_with(SESSION) => ("", warehouse),
                 None => (warehouse, MAIN),
             };
             let catalog = if catalog.is_empty() { DEFAULT_CATALOG } else { catalog };
-            // A session, which follows the ref it says it is on; one that has said none is not known here yet.
             if let Some(id) = on.strip_prefix(SESSION) {
                 let Some(name) = state.session(id) else {
                     return Err(Failure::no_session(id, axum::http::StatusCode::BAD_REQUEST));
@@ -84,7 +72,6 @@ pub(crate) async fn config(Shared(state): Shared<State>, Query(asked): Query<Ask
     ))
 }
 
-/// Refuses a ref the lake has not, or a catalog the ref has not.
 async fn has_catalog(state: &State, on: &str, catalog: &str) -> Result<(), Failure> {
     let found = match state.named(on).await {
         Ok(found) => found,

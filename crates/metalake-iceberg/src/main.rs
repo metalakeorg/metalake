@@ -1,5 +1,3 @@
-//! The server, as a process: where the catalog is, where to listen, and how to stop.
-
 use std::process::ExitCode;
 
 use clap::Parser;

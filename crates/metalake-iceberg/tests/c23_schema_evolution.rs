@@ -1,8 +1,3 @@
-//! Schema evolution through the service, end to end with the server as a process: an `updateTable` with `add-schema` and
-//! `set-current-schema`, as Spark's `ALTER TABLE … ADD | RENAME | DROP COLUMN` sends it, is one commit of the core's
-//! changes of columns (TYP-2, TYP-3); its requirements on the definition are held (REST-12); new columns take the ids the
-//! table's counter draws (ID-5); and what the core does not express is a 400.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -10,7 +5,6 @@ use std::io::{Read, Write};
 use common::{Failure, append, create, fresh_schema, local_catalog, server};
 use serde_json::{Value, json};
 
-/// A request to the server at `uri`, and its status and body.
 fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(u16, Value), Failure> {
     let address = uri.trim_start_matches("http://");
     let body = body.map(|b| b.to_string()).unwrap_or_default();
@@ -30,14 +24,12 @@ fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(
 
 const TABLE: &str = "/v1/namespaces/db/tables/t";
 
-/// The table's metadata, as a load serves it.
 fn loaded(uri: &str) -> Result<Value, Failure> {
     let (status, answer) = request(uri, "GET", TABLE, None)?;
     assert_eq!(status, 200, "{answer}");
     Ok(answer["metadata"].clone())
 }
 
-/// The fields of the schema a load serves as current.
 fn current_fields(metadata: &Value) -> Value {
     let current = &metadata["current-schema-id"];
     let schemas = metadata["schemas"].as_array().cloned().unwrap_or_default();
@@ -45,8 +37,6 @@ fn current_fields(metadata: &Value) -> Value {
     schema.map(|s| s["fields"].clone()).unwrap_or(Value::Null)
 }
 
-/// The commit Spark's `SchemaUpdate` sends for `fields`, with the requirements `UpdateRequirements` derives from the
-/// metadata it loaded.
 fn evolve(metadata: &Value, fields: Value) -> Value {
     let next = metadata["current-schema-id"].as_i64().unwrap_or(0) + 1;
     json!({"requirements": [
@@ -78,7 +68,6 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let (_server, uri) = server(&schema)?;
     let k = json!({"id": 1, "name": "k", "required": true, "type": "long"});
 
-    // ADD COLUMN c string: the new column takes the next field id, which the client also proposed.
     let metadata = loaded(&uri)?;
     let add = evolve(
         &metadata,
@@ -90,11 +79,9 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     assert_eq!(names(&current_fields(served)), ["k", "c"], "{served}");
     assert_eq!(served["last-column-id"], 2);
 
-    // The same commit again was planned against the schema before: its requirements fail, and nothing applies.
     let (status, answer) = request(&uri, "POST", TABLE, Some(add))?;
     assert_eq!(status, 409, "{answer}");
 
-    // RENAME COLUMN c TO label and ALTER COLUMN k DROP NOT NULL, in one schema.
     let metadata = loaded(&uri)?;
     let renamed = evolve(
         &metadata,
@@ -113,7 +100,6 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
         "the ids stay"
     );
 
-    // What the core does not express is a 400, and nothing applies.
     let metadata = loaded(&uri)?;
     let k = json!({"id": 1, "name": "k", "required": false, "type": "long"});
     let label = json!({"id": 2, "name": "label", "required": false, "type": "string"});
@@ -138,7 +124,6 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let (status, answer) = request(&uri, "POST", TABLE, Some(back))?;
     assert_eq!(status, 400, "a return to an earlier schema: {answer}");
 
-    // DROP COLUMN label: the rows written before read on, under the column that stays.
     let dropped = evolve(&metadata, json!([k]));
     let (status, answer) = request(&uri, "POST", TABLE, Some(dropped))?;
     assert_eq!(status, 200, "{answer}");
