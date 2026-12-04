@@ -1,8 +1,3 @@
-//! C7a (ADR 0003 §7): refs and time in the core. A history (a table written, renamed, a second created, one commit
-//! writing both, the second dropped) is read as of a time between each step: the tables then, by their names then,
-//! with their rows then, and the commit that wrote both in both or in neither. A tag names a past state and takes no
-//! commit; a branch from the past starts from it; a read in the past takes no commit; and a deleted ref is gone.
-
 mod common;
 
 use std::sync::Arc;
@@ -78,11 +73,9 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     let pool = Pool::new(&url(), 1)?;
     let session = pool.get().await?;
     let p = Protocol::new(&schema);
-    // Each time is a commit's own, as Postgres stamped it: a read as of it sees that commit and not the next.
     let time = |seq: i64| p.commit_time(&session, seq);
     let shape = batch(0..1).schema();
 
-    // a, with 10 rows.
     let (tx, a_id) = main
         .transaction()
         .create_namespace(&["db"])
@@ -97,7 +90,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         .seq();
     let t1 = time(first).await?;
 
-    // a renamed b; c created; one commit writing both.
     p.commit(
         &session,
         &Commit {
@@ -119,7 +111,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     let wrote_both = main.transaction().append(both).commit().await?.seq();
     let t2 = time(wrote_both).await?;
 
-    // c dropped.
     let dropped = p
         .commit(
             &session,
@@ -134,7 +125,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     let t3 = time(dropped.commit_seq).await?;
     std::thread::sleep(std::time::Duration::from_millis(1100));
 
-    // As of each time: the tables then, by their names then, and their rows then.
     let then = main.as_of(t1);
     assert_eq!(names(&then).await?, ["a"]);
     assert_eq!(
@@ -160,7 +150,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         "{refused:?}"
     );
 
-    // A tag of the state after the first write: a and its 10 rows, for good; it takes no commit.
     let v1 = main.at(first).create_tag("v1").await?;
     assert_eq!(v1.kind(), "tag");
     let tagged = v1.table(&["db"], "a").await?;
@@ -171,7 +160,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         .commit()
         .await;
     assert!(matches!(refused, Err(Error::Invalid(m)) if m.contains("tag")));
-    // Nor does a read in the past, nor can a time be a ref's start.
     let refused = main.at(first).transaction().append(vec![]).commit().await;
     assert!(matches!(refused, Err(Error::Invalid(m)) if m.contains("past")));
     assert!(matches!(
@@ -179,7 +167,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         Err(Error::Invalid(_))
     ));
 
-    // A branch from the past: it starts with a as it was, and writes it there only.
     let old = main.at(first).create_branch("old").await?;
     let on_old = old.table(&["db"], "a").await?;
     old.transaction()
@@ -195,7 +182,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         (0..20).collect::<Vec<_>>()
     );
 
-    // The branch renames its a: as of that time, the branch's own name, not its parent's.
     let renamed = p
         .commit(
             &session,
@@ -211,7 +197,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     std::thread::sleep(std::time::Duration::from_millis(1100));
     assert_eq!(names(&old.as_of(t4)).await?, ["a_old"]);
 
-    // A deleted ref is gone.
     let mut refs: Vec<String> = catalog
         .refs()
         .await?
@@ -225,8 +210,6 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
-/// A ref travels as its value and is a handle again on another catalog of the same lake: the same ref, at the same
-/// point, which finds the same tables.
 #[tokio::test]
 async fn ref_value_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     let schema = fresh_schema();

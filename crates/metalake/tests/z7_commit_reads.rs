@@ -1,10 +1,3 @@
-//! What a commit of files another engine wrote pays to storage, with a store that answers each GET in 30 ms, as an
-//! object store in the same region does. Before revision 0.3 the commit read each file's tail, 16 at once, for its
-//! footer's size; now it reads nothing, and the footers are kept after it, by the Iceberg service's worker or by
-//! maintenance. A measurement, not a test:
-//!
-//!   CRATE=metalake bash sql/test.sh --release --test z7_commit_reads -- --ignored --nocapture
-
 mod common;
 
 use std::sync::Arc;
@@ -18,9 +11,7 @@ use metalake::{Catalog, CatalogConfig, NewTable, Scan, Storage, TableWriter, Wri
 use object_store::memory::InMemory;
 use object_store::throttle::{ThrottleConfig, ThrottledStore};
 
-/// A GET's latency, as an object store answers in the same region.
 const GET: Duration = Duration::from_millis(30);
-/// Tails the commit read at once, before.
 const AT_ONCE: usize = 16;
 
 fn batch(k: i64) -> RecordBatch {
@@ -57,7 +48,6 @@ async fn z7_commit_reads() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(ThrottledStore::new(InMemory::new(), config));
     let storage = Storage::from_store("memory:///wh", store)?;
 
-    // n stored files, one row each, as another engine wrote them: no footer, and a size the commit is not told.
     let options = WriteOptions {
         stored: true,
         target_file_size: Some(1),
@@ -78,7 +68,6 @@ async fn z7_commit_reads() -> Result<(), Box<dyn std::error::Error>> {
         .map(|f| (f.path.clone().unwrap(), f.file_size as u64))
         .collect();
 
-    // Before: the commit read each tail first, 16 at once.
     let started = Instant::now();
     let tails: Vec<_> = stream::iter(sized.clone())
         .map(|(path, size)| {
@@ -91,12 +80,10 @@ async fn z7_commit_reads() -> Result<(), Box<dyn std::error::Error>> {
     let read_before = started.elapsed();
     assert_eq!(tails.len(), n);
 
-    // Now: the commit itself, which reads nothing.
     let started = Instant::now();
     main.transaction().append(files).commit().await?;
     let commit = started.elapsed();
 
-    // After it, off the commit's path: the footers kept.
     let t = main.table(&["db"], "t").await?;
     let started = Instant::now();
     let kept = catalog.maintenance().keep_footers(t.id(), sized, &storage).await?;

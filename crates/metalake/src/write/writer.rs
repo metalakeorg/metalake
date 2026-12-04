@@ -1,7 +1,3 @@
-//! The writer: Arrow batches of one table into Parquet files in its storage, each file's intent registered before
-//! its upload (CMT-10), and the files a commit adds, with their statistics, when it finishes. A file that ends no
-//! larger than the table's inline limit is never uploaded: its bytes travel in the commit (INL-1).
-
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -33,26 +29,16 @@ use crate::stats::{self, FileFacts};
 use crate::storage::Storage;
 use crate::table::Table;
 
-/// The size of an inline file at most, unless the table's property `inline.max-bytes` says otherwise (INL-1).
 const INLINE_MAX_BYTES: usize = 65_536;
-/// The footer a file's commit carries at most, for the catalog to serve it to readers (FTR-1): a larger one is read
-/// from the file, its size the hint.
 const FOOTER_MAX_BYTES: usize = 65_536;
-/// The bytes a file's tail is kept to: its footer at most, then the footer's length and `PAR1`.
 const TAIL: usize = FOOTER_MAX_BYTES + 8;
-/// The size a file is closed at, unless the table's property `write.target-file-size-bytes` says otherwise.
 const TARGET_FILE_SIZE: usize = 256 * 1024 * 1024;
 
-/// How a writer writes.
 #[derive(Debug, Clone)]
 pub struct WriteOptions {
-    /// How long a registered intent lives before an unfinished file is an orphan (RET-7).
     pub intent_ttl: Duration,
-    /// Rows in a row group at most.
     pub row_group_rows: usize,
-    /// Overrides the table's target file size.
     pub target_file_size: Option<usize>,
-    /// Stores every file, however small, as flushing inline files needs (INL-2).
     pub stored: bool,
 }
 
@@ -67,7 +53,6 @@ impl Default for WriteOptions {
     }
 }
 
-/// The size a file of `table` is closed at.
 pub(crate) fn target_size(table: &Table) -> usize {
     table
         .properties()
@@ -76,8 +61,6 @@ pub(crate) fn target_size(table: &Table) -> usize {
         .unwrap_or(TARGET_FILE_SIZE)
 }
 
-/// The writer of one table, as it was read: its files follow that read's schema and default spec. A partitioned
-/// table's rows go to one open file for each partition value (PAR-2).
 pub struct TableWriter {
     catalog: Catalog,
     table: Table,
@@ -91,7 +74,6 @@ pub struct TableWriter {
     done: Vec<FileAdd>,
 }
 
-/// A field of the default spec: the source field's id and type, and the transform.
 struct PartitionField {
     source_id: i32,
     ty: String,
@@ -102,14 +84,10 @@ struct OpenFile {
     writer: AsyncArrowWriter<Spill>,
     nan_counts: HashMap<i32, i64>,
     partition: Value,
-    /// Drawn once a row of it is located, so that a commit's vector can name the file it adds (ID-4).
     file_id: Option<i64>,
-    /// Rows written so far: the position of the next one.
     rows: u64,
 }
 
-/// Where a written row is: its file, by the id the file will have once committed, and its position in it, counted
-/// from 0. A vector of the commit that adds the file deletes it there (DV-4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RowLocation {
     pub file_id: i64,
@@ -117,7 +95,6 @@ pub struct RowLocation {
 }
 
 impl TableWriter {
-    /// A writer of `table` into `storage`, the store of its location.
     pub fn new(catalog: &Catalog, table: &Table, storage: Storage, options: WriteOptions) -> Result<Self> {
         let spec_id = table.spec_id().unwrap_or(0);
         let spec = table
@@ -165,14 +142,10 @@ impl TableWriter {
         })
     }
 
-    /// Writes a batch: its columns are the table's, by name and in order, of the same types; a required column
-    /// holds no null.
     pub async fn write(&mut self, batch: &RecordBatch) -> Result<()> {
         self.write_rows(batch, None).await
     }
 
-    /// Writes a batch as `write` does, and answers where each of its rows is, in the batch's order: for a writer that
-    /// deletes rows it wrote before they are committed.
     pub async fn write_located(&mut self, batch: &RecordBatch) -> Result<Vec<RowLocation>> {
         let mut located = vec![None; batch.num_rows()];
         self.write_rows(batch, Some(&mut located)).await?;
@@ -214,7 +187,6 @@ impl TableWriter {
         Ok(())
     }
 
-    /// Closes the open files, and answers every file written, for one commit.
     pub async fn finish(mut self) -> Result<Vec<FileAdd>> {
         let mut keys: Vec<String> = self.open.keys().cloned().collect();
         keys.sort();
@@ -224,8 +196,6 @@ impl TableWriter {
         Ok(self.done)
     }
 
-    /// The batch's rows by partition value, in the order the values first appear, each with the indices of its rows
-    /// in the batch.
     fn split(&self, batch: &RecordBatch) -> Result<Vec<(Value, Vec<u32>, RecordBatch)>> {
         if self.partitioning.is_empty() {
             let all = (0..batch.num_rows() as u32).collect();
@@ -305,12 +275,10 @@ impl TableWriter {
         };
         let metadata = open.writer.finish().await.map_err(parquet_error)?;
         let spill = open.writer.into_inner();
-        // The footer's length is in the file's last 8 bytes: the page indexes come before it, so it cannot be told
-        // from what was written before closing.
+        // footer length is in the last 8 bytes; page indexes precede it
         let footer_size = stats::footer_size(&spill.tail)
             .ok_or_else(|| Error::Schema("the writer ended a file without a Parquet tail".into()))?;
         let file_size = spill.written as i64;
-        // An inline file's footer is in its content: the commit carries the footer of an uploaded one.
         let (path, content, footer) = match spill.state {
             State::Inline => (None, Some(spill.buffer), None),
             State::Uploading(_) | State::Uploaded => {
@@ -339,7 +307,6 @@ impl TableWriter {
     }
 }
 
-/// The column of field `id`, top level or inside structs.
 fn column_of(fields: &arrow_schema::Fields, columns: &[ArrayRef], id: i32) -> Option<ArrayRef> {
     for (field, column) in fields.iter().zip(columns) {
         if field.metadata().get(FIELD_ID).and_then(|v| v.parse::<i32>().ok()) == Some(id) {
@@ -354,7 +321,6 @@ fn column_of(fields: &arrow_schema::Fields, columns: &[ArrayRef], id: i32) -> Op
     None
 }
 
-/// The value at `row` of a column of the specification's type `ty`, as a transform takes it.
 fn scalar_at<'a>(column: &'a ArrayRef, ty: &str, row: usize) -> Result<Scalar<'a>> {
     if column.is_null(row) {
         return Ok(Scalar::Null);
@@ -405,8 +371,6 @@ fn scalar_at<'a>(column: &'a ArrayRef, ty: &str, row: usize) -> Result<Scalar<'a
     })
 }
 
-/// The destination of one file: in memory while it fits the inline limit; past it, its intent registered, then a
-/// multipart upload to its path, which `complete` finishes.
 struct Spill {
     catalog: Catalog,
     ref_id: i32,
@@ -418,17 +382,12 @@ struct Spill {
     buffer: Vec<u8>,
     state: State,
     written: usize,
-    /// The last bytes written: the footer, its length and `PAR1`, unless the footer is longer than the catalog keeps.
     tail: Vec<u8>,
 }
 
-/// Where a file's bytes are.
 enum State {
-    /// In `buffer`, within the inline limit.
     Inline,
-    /// Being uploaded to its path.
     Uploading(WriteMultipart),
-    /// Uploaded to its path.
     Uploaded,
 }
 
@@ -501,8 +460,6 @@ fn parquet_error(e: ParquetError) -> Error {
     }
 }
 
-/// The batch with the table's schema, whose fields carry the ids: its columns must be the table's, by name and in
-/// order, of the same physical types (a `timestamptz` may come in any zone), and a required column holds no null.
 fn conform(schema: &SchemaRef, batch: &RecordBatch) -> Result<RecordBatch> {
     let given = batch.schema();
     let names = |s: &arrow_schema::Schema| s.fields().iter().map(|f| f.name().clone()).collect::<Vec<_>>();
@@ -530,7 +487,6 @@ fn conform(schema: &SchemaRef, batch: &RecordBatch) -> Result<RecordBatch> {
     RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::Schema(e.to_string()))
 }
 
-/// Adds the NaN of each `float` or `double` column to its field's count: a footer has none (STA-2).
 fn count_nans(schema: &SchemaRef, columns: &[ArrayRef], counts: &mut HashMap<i32, i64>) {
     for (field, column) in schema.fields().iter().zip(columns) {
         count_field(field, column, counts);

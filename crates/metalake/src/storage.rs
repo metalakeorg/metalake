@@ -1,8 +1,3 @@
-//! Object storage, behind one handle per location (`object_store`). The catalog stores locations and paths as URLs
-//! (`gs://lake/t/a.parquet`); a handle reaches every path under its location's store. Local disk and memory are
-//! always there; S3, GCS and Azure come with the crate's features of the same names, and HDFS (`hdfs://`, `viewfs://`)
-//! with `hdfs`, configured by Hadoop's own files (`HADOOP_CONF_DIR`) and the process's Kerberos ticket.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -14,26 +9,20 @@ use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
 
 use crate::error::{Error, Result};
 
-/// An object under a location, as a listing finds it: its URL as the catalog spells it, its size, and its age.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
     pub url: String,
     pub size: u64,
-    /// Seconds since it was last written.
     pub age: i64,
 }
 
-/// The store of a location, and the URL prefix of every path in it.
 #[derive(Debug, Clone)]
 pub struct Storage {
     store: Arc<dyn ObjectStore>,
-    /// The scheme and authority of the location, `gs://lake` or `file://`, which every path it holds starts with.
     base: String,
 }
 
 impl Storage {
-    /// The store of `location`, a URL, with the options of its service (credentials, region…), which stay with the
-    /// caller and are never stored in the catalog.
     pub fn new<I, K, V>(location: &str, options: I) -> Result<Self>
     where
         I: IntoIterator<Item = (K, V)>,
@@ -43,15 +32,12 @@ impl Storage {
         let url = url::Url::parse(location).map_err(|e| Error::Location(format!("{location}: {e}")))?;
         let base = format!("{}://{}", url.scheme(), url.authority());
         let store = match url.scheme() {
-            // The whole file system is the store, as a bucket is: its keys are absolute paths from its root. The
-            // options of the clouds do not apply to it.
             "hdfs" | "viewfs" => hdfs(&base)?,
             _ => Arc::from(object_store::parse_url_opts(&url, options)?.0),
         };
         Ok(Self { store, base })
     }
 
-    /// A store the engine already has, for the paths under `location`, a URL.
     pub fn from_store(location: &str, store: Arc<dyn ObjectStore>) -> Result<Self> {
         let url = url::Url::parse(location).map_err(|e| Error::Location(format!("{location}: {e}")))?;
         Ok(Self {
@@ -60,7 +46,6 @@ impl Storage {
         })
     }
 
-    /// A store in memory, for tests and for files that never leave the process.
     pub fn in_memory() -> Self {
         Self {
             store: Arc::new(object_store::memory::InMemory::new()),
@@ -68,9 +53,6 @@ impl Storage {
         }
     }
 
-    /// The URL of a place in this store as a user gives it: a path in it, `/user/hive/…` or `raw/orders`, after the
-    /// store's scheme and authority; a URL, as it is, refused unless it is on the store, so that one spelling holds.
-    /// No `/` at its end.
     pub fn url_of(&self, given: &str) -> Result<String> {
         let given = given.trim_end_matches('/');
         let url = if given.contains("://") {
@@ -87,17 +69,14 @@ impl Storage {
         Ok(url)
     }
 
-    /// The scheme and authority every path of this store starts with.
     pub fn base(&self) -> &str {
         &self.base
     }
 
-    /// The store, for an engine that reads through `object_store` itself.
     pub fn store(&self) -> &Arc<dyn ObjectStore> {
         &self.store
     }
 
-    /// The path in the store of `url`, which must be on this store's scheme and authority.
     pub fn path(&self, url: &str) -> Result<Path> {
         let parsed = url::Url::parse(url).map_err(|e| Error::Location(format!("{url}: {e}")))?;
         if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
@@ -115,13 +94,11 @@ impl Storage {
         Ok(self.store.get(&self.path(url)?).await?.bytes().await?)
     }
 
-    /// The last `length` bytes of an object of `size` bytes.
     pub async fn tail(&self, url: &str, size: u64, length: u64) -> Result<Bytes> {
         let range = size.saturating_sub(length)..size;
         Ok(self.store.get_range(&self.path(url)?, range).await?)
     }
 
-    /// Whether an object is there.
     pub async fn exists(&self, url: &str) -> Result<bool> {
         match self.store.head(&self.path(url)?).await {
             Ok(_) => Ok(true),
@@ -130,7 +107,6 @@ impl Storage {
         }
     }
 
-    /// The objects under `location`, each with its age in seconds, as the catalog would spell its URL.
     pub async fn list(&self, location: &str) -> Result<Vec<(String, i64)>> {
         Ok(self
             .listed(location)
@@ -140,8 +116,6 @@ impl Storage {
             .collect())
     }
 
-    /// The objects under `location`, with their sizes, as the catalog would spell their URLs: what registering files
-    /// that are already there needs to read their footers, a request each.
     pub async fn listed(&self, location: &str) -> Result<Vec<Listed>> {
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -158,7 +132,6 @@ impl Storage {
             .collect())
     }
 
-    /// Deletes an object; deleting one that is not there is not an error, since sweeping may be repeated (RET-4).
     pub async fn delete(&self, url: &str) -> Result<()> {
         match self.store.delete(&self.path(url)?).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
@@ -166,9 +139,6 @@ impl Storage {
         }
     }
 
-    /// Deletes objects through the store's batches, and answers those that are gone and the error that stopped it, if
-    /// any. A batch may report an object already gone as a failure, without saying which: what it leaves goes one at
-    /// a time, up to the first that truly fails.
     pub(crate) async fn delete_all(&self, urls: &[String]) -> (Vec<String>, Option<Error>) {
         let mut pending = BTreeMap::new();
         let mut failed = None;
@@ -203,12 +173,6 @@ impl Storage {
     }
 }
 
-/// The store of a NameNode or a nameservice, `hdfs://nn:8020` or `viewfs://cluster`.
-///
-/// `hdfs-native` builds a ViewFS mount table only with a `linkFallback`, which Hadoop does not require: a table of
-/// explicit links alone is refused as the store is made, whatever path the warehouse is under. That is said with what
-/// to do, rather than as the client's own words. No fallback is made up here: it would change where the cluster's
-/// paths lead.
 #[cfg(feature = "hdfs")]
 fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
     let built = hdfs_native_object_store::HdfsObjectStoreBuilder::new()

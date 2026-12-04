@@ -1,8 +1,3 @@
-//! C15 (ADR 0003 §5): HDFS is a store as a bucket is. Through `Storage`, an object written under `hdfs://` is read whole
-//! and by its tail, is there, is listed under its prefix with the URL the catalog spells, and is gone once deleted, and
-//! deleting it again is no error. Run against the HDFS that `METALAKE_TEST_HDFS` names (`hdfs://localhost:9000`), with
-//! the feature `hdfs`; skipped without it.
-
 #![cfg(feature = "hdfs")]
 
 use bytes::Bytes;

@@ -1,7 +1,3 @@
-//! C4a (ADR 0003 §7): transactions. Two tables created from Arrow schemas in one commit and read back as the same
-//! schemas; one commit writing both; an idempotent repeat that applies nothing; a write that expected a table
-//! unchanged refused once it changed; a removal; and the definitions the core refuses before calling.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -42,7 +38,6 @@ fn events() -> Schema {
     ])
 }
 
-/// A schema without its fields' metadata, to compare what was given with what is read back.
 fn bare(schema: &Schema) -> Schema {
     fn strip(f: &Field) -> Field {
         let ty = match f.data_type() {
@@ -55,7 +50,6 @@ fn bare(schema: &Schema) -> Schema {
     Schema::new(schema.fields().iter().map(|f| strip(f)).collect::<Vec<_>>())
 }
 
-/// A file of `table` whose keys run from `lo` to `hi`, as a writer would give it.
 fn file(table: &Table, name: &str, lo: i64, hi: i64) -> FileAdd {
     FileAdd {
         table_id: table.id(),
@@ -85,7 +79,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
     let catalog = Catalog::init(CatalogConfig::new(url(), &schema).warehouse("memory:///wh"), None).await?;
     let main = catalog.branch("main").await?;
 
-    // Two tables and their namespace, in one commit.
     let (tx, events_id) = main.transaction().create_namespace(&["db"]).create_table(NewTable {
         namespace: &["db"],
         name: "events",
@@ -109,7 +102,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
 
     let events_table = main.table(&["db"], "events").await?;
     assert_eq!(events_table.id(), events_id);
-    // A timestamptz is an instant: given in any zone, it is read back in UTC, as the specification stores it.
     let mut expected: Vec<Field> = bare(&events()).fields().iter().map(|f| f.as_ref().clone()).collect();
     expected[1] = Field::new(
         "at",
@@ -129,7 +121,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
     let keys_table = main.table(&["db"], "keys").await?;
     assert_eq!(keys_table.location(), "memory:///elsewhere/keys");
 
-    // One commit writes both tables: both see it at the same sequence.
     let both = main
         .transaction()
         .append([file(&events_table, "a", 0, 9), file(&keys_table, "a", 0, 9)])
@@ -140,7 +131,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
     assert_eq!(events_table.snapshot_id(), Some(both.seq()));
     assert_eq!(keys_table.snapshot_id(), Some(both.seq()));
 
-    // An idempotent commit, repeated, applies nothing the second time.
     let once = || {
         main.transaction()
             .append([file(&events_table, "b", 10, 19)])
@@ -151,13 +141,11 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
     assert!(matches!(first, Outcome::Committed(_)));
     assert_eq!(once().commit().await?, Outcome::AlreadyApplied(first.seq()));
 
-    // The key says where its writer goes on from, on this ref only.
     assert_eq!(main.key_version("ingest").await?, Some(7));
     assert_eq!(main.commit_of_key("ingest").await?, Some(first.seq()));
     let other = main.create_branch("other").await?;
     assert_eq!(other.key_version("ingest").await?, None);
 
-    // A write that expected the table as it read it is refused once another commit changed it.
     let stale = main
         .transaction()
         .append([file(&events_table, "c", 0, 1)])
@@ -171,7 +159,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
         other => panic!("{other}"),
     }
 
-    // A removal: the file is gone from the next read.
     let pool = Pool::new(&url(), 1)?;
     let p = Protocol::new(&schema);
     let s = pool.get().await?;
@@ -193,7 +180,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
             .is_empty()
     );
 
-    // Definitions the core refuses before it calls.
     let no_column = main.transaction().create_table(NewTable {
         namespace: &["db"],
         name: "bad",
@@ -207,7 +193,6 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-/// A table of `name`, with no location, created through `catalog`, and where it went.
 async fn located(catalog: &Catalog, name: &str) -> Result<String, Box<dyn std::error::Error>> {
     let main = catalog.branch("main").await?;
     let schema = bare(&events());
@@ -244,12 +229,10 @@ async fn catalog_warehouse_default() -> Result<(), Box<dyn std::error::Error>> {
         })?;
     tx.commit().await?;
 
-    // A connection that names none takes the catalog's.
     let plain = Catalog::connect(CatalogConfig::new(url(), &schema)).await?;
     assert_eq!(plain.warehouse(), Some("memory:///wh/"));
     assert!(located(&plain, "plain").await?.starts_with("memory:///wh/db/plain-"));
 
-    // One that names its own uses it, and changes nothing for the others.
     let elsewhere = Catalog::connect(CatalogConfig::new(url(), &schema).warehouse("memory:///other")).await?;
     assert!(
         located(&elsewhere, "moved")
@@ -259,7 +242,6 @@ async fn catalog_warehouse_default() -> Result<(), Box<dyn std::error::Error>> {
     let again = Catalog::connect(CatalogConfig::new(url(), &schema)).await?;
     assert_eq!(again.warehouse(), Some("memory:///wh/"));
 
-    // A catalog with none asks for a location, as it always did.
     let schema = fresh_schema();
     let none = Catalog::init(CatalogConfig::new(url(), &schema), None).await?;
     assert_eq!(none.warehouse(), None);

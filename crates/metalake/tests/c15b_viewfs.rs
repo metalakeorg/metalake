@@ -1,8 +1,3 @@
-//! C15b (ADR 0003 §3.7): a ViewFS mount table of explicit links alone, which Hadoop allows, is refused as the store is
-//! made, since MetaLake's HDFS client builds one only with a `linkFallback`. The refusal says what to do, add one or name
-//! the warehouse by `hdfs://`, and no fallback is made up. No cluster is reached: the mount table is read from
-//! `HADOOP_CONF_DIR` as the store is made. A file of its own, since it sets that variable for its process.
-
 #![cfg(feature = "hdfs")]
 
 use metalake::Storage;

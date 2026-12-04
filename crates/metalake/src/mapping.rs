@@ -1,11 +1,3 @@
-//! Iceberg's name mapping (ENG-4): which field id each column of a file with no field ids is, found by its name. It is
-//! the table property `schema.name-mapping.default`, in Iceberg's JSON, so that an Iceberg client reads the same files
-//! the same way. A field may answer to several names, which keeps a rename readable in files written before it.
-//!
-//! The one use of a mapping is [`NameMapping::apply`]: it gives a file's Arrow schema the ids it lacks. Everything that
-//! finds a file's columns by id (`scan`, `stats`, an engine's adapter) then reads such a file as it reads any other, so
-//! there is one resolution and not two (ENG-3, step 3).
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -17,14 +9,11 @@ use crate::error::{Error, Result};
 use crate::schema::FIELD_ID;
 use crate::table::{Field, Table};
 
-/// The table property that holds a table's name mapping (ENG-4).
 pub const PROPERTY: &str = "schema.name-mapping.default";
 
-/// A table's name mapping: one entry per top-level field, as Iceberg writes it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NameMapping(Vec<MappedField>);
 
-/// A field of a mapping: its id, the names a file may give it, and its children's mapping.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MappedField {
     #[serde(rename = "field-id", default, skip_serializing_if = "Option::is_none")]
@@ -35,19 +24,16 @@ pub struct MappedField {
 }
 
 impl NameMapping {
-    /// A mapping in Iceberg's JSON.
     pub fn parse(json: &str) -> Result<Self> {
         serde_json::from_str(json)
             .map(Self)
             .map_err(|e| Error::Schema(format!("{PROPERTY}: {e}")))
     }
 
-    /// Iceberg's JSON of the mapping.
     pub fn to_json(&self) -> String {
         serde_json::to_string(&self.0).expect("a mapping serializes")
     }
 
-    /// The mapping of a table's fields, each by its own name, nested fields under their parent.
     pub fn of_fields(fields: &[Field]) -> Self {
         let mut children: HashMap<Option<i32>, Vec<&Field>> = HashMap::new();
         for f in fields {
@@ -68,7 +54,6 @@ impl NameMapping {
         Self(under(None, &children))
     }
 
-    /// A table's mapping, if it has one (ENG-4).
     pub fn of_table(table: &Table) -> Result<Option<Self>> {
         table
             .properties()
@@ -77,13 +62,10 @@ impl NameMapping {
             .transpose()
     }
 
-    /// The top-level entries.
     pub fn fields(&self) -> &[MappedField] {
         &self.0
     }
 
-    /// The field id of a column found by its path of names, a top-level column or a struct's child: none when a name
-    /// on the way is not mapped, or is a list's or a map's own level.
     pub fn id_of_path<S: AsRef<str>>(&self, path: &[S]) -> Option<i32> {
         let (mut entries, mut found) = (self.0.as_slice(), None);
         for name in path {
@@ -93,10 +75,6 @@ impl NameMapping {
         found
     }
 
-    /// `schema` with the field ids it lacks, from the mapping, by name: top-level columns, a struct's children, a
-    /// list's element and a map's key and value, whatever names the file gives those three, as Iceberg reads them.
-    /// A column that has an id keeps it (ENG-3, step 1); one the mapping does not name stays without, and so reads as
-    /// a field the file lacks.
     pub fn apply(&self, schema: &Schema) -> Schema {
         let fields: Vec<FieldRef> = schema
             .fields()
@@ -107,9 +85,6 @@ impl NameMapping {
     }
 }
 
-/// The field id of each leaf column of a Parquet file (ENG-3): its own when it has one, else the one `mapping` gives
-/// its path of names; none for a column neither gives. What finds a file's statistics by field id reads them through
-/// this.
 pub fn leaf_ids(mapping: Option<&NameMapping>, descr: &SchemaDescriptor) -> Vec<Option<i32>> {
     (0..descr.num_columns())
         .map(|i| {
@@ -124,12 +99,10 @@ pub fn leaf_ids(mapping: Option<&NameMapping>, descr: &SchemaDescriptor) -> Vec<
         .collect()
 }
 
-/// The entry of `entries` that answers to `name`.
 fn find<'a>(entries: &'a [MappedField], name: &str) -> Option<&'a MappedField> {
     entries.iter().find(|e| e.names.iter().any(|n| n == name))
 }
 
-/// `f`, given the id of `entry` if it has none, and its children theirs.
 fn mapped(f: &ArrowField, entry: Option<&MappedField>) -> ArrowField {
     let children = entry.map_or(&[][..], |e| e.fields.as_slice());
     let by_position = |i: usize| children.get(i);
@@ -194,7 +167,6 @@ mod tests {
         f.metadata().get(FIELD_ID).map(String::as_str)
     }
 
-    /// Iceberg's own example of a mapping, from its table specification.
     const ICEBERG: &str = r#"[
         {"field-id": 1, "names": ["id", "record_id"]},
         {"field-id": 2, "names": ["data"]},
@@ -266,7 +238,6 @@ mod tests {
             field(5, Some(3), 2, "value", "long"),
         ];
         let mapping = NameMapping::of_fields(&fields);
-        // Hive's writers name a list's element `array` or `bag`, and a map's entries as they please.
         let entries = ArrowField::new(
             "key_value",
             DataType::Struct(Fields::from(vec![

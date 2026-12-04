@@ -1,8 +1,3 @@
-//! C8a (ADR 0003 §7): what maintenance takes away. A branch keeps what it reads; expired objects wait for the grace,
-//! then leave storage; a store that fails leaves in the queue what it did not delete, and sweeping again finishes; an
-//! object already gone is no error; a Puffin file in the queue is no orphan; an abandoned upload is deleted and a
-//! committed file is not; and every task, in batches smaller than its work, comes to nothing left.
-
 mod common;
 
 use std::sync::Arc;
@@ -27,7 +22,6 @@ fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
     RecordBatch::try_new(Arc::new(schema), columns).unwrap()
 }
 
-/// A catalog, its table on a store that counts and can refuse, every file and vector of it stored.
 async fn lake(store: Arc<Counting>) -> Result<(Catalog, Table, Storage, Protocol), Error> {
     lake_in(store, &fresh_schema()).await
 }
@@ -113,7 +107,6 @@ async fn expired_objects_removed_after_grace() -> Result<(), Box<dyn std::error:
     assert_eq!(old.len(), 2);
     let two = objects(&store).await;
 
-    // A branch, then main drops both files for a third.
     let branch = main.create_branch("b").await?;
     let added = files(&catalog, &t, &storage, 100..101, WriteOptions::default()).await?;
     main.transaction()
@@ -125,7 +118,6 @@ async fn expired_objects_removed_after_grace() -> Result<(), Box<dyn std::error:
     assert_eq!(keys(&catalog, &m, &storage).await?, [100]);
     main.set_retention(&keep_latest()).await?;
 
-    // The branch still reads them: expiring leaves their objects out of the queue.
     let maintain = catalog.maintenance().batch(1);
     maintain.expire().await?;
     catalog.set_collect_grace(Duration::ZERO).await?;
@@ -134,7 +126,6 @@ async fn expired_objects_removed_after_grace() -> Result<(), Box<dyn std::error:
     let on_branch = branch.table(&["db"], "t").await?;
     assert_eq!(keys(&catalog, &on_branch, &storage).await?, (0..20).collect::<Vec<_>>());
 
-    // Without the branch they are collectable, in batches smaller than the work; within the grace they stay.
     catalog.set_collect_grace(Duration::from_secs(3600)).await?;
     branch.delete().await?;
     assert!(maintain.expire().await? >= 2, "more rows than a batch");
@@ -142,7 +133,6 @@ async fn expired_objects_removed_after_grace() -> Result<(), Box<dyn std::error:
     assert_eq!(maintain.sweep(&storage).await?, 0);
     assert_eq!(objects(&store).await.len(), 3);
 
-    // Past the grace, they leave storage; what main reads stays, and a second sweep finds nothing.
     catalog.set_collect_grace(Duration::ZERO).await?;
     tokio::time::sleep(Duration::from_millis(10)).await;
     assert_eq!(maintain.sweep(&storage).await?, 2);
@@ -171,7 +161,6 @@ async fn sweep_retries_failed_ignores_missing() -> Result<(), Box<dyn std::error
     catalog.set_collect_grace(Duration::ZERO).await?;
     tokio::time::sleep(Duration::from_millis(10)).await;
 
-    // One object the store refuses to delete, and one somebody else already deleted.
     let paths: Vec<object_store::path::Path> = objects(&store).await.iter().map(|o| o.as_str().into()).collect();
     assert_eq!(paths.len(), 4);
     store.delete(&paths[0]).await?;
@@ -182,7 +171,6 @@ async fn sweep_retries_failed_ignores_missing() -> Result<(), Box<dyn std::error
     let left = objects(&store).await;
     assert!(left.contains(&paths[1].to_string()), "{left:?}");
 
-    // The store is back: only what was not deleted is left, and it goes.
     store.refuse_deletes(vec![]);
     assert!(maintain.sweep(&storage).await? >= 1);
     assert!(objects(&store).await.is_empty());
@@ -201,14 +189,12 @@ async fn orphan_upload_removed() -> Result<(), Box<dyn std::error::Error>> {
     };
     append(&catalog, &t, &storage, 0..5).await?;
     let committed = objects(&store).await;
-    // Two uploads no commit took, and one whose intent has not expired: its writer may still commit it.
     files(&catalog, &t, &storage, 5..6, short()).await?;
     files(&catalog, &t, &storage, 6..7, short()).await?;
     let waiting = files(&catalog, &t, &storage, 7..8, WriteOptions::default()).await?;
     assert_eq!(objects(&store).await.len(), 4);
     tokio::time::sleep(Duration::from_millis(50)).await;
 
-    // One the store refuses: the other goes, this one is not forgotten, and the next run finishes.
     let before = objects(&store).await;
     let refused: Vec<_> = before
         .iter()
@@ -229,8 +215,6 @@ async fn orphan_upload_removed() -> Result<(), Box<dyn std::error::Error>> {
     let t = main.table(&["db"], "t").await?;
     assert_eq!(keys(&catalog, &t, &storage).await?, [0, 1, 2, 3, 4, 7]);
 
-    // A vector in Puffin, committed, its file then removed and expired: its object is in the queue, and however its
-    // intent stands it waits for the grace, not an orphan until the sweep is done with it.
     let scan = Scan::new(&catalog, &t);
     let mut deletes = Deletes::new();
     let planned: Vec<_> = scan.plan().await?.try_collect().await?;
@@ -314,8 +298,6 @@ async fn cmt9_expired_puffin_intent_refused() -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-/// RET-7b: what a client left under a table's location goes through intents; a live file, a file the service
-/// generated, a newer object and an intent at work stay; and a writer that commits a path adopted meanwhile is refused.
 #[tokio::test]
 async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(Counting::default());
@@ -333,7 +315,6 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     storage.put(&generated, bytes::Bytes::from_static(b"x")).await?;
     let waiting = files(&catalog, &t, &storage, 7..8, WriteOptions::default()).await?;
 
-    // A day's age keeps everything that is new.
     let maintain = catalog.maintenance();
     assert_eq!(maintain.strays(&t, &storage, Duration::from_secs(86400)).await?, 0);
 
@@ -353,12 +334,10 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
             .any(|o| o.as_str().ends_with("left-by-a-dead-spark.parquet"))
     );
 
-    // The upload with a live intent was not touched, and its writer commits it.
     main.transaction().append(waiting).commit().await?;
     let t = main.table(&["db"], "t").await?;
     assert_eq!(keys(&catalog, &t, &storage).await?, [0, 1, 2, 3, 4, 7]);
 
-    // A slow writer, whose file was adopted before its commit, is refused, and no row points to nothing.
     let late = files(
         &catalog,
         &t,
@@ -375,7 +354,6 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// A store that spells a path otherwise than the catalog would make a live file look unknown: nothing is adopted.
 #[tokio::test]
 async fn ret7b_unlisted_live_file_refused() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(Counting::default());
@@ -390,7 +368,6 @@ async fn ret7b_unlisted_live_file_refused() -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
-/// RET-3: the key of an Iceberg commit goes below the floor, with its commit; a native key stays, and keeps its commit.
 #[tokio::test]
 async fn ret3_iceberg_keys_expire_at_floor() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(Counting::default());

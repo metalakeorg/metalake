@@ -1,10 +1,3 @@
-//! Maintenance: what takes history and objects away once no read can reach them (RET-1 to RET-9, TT-1). The protocol
-//! decides what goes; Postgres cannot touch storage, so the core deletes the objects, and forgets them only after.
-//! Each task is a loop of the protocol's batches, safe to repeat and to run beside commits; when to run it is the
-//! caller's. Flushing and compacting rewrite files instead: a `replace` commit (CMT-11) of the same live rows, which
-//! the protocol refuses if a delete got in first, since it counts them. Filling footers changes no row: it keeps in
-//! the catalog the footers of files that came without one (FTR-1).
-
 use std::collections::BTreeSet;
 use std::time::Duration;
 
@@ -21,12 +14,9 @@ use crate::storage::Storage;
 use crate::table::Table;
 use crate::write::{TableWriter, WriteOptions, target_size};
 
-/// The bytes read from a file's end for its footer: the longest footer the catalog keeps, its length and `PAR1`.
 const FOOTER_TAIL: u64 = 64 * 1024 + 8;
-/// Files whose tails are read at once.
 const TAILS: usize = 16;
 
-/// The maintenance of a catalog.
 #[derive(Debug, Clone)]
 pub struct Maintenance {
     catalog: Catalog,
@@ -38,14 +28,11 @@ impl Maintenance {
         Self { catalog, batch: BATCH }
     }
 
-    /// The rows or objects of one batch at most, which bounds how long a batch holds the refs (RET-5) or its
-    /// transaction stays open while objects are deleted.
     pub fn batch(mut self, batch: i32) -> Self {
         self.batch = batch;
         self
     }
 
-    /// Deletes the rows no retained read reaches and queues their objects (RET-4), and answers how many rows went.
     pub async fn expire(&self) -> Result<u64> {
         let p = self.catalog.protocol();
         let mut rows = 0;
@@ -58,9 +45,6 @@ impl Maintenance {
         }
     }
 
-    /// Deletes from `storage` the queued objects past the grace (RET-9), and answers how many went. Each batch holds
-    /// its objects in one transaction, so a sweeper beside it skips them. If an object cannot be deleted, those
-    /// deleted are forgotten, the rest stay queued and the error is returned: sweeping again repeats what is left.
     pub async fn sweep(&self, storage: &Storage) -> Result<u64> {
         let p = self.catalog.protocol();
         let mut swept = 0;
@@ -78,7 +62,6 @@ impl Maintenance {
         }
     }
 
-    /// Deletes from `storage` the objects of expired intents that no commit took (RET-7), and answers how many went.
     pub async fn orphans(&self, storage: &Storage) -> Result<u64> {
         let p = self.catalog.protocol();
         let session = self.catalog.session().await?;
@@ -93,11 +76,6 @@ impl Maintenance {
         Ok(forgotten)
     }
 
-    /// Turns the objects under a table's location, and under the prefixes it owns (OWN-1), that are older than `age` and
-    /// that nothing knows into expired intents, which `orphans` then deletes, and answers how many (RET-7b). A writer
-    /// that commits one late is refused (CMT-9). Only this lists storage, so it is asked for by table, with `age` beyond
-    /// any write in progress. A table that adopted a directory another system wrote finds there what was never
-    /// registered, and the files it no longer reads.
     pub async fn strays(&self, table: &Table, storage: &Storage, age: Duration) -> Result<u64> {
         let (p, session) = (self.catalog.protocol(), self.catalog.session().await?);
         let mut prefixes = vec![table.location().trim_end_matches('/').to_string()];
@@ -114,7 +92,7 @@ impl Maintenance {
                     .is_some_and(|rest| rest.starts_with('/'))
             })
         };
-        // A store that spelled a path otherwise than the catalog would make a live file look unknown, and lose it.
+        // a store spelling paths differently would make live files look orphaned
         let spelled: BTreeSet<&str> = listed.iter().map(|(url, _)| url.as_str()).collect();
         for task in self.files(table).await? {
             let path = task.path.filter(|p| under(p));
@@ -138,8 +116,6 @@ impl Maintenance {
         Ok(adopted)
     }
 
-    /// Moves a table's inline files to storage if they are due (INL-2), and answers the commit, or none if they are
-    /// not. `table` is the state read: if a delete has touched one of its files since, the commit is refused.
     pub async fn flush(&self, table: &Table, storage: &Storage) -> Result<Option<i64>> {
         let session = self.catalog.session().await?;
         let p = self.catalog.protocol();
@@ -152,9 +128,6 @@ impl Maintenance {
         self.rewrite(table, storage, tasks).await.map(Some)
     }
 
-    /// Rewrites a table's files below its target size and those with a deletion vector, so that a read opens fewer
-    /// files and skips no deleted rows, and answers the commit, or none if a rewrite would change nothing. `table`
-    /// is the state read, as in [`Maintenance::flush`].
     pub async fn compact(&self, table: &Table, storage: &Storage) -> Result<Option<i64>> {
         let target = target_size(table) as i64;
         let mut tasks = self.files(table).await?;
@@ -165,11 +138,6 @@ impl Maintenance {
         self.rewrite(table, storage, tasks).await.map(Some)
     }
 
-    /// Keeps in the catalog the footers of a table's files that came with no footer and no `footer_size`, as a file
-    /// another engine wrote does (STA-1, FTR-1), so that a read finds it there and plans its row groups: one request
-    /// per file, for its tail. A footer longer than the catalog keeps is left, and its readers fetch it as before.
-    /// Answers how many it stored. Safe to repeat and to run beside commits: a file gone meanwhile, or given its footer,
-    /// is left.
     pub async fn footers(&self, table: &Table, storage: &Storage) -> Result<u64> {
         let mut tasks = self.files(table).await?;
         tasks.retain(|t| t.footer_size == 0 && t.footer.is_none());
@@ -180,9 +148,6 @@ impl Maintenance {
         self.keep_footers(table.id(), files, storage).await
     }
 
-    /// Keeps the footers of `files` of table `table_id`, each a path and its size, read from their tails: what
-    /// [`Maintenance::footers`] does for files it found, for a writer that knows which files came without one, as
-    /// the Iceberg service does after a commit. Answers how many it stored.
     pub async fn keep_footers(&self, table_id: Uuid, files: Vec<(String, u64)>, storage: &Storage) -> Result<u64> {
         let read = files.into_iter().map(|(path, size)| {
             let storage = storage.clone();
@@ -215,7 +180,6 @@ impl Maintenance {
         Scan::new(&self.catalog, table).plan().await?.try_collect().await
     }
 
-    /// The live rows of `tasks` in new stored files, the table's latest shape, replacing them in one commit.
     async fn rewrite(&self, table: &Table, storage: &Storage, tasks: Vec<ScanTask>) -> Result<i64> {
         let ids: Vec<i64> = tasks.iter().map(|t| t.file_id).collect();
         let on = self
@@ -246,8 +210,6 @@ impl Maintenance {
         Ok(done.seq())
     }
 
-    /// Copies commit times into the catalog before Postgres discards them (TT-1), and answers how many. It should run
-    /// continuously.
     pub async fn fill_commit_times(&self) -> Result<u64> {
         let p = self.catalog.protocol();
         let mut filled = 0;
@@ -263,7 +225,6 @@ impl Maintenance {
     }
 }
 
-/// The footer at the end of `tail`, a file's last bytes, if they hold it all and it reads as Parquet's.
 fn footer_of(tail: &[u8]) -> Option<Vec<u8>> {
     let size = usize::try_from(stats::footer_size(tail)?).ok()?;
     let n = tail.len();
@@ -281,7 +242,6 @@ mod tests {
 
     #[test]
     fn footer_of_partial_or_other_tail_skips() {
-        // a length that the tail does not hold, a footer of no bytes, no PAR1, and bytes that are not a footer
         let tail = |footer: &[u8], length: u32, magic: &[u8; 4]| {
             let mut t = footer.to_vec();
             t.extend_from_slice(&length.to_le_bytes());

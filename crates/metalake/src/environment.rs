@@ -1,29 +1,16 @@
-//! What a lake takes from the environment, and how: where its catalog is, the catalog's password, and the credentials
-//! of its object store. Secrets come from the environment and never from a file, and every process that reaches a lake,
-//! a client or a pipeline's worker, reads them by these names and this rule.
-
 use std::ffi::OsString;
 
 use url::Url;
 
-/// A connection string of the catalog's Postgres, as libpq's `key=value` pairs or a URL.
 pub const POSTGRES: &str = "METALAKE_POSTGRES";
-/// How a client signs in to that catalog, by name (`aws-iam`, `gcp-iam`, `azure-entra`): the password when unset.
 pub const POSTGRES_AUTH: &str = "METALAKE_POSTGRES_AUTH";
-/// The catalog's schema, when one Postgres database holds more than one lake.
 pub const SCHEMA: &str = "METALAKE_SCHEMA";
-/// A Ballista scheduler of the lake's (`df://host:port`), where a session's router may send a statement.
 pub const SCHEDULER: &str = "METALAKE_SCHEDULER";
-/// The ref a pipeline's tables are on, as a runner is given it: `main` when unset (I7).
 pub const REF: &str = "METALAKE_REF";
-/// The catalog's password, which the driver does not read by itself.
 pub const PASSWORD: &str = "PGPASSWORD";
-/// The catalog's schema, unless one is named.
 pub const DEFAULT_SCHEMA: &str = "metalake";
-/// The services whose variables `object_store` reads, by the same names in lower case.
 pub const STORAGE_PREFIXES: [&str; 3] = ["AWS_", "GOOGLE_", "AZURE_"];
 
-/// Whether a connection string is a URL, as opposed to libpq's `key=value` pairs.
 pub fn is_url(postgres: &str) -> bool {
     as_url(postgres).is_some()
 }
@@ -34,7 +21,6 @@ fn as_url(postgres: &str) -> Option<Url> {
         .filter(|u| matches!(u.scheme(), "postgres" | "postgresql"))
 }
 
-/// Whether a connection string carries a password.
 pub fn has_password(postgres: &str) -> bool {
     match as_url(postgres) {
         Some(url) => url.password().is_some() || url.query_pairs().any(|(k, _)| k == "password"),
@@ -42,7 +28,6 @@ pub fn has_password(postgres: &str) -> bool {
     }
 }
 
-/// A connection string with no password, to show or to keep.
 pub fn without_password(postgres: &str) -> String {
     match as_url(postgres) {
         Some(mut url) => {
@@ -67,7 +52,6 @@ pub fn without_password(postgres: &str) -> String {
     }
 }
 
-/// The connection string with `password`, as `PGPASSWORD` gives it, unless it already has one.
 pub fn with_password(postgres: &str, password: Option<&str>) -> String {
     match password {
         Some(password) if !has_password(postgres) => joined(postgres, password),
@@ -88,12 +72,10 @@ fn joined(postgres: &str, password: &str) -> String {
     }
 }
 
-/// Whether a variable is one of the object store's.
 pub fn is_storage_variable(name: &str) -> bool {
     STORAGE_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
-/// The options of `object_store` among these variables, which it names in lower case.
 pub fn storage_options(vars: impl Iterator<Item = (OsString, OsString)>) -> Vec<(String, String)> {
     vars.filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
         .filter(|(key, _)| is_storage_variable(key))

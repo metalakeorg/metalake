@@ -1,10 +1,3 @@
-//! Changes of a table's definition, as SQL's `alter table` asks them, put in the protocol's shape against the table as a
-//! read saw it (§6, §7): a column added under an id drawn from the table's counter (ID-5), renamed or retyped under its
-//! own (TYP-3), made optional, or dropped; the table renamed (TBL-1); and its partitioning evolved, as Iceberg evolves
-//! it: a new default spec (TBL-3), whose fields keep the ids they had in any spec of the table and draw new ones from its
-//! counter, while the files already written keep the spec they were written with. What the format does not allow is
-//! refused here, with its rule, before the protocol would; the protocol checks it again at commit (CMT-7, CMT-9).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use arrow_schema::DataType;
@@ -15,17 +8,12 @@ use crate::partition::Transform;
 use crate::schema::spec_type;
 use crate::table::{Field, Table};
 
-/// The field a partition field is computed from (TBL-3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PartitionSource {
-    /// A column of the table, by name.
     Column(String),
-    /// A field of the table, by id, as an Iceberg client names one: a primitive field outside lists and maps.
     FieldId(i32),
 }
 
-/// A partition field as a change names it: its source, its transform (`identity`, `bucket[N]`, `truncate[W]`, `year`,
-/// `month`, `day`, `hour` or `void`) and its name, Iceberg's default for the transform when none is given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartitionTerm {
     pub source: PartitionSource,
@@ -34,7 +22,6 @@ pub struct PartitionTerm {
 }
 
 impl PartitionTerm {
-    /// The term of `transform` over the column `column`.
     pub fn new(column: impl Into<String>, transform: impl Into<String>) -> Self {
         Self {
             source: PartitionSource::Column(column.into()),
@@ -43,22 +30,18 @@ impl PartitionTerm {
         }
     }
 
-    /// The term, with the name of its field.
     pub fn named(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 }
 
-/// One change of a table's definition. Columns are the table's top-level fields, by name.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TableChange {
-    /// A new column, last. A required one needs a default, which rows written before it read (TYP-5).
     AddColumn {
         name: String,
         ty: DataType,
         required: bool,
-        /// Its value in Iceberg's single-value JSON: the rows written before have it, and so do writes that omit it.
         default: Option<Value>,
         doc: Option<String>,
     },
@@ -67,35 +50,24 @@ pub enum TableChange {
         from: String,
         to: String,
     },
-    /// A wider type, as Iceberg allows one (TYP-3): `int` to `long`, `float` to `double`, `date` to a timestamp, a
-    /// decimal to a greater precision of the same scale.
     Widen {
         column: String,
         ty: DataType,
     },
-    /// The column made optional: a required one may hold nulls from then on.
     DropNotNull(String),
-    /// The table's new namespace and name.
     Rename {
         namespace: Vec<String>,
         name: String,
     },
-    /// A field added to the default partition spec, last.
     AddPartitionField(PartitionTerm),
-    /// A field of the default partition spec dropped: the one the term names, by its name when the term is a bare
-    /// column, or else by its source and transform.
     DropPartitionField(PartitionTerm),
-    /// A field of the default partition spec dropped, as `DropPartitionField`, and another added in its place, last.
     ReplacePartitionField {
         field: PartitionTerm,
         with: PartitionTerm,
     },
-    /// The default partition spec, whole: no terms make the table unpartitioned.
     SetPartitioning(Vec<PartitionTerm>),
 }
 
-/// The protocol's definition change of `changes` to `table`, drawing a new column's or partition field's id from
-/// `next_id`, which takes the kind of id (ID-5): `field` or `partition_field`.
 pub(crate) async fn definition<F, Fut>(table: &Table, changes: &[TableChange], mut next_id: F) -> Result<Value>
 where
     F: FnMut(&'static str) -> Fut,
@@ -104,7 +76,6 @@ where
     let mut fields: BTreeMap<i32, Field> = table.fields().iter().map(|f| (f.field_id, f.clone())).collect();
     let (mut added, mut changed, mut dropped) = (BTreeSet::new(), BTreeSet::new(), Vec::new());
     let mut definition = Map::new();
-    // The default spec as the changes leave it, once one changes it.
     let mut spec: Option<Vec<SpecField>> = None;
     for change in changes {
         let partitions = matches!(
@@ -168,7 +139,6 @@ where
                     )));
                 }
                 fields.remove(&id);
-                // A column added by these same changes is never written.
                 if !added.remove(&id) {
                     changed.remove(&id);
                     dropped.push(id);
@@ -244,7 +214,6 @@ where
     Ok(Value::Object(definition))
 }
 
-/// The id of the column `name`.
 fn column(fields: &BTreeMap<i32, Field>, name: &str) -> Result<i32> {
     fields
         .values()
@@ -253,7 +222,6 @@ fn column(fields: &BTreeMap<i32, Field>, name: &str) -> Result<i32> {
         .ok_or_else(|| Error::NotFound(format!("column {name}")))
 }
 
-/// A field of a partition spec (TBL-3), with its id once it has one.
 #[derive(Debug, Clone, PartialEq)]
 struct SpecField {
     source_id: i32,
@@ -274,24 +242,20 @@ impl SpecField {
         })
     }
 
-    /// Whether it partitions by the same thing as `other`: the same source, under the same transform.
     fn same_term(&self, other: &SpecField) -> bool {
         self.source_id == other.source_id && self.transform == other.transform
     }
 }
 
-/// The fields of a spec of the table, by id.
 fn spec_fields(table: &Table, spec_id: i32) -> Result<Vec<SpecField>> {
     let fields = table.specs().get(&spec_id).and_then(Value::as_array);
     fields.into_iter().flatten().map(SpecField::of).collect()
 }
 
-/// The table's default spec, as the read saw it.
 fn default_spec(table: &Table) -> Result<Vec<SpecField>> {
     spec_fields(table, table.spec_id().unwrap_or(0))
 }
 
-/// The partition field a term asks for, over the fields as the changes leave them, with no id yet.
 fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecField> {
     let source_id = match &term.source {
         PartitionSource::Column(name) => column(fields, name)?,
@@ -330,7 +294,6 @@ fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecFi
     })
 }
 
-/// A spec of the table, on any ref, with a partition field over the field `id`, if one has one.
 fn spec_over(table: &Table, id: i32) -> Option<i32> {
     let over = |fields: &Value| {
         let fields = fields.as_array().map_or(&[][..], Vec::as_slice);
@@ -345,7 +308,6 @@ fn spec_over(table: &Table, id: i32) -> Option<i32> {
         .map(|(spec_id, _)| *spec_id)
 }
 
-/// Whether a field may be a partition's source: a primitive outside lists and maps (TBL-3).
 fn usable_source(fields: &BTreeMap<i32, Field>, field: &Field) -> bool {
     let nested = |ty: &str| matches!(ty, "struct" | "list" | "map");
     let mut parent = field.parent_field_id;
@@ -358,8 +320,6 @@ fn usable_source(fields: &BTreeMap<i32, Field>, field: &Field) -> bool {
     !nested(&field.ty)
 }
 
-/// Adds a field to the spec, last, if Iceberg would: not one it has, by its term or its name; not a second time
-/// transform of one source; and not under the name of a column, unless it is that column's identity.
 fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>) -> Result<()> {
     let source = &fields[&new.source_id];
     if let Some(same) = spec.iter().find(|f| f.same_term(&new)) {
@@ -395,8 +355,6 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>)
     Ok(())
 }
 
-/// The position in the spec of the field a term names: by its name when the term is a bare column (`identity`, no
-/// name), as Iceberg's engines read one; else by its source and transform.
 fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>) -> Result<usize> {
     if let (PartitionSource::Column(name), "identity", None) = (&term.source, term.transform.as_str(), &term.name)
         && let Some(at) = spec.iter().position(|f| &f.name == name)
@@ -414,9 +372,6 @@ fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>)
     spec.iter().position(|f| f.same_term(&wanted)).ok_or_else(missing)
 }
 
-/// The new default spec in the protocol's shape, or `None` if it is the one the table has. A field keeps the id it had
-/// for its term in any spec of the table, as Iceberg recycles one; any other draws a new id from the table's counter
-/// (ID-5).
 async fn evolved<F, Fut>(table: &Table, spec: Vec<SpecField>, next_id: &mut F) -> Result<Option<Value>>
 where
     F: FnMut(&'static str) -> Fut,
@@ -448,7 +403,6 @@ where
     Ok(Some(Value::Array(rows)))
 }
 
-/// A field as the protocol takes it: whole, a new one marked.
 fn row(f: &Field, new: bool) -> Value {
     let mut row = json!({
         "field_id": f.field_id, "parent_field_id": f.parent_field_id, "position": f.position, "name": f.name,
@@ -461,7 +415,6 @@ fn row(f: &Field, new: bool) -> Value {
     row
 }
 
-/// Whether a field of type `from` may take type `to` (TYP-3).
 pub(crate) fn widens(from: &str, to: &str) -> bool {
     let decimal = |ty: &str| -> Option<(u32, u32)> {
         let (p, s) = ty.strip_prefix("decimal(")?.strip_suffix(')')?.split_once(',')?;

@@ -1,8 +1,3 @@
-//! A file's columns under the table's fields as a read sees them (§6): a file keeps the schema it was written with,
-//! and a column is found by its field id, whatever it was called. A field the file has not is its initial default,
-//! or null (TYP-5); a field whose type was promoted (TYP-3) is widened from the file's; a struct's children are found
-//! the same way, and a dropped field is never asked for.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -28,22 +23,16 @@ type Arrow<T> = std::result::Result<T, ArrowError>;
 const MICROS_PER_DAY: i64 = 86_400_000_000;
 const NANOS_PER_DAY: i64 = 86_400_000_000_000;
 
-/// The table's fields by id, to read files under, with what finds them in a file written without ids (ENG-3): the
-/// table's name mapping, and its identity partition fields, whose values a file's partition holds.
 #[derive(Debug, Clone)]
 pub struct Evolve {
     fields: HashMap<i32, Field>,
     mapping: Option<NameMapping>,
-    /// By spec id: each identity field's position in a file's partition, and its source field.
     identity: HashMap<i32, Vec<(usize, i32)>>,
 }
 
-/// A file's partition values of identity fields, by source field id: a column the file lacks takes its value.
 pub type PartitionValues = HashMap<i32, Value>;
 
 impl Evolve {
-    /// The fields of `table`. A name mapping that does not parse maps nothing: the files it was for read as lacking
-    /// those columns, as they would with none.
     pub fn new(table: &Table) -> Self {
         let identity = table
             .specs()
@@ -67,7 +56,6 @@ impl Evolve {
         }
     }
 
-    /// A file's Arrow schema with the ids its columns lack, from the table's name mapping (ENG-3, step 3).
     pub fn file_schema(&self, schema: &Schema) -> Schema {
         match &self.mapping {
             Some(mapping) => mapping.apply(schema),
@@ -75,12 +63,10 @@ impl Evolve {
         }
     }
 
-    /// The field id of each leaf column of a Parquet file: its own, or the mapping's.
     pub fn leaf_ids(&self, descr: &SchemaDescriptor) -> Vec<Option<i32>> {
         mapping::leaf_ids(self.mapping.as_ref(), descr)
     }
 
-    /// A file's identity partition values, by source field, from its spec and partition (ENG-3, step 2).
     pub fn partition_values(&self, spec_id: i32, partition: &Value) -> PartitionValues {
         self.identity
             .get(&spec_id)
@@ -90,12 +76,10 @@ impl Evolve {
             .collect()
     }
 
-    /// The column of `field`, from the file's column of its id, or of `rows` rows when the file has none.
     pub fn column(&self, field: &ArrowField, file: Option<&ArrayRef>, rows: usize) -> Result<ArrayRef> {
         self.column_in(field, file, rows, &PartitionValues::new())
     }
 
-    /// The same, where a top-level column the file lacks is first its identity partition value (ENG-3, step 2).
     pub fn column_in(
         &self,
         field: &ArrowField,
@@ -163,7 +147,6 @@ impl Evolve {
         let spec = id(field).and_then(|i| self.fields.get(&i));
         let default = spec.and_then(|f| f.initial_default.as_ref());
         match (field.data_type(), default, spec) {
-            // A struct with a default is there in every row, its children their own defaults.
             (DataType::Struct(children), Some(_), _) => {
                 let columns = children
                     .iter()
@@ -188,7 +171,6 @@ fn id(f: &ArrowField) -> Option<i32> {
     f.metadata().get(FIELD_ID).and_then(|v| v.parse().ok())
 }
 
-/// A column of a primitive type, under the type it was promoted to (TYP-3), or the same.
 fn promote(array: &ArrayRef, from: &DataType, to: &DataType) -> Arrow<ArrayRef> {
     let days = |per_day: i64| {
         move |d: i32| {
@@ -226,7 +208,6 @@ fn promote(array: &ArrayRef, from: &DataType, to: &DataType) -> Arrow<ArrayRef> 
     })
 }
 
-/// `rows` copies of a value in Iceberg's JSON single-value serialization, of the specification's type `ty`.
 fn constant(ty: &str, data_type: &DataType, v: &Value, rows: usize) -> Option<ArrayRef> {
     let base = ty.split(['(', '[']).next().unwrap_or(ty);
     let text = v.as_str();
@@ -274,7 +255,6 @@ fn constant(ty: &str, data_type: &DataType, v: &Value, rows: usize) -> Option<Ar
     })
 }
 
-/// The unscaled value of a decimal's text, at `scale`: `-12.3` at scale 2 is -1230.
 fn unscaled(text: &str, scale: u32) -> Option<i128> {
     let (sign, digits) = match text.strip_prefix('-') {
         Some(rest) => (-1, rest),
@@ -291,7 +271,6 @@ fn unscaled(text: &str, scale: u32) -> Option<i128> {
     padded.parse::<i128>().ok().map(|u| sign * u)
 }
 
-/// The days from 1970-01-01 of a date `YYYY-MM-DD`, in the proleptic calendar (Howard Hinnant's algorithm).
 pub(crate) fn days(text: &str) -> Option<i64> {
     let mut parts = text.rsplitn(3, '-');
     let (d, m, y) = (parts.next()?, parts.next()?, parts.next()?);
@@ -306,7 +285,6 @@ pub(crate) fn days(text: &str) -> Option<i64> {
     Some(era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468)
 }
 
-/// A time of day `HH:MM:SS[.f]`, in units of 10^-digits seconds since midnight.
 fn time(text: &str, digits: u32) -> Option<i64> {
     let (clock, fraction) = text.split_once('.').unwrap_or((text, ""));
     let mut parts = clock.split(':');
@@ -326,7 +304,6 @@ fn time(text: &str, digits: u32) -> Option<i64> {
     Some(((h * 60 + m) * 60 + s) * 10i64.pow(digits) + fraction)
 }
 
-/// A timestamp `YYYY-MM-DDTHH:MM:SS[.f]`, with `+00:00` when it has a zone, in units of 10^-digits seconds.
 fn timestamp(text: &str, digits: u32, zone: bool) -> Option<i64> {
     let text = if zone { text.strip_suffix("+00:00")? } else { text };
     let (date, clock) = text.split_once('T')?;

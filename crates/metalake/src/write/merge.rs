@@ -1,8 +1,3 @@
-//! Merges: a branch, or some of its tables, into its parent, in one transaction of the protocol (MRG-1 to MRG-8). The
-//! protocol decides everything but one thing: when both sides changed a file's vector and one of them is in Puffin,
-//! Postgres cannot read it, so the core reads both and hands in their union (MRG-5). It does so only when the
-//! protocol asks, with a refusal, and a merge without such vectors costs nothing more.
-
 use std::collections::BTreeMap;
 
 use futures_util::TryStreamExt;
@@ -19,18 +14,13 @@ use crate::table::Table;
 use crate::write::delete;
 use crate::write::transaction::{ATTEMPTS, repeatable};
 
-/// What a merge would do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MergeReport {
-    /// It would merge these tables, and rebase these others of the branch onto the merge.
     Merges { merged: Vec<Uuid>, rebased: Vec<Uuid> },
-    /// The branch has nothing to merge.
     Nothing,
-    /// It would be refused, by this rule of the specification.
     Refused { rule: Option<String>, message: String },
 }
 
-/// A merge of a branch into its parent: all of it, or the tables named.
 #[derive(Debug, Clone)]
 pub struct Merge {
     branch: Ref,
@@ -53,13 +43,11 @@ impl Merge {
         }
     }
 
-    /// Only these tables; the branch's others are rebased onto the merge (MRG-6, MRG-8).
     pub fn tables(mut self, tables: &[&Table]) -> Self {
         self.tables = Some(tables.iter().map(|t| t.id()).collect());
         self
     }
 
-    /// Allows a selection that a commit of the branch crossed, by splitting that commit (MRG-7).
     pub fn split(mut self) -> Self {
         self.split = true;
         self
@@ -75,7 +63,6 @@ impl Merge {
         self
     }
 
-    /// Where the tables' vectors are: a merge needs it only if both sides changed a vector and one is in Puffin.
     pub fn storage(mut self, storage: &Storage) -> Self {
         self.storage = Some(storage.clone());
         self
@@ -91,7 +78,6 @@ impl Merge {
         }
     }
 
-    /// What the merge would do, or why it would be refused, without doing it.
     pub async fn report(&self) -> Result<MergeReport> {
         let catalog = self.branch.catalog();
         let p = catalog.protocol();
@@ -106,7 +92,6 @@ impl Merge {
         Ok(report)
     }
 
-    /// Merges, in one transaction, and answers the merge's sequence, or none if the branch had nothing to merge.
     pub async fn commit(self) -> Result<Option<i64>> {
         self.branch.committable()?;
         let catalog = self.branch.catalog();
@@ -129,8 +114,6 @@ impl Merge {
         }
     }
 
-    /// The union of each vector both sides changed that Postgres cannot read (MRG-5), with `upload` written to the
-    /// tables' storage. Without a storage there are none, and the protocol's refusal stands.
     async fn unions(&self, upload: bool) -> Result<Vec<VectorSet>> {
         let Some(storage) = &self.storage else {
             return Ok(Vec::new());
@@ -159,8 +142,6 @@ impl Merge {
     }
 }
 
-/// The unions of `table`'s vectors its branch changed and its parent changed too since the fork. Two inline ones among
-/// them are left to the protocol, which ignores what it is handed for those.
 async fn union_of(
     catalog: &Catalog,
     table: &Table,

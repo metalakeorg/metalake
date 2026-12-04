@@ -1,13 +1,7 @@
-//! Partition values (PAR-1, PAR-2): the transforms of Iceberg, over a value of the specification's types, and the
-//! value in Iceberg's JSON single-value serialization, as `data_file.partition` holds it. The reference's
-//! `transform_value` is the oracle these are tested against.
-
 use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 
-/// A value of a field, as a transform takes it: integers in the unit of their type (days for a `date`,
-/// microseconds for `time`, `timestamp` and `timestamptz`, nanoseconds for the `_ns` timestamps).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Scalar<'a> {
     Null,
@@ -19,7 +13,6 @@ pub enum Scalar<'a> {
     Bytes(&'a [u8]),
 }
 
-/// A partition transform (PAR-1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Transform {
     Identity,
@@ -33,8 +26,6 @@ pub enum Transform {
 }
 
 impl Transform {
-    /// The transform a partition spec names: `identity`, `bucket[N]`, `truncate[W]`, `year`, `month`, `day`,
-    /// `hour` or `void`.
     pub fn parse(s: &str) -> Result<Self> {
         let width = |prefix: &str| {
             s.strip_prefix(prefix)?
@@ -58,8 +49,6 @@ impl Transform {
         })
     }
 
-    /// Whether the transform applies to a source of the specification's type `ty`, as Iceberg allows (TBL-3). The
-    /// reference's `transform_applies` is the same rule.
     pub fn applies(&self, ty: &str) -> bool {
         let time = ["timestamp", "timestamptz", "timestamp_ns", "timestamptz_ns"];
         let b = base(ty);
@@ -79,13 +68,10 @@ impl Transform {
         }
     }
 
-    /// Whether the transform counts time: `year`, `month`, `day` or `hour`. Two of them over one source are
-    /// redundant, as Iceberg holds.
     pub fn is_time(&self) -> bool {
         matches!(self, Self::Year | Self::Month | Self::Day | Self::Hour)
     }
 
-    /// The name of a partition field over `column`, as Iceberg names them.
     pub fn field_name(&self, column: &str) -> String {
         match self {
             Self::Identity => column.to_string(),
@@ -99,9 +85,6 @@ impl Transform {
         }
     }
 
-    /// The partition value of `value`, of the specification's type `ty`, in Iceberg's JSON single-value
-    /// serialization of the transform's result type: the source type for `identity` and `truncate`, `int` for the
-    /// others. A null maps to null.
     pub fn apply(&self, ty: &str, value: Scalar<'_>) -> Result<Value> {
         let refuse = || Error::Schema(format!("{self:?} does not apply to a {ty} value {value:?}"));
         if matches!(value, Scalar::Null) || *self == Self::Void {
@@ -155,7 +138,6 @@ impl Transform {
     }
 }
 
-/// The transform as a partition spec names it (TBL-3).
 impl std::fmt::Display for Transform {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -171,7 +153,6 @@ impl std::fmt::Display for Transform {
     }
 }
 
-/// A type without its parameters: `decimal`, `fixed`, or the type itself.
 fn base(ty: &str) -> &str {
     ty.split(['(', '[']).next().unwrap_or(ty)
 }
@@ -180,7 +161,6 @@ fn scale(ty: &str) -> Option<u32> {
     ty.strip_suffix(')')?.split_once(',')?.1.trim().parse().ok()
 }
 
-/// A value in Iceberg's JSON single-value serialization.
 fn single_value(ty: &str, value: Scalar<'_>) -> Option<Value> {
     Some(match (base(ty), value) {
         ("boolean", Scalar::Boolean(b)) => json!(b),
@@ -203,12 +183,10 @@ fn single_value(ty: &str, value: Scalar<'_>) -> Option<Value> {
     })
 }
 
-/// The days from 1970-01-01 of a date in Iceberg's JSON single-value serialization.
 pub fn days(text: &str) -> Option<i64> {
     crate::evolve::days(text)
 }
 
-/// The hash serialization of a value (PAR-1).
 fn hash_bytes(ty: &str, value: Scalar<'_>) -> Option<Vec<u8>> {
     Some(match (base(ty), value) {
         ("int" | "long" | "date" | "time" | "timestamp" | "timestamptz", Scalar::Long(v)) => v.to_le_bytes().to_vec(),
@@ -220,7 +198,6 @@ fn hash_bytes(ty: &str, value: Scalar<'_>) -> Option<Vec<u8>> {
     })
 }
 
-/// A two's complement integer in the fewest big-endian bytes that hold it.
 fn min_be_bytes(v: i128) -> Vec<u8> {
     let bytes = v.to_be_bytes();
     let mut start = 0;
@@ -235,7 +212,6 @@ fn min_be_bytes(v: i128) -> Vec<u8> {
     bytes[start..].to_vec()
 }
 
-/// Murmur3, 32 bits, x86 variant, seed 0, as a signed integer.
 pub fn murmur3_32(data: &[u8]) -> i32 {
     const C1: u32 = 0xcc9e_2d51;
     const C2: u32 = 0x1b87_3593;
@@ -267,7 +243,6 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// A decimal's text, of scale `scale`, from its unscaled value.
 fn decimal_text(unscaled: i128, scale: u32) -> String {
     let digits = format!("{:0>width$}", unscaled.unsigned_abs(), width = scale as usize + 1);
     let (whole, fraction) = digits.split_at(digits.len() - scale as usize);
@@ -279,7 +254,6 @@ fn decimal_text(unscaled: i128, scale: u32) -> String {
     }
 }
 
-/// The civil date of a count of days from 1970-01-01 (Howard Hinnant's algorithm): (year, month, day).
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -292,7 +266,6 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// A time of day, from units of 10^-digits seconds since midnight.
 fn time_text(units: i64, digits: u32) -> String {
     let per_second = 10i64.pow(digits);
     let (secs, frac) = (units / per_second, units % per_second);
@@ -305,8 +278,6 @@ fn time_text(units: i64, digits: u32) -> String {
     )
 }
 
-/// A timestamp, from units of 10^-digits seconds since the epoch, in Iceberg's form: `T` between date and time,
-/// and `+00:00` for one with a zone.
 fn timestamp_text(units: i128, digits: u32, zone: bool) -> String {
     let per_day = 86_400 * 10i128.pow(digits);
     let (days, rest) = (units.div_euclid(per_day) as i64, units.rem_euclid(per_day) as i64);
@@ -324,7 +295,6 @@ mod tests {
 
     #[test]
     fn murmur3_matches_iceberg() {
-        // The values of Iceberg's specification, Appendix B.
         let hash = |ty: &str, v: Scalar<'_>| murmur3_32(&hash_bytes(ty, v).unwrap());
         assert_eq!(hash("int", Scalar::Long(34)), 2_017_239_379);
         assert_eq!(hash("long", Scalar::Long(34)), 2_017_239_379);

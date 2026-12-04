@@ -1,7 +1,3 @@
-//! C2b (ADR 0003 §7): the core's skeleton against a real catalog, run by `CRATE=metalake bash sql/test.sh`. A
-//! catalog created by `init`; a table with a struct, a list and a map, written through the SDK, read by the core as
-//! an Arrow schema with its field ids, on main, on a branch that changed it, and in the past; and storage.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -32,7 +28,6 @@ fn arrow(name: &str, ty: DataType, nullable: bool, id: i32) -> Field {
     Field::new(name, ty, nullable).with_metadata(HashMap::from([(FIELD_ID.to_string(), id.to_string())]))
 }
 
-/// The table's schema as the core must give it.
 fn expected(with_y: bool) -> Schema {
     let entries = Fields::from(vec![
         arrow("key", DataType::Utf8, false, 7),
@@ -74,7 +69,6 @@ async fn table_arrow_schema_by_ref() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Catalog::init(CatalogConfig::new(url(), &schema), None).await?;
     assert!(catalog.versions().writable());
 
-    // Written through the SDK, as a writer of C4 will.
     let pool = Pool::new(&url(), 1)?;
     let s = pool.get().await?;
     let p = Protocol::new(&schema);

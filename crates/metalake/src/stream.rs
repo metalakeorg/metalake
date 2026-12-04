@@ -1,15 +1,3 @@
-//! Following a table (CHG-3 to CHG-5): what a table holds, then what each commit changes, as rows inserted and deleted.
-//!
-//! It is a library, as a scan is: no thread and no timer of its own. [`TableStream::next`] says what is new, as tasks an
-//! engine may hand to its workers, and a cursor. The caller keeps the cursor, and a stream opened from it goes on from
-//! there, so that a reader that keeps its cursor with what it did with the rows takes each commit once.
-//!
-//! A reader starts now, or from a time when its ref is read as of one ([`Ref::as_of`]). Readers given the same time
-//! take the same read and the same commits, whenever each starts (CHG-5), so that an engine's workers can each follow
-//! some of a table's files and together take each commit whole.
-//!
-//! The rows are the table's columns and three more: [`CHANGE_TYPE`], [`COMMIT_SEQ`] and [`COMMIT_TIMESTAMP`].
-
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -28,32 +16,20 @@ use crate::storage::Storage;
 use crate::table::Table;
 use crate::vectors::DeletionVector;
 
-/// The column that says what happened to a row: `insert` or `delete`.
 pub const CHANGE_TYPE: &str = "_change_type";
-/// The column that says which commit did it. A row of the first read has that read's sequence.
 pub const COMMIT_SEQ: &str = "_commit_seq";
-/// The column that says when that commit was made (TT-1), in microseconds, as Postgres keeps it. A row of the first read
-/// has the time of that read.
 pub const COMMIT_TIMESTAMP: &str = "_commit_timestamp";
 
-/// Commits a step looks at, at most.
 const FEED_BATCH: i32 = 1000;
 
-/// Where a reader starts.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Start {
-    /// What the table holds at the start, then what comes.
     Snapshot,
-    /// Only what comes after the start.
     Latest,
-    /// Where a reader was.
     Cursor(StreamCursor),
-    /// What comes after commit `seq` of the table: the `_commit_seq` of the last rows a reader dealt with, or the
-    /// version an idempotency key reached when that is what its writer keeps.
     After(i64),
 }
 
-/// All a reader's state: its place in the feed, and the read it started from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StreamCursor {
     at: SystemTime,
@@ -61,7 +37,6 @@ pub struct StreamCursor {
     floor: i64,
 }
 
-/// What happened to a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RowChange {
     Insert,
@@ -77,16 +52,12 @@ impl RowChange {
     }
 }
 
-/// Which rows of a task's file it delivers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TaskRows {
-    /// Those its vector leaves.
     Live,
-    /// Those its vector holds and this one, the vector before, does not.
     DeletedSince(Option<TaskVector>),
 }
 
-/// One file's part of a step: it travels, for an engine to hand to a worker.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamTask {
     pub seq: i64,
@@ -96,15 +67,12 @@ pub struct StreamTask {
     pub file: ScanTask,
 }
 
-/// What a step found: every file of the commits it took, and the cursor past them. A reader keeps the cursor once it dealt
-/// with all of its tasks.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StreamStep {
     pub tasks: Vec<StreamTask>,
     pub cursor: StreamCursor,
 }
 
-/// A reader of a table's changes on a ref.
 #[derive(Debug, Clone)]
 pub struct TableStream {
     catalog: Catalog,
@@ -113,19 +81,13 @@ pub struct TableStream {
     schema: SchemaRef,
     schema_seq: i64,
     start: Start,
-    /// The time it follows from and the sequence of the read as of it, when it was given one.
     from: Option<(SystemTime, i64)>,
     cursor: Option<StreamCursor>,
-    /// The last commit of the table it took, or the read it started from.
     position: Option<i64>,
-    /// The time and sequence its first step was read at.
     point: Option<(SystemTime, i64)>,
 }
 
 impl Ref {
-    /// A reader of `table` on this branch, from now or, read as of a time, from that time (CHG-5): it reads the table as
-    /// it was then, whichever handle of it is given, once that time is a second past. A ref with a parent is refused: a
-    /// merge changes what it inherits with no snapshot of it, so the feed would not say (CHG-3).
     pub async fn stream(&self, table: &Table, start: Start) -> Result<TableStream> {
         let from = self.time();
         if from.is_some() && matches!(start, Start::Cursor(_) | Start::After(_)) {
@@ -134,7 +96,6 @@ impl Ref {
                 table.name()
             )));
         }
-        // A sequence has no time to follow the feed from; a time does.
         let branch = if from.is_some() { self.latest() } else { self.clone() };
         branch.writable()?;
         let catalog = self.catalog();
@@ -178,9 +139,6 @@ impl Ref {
     }
 }
 
-/// The rows of a range of a table's commits (CHG-2, CHG-3): which files to open is found once, and they are read each
-/// time they are asked for, from the same files. A value: the table and its tasks, which are all its reading takes, so
-/// that it travels, and is read where no catalog is.
 #[derive(Debug, Clone)]
 pub struct TableChanges {
     table: Table,
@@ -189,7 +147,6 @@ pub struct TableChanges {
 }
 
 impl TableChanges {
-    /// The changes `tasks` hold of `table`, as `Ref::changes` found them.
     pub fn new(table: Table, tasks: Vec<StreamTask>) -> Self {
         Self {
             schema: change_schema(table.schema()),
@@ -198,22 +155,18 @@ impl TableChanges {
         }
     }
 
-    /// The table as the changes read it.
     pub fn table(&self) -> &Table {
         &self.table
     }
 
-    /// The files to open, commit after commit.
     pub fn tasks(&self) -> &[StreamTask] {
         &self.tasks
     }
 
-    /// The table's columns, then `_change_type`, `_commit_seq` and `_commit_timestamp`.
     pub fn schema(&self) -> &SchemaRef {
         &self.schema
     }
 
-    /// Its rows, commit after commit.
     pub fn read(&self, storage: &Storage) -> BoxStream<'static, Result<RecordBatch>> {
         let opened: Vec<_> = self
             .tasks
@@ -224,7 +177,6 @@ impl TableChanges {
     }
 }
 
-/// The schema of a table's changes: its columns, then `_change_type`, `_commit_seq` and `_commit_timestamp`.
 fn change_schema(columns: &SchemaRef) -> SchemaRef {
     let mut fields = columns.fields().to_vec();
     fields.push(Arc::new(ArrowField::new(CHANGE_TYPE, DataType::Utf8, false)));
@@ -237,8 +189,6 @@ fn change_schema(columns: &SchemaRef) -> SchemaRef {
     Arc::new(Schema::new(fields))
 }
 
-/// The batches of one task of `table`'s changes, under `schema`: its file's rows, the live ones or those deleted since,
-/// each with its change, commit and time. It takes no catalog: the task names the file, and storage holds its vectors.
 fn open_change(
     table: &Table,
     schema: &SchemaRef,
@@ -269,8 +219,6 @@ fn open_change(
 }
 
 impl Ref {
-    /// The commits of `table` after `after` and up to `until`, both commit sequences, or up to the last one a second
-    /// old (CHG-1): chained, `(a, b]` then `(b, c]` take each commit once.
     pub async fn changes(&self, table: &Table, after: i64, until: Option<i64>) -> Result<TableChanges> {
         if let Some(until) = until.filter(|until| *until < after) {
             return Err(Error::Invalid(format!(
@@ -295,9 +243,6 @@ impl Ref {
     }
 }
 
-/// A cursor past commit `seq` of `table`: the feed from the time of the snapshot a read at `seq` sees, leaving out every
-/// commit of the table at or below `seq`. The commits of a `(ref, table)` land in sequence order (TT-2), so each one
-/// after `seq` comes after that time in the feed (CHG-1).
 async fn cursor_after(branch: &Ref, table: &Table, seq: i64) -> Result<StreamCursor> {
     let catalog = branch.catalog();
     let (_, stable) = catalog.stable_point().await?;
@@ -322,14 +267,10 @@ async fn cursor_after(branch: &Ref, table: &Table, seq: i64) -> Result<StreamCur
 }
 
 impl TableStream {
-    /// What its rows look like.
     pub fn schema(&self) -> &SchemaRef {
         &self.schema
     }
 
-    /// This stream as it was before its first step, at the point that step was read at: its first step again, the same
-    /// read and the same rows, then what came after it. None before its first step, or for one that went on from a
-    /// cursor or a commit, which has no first read.
     pub fn restart(&self) -> Option<TableStream> {
         let point = self.point?;
         Some(TableStream {
@@ -340,23 +281,18 @@ impl TableStream {
         })
     }
 
-    /// The table as it reads it: its definition is what its rows look like.
     pub fn table(&self) -> &Table {
         &self.table
     }
 
-    /// Where the reader is, once it took a step.
     pub fn cursor(&self) -> Option<&StreamCursor> {
         self.cursor.as_ref()
     }
 
-    /// The commit of the table a reader that dealt with every step so far goes on after, with [`Start::After`]: the
-    /// last one it took, or the read it started from. Unknown from a cursor until it takes a commit of the table.
     pub fn position(&self) -> Option<i64> {
         self.position
     }
 
-    /// What is new, or nothing yet. It does not wait: a caller asks again when it wants to.
     pub async fn next(&mut self) -> Result<Option<StreamStep>> {
         match self.cursor.clone() {
             None => self.begin().await.map(Some),
@@ -364,12 +300,10 @@ impl TableStream {
         }
     }
 
-    /// The batches of one of a step's tasks.
     pub fn open(&self, task: StreamTask, storage: &Storage) -> BoxStream<'static, Result<RecordBatch>> {
         open_change(&self.table, &self.schema, task, storage)
     }
 
-    /// CHG-4 and CHG-5: the read at a stream point or as of a time, and a cursor for the feed from that time.
     async fn begin(&mut self) -> Result<StreamStep> {
         let (at, seq) = match self.from {
             Some(from) => from,
@@ -395,12 +329,10 @@ impl TableStream {
         Ok(StreamStep { tasks, cursor })
     }
 
-    /// A stream point, once its sequence is stable (VIS-11).
     async fn point(&self) -> Result<(SystemTime, i64)> {
         self.catalog.stable_point().await
     }
 
-    /// The commits after the cursor, each one whole, as a step of its tasks.
     async fn tail(&mut self, mut cursor: StreamCursor) -> Result<Option<StreamStep>> {
         let session = self.catalog.session().await?;
         let p = self.catalog.protocol();
@@ -460,14 +392,11 @@ impl TableStream {
                 tasks.push(task_of(commit.commit_seq, commit.committed_at, change)?);
             }
         }
-        // Together and last: a step dropped while it was found leaves the reader where it was.
         (self.cursor, self.position) = (Some(cursor.clone()), position);
         Ok(Some(StreamStep { tasks, cursor }))
     }
 }
 
-/// CHG-5: the sequence of a read of `table` as of `time` (TT-3), once that time is a second past by the catalog's clock,
-/// as TT-3 requires.
 async fn seq_as_of(branch: &Ref, table: &Table, time: SystemTime) -> Result<i64> {
     let catalog = branch.catalog();
     let session = catalog.session().await?;
@@ -490,15 +419,12 @@ async fn seq_as_of(branch: &Ref, table: &Table, time: SystemTime) -> Result<i64>
     })
 }
 
-/// The definition a snapshot of `table` was written under.
 async fn schema_seq(catalog: &Catalog, table: &Table, snapshot: i64) -> Result<i64> {
     let found = catalog.ancestors(table, &[snapshot], 1, None).await?;
     let found = found.last().map(|s| s.schema_seq);
     found.ok_or_else(|| Error::Corrupt(format!("{} has no snapshot {snapshot}", table.name())))
 }
 
-/// What a file's change delivers: an added file's live rows; a removed file's rows that were live, by the vector it had;
-/// and the rows a new vector took from a file that stays.
 fn task_of(seq: i64, committed_at: SystemTime, c: CommitChange) -> Result<StreamTask> {
     let (before, after) = (optional_vector(&c.vector_before)?, optional_vector(&c.vector_after)?);
     let (change, rows, vector) = match c.change.as_str() {
@@ -532,7 +458,6 @@ fn optional_vector(value: &Option<Value>) -> Result<Option<TaskVector>> {
     value.as_ref().map(vector_of).transpose()
 }
 
-/// A vector as CHG-2 gives it, in JSON.
 fn vector_of(v: &Value) -> Result<TaskVector> {
     let number = |key: &str| v.get(key).and_then(Value::as_i64);
     let needed = |key: &str| number(key).ok_or_else(|| Error::Corrupt(format!("a vector without {key}: {v}")));
@@ -547,7 +472,6 @@ fn vector_of(v: &Value) -> Result<TaskVector> {
     })
 }
 
-/// The bytes of a `bytea` as JSON writes it: `\x` and two digits for each.
 fn hex(text: &str) -> Result<Vec<u8>> {
     let corrupt = || Error::Corrupt(format!("not bytes: {text}"));
     let digits = text.strip_prefix("\\x").ok_or_else(corrupt)?;
@@ -560,7 +484,6 @@ fn hex(text: &str) -> Result<Vec<u8>> {
         .collect()
 }
 
-/// The rows the file's vector holds and `before` does not.
 async fn deleted_since(file: &ScanTask, before: Option<&TaskVector>, storage: &Storage) -> Result<DeletionVector> {
     let after = file.vector(storage).await?.unwrap_or_default();
     let before = vector(file.file_id, before, storage).await?.unwrap_or_default();

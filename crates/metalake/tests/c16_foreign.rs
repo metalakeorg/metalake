@@ -1,8 +1,3 @@
-//! C16 (ENG-3, ENG-4): a file another system wrote, with no field ids, its partition column only in its directory, as
-//! Hive writes them, reads in place. Its statistics are found through the table's name mapping, by a name or an alias
-//! of it; a scan reads its columns by name, its partition column from the catalog's partition value, and a row
-//! group range on a column it found by name.
-
 mod common;
 
 use std::collections::HashMap;
@@ -24,7 +19,6 @@ use parquet::arrow::ArrowWriter;
 use parquet::file::metadata::ParquetMetaDataReader;
 use serde_json::json;
 
-/// A Parquet file as Hive writes one: plain column names, no field ids, no partition column.
 fn hive_file(keys: &[i64], values: &[&str]) -> Bytes {
     let schema = Arc::new(Schema::new(vec![
         Field::new("k", DataType::Int64, true),
@@ -51,7 +45,6 @@ async fn c16_hive_file_reads_in_place() -> Result<(), Box<dyn std::error::Error>
     let storage = Storage::from_store("memory:///wh", Arc::new(InMemory::new()))?;
     let main = catalog.branch("main").await?;
 
-    // The table: `v`, which Hive's files call `value`, and `dt`, partitioned by identity, in no file.
     let shape = Schema::new(vec![
         Field::new("k", DataType::Int64, true),
         Field::new("v", DataType::Utf8, true),
@@ -72,7 +65,6 @@ async fn c16_hive_file_reads_in_place() -> Result<(), Box<dyn std::error::Error>
     tx.commit().await?;
     let table = main.table(&["db"], "ventas").await?;
 
-    // Two files of two days, where Hive left them.
     let mut adds = Vec::new();
     for (day, keys, values) in [
         ("2024-01-02", [1, 2, 3], ["a", "b", "c"]),
@@ -105,7 +97,6 @@ async fn c16_hive_file_reads_in_place() -> Result<(), Box<dyn std::error::Error>
     main.transaction().append(adds).commit().await?;
     let table = main.table(&["db"], "ventas").await?;
 
-    // Every column: k and v by name, dt from each file's partition.
     let scan = Scan::new(&catalog, &table);
     let batches: Vec<RecordBatch> = scan.read(scan.plan().await?, &storage).try_collect().await?;
     let mut rows: Vec<(i64, String, i32)> = batches
@@ -133,14 +124,12 @@ async fn c16_hive_file_reads_in_place() -> Result<(), Box<dyn std::error::Error>
         ]
     );
 
-    // A range on k: the catalog prunes the other day's file by the bounds found through the mapping.
     let narrow = Scan::new(&catalog, &table).filter("k", Some(Scalar::Long(10)), Some(Scalar::Long(11)))?;
     let planned: Vec<_> = narrow.plan().await?.try_collect().await?;
     assert_eq!(planned.len(), 1, "one file holds k in [10, 11]");
     Ok(())
 }
 
-/// OWN-2 through the core: a table adopts a prefix in the commit that creates it, and another later.
 #[tokio::test]
 async fn c16_own_prefixes() -> Result<(), Box<dyn std::error::Error>> {
     let schema = fresh_schema();

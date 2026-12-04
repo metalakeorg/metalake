@@ -1,6 +1,3 @@
-//! Following the catalog (CHG-1): its feed of every commit from now, the lead among the processes that follow it, and a
-//! table opened by the id the feed knows it by, and by its name from more reads at once than the pool has connections.
-
 mod common;
 
 use std::sync::Arc;
@@ -74,7 +71,6 @@ async fn chg1_feed_from_start_in_order() -> Result<(), Error> {
         ]
     );
 
-    // a cursor past each commit takes the rest, one at a time, and then nothing
     let mut cursor = start;
     for expected in &all {
         let next = catalog.feed(&cursor, 1).await?;
@@ -101,7 +97,6 @@ async fn lead_single_holder() -> Result<(), Error> {
     lead.release().await?;
     let lead = other.lead("materialize").await?.expect("released, the other takes it");
 
-    // dropped, as when its process goes, it is free again
     drop(lead);
     let mut taken = None;
     for _ in 0..50 {
@@ -134,7 +129,6 @@ async fn table_with_id_resolves_by_name() -> Result<(), Error> {
     let opened = main.table_with_id(id).await?;
     assert_eq!((opened.id(), opened.name()), (id, "t"));
 
-    // renamed, it is found by its new name; on a branch that dropped it, it is not there
     let rename = json!({"rename": {"namespace": ["db"], "name": "u"}});
     main.transaction().define(id, rename).commit().await?;
     assert_eq!(main.table_with_id(id).await?.name(), "u");
@@ -160,7 +154,6 @@ async fn table_lookups_beyond_pool_resolves() -> Result<(), Error> {
     let then = main.as_of(std::time::SystemTime::now());
     // A time is read once it is a second past (TT-3).
     tokio::time::sleep(Duration::from_millis(1100)).await;
-    // Many more lookups at once than connections: each takes one at a time, so none waits on another for ever.
     let lookups = (0..16).map(|i| {
         let on = if i % 2 == 0 { main.clone() } else { then.clone() };
         async move { on.table(&["db"], "t").await }

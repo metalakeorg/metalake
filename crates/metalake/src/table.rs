@@ -1,5 +1,3 @@
-//! A table at a read: an immutable value, built from the protocol's `describe` (TBL-1, VIS-9, §6, §7).
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -11,7 +9,6 @@ use uuid::Uuid;
 use crate::error::{Error, Result};
 use crate::schema::arrow_schema;
 
-/// A field of a table's definition (§6): `ty` is a type of the specification.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Field {
     pub field_id: i32,
@@ -25,10 +22,6 @@ pub struct Field {
     pub write_default: Option<Value>,
 }
 
-/// A table as one read sees it: on one ref, at one sequence. Every read of the same value sees the same table.
-///
-/// Serialized as the definition `describe` answered, with its ref and sequence, and read back through the same
-/// derivation: a table rebuilt in another process is the one a read there would see.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(into = "Described", try_from = "Described")]
 pub struct Table {
@@ -47,11 +40,9 @@ pub struct Table {
     sort_orders: BTreeMap<i32, Value>,
     cluster_key: Vec<i32>,
     properties: BTreeMap<String, String>,
-    /// What `describe` answered, which everything above derives from.
     definition: Value,
 }
 
-/// A table as it travels: the definition as JSON text, so that a format which does not describe itself carries it.
 #[derive(Serialize, Deserialize)]
 struct Described {
     ref_id: i32,
@@ -80,7 +71,6 @@ impl TryFrom<Described> for Table {
 }
 
 impl Table {
-    /// The table `describe` answered for a read of `ref_id` at `seq`.
     pub(crate) fn from_definition(ref_id: i32, seq: i64, d: &Value) -> Result<Self> {
         let malformed = |what: &str| Error::Schema(format!("describe answered a definition without {what}: {d}"));
         let fields: Vec<Field> = d["fields"]
@@ -153,17 +143,14 @@ impl Table {
         self.id
     }
 
-    /// The ref the table was read on.
     pub fn ref_id(&self) -> i32 {
         self.ref_id
     }
 
-    /// The sequence the table was read at.
     pub fn seq(&self) -> i64 {
         self.seq
     }
 
-    /// The table's snapshot at the read, none before its first commit of data.
     pub fn snapshot_id(&self) -> Option<i64> {
         self.snapshot_id
     }
@@ -176,22 +163,18 @@ impl Table {
         &self.name
     }
 
-    /// Where its files live.
     pub fn location(&self) -> &str {
         &self.location
     }
 
-    /// Its fields, as the specification types them.
     pub fn fields(&self) -> &[Field] {
         &self.fields
     }
 
-    /// Its fields as Arrow, each with its id in `PARQUET:field_id`.
     pub fn schema(&self) -> &SchemaRef {
         &self.schema
     }
 
-    /// The default partition spec, and every spec the table has had, by id.
     pub fn spec_id(&self) -> Option<i32> {
         self.spec_id
     }
@@ -200,7 +183,6 @@ impl Table {
         &self.specs
     }
 
-    /// The default sort order, and every sort order the table has had, by id.
     pub fn sort_order_id(&self) -> Option<i32> {
         self.sort_order_id
     }
@@ -209,7 +191,6 @@ impl Table {
         &self.sort_orders
     }
 
-    /// The fields the table's files are clustered by, the first at statistics position 1 (STA-3).
     pub fn cluster_key(&self) -> &[i32] {
         &self.cluster_key
     }
@@ -218,7 +199,6 @@ impl Table {
         &self.properties
     }
 
-    /// The Arrow schema, owned.
     pub fn arrow_schema(&self) -> Schema {
         self.schema.as_ref().clone()
     }

@@ -1,8 +1,3 @@
-//! RDS and Aurora's token: a URL to `connect` as the database user, presigned with AWS Signature Version 4 for the
-//! service `rds-db`, without its scheme, signed here and sent nowhere. It lasts fifteen minutes. The client's AWS
-//! identity is the one its store reads (`object_store`'s chain: the environment, a web identity, a container's or an
-//! instance's role). <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Connecting.html>
-
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::BoxFuture;
@@ -13,9 +8,7 @@ use sha2::{Digest, Sha256};
 
 use super::error;
 
-/// How long a token lasts: RDS takes no longer.
 const LASTING: Duration = Duration::from_secs(900);
-/// What signs it, and the region it is for.
 const SERVICE: &str = "rds-db";
 
 #[derive(Debug)]
@@ -25,8 +18,6 @@ pub(crate) struct Aws {
 }
 
 impl Aws {
-    /// For the database `target` names, in the region its host says, as RDS names hosts
-    /// (`<name>.<id>.<region>.rds.amazonaws.com`), or else the environment's.
     pub(crate) fn new(target: Target) -> metalake_pg::Result<Self> {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
         let region = region_of(&target.host)
@@ -73,7 +64,6 @@ impl Credential for Aws {
     }
 }
 
-/// The region of an RDS host: the label before `rds`.
 fn region_of(host: &str) -> Option<String> {
     let labels: Vec<&str> = host.split('.').collect();
     let at = labels.iter().position(|l| *l == "rds")?;
@@ -86,7 +76,6 @@ struct Key<'a> {
     token: Option<&'a str>,
 }
 
-/// The token for `target`, signed at `now`, in seconds since the epoch.
 fn token(target: &Target, region: &str, key: &Key<'_>, now: u64) -> String {
     let host = format!("{}:{}", target.host, target.port);
     let params = vec![
@@ -98,8 +87,6 @@ fn token(target: &Target, region: &str, key: &Key<'_>, now: u64) -> String {
     format!("{host}/?{query}")
 }
 
-/// A request presigned in its query (SigV4): its query string, the signature last. `payload` is the body's hash, as
-/// the service wants it. <https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-query-string-auth.html>
 #[allow(clippy::too_many_arguments)]
 fn presign(
     key: &Key<'_>,
@@ -143,7 +130,6 @@ fn presign(
     format!("{query}&X-Amz-Signature={}", hex(&hmac(&signing, to_sign.as_bytes())))
 }
 
-/// RFC 3986's encoding, as SigV4 wants it: every byte but the unreserved.
 fn encode(value: &str) -> String {
     value
         .bytes()
@@ -154,10 +140,9 @@ fn encode(value: &str) -> String {
         .collect()
 }
 
-/// `YYYYMMDDTHHMMSSZ` of seconds since the epoch.
 fn stamp(seconds: u64) -> String {
     let (days, rest) = ((seconds / 86_400) as i64, seconds % 86_400);
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    // Hinnant's civil_from_days
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -189,7 +174,6 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// 2013-05-24T00:00:00Z, the day of AWS's examples.
     const EXAMPLE_DAY: u64 = 1_369_353_600;
 
     #[test]
@@ -199,7 +183,6 @@ mod tests {
         assert_eq!(stamp(951_782_400 + 3661), "20000229T010101Z");
     }
 
-    /// AWS's own example of a presigned URL, an S3 GET of `test.txt`, and the signature it gives.
     #[test]
     fn presign_aws_example() {
         let key = Key {

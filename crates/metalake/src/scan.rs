@@ -1,14 +1,3 @@
-//! Reading a table: `plan` asks the protocol which files a read opens, pruned in Postgres, and answers each as a
-//! `ScanTask`; `open` reads a task as Arrow batches, straight from its storage. A task is a value, so an engine with
-//! its own reader, or another process, may open it instead.
-//!
-//! A file opens with the footer the catalog serves (FTR-1): no request but those for its data. Without one, its
-//! size is the hint that fetches the footer in one request, and a size not known (STA-1) a tail that holds most
-//! footers; an inline file is read from its bytes, with none.
-//! Columns are found by field id, under the table's fields at the read (`evolve`), and a range on a field also
-//! skips the row groups its statistics rule out. What
-//! comes back may hold rows outside the range (the engine filters them exactly), never fewer than those inside.
-
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -42,16 +31,10 @@ use crate::storage::Storage;
 use crate::table::{Field, Table};
 use crate::vectors::{self, DeletionVector};
 
-/// Rows in a batch at most.
 const BATCH_SIZE: usize = 8192;
-/// Files read at once.
 const CONCURRENCY: usize = 16;
-/// The tail fetched for a footer whose size is not known (STA-1): one request for most footers, which the catalog
-/// keeps up to this size, and a second for a longer one.
 const UNKNOWN_FOOTER_TAIL: usize = 64 * 1024 + 8;
 
-/// The bytes to fetch from a file's end for its footer, its length and `PAR1` (FTR-1): a hint, as a reader fetches more
-/// when the footer is longer.
 fn footer_tail(footer_size: i32) -> usize {
     match footer_size {
         0 => UNKNOWN_FOOTER_TAIL,
@@ -59,14 +42,11 @@ fn footer_tail(footer_size: i32) -> usize {
     }
 }
 
-/// A read of one table at its read point: which columns, and a range on a field that prunes.
 #[derive(Debug, Clone)]
 pub struct Scan {
     catalog: Catalog,
     table: Table,
-    /// The table's columns the scan reads.
     columns: SchemaRef,
-    /// What it answers: those columns, then each row's file and position when asked.
     schema: SchemaRef,
     evolve: Arc<Evolve>,
     filter: Option<Filter>,
@@ -75,7 +55,6 @@ pub struct Scan {
     concurrency: usize,
 }
 
-/// What reading one file of a scan takes.
 struct Reading {
     columns: SchemaRef,
     schema: SchemaRef,
@@ -83,11 +62,9 @@ struct Reading {
     filter: Option<Filter>,
     positions: bool,
     batch_size: usize,
-    /// Only these rows of the file, whatever its vector says.
     only: Option<DeletionVector>,
 }
 
-/// A range on one field, its ends as bounds (STA-5), each inclusive.
 #[derive(Debug, Clone)]
 struct Filter {
     field: Field,
@@ -95,16 +72,13 @@ struct Filter {
     hi: Option<Vec<u8>>,
 }
 
-/// A file a scan reads, as the protocol planned it: where its bytes are, its footer, and its deletion vector.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScanTask {
     pub file_id: i64,
-    /// Its object, or none for an inline file, whose bytes are in `content` (INL-1).
     pub path: Option<String>,
     pub content: Option<Vec<u8>>,
     pub file_size: i64,
     pub footer_size: i32,
-    /// Its footer, as the catalog keeps it (FTR-1).
     pub footer: Option<Vec<u8>>,
     pub record_count: i64,
     pub spec_id: i32,
@@ -112,7 +86,6 @@ pub struct ScanTask {
     pub vector: Option<TaskVector>,
 }
 
-/// Where a file's deletion vector is (DV-1): in a Puffin file at `path`, or inline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TaskVector {
     pub begin_seq: i64,
@@ -124,8 +97,6 @@ pub struct TaskVector {
 }
 
 impl ScanTask {
-    /// A Parquet reader of its file, for an engine with a reader of its own: the footer comes from the catalog when it
-    /// has it, and an inline file's bytes from the task.
     pub fn reader(&self, storage: &Storage) -> Result<TaskReader> {
         Ok(TaskReader {
             source: Source::of(self.content.clone(), self.path.as_deref(), self.file_id, storage)?,
@@ -135,13 +106,10 @@ impl ScanTask {
         })
     }
 
-    /// Its deletion vector: one request if it is in Puffin, none if inline.
     pub async fn vector(&self, storage: &Storage) -> Result<Option<DeletionVector>> {
         vector(self.file_id, self.vector.as_ref(), storage).await
     }
 
-    /// Its file's metadata, if it travels with the task: from the footer the catalog keeps, or an inline file's bytes.
-    /// None if only the object has it (FTR-1).
     pub fn metadata(&self) -> Result<Option<ParquetMetaData>> {
         match (&self.footer, &self.content) {
             (Some(footer), _) => ParquetMetaDataReader::decode_metadata(footer).map(Some),
@@ -155,7 +123,6 @@ impl ScanTask {
 }
 
 impl Scan {
-    /// A read of every column of `table`, as it was read, from `catalog`.
     pub fn new(catalog: &Catalog, table: &Table) -> Self {
         Self {
             catalog: catalog.clone(),
@@ -170,7 +137,6 @@ impl Scan {
         }
     }
 
-    /// Only these columns, by name and in this order.
     pub fn columns<I, S>(mut self, names: I) -> Result<Self>
     where
         I: IntoIterator<Item = S>,
@@ -191,8 +157,6 @@ impl Scan {
         Ok(self)
     }
 
-    /// Each row's file and position in it as two more columns, `_file_id` and `_pos`, both `Int64`: what a delete
-    /// names a row by (`Deletes`).
     pub fn with_positions(mut self) -> Self {
         self.positions = true;
         self.schema = self.answered();
@@ -208,8 +172,6 @@ impl Scan {
         Arc::new(Schema::new(fields))
     }
 
-    /// Only rows whose `column` is in `[lo, hi]`, an end of none being open: the files and row groups that cannot
-    /// hold one are not read.
     pub fn filter(mut self, column: &str, lo: Option<Scalar<'_>>, hi: Option<Scalar<'_>>) -> Result<Self> {
         let field = self
             .table
@@ -234,18 +196,15 @@ impl Scan {
         self
     }
 
-    /// How many files `read` reads at once.
     pub fn concurrency(mut self, files: usize) -> Self {
         self.concurrency = files.max(1);
         self
     }
 
-    /// The schema of the batches the scan answers.
     pub fn schema(&self) -> &SchemaRef {
         &self.schema
     }
 
-    /// The files the scan reads, as they stream from the protocol.
     pub async fn plan(&self) -> Result<BoxStream<'static, Result<ScanTask>>> {
         let session = self.catalog.session().await?;
         let prune = self.filter.as_ref().map(|f| Prune {
@@ -259,7 +218,6 @@ impl Scan {
             .protocol()
             .plan(&session, t.ref_id(), t.id(), Some(t.seq()), prune.as_ref())
             .await?;
-        // The session goes with the stream, whose rows are its connection's.
         Ok(files
             .map(move |file| {
                 let _ = &session;
@@ -268,13 +226,11 @@ impl Scan {
             .boxed())
     }
 
-    /// The files the scan reads, each with its statistics, as they stream from the protocol.
     pub async fn list(&self) -> Result<BoxStream<'static, Result<ListedFile>>> {
         let session = self.catalog.session().await?;
         let t = &self.table;
         let p = self.catalog.protocol();
         let files = p.listed_files(&session, t.ref_id(), t.id(), Some(t.seq())).await?;
-        // The session goes with the stream, whose rows are its connection's.
         Ok(files
             .map(move |file| {
                 let _ = &session;
@@ -283,7 +239,6 @@ impl Scan {
             .boxed())
     }
 
-    /// Every task's batches, `concurrency` files at a time, as they come.
     pub fn read(
         &self,
         tasks: BoxStream<'static, Result<ScanTask>>,
@@ -296,7 +251,6 @@ impl Scan {
             .boxed()
     }
 
-    /// One task's batches.
     pub fn open(&self, task: ScanTask, storage: &Storage) -> BoxStream<'static, Result<RecordBatch>> {
         self.opened(task, None, storage)
     }
@@ -323,8 +277,6 @@ impl Scan {
     }
 }
 
-/// The batches of one task's file as a read of every column of `table` gives them (`Scan::new(…).open`), only the rows
-/// of `only` if given: what opening a file already planned takes, which is no catalog.
 pub(crate) fn open_whole(
     table: &Table,
     task: ScanTask,
@@ -346,7 +298,6 @@ pub(crate) fn open_whole(
         .boxed()
 }
 
-/// The batches of one file, under the scan's schema.
 async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStream<'static, Result<RecordBatch>>> {
     let Reading {
         columns,
@@ -361,7 +312,6 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
     // ENG-3, step 2: what a column the file lacks takes from its partition.
     let partition = evolve.partition_values(task.spec_id, &task.partition);
     let mut source = Source::of(task.content, task.path.as_deref(), file_id, storage)?;
-    // The footer and the vector, at once: each a request at most.
     let footer = async {
         match &task.footer {
             Some(footer) => ParquetMetaDataReader::decode_metadata(footer).map_err(read_error),
@@ -404,7 +354,7 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
         .map(|r| r.map(|r| present.binary_search(&r).expect("a root of the projection")))
         .collect();
 
-    // Each projected column's type with the ids the mapping gave, so that a struct's children are found by id too.
+    // typed per mapping so struct children resolve by field id
     let types: Vec<DataType> = present.iter().map(|i| in_file.field(*i).data_type().clone()).collect();
     let groups = match &filter {
         Some(f) => kept_groups(&metadata, f, &evolve.leaf_ids(metadata.file_metadata().schema_descr())),
@@ -461,7 +411,6 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
         .boxed())
 }
 
-/// The deletion vector of a file as a list gives it, for who serves it.
 pub async fn listed_vector(file: &ListedFile, storage: &Storage) -> Result<Option<DeletionVector>> {
     let at = file.vector.as_ref().map(|v| TaskVector {
         begin_seq: v.begin_seq,
@@ -474,8 +423,6 @@ pub async fn listed_vector(file: &ListedFile, storage: &Storage) -> Result<Optio
     vector(file.file_id, at.as_ref(), storage).await
 }
 
-/// A file's deletion vector, from the catalog's bytes or a range of its Puffin file, checked against the count the
-/// catalog keeps.
 pub(crate) async fn vector(file_id: i64, at: Option<&TaskVector>, storage: &Storage) -> Result<Option<DeletionVector>> {
     let Some(at) = at else {
         return Ok(None);
@@ -506,8 +453,6 @@ pub(crate) async fn vector(file_id: i64, at: Option<&TaskVector>, storage: &Stor
     Ok(Some(vector))
 }
 
-/// A column read from a file under the type the name mapping gave it: the same data, with field ids in its type's
-/// children (ENG-3).
 fn retyped(array: &ArrayRef, ty: &DataType) -> Result<ArrayRef> {
     if array.data_type() == ty {
         return Ok(array.clone());
@@ -516,8 +461,6 @@ fn retyped(array: &ArrayRef, ty: &DataType) -> Result<ArrayRef> {
     Ok(make_array(data.map_err(|e| Error::Schema(e.to_string()))?))
 }
 
-/// The row groups whose statistics may hold a value of the filter's range: those without bounds too. `ids` are the
-/// file's leaf columns' field ids, their own or the name mapping's.
 fn kept_groups(metadata: &ParquetMetaData, filter: &Filter, ids: &[Option<i32>]) -> Vec<usize> {
     let column = ids.iter().position(|id| *id == Some(filter.field.field_id));
     (0..metadata.num_row_groups())
@@ -531,7 +474,6 @@ fn kept_groups(metadata: &ParquetMetaData, filter: &Filter, ids: &[Option<i32>])
         .collect()
 }
 
-/// A file's bytes: inline, or an object, each range of which is a request.
 enum Source {
     Inline(Bytes),
     Object { store: Arc<dyn ObjectStore>, path: Path },
@@ -550,7 +492,6 @@ impl Source {
     }
 }
 
-/// A task's file as Parquet reads it, with its metadata.
 pub struct TaskReader {
     source: Source,
     footer: Option<Vec<u8>>,

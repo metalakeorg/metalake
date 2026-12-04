@@ -1,9 +1,3 @@
-//! Deletes: the vectors a commit sets on the files it deletes rows of (DV-1 to DV-4). Each file's new vector is the
-//! union of what it deletes now and the vector it has: positions are of immutable files, so deletes commute, and a
-//! commit that finds the vector changed under it (DV-4) takes the union again and retries. A vector within the
-//! table's inline limit travels in the commit; the larger ones of a table go in one Puffin file, its intent
-//! registered before it is uploaded (CMT-10).
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -20,14 +14,10 @@ use crate::storage::Storage;
 use crate::table::Table;
 use crate::vectors::{Deletes, DeletionVector};
 
-/// The size of an inline vector at most, unless the table's property `inline.max-bytes` says otherwise.
 const INLINE_MAX_BYTES: usize = 65_536;
-/// How long the intent of a Puffin file lives before an uncommitted one is an orphan (RET-7).
 const INTENT_TTL: Duration = Duration::from_secs(3600);
-/// The field id Iceberg gives a row's position, which a deletion vector's blob names (Puffin).
 const ROW_POSITION_FIELD: i32 = 2_147_483_545;
 
-/// The rows a transaction deletes from one table.
 #[derive(Debug, Clone)]
 pub(crate) struct TableDeletes {
     pub table: Table,
@@ -36,9 +26,6 @@ pub(crate) struct TableDeletes {
 }
 
 impl TableDeletes {
-    /// The vectors that set this table's deletes over the vectors its files have at `at` (the table's read point,
-    /// or the latest when retrying); files whose vector would not change are left out. A file among `added`, which
-    /// the same commit adds under an id drawn for it, has no vector yet: its own is these deletes, with no base (DV-4).
     pub async fn vectors(&self, catalog: &Catalog, at: Option<i64>, added: &[FileAdd]) -> Result<Vec<VectorSet>> {
         let t = &self.table;
         let added: BTreeMap<i64, &FileAdd> = added
@@ -89,7 +76,6 @@ impl TableDeletes {
     }
 }
 
-/// Refuses a position past a file's rows.
 fn check_positions(file_id: i64, record_count: i64, deletes: &DeletionVector) -> Result<()> {
     match deletes.max() {
         Some(p) if p >= record_count as u64 => Err(Error::Invalid(format!(
@@ -99,9 +85,6 @@ fn check_positions(file_id: i64, record_count: i64, deletes: &DeletionVector) ->
     }
 }
 
-/// The sets of `vectors`, each a file, the vector it replaces and the new one: inline within the table's limit, the
-/// larger in one Puffin file, written unless `upload` is false, for a merge tried without effect. `paths` are the
-/// stored files' paths, which a Puffin blob references.
 pub(crate) async fn stored(
     catalog: &Catalog,
     t: &Table,
@@ -144,7 +127,6 @@ pub(crate) async fn stored(
     Ok(sets)
 }
 
-/// Writes the large vectors to one Puffin file and answers them at their offsets in it.
 async fn puffin(
     catalog: &Catalog,
     t: &Table,
@@ -197,7 +179,6 @@ async fn puffin(
     Ok(sets)
 }
 
-/// Whether a refused commit is one a delete's union fixes: its vector changed under it (DV-4).
 pub(crate) fn rebases(e: &metalake_pg::Error) -> bool {
     e.rule() == Some("DV-4") && e.kind() == metalake_pg::ErrorKind::Conflict
 }

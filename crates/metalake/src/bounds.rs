@@ -1,30 +1,19 @@
-//! Bounds in the order-preserving encoding of the specification (STA-5 to STA-8): for two values `a` and `b` of one
-//! field, `encode(a) < encode(b)`, comparing bytes, exactly when `a < b`. Pruning is then plain SQL over the catalog.
-//! The reference's `encode_bound`, `truncate_lower` and `truncate_upper` are the oracle these are tested against.
-
 use crate::partition::Scalar;
 
-/// The length strings and binaries are truncated to: 16 code points, 16 bytes (STA-8).
 pub const TRUNCATE: usize = 16;
 
-/// A `boolean`: one byte.
 pub fn boolean(v: bool) -> Vec<u8> {
     vec![u8::from(v)]
 }
 
-/// An `int` or a `long`, and every type encoded as a `long` (`time`, the timestamps, in their unit): 64-bit
-/// two's complement, big-endian, sign bit flipped. An `int` and a `long` share it, so promotion keeps bounds (STA-7).
 pub fn long(v: i64) -> Vec<u8> {
     ((v as u64) ^ (1 << 63)).to_be_bytes().to_vec()
 }
 
-/// A `date`, days from 1970-01-01: 32-bit two's complement, big-endian, sign bit flipped.
 pub fn date(days: i32) -> Vec<u8> {
     ((days as u32) ^ (1 << 31)).to_be_bytes().to_vec()
 }
 
-/// A `float` or a `double`, as the double it is or promotes to, in IEEE 754 `totalOrder`: `-0.0` precedes `+0.0`.
-/// NaN is never a bound (STA-6): none.
 pub fn double(v: f64) -> Option<Vec<u8>> {
     if v.is_nan() {
         return None;
@@ -34,23 +23,18 @@ pub fn double(v: f64) -> Option<Vec<u8>> {
     Some(ordered.to_be_bytes().to_vec())
 }
 
-/// A `decimal`, by its unscaled value: 128-bit two's complement, big-endian, sign bit flipped.
 pub fn decimal(unscaled: i128) -> Vec<u8> {
     ((unscaled as u128) ^ (1 << 127)).to_be_bytes().to_vec()
 }
 
-/// A `string`: its UTF-8 bytes, which order by code point.
 pub fn string(v: &str) -> Vec<u8> {
     v.as_bytes().to_vec()
 }
 
-/// A `uuid` (its 16 bytes, big-endian), a `fixed[L]` or a `binary`: the bytes.
 pub fn bytes(v: &[u8]) -> Vec<u8> {
     v.to_vec()
 }
 
-/// A value of a field of type `ty`, as `partition::Scalar` holds it (a `date` in days, a `time` and the timestamps
-/// in their unit), encoded as a bound: none for a null, a NaN, or a value the type cannot have.
 pub fn value(ty: &str, v: Scalar<'_>) -> Option<Vec<u8>> {
     let base = ty.split(['(', '[']).next().unwrap_or(ty);
     match (base, v) {
@@ -68,7 +52,6 @@ pub fn value(ty: &str, v: Scalar<'_>) -> Option<Vec<u8>> {
     }
 }
 
-/// What a type's bounds may be truncated as (STA-8): a `string` by code points, a `binary` by bytes, others never.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Truncation {
     String,
@@ -77,7 +60,6 @@ pub enum Truncation {
 }
 
 impl Truncation {
-    /// The truncation of a type of the specification.
     pub fn of(ty: &str) -> Self {
         match ty {
             "string" => Self::String,
@@ -87,7 +69,6 @@ impl Truncation {
     }
 }
 
-/// A lower bound, truncated: its prefix.
 pub fn truncate_lower(t: Truncation, b: &[u8]) -> Vec<u8> {
     match t {
         Truncation::String => match std::str::from_utf8(b) {
@@ -99,9 +80,6 @@ pub fn truncate_lower(t: Truncation, b: &[u8]) -> Vec<u8> {
     }
 }
 
-/// An upper bound, truncated: its prefix with the last code point (or byte) incremented, after dropping trailing
-/// ones that cannot be (U+10FFFF, `0xFF`); the increment skips the surrogates. None if nothing can be incremented.
-/// A bound short enough is kept as it is.
 pub fn truncate_upper(t: Truncation, b: &[u8]) -> Option<Vec<u8>> {
     match t {
         Truncation::String => {

@@ -1,5 +1,3 @@
-//! Writing: the writer, which turns Arrow into Parquet files and their statistics, and transactions, which commit them.
-
 mod alter;
 mod delete;
 mod merge;

@@ -1,7 +1,3 @@
-//! The types of the specification (TYP-1, the types of Iceberg) as Arrow. The format stores what a column is; Arrow is
-//! how an engine holds it. This is the one place that translates, and every field carries its id in the metadata key
-//! Parquet and DataFusion read, `PARQUET:field_id`.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -12,13 +8,10 @@ use arrow_schema::{ArrowError, DataType, Field as ArrowField, Fields, Schema, Ti
 use crate::error::{Error, Result};
 use crate::table::Field;
 
-/// The metadata key of a field's id, as Parquet's Arrow reader and writer use it.
 pub const FIELD_ID: &str = "PARQUET:field_id";
 
-/// The zone of a `timestamptz`: instants, stored in UTC.
 const UTC: &str = "+00:00";
 
-/// The Arrow schema of a table's fields, which `describe` gives parents first and in position order.
 pub fn arrow_schema(fields: &[Field]) -> Result<Schema> {
     Ok(Schema::new(children(fields, None)?))
 }
@@ -52,7 +45,6 @@ fn arrow_field(fields: &[Field], f: &Field, name: &str) -> Result<ArrowField> {
     Ok(ArrowField::new(name, ty, !f.required).with_metadata(metadata))
 }
 
-/// The Arrow type of a primitive type of the specification, in its canonical form.
 pub fn arrow_type(ty: &str) -> Result<DataType> {
     Ok(match ty {
         "unknown" => DataType::Null,
@@ -93,9 +85,6 @@ pub fn arrow_type(ty: &str) -> Result<DataType> {
     })
 }
 
-/// The fields of a new table from an Arrow schema, the reverse of [`arrow_schema`]: ids drawn from 1 in the order
-/// the fields appear, depth first (a struct's children, a list's element, a map's key and value after their
-/// parent). Arrow types the specification has no type for are refused by name; cast them first.
 pub fn spec_fields(schema: &Schema) -> Result<Vec<Field>> {
     let mut fields = Vec::new();
     let mut next = 1;
@@ -171,7 +160,6 @@ fn add_field(
     Ok(())
 }
 
-/// The type of the specification of a primitive Arrow type.
 pub fn spec_type(ty: &DataType) -> Result<String> {
     Ok(match ty {
         DataType::Null => "unknown".into(),
@@ -198,14 +186,11 @@ pub fn spec_type(ty: &DataType) -> Result<String> {
     })
 }
 
-/// The two parameters of `prefix<a>,<b>suffix`, trimmed.
 fn parameters<'a>(ty: &'a str, prefix: &str, suffix: &str) -> Option<(&'a str, &'a str)> {
     let (a, b) = ty.strip_prefix(prefix)?.strip_suffix(suffix)?.split_once(',')?;
     Some((a.trim(), b.trim()))
 }
 
-/// The same array under `ty`, which must be the same physical type: only names, ids, nullability and a timestamp's
-/// zone may differ, and nested fields are retyped in turn.
 pub(crate) fn retype(array: &ArrayRef, ty: &DataType) -> std::result::Result<ArrayRef, ArrowError> {
     if !same_layout(array.data_type(), ty) {
         return Err(ArrowError::SchemaError(format!("{} is not {ty}", array.data_type())));

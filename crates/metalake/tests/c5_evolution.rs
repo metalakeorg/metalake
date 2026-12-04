@@ -1,9 +1,3 @@
-//! C5b (ADR 0003 §7): reading under a later schema and in the past. A file written before its table changed reads
-//! under the table as it is now: promoted types widened (TYP-3), a renamed column by its id, a dropped one never
-//! asked for, added columns as their initial defaults or null (TYP-5), a struct's new child too, and a list's element
-//! and a map's value promoted; a range on a field promoted from date prunes that file's row groups (STA-7). A read
-//! at an earlier sequence sees the files and the schema of then; a branch, its own files.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -65,7 +59,6 @@ fn map_of(rows: impl Iterator<Item = i64>, long: bool) -> ArrayRef {
     }
 }
 
-/// Rows 0..1000 under the first schema: `day` one value for each 100 rows.
 fn before() -> RecordBatch {
     let keys = 0..1000i64;
     let lat = Arc::new(Field::new("lat", DataType::Float64, true));
@@ -103,7 +96,6 @@ fn before() -> RecordBatch {
         ),
         (
             "loc",
-            // Null every 5th row.
             Arc::new(StructArray::new(
                 vec![lat].into(),
                 vec![Arc::new(Float64Array::from_iter_values(keys.clone().map(|i| i as f64))) as ArrayRef],
@@ -125,7 +117,6 @@ fn batch(columns: Vec<(&str, ArrayRef)>) -> RecordBatch {
     RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap()
 }
 
-/// Rows `keys` under the table after its change, in its columns' order.
 fn after(keys: std::ops::Range<i64>) -> RecordBatch {
     let lat_lon: Fields = vec![
         Field::new("lat", DataType::Float64, true),
@@ -202,7 +193,6 @@ async fn write(
     Ok(on.transaction().append(files).commit().await?.seq())
 }
 
-/// The table's rows, sorted by `k`.
 async fn rows(catalog: &Catalog, storage: &Storage, table: &Table) -> Result<RecordBatch, Box<dyn std::error::Error>> {
     let scan = Scan::new(catalog, table);
     let batches: Vec<RecordBatch> = scan.read(scan.plan().await?, storage).try_collect().await?;
@@ -216,7 +206,6 @@ async fn rows(catalog: &Catalog, storage: &Storage, table: &Table) -> Result<Rec
     )?)
 }
 
-/// A field as the protocol takes it in a change, from the table's.
 fn field(f: &metalake::Field) -> Value {
     json!({"field_id": f.field_id, "parent_field_id": f.parent_field_id, "position": f.position, "name": f.name,
            "type": f.ty, "required": f.required, "initial_default": f.initial_default,
@@ -245,8 +234,6 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
     };
     let written = write(&catalog, &main, &storage, before(), groups).await?;
 
-    // The change: four promotions, a rename, a drop, three columns added, a struct's child added, and a list's
-    // element and a map's value promoted.
     let t = main.table(&["db"], "t").await?;
     let by = |name: &str, parent: Option<i32>| {
         t.fields()
@@ -315,10 +302,8 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
         ]
     );
     write(&catalog, &main, &storage, after(1000..1100), WriteOptions::default()).await?;
-    // A table is a read point: the write after it is seen by a read taken after it.
     let now = main.table(&["db"], "t").await?;
 
-    // Every row under the table as it is now: the first file's widened and defaulted, the second's as written.
     let all = rows(&catalog, &storage, &now).await?;
     assert_eq!(all.num_rows(), 1100);
     assert_eq!(all.schema(), *now.schema());
@@ -380,7 +365,6 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
         assert_eq!(city.value(row), if old { "?" } else { "Madrid" }, "city of {i}");
     }
 
-    // A range on day, promoted from date: Postgres keeps the first file only, and its reader one row group of 100.
     let scan = Scan::new(&catalog, &now).filter(
         "day",
         Some(Scalar::Long(18_003 * DAY)),
@@ -398,7 +382,6 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
         .collect();
     assert_eq!(keys, (300..400).collect::<Vec<_>>());
 
-    // At the sequence of the first write: its one file, under the schema of then.
     let then = main.at(written).table(&["db"], "t").await?;
     let old = rows(&catalog, &storage, &then).await?;
     assert_eq!(old.num_rows(), 1000);
@@ -416,7 +399,6 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
     assert_eq!(old.column_by_name("gone").unwrap().as_string::<i32>().value(0), "g");
     assert!(old.column_by_name("label").is_none() && old.column_by_name("extra").is_none());
 
-    // A branch: its own file beside the parent's, which the parent does not see.
     p.create_ref(&session, &CreateRef::branch("dev", main.id())).await?;
     let dev = catalog.branch("dev").await?;
     write(&catalog, &dev, &storage, after(5000..5010), WriteOptions::default()).await?;

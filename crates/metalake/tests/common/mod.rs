@@ -1,5 +1,3 @@
-//! What the core's tests share: the catalog to test against, and a store that counts its requests.
-
 #![allow(dead_code)]
 
 use std::fmt;
@@ -24,7 +22,6 @@ pub fn fresh_schema() -> String {
     format!("core_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
-/// A store in memory that counts its GET requests, each range of a read being one, as a remote store's are.
 #[derive(Debug, Default)]
 pub struct Counting {
     inner: InMemory,
@@ -38,12 +35,10 @@ impl Counting {
         self.gets.swap(0, Ordering::SeqCst)
     }
 
-    /// From now on, deleting these objects reports them not found, as some stores do for an object already gone.
     pub fn report_missing(&self, paths: Vec<Path>) {
         *self.missing.lock().unwrap() = paths;
     }
 
-    /// From now on, deleting these objects fails, as a store that is down does.
     pub fn refuse_deletes(&self, paths: Vec<Path>) {
         *self.refused.lock().unwrap() = paths;
     }

@@ -1,5 +1,3 @@
-//! The token services a credential asks: a form posted or a URL read, answering an OAuth2 access token.
-
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use metalake_pg::Password;
@@ -7,14 +5,12 @@ use serde_json::Value;
 
 use super::error;
 
-/// How long a token service may take to answer.
 const WAIT: Duration = Duration::from_secs(20);
 
 pub(crate) fn client() -> reqwest::Client {
     reqwest::Client::builder().timeout(WAIT).build().unwrap_or_default()
 }
 
-/// The JSON a request answers, or why it was refused, as OAuth2's `error_description` says.
 pub(crate) async fn json(request: reqwest::RequestBuilder, what: &str) -> metalake_pg::Result<Value> {
     let answer = request.send().await.map_err(|e| error(format!("{what}: {e}")))?;
     let ok = answer.status().is_success();
@@ -35,8 +31,6 @@ pub(crate) async fn json(request: reqwest::RequestBuilder, what: &str) -> metala
     Ok(body)
 }
 
-/// An OAuth2 answer's token, and when it expires: `expires_in` seconds from now, or `expires_on` in seconds since the
-/// epoch, as a number or a string.
 pub(crate) fn token(body: &Value, what: &str) -> metalake_pg::Result<Password> {
     let value = body["access_token"]
         .as_str()
@@ -53,7 +47,6 @@ pub(crate) fn token(body: &Value, what: &str) -> metalake_pg::Result<Password> {
                 .as_secs();
             Some(now + Duration::from_secs(on.saturating_sub(epoch)))
         }
-        // Each lasts minutes: one that says nothing is kept for none.
         (None, None) => Some(now),
     };
     Ok(Password { value, expires })
@@ -67,7 +60,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// A server of one answer: the request it got, as text, and its address.
     pub(crate) fn answering(status: u16, body: &str) -> (String, mpsc::Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());

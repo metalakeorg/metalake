@@ -1,6 +1,3 @@
-//! A transaction: a value until it commits, then one call of the protocol (CMT-1 to CMT-11). It may write several
-//! tables, create tables and namespaces, and carry an idempotency key that makes repeating it safe.
-
 use arrow_schema::Schema;
 use futures_util::TryStreamExt;
 use metalake_pg::records::{FileAdd, FileRef, TableExpect};
@@ -19,15 +16,11 @@ use crate::vectors::Deletes;
 use crate::write::alter::{self, TableChange};
 use crate::write::delete::{self, TableDeletes};
 
-/// How many times a commit is tried when the attempt may be repeated.
 pub(crate) const ATTEMPTS: usize = 3;
 
-/// What a commit did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// It committed, at this sequence.
     Committed(i64),
-    /// The same idempotency key had committed already, at this sequence; nothing was written again (CMT-8).
     AlreadyApplied(i64),
 }
 
@@ -39,22 +32,17 @@ impl Outcome {
     }
 }
 
-/// A table a transaction creates: its name, its columns as Arrow, and where its files go.
 #[derive(Debug, Clone)]
 pub struct NewTable<'a> {
     pub namespace: &'a [&'a str],
     pub name: &'a str,
     pub schema: &'a Schema,
-    /// Where its files go; the catalog's warehouse, by namespace and name, when not given.
     pub location: Option<String>,
-    /// The columns its files are clustered by, by name, the first indexed for pruning (STA-3).
     pub cluster_key: Vec<&'a str>,
-    /// Its partition spec: a top-level column and a transform for each field (`identity`, `bucket[16]`, `day`…).
     pub partitioning: Vec<(&'a str, &'a str)>,
     pub properties: Vec<(&'a str, &'a str)>,
 }
 
-/// A transaction on a ref.
 #[derive(Debug, Clone)]
 pub struct Transaction {
     on: Ref,
@@ -89,13 +77,11 @@ impl Transaction {
         }
     }
 
-    /// Adds files to a table; they are its writer's, whose `table_id` they carry.
     pub fn append(mut self, files: impl IntoIterator<Item = FileAdd>) -> Self {
         self.files.extend(files);
         self
     }
 
-    /// Removes files of a table, by id.
     pub fn remove(mut self, table: &Table, file_ids: impl IntoIterator<Item = i64>) -> Self {
         let table_id = table.id();
         self.removed
@@ -103,19 +89,12 @@ impl Transaction {
         self
     }
 
-    /// Takes away everything `table` holds, so that it has only what this commit adds. It is refused if the table changed
-    /// since `table` was read, since what changed would go with it unseen.
     pub async fn replaces(self, table: &Table) -> Result<Self> {
         let tasks = Scan::new(self.on.catalog(), table).plan().await?;
         let ids: Vec<i64> = tasks.map_ok(|task| task.file_id).try_collect().await?;
         Ok(self.remove(table, ids).expect_unchanged(table))
     }
 
-    /// Deletes rows of a table's files, which `storage` holds, as `table` read them: each file's vector becomes the
-    /// union of these and the one it has. A file this commit adds may be among them, by the id its writer drew
-    /// (`TableWriter::write_located`): its vector is these alone. If another commit changes a vector first, the union is taken again over
-    /// the new one, and the commit retried (DV-4), unless this commit also adds files, as an update does: then it is
-    /// refused.
     pub fn delete(mut self, table: &Table, storage: &Storage, deletes: Deletes) -> Self {
         if !deletes.is_empty() {
             self.deletes.push(TableDeletes {
@@ -127,15 +106,11 @@ impl Transaction {
         self
     }
 
-    /// Makes the commit a `replace`: the files it removes are rewritten by those it adds, which hold the same live
-    /// rows (CMT-11), as compaction does.
     pub fn replace(mut self) -> Self {
         self.replace = true;
         self
     }
 
-    /// Refuses the commit if `table` changed since it was read (CMT-7): for writes that depend on what they read,
-    /// such as an overwrite. Appends need none, since they do not conflict.
     pub fn expect_unchanged(mut self, table: &Table) -> Self {
         self.expected.push(TableExpect {
             table_id: table.id(),
@@ -144,15 +119,11 @@ impl Transaction {
         self
     }
 
-    /// Refuses the commit unless `snapshot_id` is the table's current snapshot on the ref (CMT-6), for a writer whose base
-    /// is not a `Table` it read here, such as an Iceberg client's.
     pub fn expect_snapshot(mut self, table_id: Uuid, snapshot_id: Option<i64>) -> Self {
         self.expected.push(TableExpect { table_id, snapshot_id });
         self
     }
 
-    /// Whether the transaction changes nothing: no file, no deletion, no definition and no namespace, so that a commit
-    /// of it would only touch its tables.
     pub fn is_empty(&self) -> bool {
         self.files.is_empty()
             && self.removed.is_empty()
@@ -161,13 +132,11 @@ impl Transaction {
             && self.namespaces.is_empty()
     }
 
-    /// Creates a namespace (NS-1).
     pub fn create_namespace(mut self, namespace: &[&str]) -> Self {
         self.namespaces.push(json!({"namespace": namespace, "create": true}));
         self
     }
 
-    /// Creates a table, and answers its id along with the transaction.
     pub fn create_table(mut self, new: NewTable<'_>) -> Result<(Self, Uuid)> {
         let id = Uuid::new_v4();
         let fields = spec_fields(new.schema)?;
@@ -183,7 +152,6 @@ impl Transaction {
             .iter()
             .map(|name| column(name, "cluster key"))
             .collect::<Result<Vec<_>>>()?;
-        // Partition fields take ids from 1000, as Iceberg's do.
         let partition_spec = new
             .partitioning
             .iter()
@@ -225,10 +193,6 @@ impl Transaction {
         Ok((self, id))
     }
 
-    /// The table this transaction creates under `id`, as `describe` will answer it once committed, with no snapshot:
-    /// for a writer to write its first files before the commit that creates it, as `create table … as select` does,
-    /// so that one commit makes the table and its rows, or neither. A partitioned one is not written so: its spec's id
-    /// is the protocol's to give.
     pub fn created(&self, id: Uuid) -> Result<Table> {
         let definition = self
             .changes
@@ -241,7 +205,6 @@ impl Transaction {
             ));
         }
         let create = &definition["create"];
-        // A field as `describe` has it: no mark of being new.
         let fields: Vec<Value> = definition["fields"]
             .as_array()
             .into_iter()
@@ -266,10 +229,6 @@ impl Transaction {
         Table::from_definition(self.on.id(), 0, &described)
     }
 
-    /// Changes `table`'s definition as `changes` say, against the table as it was read: columns added, dropped, renamed,
-    /// widened or made optional, the table renamed, and its partitioning evolved (`alter table`). What the format does
-    /// not allow is refused before the commit. What the transaction already changes of the table, such as its
-    /// properties, stays.
     pub async fn alter(mut self, table: &Table, changes: &[TableChange]) -> Result<Self> {
         let catalog = self.on.catalog().clone();
         let definition = alter::definition(table, changes, |kind| {
@@ -298,15 +257,11 @@ impl Transaction {
         Ok(self)
     }
 
-    /// Changes a namespace by an entry already in the protocol's shape (NS-1 to NS-4).
     pub fn change_namespace(mut self, change: Value) -> Self {
         self.namespaces.push(change);
         self
     }
 
-    /// Has a table own `prefixes` from this commit (OWN-2): the format may then delete what lies under them once no row
-    /// holds it, as it does under the table's location. For files registered where another system wrote them, at the
-    /// cut-over. A table created in this transaction adopts in the commit that creates it.
     pub fn own<S: AsRef<str>>(mut self, table_id: Uuid, prefixes: &[S]) -> Self {
         let entry = self.changes.entry(table_id.to_string()).or_insert_with(|| json!({}));
         let own = entry["own"].as_array().cloned().unwrap_or_default();
@@ -315,14 +270,11 @@ impl Transaction {
         self
     }
 
-    /// Creates or changes a table by a definition already in the protocol's shape, and under the id it gives.
     pub fn define(mut self, table_id: Uuid, definition: Value) -> Self {
         self.changes.insert(table_id.to_string(), definition);
         self
     }
 
-    /// Adds keys of the writer's own to the summary of a table's snapshot, which touches the table (CMT-12). They mean
-    /// nothing to the catalog.
     pub fn summary(mut self, table_id: Uuid, keys: impl IntoIterator<Item = (String, String)>) -> Self {
         let keys = keys.into_iter().map(|(key, value)| (key, Value::String(value)));
         self.summaries
@@ -330,8 +282,6 @@ impl Transaction {
         self
     }
 
-    /// The idempotency key (CMT-8): a writer's id and a version it never repeats for different data, such as the
-    /// offset of a stream. A commit with a key may be repeated safely; once applied, repeating it applies nothing.
     pub fn idempotent(mut self, app_id: impl Into<String>, version: i64) -> Self {
         self.app = Some((app_id.into(), version));
         self
@@ -347,7 +297,6 @@ impl Transaction {
         self
     }
 
-    /// What the commit does, as history shows it.
     fn operation(&self) -> &'static str {
         let keeps = self.removed.is_empty() && self.deletes.is_empty();
         match (self.replace, self.files.is_empty(), keeps) {
@@ -359,10 +308,6 @@ impl Transaction {
         }
     }
 
-    /// Commits, in one call. A failure Postgres had in serializing it is repeated; so is a lost connection when the
-    /// transaction has an idempotency key, which makes the repeat answer what the first attempt did. Without a key,
-    /// a lost connection is an error whose kind says the outcome is unknown. A delete whose file's vector changed
-    /// under it is taken again over the new vector and retried (DV-4).
     pub async fn commit(self) -> Result<Outcome> {
         self.on.committable()?;
         let (app_id, app_version) = self.app.clone().unzip();
@@ -399,8 +344,7 @@ impl Transaction {
                 Ok(r) if r.applied => return Ok(Outcome::Committed(r.commit_seq)),
                 Ok(r) => return Ok(Outcome::AlreadyApplied(r.commit_seq)),
                 Err(e) if attempt < ATTEMPTS && repeatable(e.kind(), call.app_id.is_some()) => continue,
-                // A delete commutes with another. An update does not: its new rows would stand for a row that the commit
-                // it lost to has deleted or changed, so that row would come back, or twice.
+                // deletes commute; updates don't: a lost race would bring rows back or duplicate them
                 Err(e)
                     if attempt < ATTEMPTS
                         && !self.deletes.is_empty()
@@ -415,7 +359,6 @@ impl Transaction {
     }
 }
 
-/// Whether a commit that failed with `kind` may be tried again (ADR 0003 §3.6).
 pub(crate) fn repeatable(kind: ErrorKind, idempotent: bool) -> bool {
     match kind {
         ErrorKind::Serialization => true,

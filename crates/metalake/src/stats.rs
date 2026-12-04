@@ -1,10 +1,3 @@
-//! A file's statistics, from its Parquet footer (STA-1 to STA-8), in the shape a commit registers them: what the
-//! writer knows once it has closed the file, without reading it again. NaN counts are not in a footer: the writer
-//! counts them as it writes and hands them in; without them they are unknown (STA-2).
-//!
-//! Bounds are aggregated over row groups on their encoding, which orders as the values do (STA-5), so the least
-//! lower and the greatest upper are found by comparing bytes.
-
 use std::collections::HashMap;
 
 use metalake_pg::records::FileAdd;
@@ -18,7 +11,6 @@ use crate::bounds::{self, Truncation};
 use crate::mapping::{self, NameMapping};
 use crate::table::{Field, Table};
 
-/// The statistics of one file: its records, and per field the parallel arrays of STA-2.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FileStatistics {
     pub record_count: i64,
@@ -30,24 +22,19 @@ pub struct FileStatistics {
     pub value_count: Vec<Option<i64>>,
 }
 
-/// Where a file is and what the writer knows of it beyond its footer.
 #[derive(Debug, Clone)]
 pub struct FileFacts {
-    /// Its path, or none for an inline file, whose bytes travel in `content` (INL-1).
     pub path: Option<String>,
     pub content: Option<Vec<u8>>,
     pub file_size: i64,
     pub footer_size: i32,
-    /// The footer itself, for the catalog to serve it to readers (FTR-1); none to read it from the file.
     pub footer: Option<Vec<u8>>,
     pub spec_id: i32,
-    /// One element per field of the spec, in Iceberg's JSON single-value serialization (STA-4).
     pub partition: Value,
     pub sort_order_id: Option<i32>,
 }
 
 impl FileStatistics {
-    /// The file a commit adds.
     pub fn into_file_add(self, table_id: Uuid, facts: FileFacts) -> FileAdd {
         FileAdd {
             table_id,
@@ -72,8 +59,6 @@ impl FileStatistics {
     }
 }
 
-/// The length of a Parquet file's footer (`FileMetaData`), from the file's last 8 bytes: the footer's length, then
-/// `PAR1`.
 pub fn footer_size(tail: &[u8]) -> Option<i32> {
     let n = tail.len();
     if n < 8 || &tail[n - 4..] != b"PAR1" {
@@ -82,8 +67,6 @@ pub fn footer_size(tail: &[u8]) -> Option<i32> {
     i32::try_from(u32::from_le_bytes(tail[n - 8..n - 4].try_into().ok()?)).ok()
 }
 
-/// The statistics of a file of `table` from its footer. Every leaf column whose field id is a primitive field of the
-/// table gets an entry, the fields of the cluster key first and in key order (§2.5), the rest in the file's order.
 pub fn of_footer(table: &Table, metadata: &ParquetMetaData, nan_counts: &HashMap<i32, i64>) -> FileStatistics {
     let fields: HashMap<i32, &Field> = table.fields().iter().map(|f| (f.field_id, f)).collect();
     let schema = metadata.file_metadata().schema_descr();
@@ -155,8 +138,6 @@ pub fn of_footer(table: &Table, metadata: &ParquetMetaData, nan_counts: &HashMap
     stats
 }
 
-/// The bounds of row group `group` in column `column` of a file, encoded for `field`'s type, or none when the footer
-/// has none that can be trusted.
 pub(crate) fn row_group_bounds(
     field: &Field,
     metadata: &ParquetMetaData,
@@ -168,8 +149,6 @@ pub(crate) fn row_group_bounds(
     bounds_of(field, descr.logical_type_ref(), descr.type_scale(), s)
 }
 
-/// A row group's bounds of one column, encoded for the field's type, or none when the footer has none that can be
-/// trusted: absent, of a type the field cannot have, or of the old signed order for bytes.
 fn bounds_of(field: &Field, logical: Option<&LogicalType>, scale: i32, s: &Statistics) -> Option<(Vec<u8>, Vec<u8>)> {
     let ty = field.ty.as_str();
     let pair = |lo: Option<Vec<u8>>, hi: Option<Vec<u8>>| Some((lo?, hi?));
@@ -203,8 +182,7 @@ fn bounds_of(field: &Field, logical: Option<&LogicalType>, scale: i32, s: &Stati
             )
         }
         Statistics::Int64(v) => {
-            // The unit, by the converted type: the shape of `LogicalType::Timestamp` differs between parquet 58 and 59,
-            // its converted type does not, and only nanoseconds have none.
+            // use the converted type: LogicalType::Timestamp differs between parquet 58 and 59
             let nanos_per = match logical {
                 Some(LogicalType::Timestamp { .. } | LogicalType::Time { .. }) => {
                     match ConvertedType::from(logical.cloned()) {
@@ -261,7 +239,6 @@ fn bounds_of(field: &Field, logical: Option<&LogicalType>, scale: i32, s: &Stati
     }
 }
 
-/// `x` in units of `from_nanos` nanoseconds, in units of `to_nanos`: exact, or none.
 fn rescale(x: i64, from_nanos: i64, to_nanos: i64) -> Option<i64> {
     if from_nanos >= to_nanos {
         x.checked_mul(from_nanos / to_nanos)
@@ -271,12 +248,10 @@ fn rescale(x: i64, from_nanos: i64, to_nanos: i64) -> Option<i64> {
     }
 }
 
-/// The scale of a type `decimal(P,S)`.
 fn decimal_scale(ty: &str) -> Option<i32> {
     ty.strip_suffix(')')?.split_once(',')?.1.trim().parse().ok()
 }
 
-/// A big-endian two's complement integer of up to 16 bytes, as Parquet stores a decimal's unscaled value.
 fn unscaled(b: &[u8]) -> Option<i128> {
     if b.is_empty() || b.len() > 16 {
         return None;
@@ -338,7 +313,6 @@ mod tests {
             initial_default: None,
             write_default: None,
         };
-        // The column from a schema's text, which reads the same in every version of parquet.
         let bounds = |annotation: &str, ty: &str| {
             let text = format!("message m {{ required int64 at ({annotation}); }}");
             let descr = SchemaDescriptor::new(Arc::new(parse_message_type(&text).unwrap()));

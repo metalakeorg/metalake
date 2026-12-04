@@ -1,8 +1,3 @@
-//! Deletion vectors (DV-1, DV-2): the positions of a file's deleted rows, as Iceberg v3 stores them. A vector is a
-//! `deletion-vector-v1` blob, the same bytes inline in the catalog or at an offset of a Puffin file: its length
-//! (big-endian), the magic `D1 D3 39 64`, a 64-bit Roaring bitmap in its portable serialization, and a CRC-32 of the
-//! magic and the bitmap (big-endian). A reader skips the positions as a Parquet `RowSelection`.
-
 use std::collections::BTreeMap;
 
 use arrow_array::RecordBatch;
@@ -15,12 +10,9 @@ use crate::error::{Error, Result};
 
 const MAGIC: [u8; 4] = [0xD1, 0xD3, 0x39, 0x64];
 
-/// The column of a scan read `with_positions` that holds each row's file.
 pub const FILE_ID: &str = "_file_id";
-/// The column that holds each row's position in its file, from 0.
 pub const POSITION: &str = "_pos";
 
-/// The deleted positions of one data file.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DeletionVector {
     positions: RoaringTreemap,
@@ -33,7 +25,6 @@ impl DeletionVector {
         }
     }
 
-    /// The vector a `deletion-vector-v1` blob holds, after checking its length, magic and checksum.
     pub fn from_blob(blob: &[u8]) -> Result<Self> {
         let corrupt = |what: &str| Error::Corrupt(format!("a deletion vector {what}"));
         if blob.len() < 20 {
@@ -63,7 +54,6 @@ impl DeletionVector {
         Ok(Self { positions })
     }
 
-    /// The vector as a `deletion-vector-v1` blob.
     pub fn to_blob(&self) -> Vec<u8> {
         let mut body = MAGIC.to_vec();
         self.positions.serialize_into(&mut body).expect("writing to memory");
@@ -78,20 +68,16 @@ impl DeletionVector {
         self.positions.insert(position);
     }
 
-    /// The positions either deletes: the vector of a file that two writers, or a branch and its parent, both
-    /// deleted from (DV-4, MRG-5).
     pub fn union(&self, other: &Self) -> Self {
         Self {
             positions: &self.positions | &other.positions,
         }
     }
 
-    /// The greatest position it deletes.
     pub fn max(&self) -> Option<u64> {
         self.positions.max()
     }
 
-    /// How many rows it deletes.
     pub fn cardinality(&self) -> u64 {
         self.positions.len()
     }
@@ -100,18 +86,14 @@ impl DeletionVector {
         self.positions.contains(position)
     }
 
-    /// The deleted positions, ascending.
     pub fn positions(&self) -> impl Iterator<Item = u64> + '_ {
         self.positions.iter()
     }
 
-    /// The rows a reader keeps of the row groups it reads, each `(first row, rows)` in the file and in ascending
-    /// order: a selection over those groups' rows, one after the other, as Parquet applies it.
     pub fn row_selection(&self, groups: &[(u64, u64)]) -> RowSelection {
         self.selection(groups, RowSelector::select, RowSelector::skip)
     }
 
-    /// The opposite: only these positions of those row groups.
     pub fn only_these(&self, groups: &[(u64, u64)]) -> RowSelection {
         self.selection(groups, RowSelector::skip, RowSelector::select)
     }
@@ -153,7 +135,6 @@ impl DeletionVector {
     }
 }
 
-/// Rows to delete, by file: what an engine gathers from the rows of a scan read `with_positions` that it chose.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Deletes {
     files: BTreeMap<i64, DeletionVector>,
@@ -164,12 +145,10 @@ impl Deletes {
         Self::default()
     }
 
-    /// Deletes the row at `position` of file `file_id`.
     pub fn insert(&mut self, file_id: i64, position: u64) {
         self.files.entry(file_id).or_default().insert(position);
     }
 
-    /// Deletes every row of a batch read `with_positions`, by its `_file_id` and `_pos`.
     pub fn add(&mut self, batch: &RecordBatch) -> Result<()> {
         let column = |name: &str| {
             batch
@@ -189,7 +168,6 @@ impl Deletes {
         self.files.is_empty()
     }
 
-    /// The files and what to delete of each.
     pub fn files(&self) -> &BTreeMap<i64, DeletionVector> {
         &self.files
     }
@@ -219,7 +197,6 @@ mod tests {
         let mut longer = blob.clone();
         longer.insert(10, 0);
         assert!(matches!(DeletionVector::from_blob(&longer), Err(Error::Corrupt(_))));
-        // Each check on its own, the checksum right: another magic, and bytes after the bitmap.
         let framed = |body: &[u8]| {
             let mut b = (body.len() as u32).to_be_bytes().to_vec();
             b.extend_from_slice(body);
@@ -243,9 +220,7 @@ mod tests {
             let s: Vec<RowSelector> = v.row_selection(groups).into();
             s.into_iter().map(|r| (r.skip, r.row_count)).collect()
         };
-        // One group of 10 rows: 0 and 1 skipped, 2–3 kept, 4 skipped, 5–9 kept.
         assert_eq!(runs(&[(0, 10)]), [(true, 2), (false, 2), (true, 1), (false, 5)]);
-        // Groups 1 and 2: 12 and 13 in the first, 25 and 29 in the second; 0, 1 and 4 are in group 0, not read.
         assert_eq!(
             runs(&[(10, 10), (20, 10)]),
             [(false, 2), (true, 2), (false, 11), (true, 1), (false, 3), (true, 1)]

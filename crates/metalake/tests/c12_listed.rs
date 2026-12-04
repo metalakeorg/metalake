@@ -1,6 +1,3 @@
-//! `listed_files`, against the reference's `iceberg_files` and `iceberg_dvs` (ICE-2, ICE-3, ICE-4): at every snapshot of
-//! every ref, across a branch, a removal, a vector, a merge and an inline file, the same files, added by the same commits.
-
 mod common;
 
 use std::sync::Arc;
@@ -21,7 +18,6 @@ fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
     RecordBatch::try_new(Arc::new(schema), columns).unwrap()
 }
 
-/// Per file, what both sides answer, with `ADDED` read from `begin_seq`, and the keys of its statistics.
 const LISTED: &str = "select coalesce(jsonb_agg(jsonb_build_object(
       'file', coalesce(l.path, inline_path($2, l.file_id)),
       'status', case when l.begin_seq = $3 then 'ADDED' else 'EXISTING' end,
@@ -111,7 +107,6 @@ async fn listed_files_match_reference() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
-/// A merged file has several rows of `data_file`: a list names one, or it would count the file twice.
 #[tokio::test]
 async fn merged_file_listed_once() -> Result<(), Box<dyn std::error::Error>> {
     let schema = fresh_schema();

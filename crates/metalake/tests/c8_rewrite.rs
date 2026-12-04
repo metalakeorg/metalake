@@ -1,8 +1,3 @@
-//! C8b (ADR 0003 §7): rewriting files. A flush moves inline files to storage when they are due, and only then; a
-//! compaction turns small files and files with vectors into fewer without them. The rows read do not change, in any
-//! partition, nor does what the past or a branch reads; deleted rows stay deleted; and a rewrite from a state a delete
-//! has passed is refused, since it would bring those rows back.
-
 mod common;
 
 use std::sync::Arc;
@@ -80,14 +75,12 @@ async fn delete_first(on: &Ref, t: &Table, storage: &Storage, file_id: i64) -> R
 
 #[tokio::test]
 async fn flush_inline_files_when_due() -> Result<(), Box<dyn std::error::Error>> {
-    // Not due: under the limits, and young.
     let (catalog, main, storage) = lake(vec![], vec![]).await?;
     append(&catalog, &main, &storage, 0..3).await?;
     let t = main.table(&["db"], "t").await?;
     assert_eq!(catalog.maintenance().flush(&t, &storage).await?, None);
     assert_eq!(tasks(&catalog, &t).await?[0].path, None);
 
-    // Due: past the limit in bytes. Two inline files, one of them under a stored one, and a row deleted.
     let (catalog, main, storage) = lake(vec![("inline.flush-bytes", "1")], vec![]).await?;
     let first = append(&catalog, &main, &storage, 0..3).await?;
     append(&catalog, &main, &storage, 3..6).await?;
@@ -112,11 +105,9 @@ async fn flush_inline_files_when_due() -> Result<(), Box<dyn std::error::Error>>
     assert_eq!(keys(&catalog, &t, &storage).await?, live);
     assert_eq!(catalog.maintenance().flush(&t, &storage).await?, None, "none left");
 
-    // The past still reads the inline files.
     let then = main.at(first).table(&["db"], "t").await?;
     assert_eq!(keys(&catalog, &then, &storage).await?, [0, 1, 2]);
 
-    // Every row of an inline file deleted: the flush only removes it.
     append(&catalog, &main, &storage, 10..11).await?;
     let t = main.table(&["db"], "t").await?;
     let inline = tasks(&catalog, &t).await?;
@@ -158,7 +149,6 @@ async fn compaction_preserves_rows_drops_vectors() -> Result<(), Box<dyn std::er
         "one file, no vector"
     );
 
-    // The branch keeps the files it inherited, and compacts on its own.
     let on_branch = branch.table(&["db"], "t").await?;
     assert_eq!(tasks(&catalog, &on_branch).await?.len(), 3);
     let all = keys(&catalog, &on_branch, &storage).await?;
@@ -169,7 +159,6 @@ async fn compaction_preserves_rows_drops_vectors() -> Result<(), Box<dyn std::er
     assert_eq!(keys(&catalog, &on_branch, &storage).await?, all);
     assert_eq!(keys(&catalog, &t, &storage).await?, live);
 
-    // A file at its target and alone, with no vector, is left; one with a vector is rewritten even so.
     let (catalog, main, storage) = lake(
         vec![("inline.max-bytes", "0"), ("write.target-file-size-bytes", "1")],
         vec![],
@@ -212,7 +201,6 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     let read = main.table(&["db"], "t").await?;
     let files = tasks(&catalog, &read).await?;
 
-    // The delete lands after the compaction read: its rows would come back.
     delete_first(&main, &read, &storage, files[0].file_id).await?;
     let refused = catalog.maintenance().compact(&read, &storage).await;
     assert!(
@@ -222,7 +210,6 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     let t = main.table(&["db"], "t").await?;
     assert_eq!(keys(&catalog, &t, &storage).await?.len(), 9);
 
-    // From the latest state it goes; and a delete from a read before it finds its file gone.
     assert!(catalog.maintenance().compact(&t, &storage).await?.is_some());
     let mut deletes = Deletes::new();
     deletes.insert(files[1].file_id, 0);

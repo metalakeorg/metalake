@@ -1,8 +1,3 @@
-//! C4b (ADR 0003 §7): the writer. A small batch becomes an inline file, never uploaded; a large one, several files
-//! rolled at the target size and uploaded, each with its intent registered first and its footer size that of the
-//! object stored; the files commit and the protocol plans them; files finished but never committed are orphans; and
-//! batches that are not the table's are refused.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
@@ -35,8 +30,6 @@ fn columns() -> Schema {
     ])
 }
 
-/// Rows `from..to`: `d` is NaN every 10th row, `s` long and varied enough not to compress away, `at` in a zone of
-/// the batch's own, which the writer takes as the instant it is.
 fn batch(from: i64, to: i64) -> RecordBatch {
     let schema = Schema::new(vec![
         Field::new("k", DataType::Int64, false),
@@ -94,7 +87,6 @@ async fn writer_inline_threshold() -> Result<(), Box<dyn std::error::Error>> {
     let p = Protocol::new(&schema);
     let later = SystemTime::now() + Duration::from_secs(7200);
 
-    // Ten rows: one inline file, no object and no intent.
     let mut writer = TableWriter::new(&catalog, &table, storage.clone(), WriteOptions::default())?;
     writer.write(&batch(0, 10)).await?;
     let small = writer.finish().await?;
@@ -111,7 +103,6 @@ async fn writer_inline_threshold() -> Result<(), Box<dyn std::error::Error>> {
     assert!(p.orphans(&s, Some(later)).await?.is_empty());
     let first = main.transaction().append(small).commit().await?;
 
-    // 200,000 rows, rolled at 256 KiB: several files, each uploaded, its intent registered before.
     let options = WriteOptions {
         row_group_rows: 20_000,
         target_file_size: Some(256 * 1024),
@@ -159,7 +150,6 @@ async fn writer_inline_threshold() -> Result<(), Box<dyn std::error::Error>> {
     );
     assert_eq!(planned.iter().map(|f| f.record_count).sum::<i64>(), 200_010);
 
-    // Finished and never committed: its files are orphans once their intents expire.
     let short = WriteOptions {
         intent_ttl: Duration::from_secs(1),
         target_file_size: Some(256 * 1024),
@@ -228,8 +218,6 @@ async fn writer_schema_mismatch_refused() -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
-/// C4c: a partitioned table's rows go to one file for each partition value, which the file carries, nulls
-/// included; the files commit.
 #[tokio::test]
 async fn writer_partition_fanout() -> Result<(), Box<dyn std::error::Error>> {
     use std::collections::BTreeMap;
@@ -287,7 +275,6 @@ async fn writer_partition_fanout() -> Result<(), Box<dyn std::error::Error>> {
     writer.write(&batch.slice(500, 500)).await?;
     let files = writer.finish().await?;
 
-    // What each row's partition value is, as the transforms give it, and how many rows each value has.
     let mut want: BTreeMap<String, i64> = BTreeMap::new();
     for (region, at, k) in &rows {
         let value = json!([
@@ -340,7 +327,6 @@ async fn write_located_partitioned_rows_matches_scan() -> Result<(), Box<dyn std
     tx.commit().await?;
     let table = main.table(&["db"], "visits").await?;
     let storage = Storage::in_memory();
-    // the regions interleaved, so that a batch's rows go to files out of order
     let rows = |keys: std::ops::Range<i64>| {
         RecordBatch::try_new(
             Arc::new(columns.clone()),
@@ -353,7 +339,6 @@ async fn write_located_partitioned_rows_matches_scan() -> Result<(), Box<dyn std
         )
     };
 
-    // a file rolled every few rows: positions start again in the next one
     let options = WriteOptions {
         target_file_size: Some(1),
         row_group_rows: 2,

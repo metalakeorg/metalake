@@ -1,8 +1,3 @@
-//! C6a (ADR 0003 §7): reading with deletion vectors. A deleted row is not read, whether its vector is inline in
-//! the catalog or at an offset of a Puffin file (one GET more, for its range); a file whose every row is deleted
-//! costs no request for its data; a range keeps its row groups' live rows only; a branch's vector is seen on the
-//! branch, never on its parent; and a vector that is not what the catalog says is refused.
-
 mod common;
 
 use std::collections::BTreeSet;
@@ -58,7 +53,6 @@ async fn keys(scan: &Scan, storage: &Storage) -> Result<Vec<i64>, Error> {
     Ok(keys)
 }
 
-/// A vector set inline, or at `path` at an offset.
 fn vector(task: &ScanTask, positions: &[u64], path: Option<(&str, i64)>) -> VectorSet {
     let v = DeletionVector::from_positions(positions.iter().copied());
     let blob = v.to_blob();
@@ -91,7 +85,6 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     tx.commit().await?;
     let store = Arc::new(Counting::default());
     let storage = Storage::from_store("memory:///", store.clone())?;
-    // A: 10 rows inline; B: 100,000 uploaded, in 5 row groups of 20,000; C: 50,000 uploaded, all to be deleted.
     write(&catalog, &main, &storage, batch(0..10), WriteOptions::default()).await?;
     let groups = WriteOptions {
         row_group_rows: 20_000,
@@ -112,7 +105,6 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     let (a, b, c) = (file(10), file(100_000), file(50_000));
     assert!(a.content.is_some() && b.path.is_some() && c.path.is_some());
 
-    // B's vector lives at an offset of a Puffin file: magic, then other bytes, then its blob, then more.
     let b_deleted = [0u64, 19_999, 20_000, 50_000, 50_001, 50_002, 99_999];
     let blob = DeletionVector::from_positions(b_deleted).to_blob();
     let mut puffin = b"PFA1".to_vec();
@@ -141,8 +133,6 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     };
     p.commit(&session, &commit(main.id(), sets)).await?;
 
-    // Every live row; B's data in one GET per row group and its vector in one; A's and C's in none: Parquet
-    // fetches no row group a selection leaves empty.
     let t = main.table(&["db"], "t").await?;
     let deleted: BTreeSet<i64> = [0, 9]
         .into_iter()
@@ -153,7 +143,6 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     assert_eq!(keys(&Scan::new(&catalog, &t), &storage).await?, live);
     assert_eq!(store.take(), 5 + 1);
 
-    // A range over the end of B's first row group and the start of its second: those groups, less what they lost.
     let scan = Scan::new(&catalog, &t).filter("k", Some(Scalar::Long(20_005)), Some(Scalar::Long(20_015)))?;
     let want: Vec<i64> = (10..40_010).filter(|k| !deleted.contains(k)).collect();
     assert_eq!(keys(&scan, &storage).await?, want);
@@ -178,7 +167,6 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     let main_keys = keys(&Scan::new(&catalog, &main.table(&["db"], "t").await?), &storage).await?;
     assert_eq!(main_keys, live);
 
-    // A vector that is not what the catalog says: another count, or bytes that are not a vector.
     let scan = Scan::new(&catalog, &t);
     let tasks: Vec<ScanTask> = scan.plan().await?.try_collect().await?;
     let mut wrong_count = tasks.iter().find(|x| x.file_id == a.file_id).cloned().unwrap();
@@ -197,7 +185,6 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// What a vector costs a read: 10^6 rows in one file, read whole, then with 10% of its rows deleted at random.
 #[tokio::test]
 #[ignore = "a measurement: run with --release --ignored"]
 async fn delete_cost_is_bounded() -> Result<(), Box<dyn std::error::Error>> {

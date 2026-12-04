@@ -1,8 +1,3 @@
-//! C7b (ADR 0003 §7): merges. A branch's writes and deletes reach its parent in one commit, as the report said, and
-//! the sequence before it still reads what was; a branch with nothing to merge answers none; a conflict is refused
-//! whole; one table merges alone and the rest stays on the branch; a commit across a selection needs `split`; and
-//! when both sides delete from a file with vectors in Puffin, the core hands in their union and neither is lost.
-
 mod common;
 
 use std::sync::Arc;
@@ -87,7 +82,6 @@ async fn keys(catalog: &Catalog, on: &Ref, name: &str, storage: &Storage) -> Res
     Ok(keys)
 }
 
-/// Deletes the rows `chosen` keeps of table `name` as `on` sees it.
 async fn delete(
     catalog: &Catalog,
     on: &Ref,
@@ -123,7 +117,6 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(dev.merge().report().await?, MergeReport::Nothing);
     assert_eq!(dev.merge().commit().await?, None);
 
-    // A write and a delete on a, a write on b: the report names both tables, and changes nothing.
     append(&catalog, &dev, "a", &storage, 10..15).await?;
     delete(&catalog, &dev, "a", &storage, |k| k == 3).await?;
     append(&catalog, &dev, "b", &storage, 100..105).await?;
@@ -139,7 +132,6 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
     );
     assert_eq!(keys(&catalog, &main, "b", &storage).await?, Vec::<i64>::new());
 
-    // One commit brings all of it; the sequence before it reads what was.
     let merged = dev.merge().message("all of it").commit().await?.expect("a merge");
     let live: Vec<i64> = (0..15).filter(|k| *k != 3).collect();
     assert_eq!(keys(&catalog, &main, "a", &storage).await?, live);
@@ -162,7 +154,6 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
     );
     assert!(matches!(dev.at(before).merge().commit().await, Err(Error::Invalid(_))));
 
-    // The branch deletes from a file main removes: the merge is refused whole, its write to b too.
     let conflict = main.create_branch("conflict").await?;
     delete(&catalog, &conflict, "a", &storage, |k| k == 0).await?;
     append(&catalog, &conflict, "b", &storage, 200..201).await?;
@@ -206,7 +197,6 @@ async fn merge_selected_table_and_split() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(keys(&catalog, &main, "b", &storage).await?, Vec::<i64>::new());
     assert_eq!(keys(&catalog, &dev, "b", &storage).await?, (10..15).collect::<Vec<_>>());
 
-    // One commit that wrote both: a selection of one is refused, unless split.
     let cross = main.create_branch("cross").await?;
     let (a, b) = (cross.table(&["db"], "a").await?, cross.table(&["db"], "b").await?);
     let both = [
@@ -228,11 +218,9 @@ async fn merge_selected_table_and_split() -> Result<(), Box<dyn std::error::Erro
 
 #[tokio::test]
 async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>> {
-    // Vectors and files past 1 KiB leave the catalog.
     let catalog = catalog(&["t"], vec![("inline.max-bytes", "1024")]).await?;
     let storage = Storage::in_memory();
     let main = catalog.branch("main").await?;
-    // Two files: both sides change the first one's vector, and only main the second's, which the branch inherits.
     append(&catalog, &main, "t", &storage, 0..100_000).await?;
     append(&catalog, &main, "t", &storage, 200_000..300_000).await?;
     delete(&catalog, &main, "t", &storage, |k| k >= 200_000 && k % 4 == 0).await?;
@@ -240,7 +228,6 @@ async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>>
     delete(&catalog, &dev, "t", &storage, |k| k < 100_000 && k % 4 == 1).await?;
     delete(&catalog, &main, "t", &storage, |k| k % 4 == 2).await?;
 
-    // Without the storage the core cannot read them, and the protocol's refusal stands.
     let report = dev.merge().report().await?;
     assert!(
         matches!(&report, MergeReport::Refused { rule: Some(r), .. } if r == "MRG-5"),
@@ -252,7 +239,6 @@ async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>>
         "{refused:?}"
     );
 
-    // With it, the report says what the merge does, and writes nothing; the merge keeps both sides' deletes.
     let t = dev.table(&["db"], "t").await?;
     let objects = |s: &Storage| {
         let store = s.store().clone();
@@ -275,7 +261,6 @@ async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>>
     let want: Vec<i64> = (0..100_000).chain(200_000..300_000).filter(live).collect();
     assert_eq!(keys(&catalog, &main, "t", &storage).await?, want);
 
-    // The Puffin file the merge wrote holds the one vector it needed, not the second file's.
     let t = main.table(&["db"], "t").await?;
     let planned: Vec<ScanTask> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
     let merged = planned
@@ -289,7 +274,6 @@ async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>>
     let footer: serde_json::Value = serde_json::from_slice(&puffin[n - 12 - size..n - 12])?;
     assert_eq!(footer["blobs"].as_array().map(Vec::len), Some(1));
 
-    // Again from the new fork: the branch inherits the unions, and only it changes them, so none is needed.
     delete(&catalog, &dev, "t", &storage, |k| k % 4 == 3).await?;
     assert!(dev.merge().commit().await?.is_some());
     let want: Vec<i64> = want.into_iter().filter(|k| k % 4 != 3).collect();

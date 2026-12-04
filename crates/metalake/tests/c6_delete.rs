@@ -1,10 +1,3 @@
-//! C6b (ADR 0003 §7): deleting rows. An engine reads a scan `with_positions`, chooses rows, and a transaction
-//! deletes them: inline and uploaded files, and a range whose rows sit in a later row group, lose exactly those
-//! rows; a vector past the table's inline limit goes to a Puffin file whose footer names it, its intent registered
-//! and taken; two deletes from one read of the same file both survive, the second retried over the first's vector
-//! (DV-4); deleting deleted rows changes nothing; a branch's delete stays on the branch; and positions a file has
-//! not, or a file the table has not, are refused before the protocol.
-
 mod common;
 
 use std::sync::Arc;
@@ -76,7 +69,6 @@ async fn keys(catalog: &Catalog, t: &Table, storage: &Storage) -> Result<Vec<i64
     Ok(keys)
 }
 
-/// What an engine does: reads the scan with positions and deletes the rows `chosen` keeps.
 async fn delete_where(storage: &Storage, scan: Scan, chosen: impl Fn(i64) -> bool) -> Result<Deletes, Error> {
     let scan = scan.with_positions();
     assert_eq!(
@@ -115,8 +107,6 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
     };
     write(&catalog, &main, &storage, batch(10..100_010), groups).await?;
 
-    // Every third key below 20, and every key in [65,000, 65,100] divisible by 7: an inline file and a later row
-    // group of the uploaded one, which a range reads alone.
     let t = main.table(&["db"], "t").await?;
     let first = |k: i64| k < 20 && k % 3 == 0;
     let mut deletes = delete_where(&storage, Scan::new(&catalog, &t), first).await?;
@@ -134,7 +124,6 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
     let live: Vec<i64> = (0..100_010).filter(|k| !first(*k) && !second(*k)).collect();
     assert_eq!(keys(&catalog, &t, &storage).await?, live);
 
-    // Two deletes from that one read: the second finds the vector changed under it, and takes its union again.
     let a = delete_where(&storage, Scan::new(&catalog, &t), |k| k == 30_000).await?;
     let b = delete_where(&storage, Scan::new(&catalog, &t), |k| k == 30_001).await?;
     main.transaction().delete(&t, &storage, a).commit().await?;
@@ -143,7 +132,6 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
     let live: Vec<i64> = live.into_iter().filter(|k| *k != 30_000 && *k != 30_001).collect();
     assert_eq!(keys(&catalog, &now, &storage).await?, live);
 
-    // Deleting deleted rows: the vectors stay as they are.
     let planned: Vec<ScanTask> = Scan::new(&catalog, &now).plan().await?.try_collect().await?;
     let mut again = Deletes::new();
     for task in planned.iter().filter(|t| t.vector.is_some()) {
@@ -162,7 +150,6 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     assert_eq!(after, planned, "no vector changed since {before}");
 
-    // A branch's delete stays on the branch.
     let pool = Pool::new(&url(), 1)?;
     let session = pool.get().await?;
     let p = Protocol::new(&schema);
@@ -182,7 +169,6 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
             .contains(&50_000)
     );
 
-    // Positions a file has not, and a file the table has not, never reach the protocol.
     let t = main.table(&["db"], "t").await?;
     let inline = planned.iter().find(|x| x.content.is_some()).unwrap();
     let mut past = Deletes::new();
@@ -201,7 +187,6 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
 async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error>> {
     let schema = fresh_schema();
     let catalog = Catalog::init(CatalogConfig::new(url(), &schema).warehouse("memory:///wh"), None).await?;
-    // Vectors and files past 1 KiB leave the catalog.
     table(&catalog, vec![("inline.max-bytes", "1024")]).await?;
     let main = catalog.branch("main").await?;
     let storage = Storage::in_memory();
@@ -221,8 +206,6 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
         (0..100_000).step_by(2).collect::<Vec<i64>>()
     );
 
-    // The Puffin file: its magic at both ends, a footer whose blob is the vector at its offset and length, for the
-    // data file it deletes from.
     let puffin = storage.get(&path).await?;
     let n = puffin.len();
     assert_eq!((&puffin[..4], &puffin[n - 4..]), (&b"PFA1"[..], &b"PFA1"[..]));
@@ -241,7 +224,6 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
         planned[0].path.as_deref()
     );
 
-    // The commit took the Puffin file's intent: it is no orphan.
     let pool = Pool::new(&url(), 1)?;
     let later = SystemTime::now() + Duration::from_secs(7200);
     assert!(
@@ -251,8 +233,6 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
             .is_empty()
     );
 
-    // A delete whose file another commit removed: a conflict the union does not fix, so not retried; the Puffin
-    // file it uploaded is an orphan, named by its intent.
     let read = main.table(&["db"], "t").await?;
     let more = delete_where(&storage, Scan::new(&catalog, &read), |k| k % 4 == 0).await?;
     main.transaction().remove(&read, [planned[0].file_id]).commit().await?;
@@ -278,8 +258,6 @@ async fn dv4_delete_added_file_rows_applies() -> Result<(), Box<dyn std::error::
     let storage = Storage::in_memory();
     write(&catalog, &main, &storage, batch(0..10), WriteOptions::default()).await?;
 
-    // An inline file and a stored one, written and located, lose rows in the commit that adds them, along with a row
-    // of a file committed before.
     let t = main.table(&["db"], "t").await?;
     let mut deletes = delete_where(&storage, Scan::new(&catalog, &t), |k| k == 4).await?;
     let mut files = Vec::new();
@@ -309,7 +287,6 @@ async fn dv4_delete_added_file_rows_applies() -> Result<(), Box<dyn std::error::
     let live: Vec<i64> = (0..30).filter(|k| *k != 4 && !(*k >= 10 && k % 5 == 0)).collect();
     assert_eq!(keys(&catalog, &main.table(&["db"], "t").await?, &storage).await?, live);
 
-    // A position past an added file's rows never reaches the protocol.
     let t = main.table(&["db"], "t").await?;
     let mut writer = TableWriter::new(&catalog, &t, storage.clone(), WriteOptions::default())?;
     let at = writer.write_located(&batch(30..31)).await?[0];

@@ -1,10 +1,3 @@
-//! Azure Database for PostgreSQL's token: an Entra access token of the client's identity for the resource
-//! `https://ossrdbms-aad.database.windows.net`, sent as the password over TLS. The identity, in the order Azure's own
-//! `DefaultAzureCredential` tries them: a service principal's secret (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`,
-//! `AZURE_CLIENT_SECRET`); a workload identity's federated token (`AZURE_FEDERATED_TOKEN_FILE`); a managed identity,
-//! an App Service's (`IDENTITY_ENDPOINT`) or an instance's (IMDS); and last the Azure CLI's signed-in user.
-//! <https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-configure-sign-in-azure-ad-authentication>
-
 use std::fmt;
 use std::time::Duration;
 
@@ -16,10 +9,8 @@ use super::{error, http};
 const RESOURCE: &str = "https://ossrdbms-aad.database.windows.net";
 const AUTHORITY: &str = "https://login.microsoftonline.com";
 const IMDS: &str = "http://169.254.169.254/metadata/identity/oauth2/token";
-/// How long an instance's metadata service may take to answer before the CLI is asked instead.
 const IMDS_WAIT: Duration = Duration::from_secs(2);
 
-/// Where the client's identity comes from.
 #[derive(Clone, PartialEq, Eq)]
 enum Source {
     Secret {
@@ -37,11 +28,11 @@ enum Source {
         header: String,
         client: Option<String>,
     },
-    /// An instance's metadata service, then the Azure CLI.
-    Instance { client: Option<String> },
+    Instance {
+        client: Option<String>,
+    },
 }
 
-/// Who the identity is, never its secret or an App Service's header: a catalog's handle is printed.
 impl fmt::Debug for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -189,7 +180,6 @@ impl Credential for Azure {
     }
 }
 
-/// The Azure CLI's token for its signed-in user.
 async fn cli() -> Result<Password, String> {
     let output = tokio::task::spawn_blocking(|| {
         let args = [

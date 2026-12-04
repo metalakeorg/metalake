@@ -1,8 +1,3 @@
-//! C5c: a table's definition changed as `alter table` asks, on a branch: a column added, renamed, widened, made
-//! optional and dropped, and the table renamed, each under the ids the format keeps (TYP-2, TYP-3, TBL-1). The rows
-//! written before read under the new definition. What the format does not allow is refused, and changes nothing. A
-//! table's partitioning evolves as Iceberg's does: a new default spec, the files written before keeping theirs (TBL-3).
-
 mod common;
 
 use std::sync::Arc;
@@ -55,7 +50,6 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     main.transaction().append(writer.finish().await?).commit().await?;
 
-    // On a branch: main keeps its table as it was.
     let dev = main.create_branch("dev").await?;
     let t = dev.table(&["db"], "t").await?;
     let changes = [
@@ -98,8 +92,6 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
     let main_t = main.table(&["db"], "t").await?;
     assert_eq!(main_t.fields().len(), 3, "main is as it was");
 
-    // The rows written before, under the new definition: widened, renamed, the dropped column gone, the added one its
-    // default.
     let scan = Scan::new(&catalog, &u);
     let batches: Vec<RecordBatch> = scan.read(scan.plan().await?, &storage).try_collect().await?;
     let batch = &batches[0];
@@ -115,7 +107,6 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(batch.column(0).as_primitive::<Int64Type>().values().to_vec(), [1, 2]);
     assert_eq!(batch.column(2).as_primitive::<Int64Type>().values().to_vec(), [7, 7]);
 
-    // Refused, and nothing changes.
     let refusals = [
         (
             TableChange::Widen {
@@ -159,7 +150,6 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// The rows of a table, as a scan reads them, and the spec of each file it plans.
 async fn planned(scan: &Scan, storage: &Storage) -> Result<(usize, Vec<i32>), Box<dyn std::error::Error>> {
     let tasks: Vec<metalake::ScanTask> = scan.plan().await?.try_collect().await?;
     let mut specs: Vec<i32> = tasks.iter().map(|t| t.spec_id).collect();
@@ -171,7 +161,6 @@ async fn planned(scan: &Scan, storage: &Storage) -> Result<(usize, Vec<i32>), Bo
     Ok((batches.iter().map(RecordBatch::num_rows).sum(), specs))
 }
 
-/// The microseconds from the epoch of a day, `2026-03-01`.
 fn micros(day: &str) -> i64 {
     metalake::partition::days(day).expect("a date") * 86_400_000_000
 }
@@ -225,7 +214,6 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
     };
     write(main.table(&["db"], "t").await?, ["2026-01-15", "2026-02-15"]).await?;
 
-    // month(ts) to day(ts): a new spec, its new field under an id drawn from the table's counter.
     let t = main.table(&["db"], "t").await?;
     let replace = TableChange::ReplacePartitionField {
         field: PartitionTerm::new("ts", "month"),
@@ -242,7 +230,6 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(t.specs()[&0][0]["field_id"], 1000, "spec 0 stays as it was");
     write(t.clone(), ["2026-03-01", "2026-03-02"]).await?;
 
-    // The old files keep spec 0 and the new carry spec 1; a filter prunes either.
     let t = main.table(&["db"], "t").await?;
     assert_eq!(
         planned(&Scan::new(&catalog, &t), &storage).await?,
@@ -265,10 +252,8 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
         (1, vec![0])
     );
 
-    // Back to month(ts): its term keeps the id it had in spec 0, as Iceberg recycles one.
     let back = TableChange::SetPartitioning(vec![PartitionTerm::new("ts", "month").named("m")]);
     main.transaction().alter(&t, &[back.clone()]).await?.commit().await?;
-    // A spec built on a read the table has changed since conflicts, rather than replace the spec committed meanwhile.
     let stale = TableChange::AddPartitionField(PartitionTerm::new("k", "bucket[4]"));
     let conflict = main.transaction().alter(&t, &[stale]).await?.commit().await;
     assert!(
@@ -285,7 +270,6 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
         "the spec it has changes nothing"
     );
 
-    // Refused, and nothing changes.
     let refusals = [
         (
             TableChange::AddPartitionField(PartitionTerm::new("ts", "day")),
@@ -338,7 +322,6 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    // A field dropped by its name, as a bare column names it: the table unpartitioned, spec 3.
     let drop = TableChange::DropPartitionField(PartitionTerm::new("m", "identity"));
     main.transaction().alter(&t, &[drop]).await?.commit().await?;
     let t = main.table(&["db"], "t").await?;

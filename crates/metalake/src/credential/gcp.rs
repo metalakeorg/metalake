@@ -1,9 +1,3 @@
-//! Cloud SQL's token: an OAuth2 access token of the client's Google identity, with the scope Cloud SQL logs in by,
-//! sent as the password over TLS. The identity, as Google's application default credentials find it: a service
-//! account's key, whose JWT the client signs (RFC 7523); a user's credentials from `gcloud auth application-default
-//! login`, refreshed; or the metadata server of the machine it runs on.
-//! <https://cloud.google.com/sql/docs/postgres/iam-logins>
-
 use std::fmt;
 use std::path::PathBuf;
 
@@ -21,7 +15,6 @@ const SCOPE: &str = "https://www.googleapis.com/auth/sqlservice.login";
 const TOKEN_URI: &str = "https://oauth2.googleapis.com/token";
 const METADATA: &str = "http://metadata.google.internal";
 
-/// The client's Google identity, as its credentials file has it.
 #[derive(Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Identity {
@@ -46,7 +39,6 @@ fn token_uri() -> String {
     TOKEN_URI.into()
 }
 
-/// Who the identity is, never its key or its tokens: a catalog's handle is printed.
 impl fmt::Debug for Identity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -64,15 +56,11 @@ impl fmt::Debug for Identity {
 
 #[derive(Debug)]
 pub(crate) struct Gcp {
-    /// The identity of a credentials file, if one is found: `Err` says why one named could not be read.
     identity: Result<Option<Identity>, String>,
-    /// The metadata server, `GCE_METADATA_HOST`'s when set.
     metadata: String,
 }
 
 impl Gcp {
-    /// As the environment says: `GOOGLE_SERVICE_ACCOUNT_KEY`, the file `GOOGLE_SERVICE_ACCOUNT` or
-    /// `GOOGLE_APPLICATION_CREDENTIALS` names, or gcloud's application default credentials, else the metadata server.
     pub(crate) fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
         let named = var("GOOGLE_SERVICE_ACCOUNT").or_else(|| var("GOOGLE_APPLICATION_CREDENTIALS"));
@@ -151,18 +139,15 @@ fn read(json: &str, from: &str) -> Result<Identity, String> {
         .map_err(|e| format!("{from} is not a service account's key or a user's credentials: {e}"))
 }
 
-/// gcloud's application default credentials, where it writes them.
 fn gcloud_default() -> Option<String> {
     std::fs::read_to_string(default_file()?).ok()
 }
 
-/// The file of gcloud's application default credentials, if this machine has one.
 pub(super) fn default_file() -> Option<PathBuf> {
     let file = gcloud_dir(|name| std::env::var_os(name))?.join("application_default_credentials.json");
     file.is_file().then_some(file)
 }
 
-/// gcloud's configuration directory: `CLOUDSDK_CONFIG`, which names it, or `gcloud` in the system's place for it.
 fn gcloud_dir(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
     if let Some(dir) = var("CLOUDSDK_CONFIG").filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir));
@@ -175,7 +160,6 @@ fn gcloud_dir(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBu
     Some(base.join("gcloud"))
 }
 
-/// A service account's JWT for its token service, for an hour from `now`.
 fn jwt(email: &str, key_pem: &str, key_id: &str, audience: &str, now: u64) -> metalake_pg::Result<String> {
     let header = serde_json::json!({"alg": "RS256", "typ": "JWT", "kid": key_id});
     let claims = serde_json::json!({

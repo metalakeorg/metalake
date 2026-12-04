@@ -1,8 +1,3 @@
-//! Following a table with no engine (CHG-3, CHG-4). A reader takes what a table holds, then each commit as rows inserted
-//! and deleted, so that applying them rebuilds the table: with commits landing while it starts, across a restart from its
-//! cursor, and past compactions, which change no row. One that fell behind what a ref keeps fails, and never misses a
-//! commit in silence.
-
 mod common;
 
 use std::sync::Arc;
@@ -81,7 +76,6 @@ async fn append(catalog: &Catalog, on: &Ref, storage: &Storage, keys: std::ops::
     append_to(catalog, on, storage, "t", keys).await
 }
 
-/// Deletes the rows `chosen` keeps, as an engine does.
 async fn delete(catalog: &Catalog, on: &Ref, storage: &Storage, chosen: impl Fn(i64) -> bool) -> Result<i64, Error> {
     let t = on.table(&["db"], "t").await?;
     let scan = Scan::new(catalog, &t).with_positions();
@@ -108,12 +102,10 @@ async fn keys_of(catalog: &Catalog, t: &Table, storage: &Storage) -> Result<Vec<
     Ok(keys)
 }
 
-/// A commit is in the feed once it is a second old (CHG-1).
 async fn settle() {
     tokio::time::sleep(Duration::from_millis(1150)).await;
 }
 
-/// The time a commit has in the catalog (TT-1), read apart from the feed.
 async fn commit_time(schema: &str, seq: i64) -> Result<std::time::SystemTime, Box<dyn std::error::Error>> {
     let pool = Pool::new(&url(), 1)?;
     let row = pool
@@ -124,7 +116,6 @@ async fn commit_time(schema: &str, seq: i64) -> Result<std::time::SystemTime, Bo
     Ok(row.get(0))
 }
 
-/// The rows of a step: each `(what, key, commit)`, sorted.
 async fn rows_of(stream: &TableStream, step: &StreamStep, storage: &Storage) -> Result<Vec<(String, i64, i64)>, Error> {
     let mut rows = Vec::new();
     for task in &step.tasks {
@@ -143,7 +134,6 @@ async fn rows_of(stream: &TableStream, step: &StreamStep, storage: &Storage) -> 
     Ok(rows)
 }
 
-/// Every row there is now.
 async fn drain(stream: &mut TableStream, storage: &Storage) -> Result<Vec<(String, i64, i64)>, Error> {
     settle().await;
     let mut rows = Vec::new();
@@ -153,7 +143,6 @@ async fn drain(stream: &mut TableStream, storage: &Storage) -> Result<Vec<(Strin
     Ok(rows)
 }
 
-/// The table those rows leave.
 fn rebuilt(changes: &[(String, i64, i64)]) -> Vec<i64> {
     let mut table: Vec<i64> = Vec::new();
     let mut ordered = changes.to_vec();
@@ -182,14 +171,12 @@ async fn chg3_follow_changes() -> Result<(), Box<dyn std::error::Error>> {
     let t = main.table(&["db"], "t").await?;
     let mut stream = main.stream(&t, Start::Snapshot).await?;
 
-    // What the table holds, at the sequence read.
     let start = stream.next().await?.expect("the first read");
     let read = rows_of(&stream, &start, &storage).await?;
     assert_eq!(read.iter().map(|r| r.1).collect::<Vec<_>>(), [0, 1, 2]);
     assert!(read.iter().all(|r| r.0 == "insert" && r.2 >= first));
     assert_eq!(stream.next().await?.map(|s| s.tasks), None, "nothing new");
 
-    // Files added, one stored and one inline.
     let t2 = main.table(&["db"], "t").await?;
     let mut writer = TableWriter::new(
         &catalog,
@@ -214,13 +201,11 @@ async fn chg3_follow_changes() -> Result<(), Box<dyn std::error::Error>> {
         ]
     );
 
-    // A vector delivers only what it took: the second one, not the rows of the first again.
     let deleted = delete(&catalog, &main, &storage, |k| k == 4).await?;
     assert_eq!(drain(&mut stream, &storage).await?, [row("delete", 4, deleted)]);
     let more = delete(&catalog, &main, &storage, |k| k == 5).await?;
     assert_eq!(drain(&mut stream, &storage).await?, [row("delete", 5, more)]);
 
-    // A file removed delivers the rows it had left.
     let t3 = main.table(&["db"], "t").await?;
     let tasks: Vec<_> = Scan::new(&catalog, &t3).plan().await?.try_collect().await?;
     let with_vector = tasks.iter().find(|f: &&metalake::ScanTask| f.vector.is_some()).unwrap();
@@ -232,7 +217,6 @@ async fn chg3_follow_changes() -> Result<(), Box<dyn std::error::Error>> {
         .seq();
     assert_eq!(drain(&mut stream, &storage).await?, [row("delete", 3, removed)]);
 
-    // A flush and a compaction change no row.
     let t4 = main.table(&["db"], "t").await?;
     let flushed = catalog.maintenance().flush(&t4, &storage).await?;
     assert!(flushed.is_some(), "the inline files were due");
@@ -265,7 +249,6 @@ async fn chg4_commit_timestamp_per_change() -> Result<(), Box<dyn std::error::Er
         time.insert(seq, commit_time(&schema, seq).await?);
     }
 
-    // The first read has its own time: after what it holds, before what follows it.
     assert!(
         read.tasks
             .iter()
@@ -276,7 +259,6 @@ async fn chg4_commit_timestamp_per_change() -> Result<(), Box<dyn std::error::Er
         [(added, time[&added]), (deleted, time[&deleted])]
     );
 
-    // And each row carries its task's, in microseconds.
     for task in read.tasks.into_iter().chain(tail) {
         let micros = task.committed_at.duration_since(std::time::UNIX_EPOCH)?.as_micros() as i64;
         let batches: Vec<RecordBatch> = stream.open(task, &storage).try_collect().await?;
@@ -323,7 +305,6 @@ async fn chg4_start_concurrent_commit() -> Result<(), Box<dyn std::error::Error>
     append(&catalog, &main, &storage, 0..1).await?;
     let t = main.table(&["db"], "t").await?;
 
-    // A commit that drew its sequence and has not ended when the reader takes its point.
     let mut writer = TableWriter::new(&catalog, &t, storage.clone(), WriteOptions::default())?;
     writer.write(&batch(1..2)).await?;
     let commit = Commit {
@@ -354,7 +335,6 @@ async fn chg4_start_concurrent_commit() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
-/// What a sink has prepared for an epoch, as it comes back from a checkpoint.
 async fn prepare(
     catalog: &Catalog,
     t: &Table,
@@ -381,7 +361,6 @@ async fn cmt8_epoch_commit_is_idempotent() -> Result<(), Box<dyn std::error::Err
     let (catalog, main, storage) = lake(vec![]).await?;
     let t = main.table(&["db"], "t").await?;
 
-    // One file inline, whose bytes only the checkpoint has, and one stored.
     let inline = prepare(&catalog, &t, &storage, 0..3, WriteOptions::default()).await?;
     assert!(inline[0].content.is_some());
     let first = main
@@ -399,7 +378,6 @@ async fn cmt8_epoch_commit_is_idempotent() -> Result<(), Box<dyn std::error::Err
         .commit()
         .await?;
 
-    // A sink that fell over after those commits, and does them again, as its checkpoint says.
     main.restore_prepared("job", 1, &inline, &storage, hour).await?;
     main.restore_prepared("job", 2, &late, &storage, hour).await?;
     let again = main.transaction().append(inline).idempotent("job", 1).commit().await?;
@@ -410,8 +388,6 @@ async fn cmt8_epoch_commit_is_idempotent() -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-/// An engine runs a sink's commit as a boxed `Send` future, as `async_trait` makes one: what it awaits on a restore must
-/// be `Send` for any lifetime of its arguments. This only has to compile.
 #[allow(dead_code)]
 fn cmt10_restore_prepared_is_send<'a>(
     on: &'a Ref,
@@ -479,7 +455,6 @@ async fn cmt10_restore_committed_version_skips() -> Result<(), Box<dyn std::erro
         .commit()
         .await?;
 
-    // Its object may have left since, by a compaction: the commit stands, so nothing is wrong.
     let object = storage.path(files[0].path.as_deref().unwrap())?;
     storage.store().delete(&object).await?;
     main.restore_prepared("job", 1, &files, &storage, hour).await?;
@@ -502,7 +477,6 @@ async fn resume_from_cursor() -> Result<(), Box<dyn std::error::Error>> {
         delete(&catalog, &main, &storage, |k| k == n).await?;
         settle().await;
 
-        // A reader that fell over before it saved its cursor gets the same step again.
         let cursor = serde_json::to_string(&saved)?;
         let mut first = main.stream(&t, Start::Cursor(serde_json::from_str(&cursor)?)).await?;
         let lost = first.next().await?.expect("what it had");
@@ -541,14 +515,12 @@ async fn chg5_start_from_time() -> Result<(), Box<dyn std::error::Error>> {
     let on = main.as_of(from);
     let t = main.table(&["db"], "t").await?;
 
-    // A reader from that time, given the table as it is now, reads what was made by then and follows what came after.
     let mut early = on.stream(&t, Start::Snapshot).await?;
     let read = early.next().await?.expect("the first read");
     let held = rows_of(&early, &read, &storage).await?;
     assert_eq!(held, [row("insert", 0, first), row("insert", 1, first)]);
     assert!(read.tasks.iter().all(|r| r.committed_at == from));
 
-    // One that starts later, with a commit in between, takes the same: the same read, and the same commits after it.
     let third = append(&catalog, &main, &storage, 3..4).await?;
     let mut late = on.stream(&t, Start::Snapshot).await?;
     let again = late.next().await?.expect("the first read");
@@ -558,19 +530,16 @@ async fn chg5_start_from_time() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(drain(&mut early, &storage).await?, after);
     assert_eq!(drain(&mut late, &storage).await?, after);
 
-    // From that time with no read, only what came after it.
     let mut only_after = on.stream(&t, Start::Latest).await?;
     assert_eq!(only_after.next().await?.expect("its cursor").tasks, []);
     assert_eq!(drain(&mut only_after, &storage).await?, after);
 
-    // A time less than a second ago is waited for, not refused.
     let fourth = append(&catalog, &main, &storage, 4..5).await?;
     let now = main.as_of(commit_time(&schema, fourth).await?);
     let mut recent = now.stream(&t, Start::Snapshot).await?;
     let read = recent.next().await?.expect("the first read");
     assert_eq!(rows_of(&recent, &read, &storage).await?.len(), 5);
 
-    // A reader from a cursor goes on from it, and is given no time.
     let cursor = read.cursor;
     assert!(on.stream(&t, Start::Cursor(cursor)).await.is_err());
     Ok(())
@@ -585,7 +554,6 @@ async fn chg4_follow_behind_retention_refused() -> Result<(), Box<dyn std::error
     let mut stream = main.stream(&t, Start::Latest).await?;
     stream.next().await?;
 
-    // Only another table moved: the floor passes the reader, and it missed nothing.
     append_to(&catalog, &main, &storage, "u", 0..1).await?;
     append_to(&catalog, &main, &storage, "u", 1..2).await?;
     main.set_retention(&Retention {
@@ -596,7 +564,6 @@ async fn chg4_follow_behind_retention_refused() -> Result<(), Box<dyn std::error
     let next = append(&catalog, &main, &storage, 1..2).await?;
     assert_eq!(drain(&mut stream, &storage).await?, [row("insert", 1, next)]);
 
-    // Its table moved past the floor, and those commits are gone.
     append(&catalog, &main, &storage, 2..3).await?;
     append(&catalog, &main, &storage, 3..4).await?;
     append(&catalog, &main, &storage, 4..5).await?;
@@ -657,7 +624,6 @@ async fn follow_definition_change_refused() -> Result<(), Box<dyn std::error::Er
     let changed = stream.next().await.expect_err("its schema is not the table's");
     assert!(matches!(changed, Error::Unsupported(_)), "{changed}");
 
-    // A stream of the table as it is now goes on from where that one was.
     let now = main.table(&["db"], "t").await?;
     let mut stream = main.stream(&now, Start::Cursor(cursor)).await?;
     assert_eq!(stream.schema().fields().len(), 5);
@@ -693,7 +659,6 @@ async fn chg3_follow_row_deleted_by_adding_commit_skips() -> Result<(), Box<dyn 
     Ok(())
 }
 
-/// Every row a reader after commit `seq` takes, sorted.
 async fn drain_after(on: &Ref, t: &Table, seq: i64, storage: &Storage) -> Result<Vec<(String, i64, i64)>, Error> {
     let mut stream = on.stream(t, Start::After(seq)).await?;
     let mut rows = Vec::new();
@@ -711,7 +676,6 @@ async fn resume_after_commit_seq() -> Result<(), Box<dyn std::error::Error>> {
     append(&catalog, &main, &storage, 0..5).await?;
     let t = main.table(&["db"], "t").await?;
 
-    // Commits of `t` and of `u` land together, so that the catalog's sequences and times interleave.
     let writing = |name: &'static str, base: i64| {
         let (catalog, main, storage) = (catalog.clone(), main.clone(), storage.clone());
         tokio::spawn(async move {
@@ -743,7 +707,6 @@ async fn resume_after_commit_seq() -> Result<(), Box<dyn std::error::Error>> {
     let now = main.table(&["db"], "t").await?;
     assert_eq!(rebuilt(&rows), keys_of(&catalog, &now, &storage).await?);
 
-    // After each commit a reader took, the read included, it goes on with exactly the rows after it.
     let mut taken: Vec<i64> = rows.iter().map(|r| r.2).collect();
     taken.dedup();
     assert!(taken.len() > 20, "{taken:?}");
@@ -772,20 +735,16 @@ async fn follow_after_refusals() -> Result<(), Box<dyn std::error::Error>> {
     let made = append(&catalog, &main, &storage, 0..2).await?;
     let t = main.table(&["db"], "t").await?;
 
-    // A sequence the catalog has not drawn would leave out commits still to come.
     let ahead = main.stream(&t, Start::After(made + 1000)).await.unwrap_err();
     assert!(matches!(ahead, Error::Invalid(_)), "{ahead}");
 
-    // Before the table existed there is no read to follow from.
     let before = main.stream(&t, Start::After(0)).await.unwrap_err();
     assert!(matches!(before, Error::Invalid(_)), "{before}");
 
-    // A commit is a place in the feed, not a time.
     let then = main.as_of(std::time::SystemTime::now());
     let timed = then.stream(&t, Start::After(made)).await.unwrap_err();
     assert!(matches!(timed, Error::Invalid(_)), "{timed}");
 
-    // After its last commit, nothing until the next one.
     let mut after = main.stream(&t, Start::After(made)).await?;
     assert_eq!(drain_after(&main, &t, made, &storage).await?, []);
     let later = append(&catalog, &main, &storage, 2..3).await?;
@@ -809,7 +768,6 @@ async fn next_cancelled_keeps_place() -> Result<(), Box<dyn std::error::Error>> 
     }
     settle().await;
 
-    // A step dropped at any point while it is found leaves the reader where it was, and is found again whole.
     let (mut patience, mut cancelled) = (Duration::from_micros(1), 0);
     loop {
         let before = (stream.position(), stream.cursor().cloned());

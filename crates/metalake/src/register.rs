@@ -1,13 +1,3 @@
-//! Registering files in place: the Parquet files under a prefix of the lake's store become a table's, by commits of the
-//! catalog's rows and no byte copied, as when a Hive table is moved under MetaLake. Each file keeps its path; the table
-//! writes what is new under its own location, and owns the source only when it adopts it (OWN-1, OWN-2).
-//!
-//! A run plans first: it lists the source, reads each file's footer and directories, and settles the schema. A file
-//! that does not fit is refused, and a run with a refusal commits nothing, so that a table never silently lacks part of
-//! its data. Then it commits: the table's creation, with its name mapping (ENG-4), then the files in batches, their
-//! statistics read through the mapping (ENG-3). A run again adds only what the table does not hold, so a run that
-//! failed is resumed by running it again.
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_schema::{Field as ArrowField, Schema};
@@ -27,48 +17,29 @@ use crate::storage::{Listed, Storage};
 use crate::table::Table;
 use crate::write::{NewTable, Transaction};
 
-/// Footers read at once.
 const CONCURRENCY: usize = 32;
-/// Files of one commit.
 pub const BATCH: usize = 10_000;
-/// What a first request of a file's tail fetches: most footers, and their length.
 const TAIL: u64 = 64 * 1024;
-/// The partition types a directory's value is read as.
 const PARTITION_TYPES: [&str; 5] = ["string", "int", "long", "date", "boolean"];
-/// Hive's name of a null partition value.
 const NULL_PARTITION: &str = "__HIVE_DEFAULT_PARTITION__";
-/// The table's property that keeps where it was registered from, as a URL of the lake's store: a run again with no
-/// source registers from there.
 pub const SOURCE_PROPERTY: &str = "metalake.register.source";
 
-/// What to register.
 #[derive(Debug, Clone)]
 pub struct Register<'a> {
-    /// The prefix whose files are registered, on the lake's store: a URL of it, or a path in it, `/user/hive/…`, which
-    /// the store's scheme and authority are put before. None registers again from where the table was registered from.
     pub source: Option<&'a str>,
     pub namespace: &'a [&'a str],
     pub name: &'a str,
-    /// The directories' keys that are partition columns, in order, each with its type. Empty, they are found: a new
-    /// table's from the directories (discovery), an existing one's from its partition spec. Given, a new table's are
-    /// these, and an existing one's must be these.
     pub partition: Vec<(&'a str, &'a str)>,
-    /// The table owns the source from this run's first commit (OWN-2).
     pub adopt: bool,
-    /// Where the table writes what is new; the warehouse's, by name, when not given.
     pub location: Option<String>,
-    /// Plan and report, committing nothing.
     pub check: bool,
     pub batch: usize,
 }
 
-/// What a run did, or would do with `check`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Report {
     pub table: String,
-    /// The source, as a URL of the lake's store.
     pub source: String,
-    /// The table's partition columns and their types: found or given for a new table, its own for an existing one.
     pub partition: Vec<(String, String)>,
     pub created: bool,
     pub check: bool,
@@ -120,7 +91,6 @@ impl std::fmt::Display for Report {
     }
 }
 
-/// A file a run refuses, the rule it breaks, and why.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Refusal {
     pub path: String,
@@ -128,7 +98,6 @@ pub struct Refusal {
     pub why: String,
 }
 
-/// A file that fits, as the plan found it.
 #[derive(Debug, Clone)]
 struct Candidate {
     url: String,
@@ -137,7 +106,6 @@ struct Candidate {
     rows: i64,
 }
 
-/// Registers the files under `r.source` as table `r.namespace.r.name` on `on`, creating it on the first run.
 pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<Report> {
     for (column, ty) in &r.partition {
         if !PARTITION_TYPES.contains(ty) {
@@ -174,8 +142,6 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         check: r.check,
         ..Report::default()
     };
-    // The partition: an existing table's own, which a declared one must be; else the declared one, or, none declared,
-    // the one the directories show, found once the source is listed.
     let mut partition: Vec<(String, String)> = match &existing {
         Some(table) => {
             if !r.partition.is_empty() {
@@ -212,7 +178,6 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         None => HashSet::new(),
     };
 
-    // The plan: what fits, what is refused, and the schema the files give.
     let mut listed = Vec::new();
     for object in storage.listed(source).await? {
         let relative = object.url[source.len()..].trim_start_matches('/').to_string();
@@ -300,7 +265,6 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         return Ok(report);
     }
 
-    // The commits: the table, then its files in batches.
     let table = match existing {
         Some(table) => table,
         None => {
@@ -332,7 +296,6 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         }
     };
     let mut adopt = r.adopt && !report.created;
-    // A table that keeps no source, as one registered before it was kept, keeps this one from this run on.
     let mut keep = !table.properties().contains_key(SOURCE_PROPERTY);
     for batch in candidates.chunks(r.batch.max(1)) {
         let adds = stream::iter(batch.iter().cloned().map(|c| {
@@ -345,7 +308,6 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         let tx = said(on.transaction().append(adds), &table, source, &mut keep, &mut adopt);
         report.commits.push(tx.commit().await?.seq());
     }
-    // Nothing new: the source kept, or owned, by a commit of its own.
     if keep || adopt {
         let tx = said(on.transaction(), &table, source, &mut keep, &mut adopt);
         report.commits.push(tx.commit().await?.seq());
@@ -353,10 +315,8 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     Ok(report)
 }
 
-/// What to register as a schema: each prefix right under `source` a table of `namespace`, by its name.
 #[derive(Debug, Clone)]
 pub struct RegisterSchema<'a> {
-    /// A prefix of the lake's store, as a path in it or a URL of it: a Hive database's directory, say.
     pub source: &'a str,
     pub namespace: &'a [&'a str],
     pub adopt: bool,
@@ -364,18 +324,14 @@ pub struct RegisterSchema<'a> {
     pub batch: usize,
 }
 
-/// What registering a schema did to each of its tables, or would do with `check`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SchemaReport {
     pub schema: String,
-    /// The source, as a URL of the lake's store.
     pub source: String,
-    /// Each table, in the order of their names.
     pub tables: Vec<TableOutcome>,
 }
 
 impl SchemaReport {
-    /// Whether every table registered, or would: none refused a file, none failed.
     pub fn clean(&self) -> bool {
         self.tables
             .iter()
@@ -412,7 +368,6 @@ impl std::fmt::Display for SchemaReport {
     }
 }
 
-/// One table of a schema: its report, or why it was not registered at all.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TableOutcome {
     pub name: String,
@@ -420,13 +375,6 @@ pub struct TableOutcome {
     pub error: Option<String>,
 }
 
-/// Registers each prefix right under `r.source` as a table of `r.namespace`, named as its prefix is: a Hive
-/// database's directory becomes a schema with its tables. Each table is registered as `register` does, in commits of
-/// its own: one refused or failing leaves the others registered, and says why. Run again, it adds what is new to each
-/// table and registers the tables new under the prefix.
-///
-/// A prefix is not a schema when files lie right under it, or its prefixes are `k=v`: it is then a table, which
-/// `register` takes. A prefix under it named as a Hive database is (`ventas.db`) is refused, a schema under a schema.
 pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>) -> Result<SchemaReport> {
     let source = resolved(storage, r.source)?;
     let mut names: Vec<String> = Vec::new();
@@ -490,8 +438,6 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
     Ok(report)
 }
 
-/// A commit of a run, with what its first also says of the table: its source kept, then the source owned, each once.
-/// A definition replaces the table's changes and `own` adds to them, so in that order.
 fn said(mut tx: Transaction, table: &Table, source: &str, keep: &mut bool, adopt: &mut bool) -> Transaction {
     if std::mem::take(keep) {
         tx = tx.define(table.id(), json!({"properties": {SOURCE_PROPERTY: source}}));
@@ -502,8 +448,6 @@ fn said(mut tx: Transaction, table: &Table, source: &str, keep: &mut bool, adopt
     tx.message("register")
 }
 
-/// A file's footer, its length, read with its size: the tail, then the rest of the footer if the tail was short. A file
-/// that is not Parquet is a refusal, not an error.
 async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Result<(ParquetMetaData, i32), String>> {
     if object.size < 12 {
         return Ok(Err(format!("{} bytes is too few for Parquet", object.size)));
@@ -527,7 +471,6 @@ async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Resul
     )
 }
 
-/// The file's row, ready to commit: its statistics from its footer, read again, through the table's mapping (ENG-3).
 async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<metalake_pg::records::FileAdd> {
     let listed = Listed {
         url: c.url.clone(),
@@ -553,8 +496,6 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
     ))
 }
 
-/// The partition of a file from the directories between the source and its name: `k=v` for each declared column, in
-/// order, unescaped as Hive escapes them, each value in Iceberg's JSON single value (PAR-2).
 fn partition_of(relative: &str, declared: &[(&str, &str)]) -> std::result::Result<Value, String> {
     let directories: Vec<&str> = relative.split('/').collect();
     let directories = &directories[..directories.len() - 1];
@@ -584,7 +525,6 @@ fn partition_of(relative: &str, declared: &[(&str, &str)]) -> std::result::Resul
     Ok(Value::Array(values))
 }
 
-/// A directory's value as a partition value of `ty`, in Iceberg's JSON single value.
 fn typed(value: &str, ty: &str) -> Option<Value> {
     Some(match ty {
         "string" => json!(value),
@@ -621,7 +561,6 @@ fn typed(value: &str, ty: &str) -> Option<Value> {
     })
 }
 
-/// A directory's text as Hive escapes it, `%3A` for `:`.
 fn unescaped(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -646,14 +585,10 @@ fn unescaped(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The table's partitioning is the one a later run declares: identity fields over those columns, in order.
-/// The source as a URL of the lake's store: a path in it, `/user/hive/…` or `raw/orders`, after the store's scheme and
-/// authority; a URL, as it is, refused unless it is on the store, so that the catalog holds one spelling of it.
 fn resolved(storage: &Storage, source: &str) -> Result<String> {
     storage.url_of(source)
 }
 
-/// An existing table's partition, as `register` takes one: each identity field's source column and its type.
 fn partitioning_of(table: &Table) -> Result<Vec<(String, String)>> {
     let columns: HashMap<i32, (&str, &str)> = table
         .fields()
@@ -685,10 +620,6 @@ fn partitioning_of(table: &Table) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
-/// The partition the directories show, partition discovery: the `k=v` keys most files lie under, in order (the first
-/// seen of those as many), each typed by every value it takes in those files. `date` when each is `YYYY-MM-DD`; `int`, or
-/// `long` past 32 bits, when each is an integer written with no leading zero; `string` otherwise, as `007` is. Hive's
-/// null takes no part. A file laid out otherwise is refused by [`partition_of`], saying how.
 fn discovered<'a>(relatives: impl Iterator<Item = &'a str> + Clone) -> Vec<(String, String)> {
     let directories = |relative: &'a str| {
         let mut parts: Vec<&str> = relative.split('/').collect();
@@ -726,7 +657,6 @@ fn discovered<'a>(relatives: impl Iterator<Item = &'a str> + Clone) -> Vec<(Stri
         .collect()
 }
 
-/// The narrowest type every value reads as.
 fn discovered_type(values: &[String]) -> &'static str {
     let integer = |v: &str| {
         let digits = v.strip_prefix('-').unwrap_or(v);
@@ -784,7 +714,6 @@ fn check_partitioning(table: &Table, declared: &[(&str, &str)]) -> Result<()> {
     Ok(())
 }
 
-/// Whether a file's columns are the table's: each top-level column named by the mapping, of the field's type.
 fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::result::Result<(), String> {
     let mapped = mapping.apply(schema);
     let fields: HashMap<i32, &str> = table.fields().iter().map(|f| (f.field_id, f.ty.as_str())).collect();
@@ -805,8 +734,6 @@ fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::res
     Ok(())
 }
 
-/// The schema of a first run: the files' top-level columns, by name, in the order first seen; one missing from a file
-/// is optional.
 #[derive(Debug, Default)]
 struct Merged {
     columns: BTreeMap<usize, ArrowField>,
@@ -834,7 +761,6 @@ impl Merged {
             if !self.at.contains_key(column.name()) {
                 let at = self.columns.len();
                 self.at.insert(column.name().clone(), at);
-                // A column first seen after some files is missing from them.
                 self.columns.insert(
                     at,
                     column
@@ -849,8 +775,6 @@ impl Merged {
         Ok(())
     }
 
-    /// The table's schema: the files' columns, each optional unless every file has it as required, then the partition
-    /// columns no file holds, of their declared types.
     fn schema(&self, partition: &[(&str, &str)]) -> Result<Schema> {
         let mut fields: Vec<ArrowField> = self
             .columns
@@ -896,19 +820,15 @@ mod tests {
             pairs(&[("year", "int"), ("month", "int")])
         );
         assert_eq!(found(&["id=3000000000/a", "id=-1/b"]), pairs(&[("id", "long")]));
-        // A leading zero, a sign, a date not well formed, words: strings.
         for value in ["007", "+5", "2024-1-02", "ES"] {
             assert_eq!(found(&[&format!("c={value}/a")]), pairs(&[("c", "string")]), "{value}");
         }
-        // Hive's escaping is undone before the type is found.
         assert_eq!(found(&["d=2024%2D01%2D02/a"]), pairs(&[("d", "date")]));
-        // The layout most files share, whichever sorts first; the others are refused later. As many: the first seen.
         assert_eq!(
             found(&["region=EU/a", "year=2024/b", "year=2025/c"]),
             pairs(&[("year", "int")])
         );
         assert_eq!(found(&["k=1/a", "region=EU/b"]), pairs(&[("k", "int")]));
-        // No directories, or one that is not k=v: no partition.
         assert!(found(&["a.parquet"]).is_empty());
         assert!(found(&["data/a.parquet", "data/b.parquet"]).is_empty());
         assert!(found(&["a.parquet", "b.parquet", "k=1/c"]).is_empty());

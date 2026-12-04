@@ -1,7 +1,3 @@
-//! C5a (ADR 0003 §7): the scan. What is read is what was written, inline and uploaded, under a projection by name;
-//! a file opens with the footer the catalog serves and no request but for its data, or one more with only its
-//! footer's size; and a range prunes files in Postgres and row groups in the reader, keeping every row inside it.
-
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::Instant;
@@ -19,7 +15,6 @@ mod common;
 
 use common::{Counting, fresh_schema, url};
 
-/// Rows `keys`: `d` is NaN every 10th row and null every 7th, `s` varied enough not to compress away.
 fn batch(keys: Range<i64>) -> RecordBatch {
     let schema = Schema::new(vec![
         Field::new("k", DataType::Int64, false),
@@ -121,7 +116,6 @@ fn replay(tasks: &[ScanTask]) -> BoxStream<'static, metalake::Result<ScanTask>> 
     stream::iter(tasks).boxed()
 }
 
-/// The keys in column `column` of the batches, sorted.
 fn keys(batches: &[RecordBatch], column: usize) -> Vec<i64> {
     let mut keys: Vec<i64> = batches
         .iter()
@@ -151,7 +145,6 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
     let t = table(&catalog).await?;
     let scan = Scan::new(&catalog, &t);
 
-    // One inline file, its bytes in its task; uploaded files, each with the footer its commit carried.
     let planned = tasks(&scan).await?;
     let (inline, uploaded): (Vec<_>, Vec<_>) = planned.iter().partition(|t| t.content.is_some());
     assert_eq!(inline.len(), 1);
@@ -164,7 +157,6 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
     let json = serde_json::to_string(&planned[0])?;
     assert_eq!(serde_json::from_str::<ScanTask>(&json)?, planned[0]);
 
-    // Every row, as written; requests only for data: one per row group of an uploaded file.
     store.take();
     let started = Instant::now();
     let mut stream = scan.read(replay(&planned), &storage);
@@ -204,7 +196,6 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
         assert_eq!(at.value(row), want_at.value(*k), "at of {k}");
     }
 
-    // Only its footer's size: one more request per uploaded file, the footer's.
     let sized: Vec<ScanTask> = planned
         .iter()
         .cloned()
@@ -217,7 +208,6 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(rows, 200_010);
     assert_eq!(store.take(), groups + uploaded.len());
 
-    // Two columns, by name, in the order asked.
     let projected = Scan::new(&catalog, &t).columns(["s", "k"])?;
     let names: Vec<&str> = projected.schema().fields().iter().map(|f| f.name().as_str()).collect();
     assert_eq!(names, ["s", "k"]);
@@ -234,7 +224,6 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
         Err(Error::NotFound(_))
     ));
 
-    // No column at all: batches of rows and nothing else, as `count(*)` reads them.
     let none = Scan::new(&catalog, &t).columns(Vec::<&str>::new())?;
     let counted: usize = none
         .read(replay(&planned), &storage)
@@ -247,7 +236,6 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
 #[tokio::test]
 async fn scan_range_pruning() -> Result<(), Box<dyn std::error::Error>> {
     let (catalog, store, storage) = setup().await?;
-    // One file of 40 row groups of 5,000 rows, then one of 2 far beyond it.
     let groups = WriteOptions {
         row_group_rows: 5_000,
         ..Default::default()
@@ -262,7 +250,6 @@ async fn scan_range_pruning() -> Result<(), Box<dyn std::error::Error>> {
         Ok::<_, Error>((planned, batches))
     };
 
-    // Postgres plans the first file only, and the reader reads its one row group that may hold the range.
     store.take();
     let (planned, batches) =
         read(Scan::new(&catalog, &t).filter("k", Some(Scalar::Long(12_000)), Some(Scalar::Long(13_000)))?).await?;
@@ -271,19 +258,16 @@ async fn scan_range_pruning() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(keys(&batches, 0), (10_000..15_000).collect::<Vec<_>>());
     assert_eq!(store.take(), 1);
 
-    // A range open above: the last row group of the first file, and the second file whole.
     let (planned, batches) = read(Scan::new(&catalog, &t).filter("k", Some(Scalar::Long(197_000)), None)?).await?;
     assert_eq!(planned.len(), 2);
     let want: Vec<i64> = (195_000..200_000).chain(1_000_000..1_010_000).collect();
     assert_eq!(keys(&batches, 0), want);
     assert_eq!(store.take(), 3);
 
-    // A range nothing holds: no file.
     let (planned, batches) =
         read(Scan::new(&catalog, &t).filter("k", Some(Scalar::Long(300_000)), Some(Scalar::Long(400_000)))?).await?;
     assert!(planned.is_empty() && batches.is_empty());
 
-    // A value that is not the column's, and a column that is not the table's.
     assert!(matches!(
         Scan::new(&catalog, &t).filter("k", Some(Scalar::String("a")), None),
         Err(Error::Schema(_))
@@ -293,8 +277,6 @@ async fn scan_range_pruning() -> Result<(), Box<dyn std::error::Error>> {
         Err(Error::NotFound(_))
     ));
 
-    // A file whose d is all null: no bounds, in its footer or the catalog, so a range on d reads it whole, with
-    // the first file's one row group that may hold d in [0, 1]; the second file's d is far beyond it.
     let mut nulls = batch(3_000_000..3_010_000);
     let empty = arrow_array::new_null_array(&DataType::Float64, nulls.num_rows());
     let mut columns = nulls.columns().to_vec();

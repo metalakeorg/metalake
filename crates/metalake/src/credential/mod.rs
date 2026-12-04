@@ -1,8 +1,3 @@
-//! How a lake's client signs in to its catalog's Postgres: by the password the connection string or `PGPASSWORD`
-//! gives, or by a cloud's token for the client's own identity, minted for each new connection. In each cloud the
-//! identity is the user Postgres knows: an IAM role or user on AWS, a service account or user on Google Cloud, an Entra
-//! principal on Azure. The token is what a cloud's managed Postgres takes as that user's password.
-
 use std::sync::Arc;
 
 use metalake_pg::tls::SslMode;
@@ -17,29 +12,21 @@ mod gcp;
 #[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
 mod http;
 
-/// The file of gcloud's application default credentials on this machine, which `gcloud auth application-default login`
-/// writes, if it has one: the Google identity a client finds when nothing names another.
 #[cfg(feature = "gcs")]
 pub fn gcloud_default_file() -> Option<std::path::PathBuf> {
     gcp::default_file()
 }
 
-/// How a client signs in to its catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Auth {
-    /// The connection string's password, or `PGPASSWORD`'s.
     #[default]
     Password,
-    /// A token of RDS and Aurora, signed by the client's AWS identity.
     AwsIam,
-    /// An access token of the client's Google identity, as Cloud SQL takes it.
     GcpIam,
-    /// An access token of the client's Entra identity, as Azure Database for PostgreSQL takes it.
     AzureEntra,
 }
 
 impl Auth {
-    /// Every name, as a lake's configuration and the faces spell it.
     pub const NAMES: [&str; 4] = ["password", "aws-iam", "gcp-iam", "azure-entra"];
 
     pub fn parse(name: &str) -> crate::Result<Self> {
@@ -54,7 +41,6 @@ impl Auth {
         })
     }
 
-    /// The auth `name` names; a password when it names none, as an unset or empty variable does.
     pub fn named(name: Option<&str>) -> crate::Result<Self> {
         match name.map(str::trim).filter(|n| !n.is_empty()) {
             Some(name) => Self::parse(name),
@@ -62,7 +48,6 @@ impl Auth {
         }
     }
 
-    /// The auth `METALAKE_POSTGRES_AUTH` names, as a process a client started finds it.
     pub fn from_env() -> crate::Result<Self> {
         Self::named(std::env::var(crate::environment::POSTGRES_AUTH).ok().as_deref())
     }
@@ -76,7 +61,6 @@ impl Auth {
         }
     }
 
-    /// The credential a pool to `postgres` connects with; none for a password.
     #[cfg_attr(not(feature = "s3"), allow(unused_variables))]
     pub fn credential(self, postgres: &str) -> crate::Result<Option<Arc<dyn Credential>>> {
         #[allow(unused_variables)]
@@ -103,10 +87,6 @@ impl Auth {
         }
     }
 
-    /// The connection string a pool connects by, and its credential, as the rules of a cloud's token hold them. A token
-    /// is a bearer's: whoever reads it signs in, for minutes. So it goes only to a server whose certificate is checked,
-    /// `verify-full` when the string names no mode and no less than `verify-ca` when it names one, and it is the only
-    /// password: a string that names one is refused rather than either being chosen.
     pub fn prepared(self, postgres: &str) -> crate::Result<(String, Option<Arc<dyn Credential>>)> {
         if self == Self::Password {
             return Ok((postgres.to_string(), None));
@@ -136,7 +116,6 @@ impl Auth {
     }
 }
 
-/// `postgres` with `sslmode=mode` added.
 fn with_mode(postgres: &str, mode: &str) -> String {
     if crate::environment::is_url(postgres) {
         let joiner = if postgres.contains('?') { '&' } else { '?' };
