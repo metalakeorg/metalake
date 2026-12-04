@@ -1,4 +1,4 @@
-//! A pipeline's verbs in SQL, read by the session before DataFusion, which knows nothing of them:
+//! Pipeline verbs, parsed before DataFusion.
 //!
 //! ```sql
 //! CREATE PIPELINE totals [WITH (parallelism = 2, empty_target = true)] AS INSERT INTO t SELECT … FROM s;
@@ -7,9 +7,6 @@
 //! ALTER PIPELINE totals SUSPEND;   -- or RESUME
 //! DROP PIPELINE [IF EXISTS] totals;
 //! ```
-//!
-//! Each is a text of its own, and answers a table as any statement does. Each is a call of the client's own, which every
-//! face makes the same. A ref's verbs are read beside them, the same way ([`crate::refs_sql`]).
 
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;

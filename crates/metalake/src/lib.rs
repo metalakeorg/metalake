@@ -1,7 +1,4 @@
-//! MetaLake's core (ADR 0003 §3): a library that runs in the engine's process, neutral to the engine.
-//!
-//! It holds no rule of the format: the rules run in Postgres, as the protocol, which the SDK (`metalake-pg`) calls.
-//! The core does what they leave to a reader and a writer, computation and I/O, and hands out Arrow.
+//! MetaLake core (ADR 0003 §3): engine-neutral reader/writer; format rules live in the Postgres protocol.
 //!
 //! ```no_run
 //! # async fn example() -> metalake::Result<()> {

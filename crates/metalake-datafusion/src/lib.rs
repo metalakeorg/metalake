@@ -1,5 +1,4 @@
-//! MetaLake in DataFusion. A translation, and nothing more: every rule stays in the protocol, every computation in the
-//! core. A ref is a catalog, a namespace a schema, and a table is planned by the protocol when DataFusion asks for it.
+//! MetaLake for DataFusion: refs as catalogs, namespaces as schemas, tables planned by the protocol.
 //!
 //! ```no_run
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {

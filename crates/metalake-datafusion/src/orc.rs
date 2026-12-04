@@ -1,18 +1,10 @@
-//! `read_orc('path')`: the ORC files of a directory of the lake's store, as a table a statement reads, so that a
-//! table another system keeps in ORC is brought into a MetaLake table by SQL alone:
+//! `read_orc(path)`: ORC files of one store directory as a readable table.
 //!
 //! ```sql
 //! CREATE TABLE marts.top_clientes AS SELECT * FROM read_orc('/user/hive/warehouse/marts.db/top_clientes');
 //! ```
 //!
-//! ORC is read, never written: a lake's tables stay Parquet. The path is one in the store, or a URL of it, as
-//! `register` takes one. One directory of files is read, its hidden ones (`_SUCCESS`, `.staging`) left out:
-//! - a directory with subdirectories, as a partitioned one, is refused, since its partition values would be lost;
-//! - a Hive table that is transactional (ACID) is refused, since its rows are its base and its deltas together, and
-//!   files read one by one would give rows deleted or old.
-//!
-//! Found when the statement is prepared, as `table_changes` is: listing the directory is awaited, which a table
-//! function of DataFusion cannot do.
+//! Read-only. Refused: subdirectories (partition values would be lost) and ACID tables (base + deltas).
 
 use std::ops::ControlFlow;
 use std::sync::Arc;

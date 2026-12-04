@@ -1,14 +1,10 @@
-//! A lake's catalogs in SQL (I7): the first level of its namespaces, the level above a schema, on the ref the session is
-//! on. Read by the client before DataFusion, as a ref's verbs are ([`crate::refs_sql`]).
+//! Catalog verbs (I7), parsed before DataFusion.
 //!
 //! ```sql
 //! CREATE CATALOG [IF NOT EXISTS] ventas;
-//! DROP CATALOG [IF EXISTS] ventas;     -- an empty one: its schemas are dropped first
+//! DROP CATALOG [IF EXISTS] ventas;     -- empty only: drop its schemas first
 //! SHOW CATALOGS;
 //! ```
-//!
-//! A catalog is also made with its first schema, `CREATE SCHEMA ventas.eu`; these make one empty, drop one and list
-//! them. Each answers rows, as any statement does.
 
 use std::sync::Arc;
 

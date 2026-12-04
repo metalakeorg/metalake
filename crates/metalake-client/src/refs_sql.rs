@@ -1,5 +1,4 @@
-//! A ref's whole life in SQL (I5): the verbs the command line and Python already have, read by the client before
-//! DataFusion, as a pipeline's verbs are, and the same in every face (Query, `metalake sql`, `lake.sql`).
+//! Ref verbs (I5), parsed before DataFusion.
 //!
 //! ```sql
 //! CREATE BRANCH [IF NOT EXISTS] dev [FROM main@1234];  CREATE TAG v1;
@@ -11,10 +10,8 @@
 //! ALTER LAKE GRACE 7 DAYS;
 //! ```
 //!
-//! Each is two keywords no statement of SQL starts with, so `MERGE INTO`, `USE dev`, `CREATE TABLE` and `ALTER TABLE`
-//! stay DataFusion's. A name is a word, folded to lowercase as SQL folds one, or quoted as written: `"feature/x"`. A
-//! name is never used again once dropped, so `DROP` says `FORCE`. Each verb answers rows, with the command line's
-//! columns: the refs it is about, the merge, the commits, what is kept.
+//! Two-keyword prefixes, so `MERGE INTO`, `USE`, `CREATE/ALTER TABLE` stay DataFusion's.
+//! Names fold to lowercase unless quoted; `DROP` needs `FORCE` since names are never reused.
 
 use std::sync::Arc;
 use std::time::Duration;

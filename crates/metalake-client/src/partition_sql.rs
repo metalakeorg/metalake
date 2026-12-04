@@ -1,18 +1,14 @@
-//! A table's partitioning evolved in SQL, as Iceberg's SQL extensions for Spark write it: read by the client before
-//! DataFusion, whose parser takes none of these, so no statement of its own is shadowed. `ALTER TABLE t ADD PARTITION
-//! (…)` and `DROP PARTITION (…)`, Hive's, which DataFusion parses, stay DataFusion's.
+//! Partition evolution (Iceberg Spark extensions syntax), parsed before DataFusion.
 //!
 //! ```sql
 //! ALTER TABLE db.events ADD PARTITION FIELD day(ts);
 //! ALTER TABLE db.events ADD PARTITION FIELD bucket(16, id) AS shard;
-//! ALTER TABLE db.events DROP PARTITION FIELD shard;                        -- by its name, or by its term
+//! ALTER TABLE db.events DROP PARTITION FIELD shard;                        -- by name or by term
 //! ALTER TABLE db.events REPLACE PARTITION FIELD month(ts) WITH day(ts) AS ts_day;
 //! ```
 //!
-//! A term is a column (`identity`), `bucket(N, col)`, `truncate(W, col)`, `years(col)`, `months(col)`, `days(col)` or
-//! `hours(col)`, each also in the singular, and `date(col)` and `date_hour(col)` for `days` and `hours`, as Iceberg reads
-//! them. The files already written keep their spec; the next ones take the new one. Names are kept as written and
-//! folded as the session's `ALTER TABLE` folds them.
+//! Terms: identity, bucket, truncate, years/months/days/hours (singular too), date, date_hour.
+//! Hive's `ADD/DROP PARTITION (…)` stays DataFusion's.
 
 use datafusion::sql::sqlparser::ast::Ident;
 use datafusion::sql::sqlparser::tokenizer::Token;

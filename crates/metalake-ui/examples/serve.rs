@@ -1,12 +1,8 @@
-//! The UI served as `metalake ui` serves it, without the command line, which links the whole of MetaLake: how to try
-//! the router, the redirect file and Ctrl-C in seconds. No lake is behind it: its API says so (`api::Detached`); with
-//! `--sample`, a lake in memory answers instead, of two branches and a few tables, which never change.
+//! Serves the UI without the CLI; `--sample` answers from an in-memory lake.
 //!
 //! ```text
 //! cargo run -p metalake-ui --no-default-features --example serve -- [--no-browser] [--port N] [--sample]
 //! ```
-//!
-//! The frontend's end-to-end tests run against it where the command line is not built (`METALAKE_UI_COMMAND`).
 
 use std::net::Ipv4Addr;
 use std::sync::Arc;

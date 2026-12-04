@@ -1,20 +1,16 @@
-//! `USING`: statements sent to an engine other than the lake's own, read by the session before DataFusion, which knows
-//! nothing of them, as a pipeline's verbs are. Two forms:
+//! `USING`: route statements to another engine, parsed before DataFusion.
 //!
 //! ```sql
-//! USING duckdb SELECT count(*) FROM demo.orders;   -- this statement alone, on DuckDB
+//! USING duckdb SELECT count(*) FROM demo.orders;   -- this statement only
 //!
-//! USING duckdb;                                    -- the statements after it, until another USING, on DuckDB
+//! USING duckdb;                                    -- every statement until the next USING
 //! INSERT INTO lake.demo.orders VALUES (1);
 //! SELECT count(*) FROM demo.orders;
-//! USING metalake;                                  -- back to the lake's own engine
+//! USING metalake;                                  -- back to the lake's engine
 //! DELETE FROM demo.orders WHERE id = 1;
 //! ```
 //!
-//! An engine is chosen before the statements it runs, as `USE` chooses a catalog, and for one run of a text alone: the
-//! next starts on the lake's own engine. A statement for an engine is in its own SQL, and goes to it as written. No
-//! statement of SQL starts with `USING`, so a text that does is this and nothing else. A pipeline's verbs, and a ref's,
-//! stay the client's whatever engine is chosen: they are MetaLake's, not SQL.
+//! Scope is one text; pipeline and ref verbs always stay the client's.
 
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer};

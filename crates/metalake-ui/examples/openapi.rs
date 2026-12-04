@@ -1,5 +1,4 @@
-//! Writes the UI API's OpenAPI spec to `web/openapi.json`, which the frontend's types are generated from and a test
-//! compares with the router's.
+//! Writes the OpenAPI spec to `web/openapi.json`.
 //!
 //! ```text
 //! cargo run -p metalake-ui --no-default-features --example openapi

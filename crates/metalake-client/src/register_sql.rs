@@ -1,20 +1,13 @@
-//! Registering files in place in SQL: the verbs the command line and Python have, `register` and `register-schema`,
-//! read by the client before DataFusion, as a catalog's verbs are ([`crate::catalogs_sql`]). They run on the branch the
-//! session is on.
+//! In-place registration verbs, parsed before DataFusion; run on the session's branch.
 //!
 //! ```sql
-//! REGISTER TABLE tienda.ventas FROM '/user/hive/warehouse/tienda.db/ventas';   -- created; dt found in its directories
-//! REGISTER TABLE tienda.ventas;                                               -- again: what is new, from there
+//! REGISTER TABLE tienda.ventas FROM '/user/hive/warehouse/tienda.db/ventas';   -- partition found in directories
+//! REGISTER TABLE tienda.ventas;                                               -- again: only what is new
 //! REGISTER TABLE t FROM 'raw/pedidos' PARTITIONED BY (year INT, month INT) LOCATION 's3://b/lake/t' ADOPT CHECK;
-//! REGISTER SCHEMA curated FROM '/user/hive/warehouse/curated.db';              -- each prefix under it a table
+//! REGISTER SCHEMA curated FROM '/user/hive/warehouse/curated.db';              -- one table per prefix
 //! ```
 //!
-//! `FROM` is a path in the lake's store or a URL of it; left out, a table registers again from where it was.
-//! `PARTITIONED BY` corrects the partition found in the directories; `CHECK` commits nothing. A table's answer is its
-//! report, one row; a run with refused files commits nothing and fails, saying each.
-//!
-//! `REGISTER SCHEMA` registers each prefix right under `FROM` as a table of the schema, by its name, each in commits of
-//! its own. Its answer is a row per table, the refused and failed among them, which leave the others registered.
+//! `CHECK` commits nothing; any refused file fails the table's run. `REGISTER SCHEMA` commits per table.
 
 use std::sync::Arc;
 
