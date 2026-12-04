@@ -1,13 +1,9 @@
-//! `metalake init` and `metalake migrate` (ADR 0003 §2.1): the protocol installed in Postgres, and upgraded there.
-//! Both run in one transaction of their own, so a catalog is complete or untouched.
-
 use tokio_postgres::Client;
 
 use crate::sources::{Kind, created, sources};
 use crate::version::{FORMAT_VERSIONS, newer};
 use crate::{Error, ErrorKind, Result, quote_ident};
 
-/// The roles a catalog is given to (§2.7), which `init`'s caller has created.
 #[derive(Debug, Clone)]
 pub struct Roles {
     pub owner: String,
@@ -15,9 +11,6 @@ pub struct Roles {
     pub reader: String,
 }
 
-/// Creates a catalog in a new schema: the tables of the specification, the protocol, `meta` and `main`, and, if
-/// given, its warehouse and the roles. Installs in one database take turns, since two transactions creating the same
-/// extension at once collide.
 pub async fn init(client: &mut Client, schema: &str, warehouse: Option<&str>, roles: Option<&Roles>) -> Result<()> {
     // Before anything is created: a catalog there would have commits without a time (TT-1).
     crate::requirements::check_commit_time(&*client).await?;
@@ -48,11 +41,6 @@ pub async fn init(client: &mut Client, schema: &str, warehouse: Option<&str>, ro
     Ok(())
 }
 
-/// Upgrades the catalog in `schema` to these sources, with every ref held exclusively: refuses a format it does not
-/// know or a protocol newer than its own; drops, by name, what the protocol's sources create (views, functions,
-/// composite types), never a table, a row or a function of the format; installs them again; migrates the format
-/// where the text says so (§18); and gives the roles stored in `meta` their rights again, since replacing the
-/// functions dropped them. Migrating twice changes nothing. Returns the sequence of the format's migration, if any.
 pub async fn migrate(client: &mut Client, schema: &str) -> Result<Option<i64>> {
     let q = quote_ident(schema);
     let tx = client.transaction().await?;

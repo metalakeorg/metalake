@@ -1,12 +1,7 @@
-//! What a catalog requires of the Postgres it is in: commit timestamps, which a commit's time is (TT-1). A commit made
-//! where they are off has no time, and never will: a time is not invented. Postgres changes the setting only when it
-//! restarts, which ends every connection, so what a connection sees when it opens holds for as long as it lives.
-
 use tokio_postgres::GenericClient;
 
 use crate::{Error, ErrorKind, Result};
 
-/// Refuses a Postgres that keeps no commit timestamps (TT-1), saying how to turn them on.
 pub async fn check_commit_time(client: &impl GenericClient) -> Result<()> {
     match commit_time_kept(client).await? {
         true => Ok(()),
@@ -14,7 +9,6 @@ pub async fn check_commit_time(client: &impl GenericClient) -> Result<()> {
     }
 }
 
-/// Whether this Postgres keeps commit timestamps, which a commit's time is (TT-1).
 pub async fn commit_time_kept(client: &impl GenericClient) -> Result<bool> {
     let row = client
         .query_one("select current_setting('track_commit_timestamp')", &[])
@@ -22,7 +16,6 @@ pub async fn commit_time_kept(client: &impl GenericClient) -> Result<bool> {
     Ok(row.get::<_, String>(0) == "on")
 }
 
-/// The refusal of a Postgres that keeps no commit timestamps, which says how to turn them on (TT-1).
 pub fn no_commit_time() -> Error {
     Error::new(
         ErrorKind::Unsupported,

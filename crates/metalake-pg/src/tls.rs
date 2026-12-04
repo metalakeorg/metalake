@@ -1,10 +1,3 @@
-//! TLS to the catalog's Postgres, as libpq names it. The driver knows `disable`, `prefer` and `require`
-//! alone, and no `sslrootcert`: a connection string a cloud gives, `sslmode=verify-full&sslrootcert=…`, does not even
-//! parse there. So the two are taken out of the string here, the driver is given the mode it knows, and how the server
-//! is checked is rustls's: not at all for `prefer` and `require`, as libpq does; its chain for `verify-ca`; its chain
-//! and its name for `verify-full`. The roots are the file `sslrootcert` names, or the system's when it names none or
-//! names `system`.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -18,18 +11,12 @@ use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::{Error, ErrorKind, Result};
 
-/// How much of the server is checked: libpq's `sslmode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SslMode {
-    /// No TLS.
     Disable,
-    /// TLS when the server offers it, checking nothing: libpq's default.
     Prefer,
-    /// TLS, checking nothing.
     Require,
-    /// TLS, the server's chain checked against the roots.
     VerifyCa,
-    /// TLS, the server's chain and its name checked.
     VerifyFull,
 }
 
@@ -50,7 +37,6 @@ impl SslMode {
         })
     }
 
-    /// The mode as libpq names it.
     pub fn name(self) -> &'static str {
         match self {
             Self::Disable => "disable",
@@ -61,7 +47,6 @@ impl SslMode {
         }
     }
 
-    /// The mode as the driver knows it.
     fn driver(self) -> &'static str {
         match self {
             Self::Disable => "disable",
@@ -71,27 +56,19 @@ impl SslMode {
     }
 }
 
-/// Where the roots that check the server come from: libpq's `sslrootcert`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Roots {
-    /// The system's, when it names none or names `system`.
     System,
-    /// A PEM file of certificates.
     File(PathBuf),
 }
 
-/// A connection string's TLS, taken out of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tls {
-    /// What it asked for; `prefer` when it asked for nothing.
     pub mode: SslMode,
-    /// Whether it named the mode, as a rule may hold a mode it did not name to a stricter one.
     pub named: bool,
     pub roots: Roots,
 }
 
-/// A connection string split into what the driver reads and its TLS. The string is libpq's `key=value` pairs or a URL,
-/// in which the two keys are query parameters.
 pub fn split(postgres: &str) -> Result<(String, Tls)> {
     let (rest, mut mode, roots) = if is_url(postgres) {
         split_url(postgres)?
@@ -111,8 +88,6 @@ pub fn split(postgres: &str) -> Result<(String, Tls)> {
 }
 
 impl Tls {
-    /// The connection string `rest` was split from, as libpq reads it: `rest` with the mode, if it was named, and the
-    /// roots, if they are a file. What [`split`] takes out, this puts back.
     pub fn written(&self, rest: &str) -> String {
         let mut pairs = Vec::new();
         if self.named {
@@ -135,7 +110,6 @@ impl Tls {
         out
     }
 
-    /// The string the driver is given: `rest` with the mode it knows.
     pub fn driver_string(&self, rest: &str) -> String {
         let mode = self.mode.driver();
         if is_url(rest) {
@@ -148,7 +122,6 @@ impl Tls {
         }
     }
 
-    /// The connector that checks the server as the mode says.
     pub fn connector(&self) -> Result<MakeRustlsConnect> {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let builder = ClientConfig::builder_with_provider(provider.clone())
@@ -204,14 +177,12 @@ impl Tls {
     }
 }
 
-/// Whether a connection string is a URL, as opposed to libpq's `key=value` pairs.
 fn is_url(postgres: &str) -> bool {
     postgres.starts_with("postgres://") || postgres.starts_with("postgresql://")
 }
 
 type Parts = (String, Option<String>, Option<String>);
 
-/// A URL without `sslmode` and `sslrootcert`, and their values.
 fn split_url(url: &str) -> Result<Parts> {
     let Some((base, query)) = url.split_once('?') else {
         return Ok((url.to_string(), None, None));
@@ -233,7 +204,6 @@ fn split_url(url: &str) -> Result<Parts> {
     Ok((rest, mode, roots))
 }
 
-/// A URL's query value, percent-encoded but for what needs no encoding, `/` among it, as a path keeps it readable.
 fn encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
@@ -245,12 +215,10 @@ fn encode(value: &str) -> String {
     out
 }
 
-/// A `key=value` pair's value, quoted as libpq reads it: within `'`, a `\` or a `'` escaped by a `\`.
 fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\\', "\\\\").replace('\'', "\\'"))
 }
 
-/// Percent-decoding of a URL's query value.
 fn decode(value: &str) -> Result<String> {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -281,8 +249,6 @@ fn decode(value: &str) -> Result<String> {
     String::from_utf8(out).map_err(|_| Error::new(ErrorKind::Postgres, "the connection URL is not UTF-8"))
 }
 
-/// libpq's `key=value` pairs without `sslmode` and `sslrootcert`, and their values. Each kept value is written again
-/// quoted, which the driver reads as libpq does.
 fn split_pairs(pairs: &str) -> Result<Parts> {
     let (mut mode, mut roots, mut kept) = (None, None, Vec::new());
     for (key, value) in parse_pairs(pairs)? {
@@ -295,8 +261,6 @@ fn split_pairs(pairs: &str) -> Result<Parts> {
     Ok((kept.join(" "), mode, roots))
 }
 
-/// libpq's `key = value` pairs: a value is quoted with `'`, in which `\` escapes the next character, or runs to the
-/// next whitespace.
 fn parse_pairs(text: &str) -> Result<Vec<(String, String)>> {
     let malformed = || {
         Error::new(
@@ -342,8 +306,6 @@ fn parse_pairs(text: &str) -> Result<Vec<(String, String)>> {
     }
 }
 
-/// libpq's `prefer` and `require`: the session is encrypted, and the server is not checked. Its handshake's signatures
-/// still are, so that the session is the one its certificate's key holds.
 #[derive(Debug)]
 struct Unchecked(Arc<CryptoProvider>);
 
@@ -382,8 +344,6 @@ impl ServerCertVerifier for Unchecked {
     }
 }
 
-/// libpq's `verify-ca`: the server's chain is checked against the roots, and its name is not, as a Cloud SQL instance
-/// reached by its address has none of that address in its certificate.
 #[derive(Debug)]
 struct ChainOnly(Arc<WebPkiServerVerifier>);
 
@@ -453,7 +413,6 @@ mod tests {
             let written = tls.written(&rest);
             assert_eq!(split(&written).unwrap(), (rest, tls), "{given} -> {written}");
         }
-        // A mode not named stays not named; the system's roots are its default, which needs no naming.
         let (rest, tls) = split("postgresql://u@h/db?sslrootcert=system").unwrap();
         assert_eq!(tls.written(&rest), "postgresql://u@h/db");
     }
@@ -506,7 +465,6 @@ mod tests {
         let (rest, found) =
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it''s'")
                 .unwrap_err_or_ok();
-        // A quote is escaped by a backslash, not doubled: the last pair above is malformed.
         assert!(found.is_none() && rest.contains("not libpq"), "{rest}");
 
         let (rest, found) =

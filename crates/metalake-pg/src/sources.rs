@@ -1,25 +1,17 @@
-//! The protocol's SQL, embedded by `build.rs` in the order it installs, and rendered for one catalog.
-
-/// What a source holds, which says whether it is rendered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    /// The tables of the specification (`spec/v0/schema/`), created under the catalog's `search_path`.
     Table,
-    /// A file of the reference the protocol reuses as it is (`sql/v0/reference-reused.txt`).
     Reference,
-    /// The protocol's own (`sql/v0/`), rendered: every object it names is qualified with the catalog's schema.
     Protocol,
 }
 
 include!(concat!(env!("OUT_DIR"), "/sources.rs"));
 
-/// One source, ready to run in the catalog's schema.
 pub(crate) struct Source {
     pub name: &'static str,
     pub sql: String,
 }
 
-/// The sources of `kinds`, in the order they install, rendered for the catalog in `schema`.
 pub(crate) fn sources(schema: &str, kinds: &[Kind]) -> Vec<Source> {
     SOURCES
         .iter()
@@ -35,18 +27,14 @@ pub(crate) fn sources(schema: &str, kinds: &[Kind]) -> Vec<Source> {
         .collect()
 }
 
-/// An identifier, quoted for SQL.
 pub fn quote_ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
-/// A source of the protocol rendered for one catalog: `@schema@` becomes the catalog's schema, quoted, so that no
-/// object depends on the caller's `search_path`.
 pub fn render(source: &str, schema: &str) -> String {
     source.replace("@schema@", &quote_ident(schema))
 }
 
-/// The views, functions and types a source creates: (kind, name as written).
 pub(crate) fn created(sql: &str) -> Vec<(&'static str, &str)> {
     sql.lines()
         .filter_map(|line| {

@@ -1,7 +1,3 @@
-//! The connection to the catalog's Postgres: TLS to a server that checks it, as libpq's modes say, and a password
-//! per connection from a credential. `bash sql/test.sh` with `TLS=1` serves a certificate for `metalake-test.invalid`
-//! that a CA of the run signs, lets the role `tls_only` in over TLS alone and `by_password` by its password alone.
-
 use std::net::ToSocketAddrs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -12,7 +8,6 @@ use metalake_pg::{Credential, Error, ErrorKind, Password, Pool};
 
 const NAME: &str = "metalake-test.invalid";
 
-/// The test server's address, port and the directory of its CAs.
 fn server() -> (String, String, PathBuf) {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL is not set: run TLS=1 bash sql/test.sh");
     let tls = std::env::var("METALAKE_TEST_TLS").expect("METALAKE_TEST_TLS is not set: run TLS=1 bash sql/test.sh");
@@ -33,7 +28,6 @@ fn server() -> (String, String, PathBuf) {
     (address, port, PathBuf::from(tls))
 }
 
-/// Whether a connection by `postgres` is made, and whether it is encrypted, or why not.
 async fn connect(postgres: &str) -> Result<bool, String> {
     let pool = Pool::new(postgres, 1).map_err(|e| e.to_string())?;
     let session = pool.get().await.map_err(|e| format!("{e:?}"))?;
@@ -110,7 +104,6 @@ async fn require_and_prefer_encrypt_unchecked() {
     assert!(refused.contains("pg_hba.conf"), "{refused}");
 }
 
-/// A credential that answers the passwords it is given, in turn, each already expired so that each connection asks.
 #[derive(Debug, Default)]
 struct Turns(Mutex<Vec<Result<String, String>>>);
 
@@ -183,8 +176,6 @@ async fn each_connection_opens_with_the_password_of_its_time() {
     drop((idle, second));
 }
 
-/// A connection of the pool compiles nothing: the catalog's statements are short, and Postgres would compile them to
-/// machine code by costs it overestimates.
 #[tokio::test]
 async fn a_connection_compiles_nothing() {
     let url = std::env::var("DATABASE_URL").unwrap();

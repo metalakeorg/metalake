@@ -1,9 +1,3 @@
-//! Embeds the protocol's SQL in the order it installs (ADR 0003 §3.6, `sources`):
-//! - the tables of the specification, `spec/v0/schema/`, in file-name order;
-//! - the files of the reference the protocol reuses, `sql/v0/reference-reused.txt`, before all of its own, or, for
-//!   `name before file`, just before that file of its own;
-//! - the protocol's own files, `sql/v0/`, in file-name order, which are rendered for a catalog's schema.
-
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -45,7 +39,6 @@ fn main() {
     std::fs::write(target, out).expect("sources.rs");
 }
 
-/// The `.sql` files of a directory, in file-name order (bytewise, as the runner of the specification loads them).
 fn sql_files(dir: &Path) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))

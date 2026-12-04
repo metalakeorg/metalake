@@ -1,20 +1,12 @@
-//! The records the protocol takes and answers (`sql/v0/02-types.sql`). A record sent is the SQL composite type,
-//! field for field; a record read is the row a function returns. Ids keep the protocol's types (`int` refs, `uuid`
-//! tables, `bigint` files and sequences); the core gives them names.
-
 use postgres_types::ToSql;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_postgres::Row;
 use uuid::Uuid;
 
-/// The sequence a read at a ref's latest state passes (VIS-1).
 pub const LATEST: i64 = 9_223_372_036_854_775_806;
-/// The `end_seq` of a row no commit has closed.
 pub const OPEN: i64 = i64::MAX;
 
-/// A data file a commit adds, with its statistics (CMT-6, STA-1 to STA-5). `path` is null for an inline file, whose
-/// bytes are in `content` (INL-1).
 #[derive(Debug, Clone, PartialEq, ToSql, Serialize, Deserialize)]
 #[postgres(name = "file_add")]
 pub struct FileAdd {
@@ -38,7 +30,6 @@ pub struct FileAdd {
     pub footer: Option<Vec<u8>>,
 }
 
-/// A file a commit removes.
 #[derive(Debug, Clone, PartialEq, ToSql)]
 #[postgres(name = "file_ref")]
 pub struct FileRef {
@@ -46,7 +37,6 @@ pub struct FileRef {
     pub file_id: i64,
 }
 
-/// A deletion vector a commit or a merge sets on a file (DV-1 to DV-5): in a Puffin file at `path`, or inline.
 #[derive(Debug, Clone, PartialEq, ToSql)]
 #[postgres(name = "vector_set")]
 pub struct VectorSet {
@@ -60,7 +50,6 @@ pub struct VectorSet {
     pub inline: Option<Vec<u8>>,
 }
 
-/// The snapshot a commit expects a table to be at, or none (CMT-7).
 #[derive(Debug, Clone, PartialEq, ToSql)]
 #[postgres(name = "table_expect")]
 pub struct TableExpect {
@@ -68,15 +57,12 @@ pub struct TableExpect {
     pub snapshot_id: Option<i64>,
 }
 
-/// What a commit or a merge did: its sequence, and whether it was applied now or had been, under the same
-/// idempotency key (CMT-8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommitResult {
     pub commit_seq: i64,
     pub applied: bool,
 }
 
-/// A file a read opens, with its visible deletion vector (`plan`, VIS-1 to VIS-10, DV-1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlannedFile {
     pub file_id: i64,
@@ -90,11 +76,9 @@ pub struct PlannedFile {
     pub content: Option<Vec<u8>>,
     pub footer: Option<Vec<u8>>,
     pub vector: Option<PlannedVector>,
-    /// The commit that added this row of the file.
     pub begin_seq: i64,
 }
 
-/// A file as a list of them gives it: what a read needs, and what a read does not (ICE-2, ICE-3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ListedFile {
     pub file_id: i64,
@@ -140,7 +124,6 @@ impl ListedFile {
     }
 }
 
-/// The deletion vector of a planned file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlannedVector {
     pub begin_seq: i64,
@@ -151,8 +134,6 @@ pub struct PlannedVector {
     pub inline: Option<Vec<u8>>,
 }
 
-/// Where a reader that follows a table starts (CHG-4): the time of the feed's cursor, the sequence to read at, and the
-/// horizon after which that read is repeatable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamPoint {
     pub at: std::time::SystemTime,
@@ -160,7 +141,6 @@ pub struct StreamPoint {
     pub horizon: u64,
 }
 
-/// A commit of the change feed (CHG-1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FeedCommit {
     pub commit_seq: i64,
@@ -169,8 +149,6 @@ pub struct FeedCommit {
     pub operation: String,
 }
 
-/// A file that changed between two reads of a table (CHG-2): `added`, `removed`, or `vector` when its deletion vector
-/// differs, with the vector at each read.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileChange {
     pub change: String,
@@ -180,8 +158,6 @@ pub struct FileChange {
     pub vector_after: Option<Value>,
 }
 
-/// A file that a commit changed in a table (CHG-3): `added`, `removed`, or `vector`, with what opens it, of the read that
-/// sees it, and its vector at each read.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommitChange {
     pub change: String,
@@ -199,14 +175,12 @@ pub struct CommitChange {
     pub vector_after: Option<Value>,
 }
 
-/// A stable read point (VIS-11): the sequence to read at, and the horizon after which it is repeatable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StablePoint {
     pub seq: i64,
     pub horizon: u64,
 }
 
-/// A table visible at a read: its id and its name there (TBL-1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TableName {
     pub table_id: Uuid,
@@ -214,7 +188,6 @@ pub struct TableName {
     pub name: String,
 }
 
-/// A table a ref saw as of a time, with the sequence to read it at (TT-3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TableAsOf {
     pub table_id: Uuid,
@@ -223,7 +196,6 @@ pub struct TableAsOf {
     pub seq: i64,
 }
 
-/// A table of a ref now, with the sequence to read it at, stable as it stands (VIS-11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TableLatest {
     pub ref_id: i32,
@@ -233,7 +205,6 @@ pub struct TableLatest {
     pub seq: i64,
 }
 
-/// A commit of a ref, as the view `history` shows it, its time in RFC 3339 in UTC.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommitEntry {
     pub commit_seq: i64,
@@ -255,7 +226,6 @@ impl CommitEntry {
     }
 }
 
-/// A snapshot of a table on a ref, as the view `snapshots` shows it, its time in RFC 3339 in UTC.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotEntry {
     pub snapshot_id: i64,
@@ -275,7 +245,6 @@ impl SnapshotEntry {
     }
 }
 
-/// A snapshot of a table, whichever its ref, with what serving it takes (ICE-1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableSnapshot {
     pub snapshot_id: i64,
@@ -283,8 +252,6 @@ pub struct TableSnapshot {
     pub ref_name: String,
     pub schema_seq: i64,
     pub summary: Value,
-    /// Its commit's time, in milliseconds since the epoch, rounded up: a read as of a whole millisecond then sees the
-    /// commit exactly when it sees it by the commit's time (TT-3), as rounding down or to nearest would not.
     pub timestamp_ms: Option<i64>,
 }
 
@@ -301,7 +268,6 @@ impl TableSnapshot {
     }
 }
 
-/// A namespace of a ref, as the view `namespaces` shows it (NS-1, NS-4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NamespaceRow {
     pub namespace: Vec<String>,
@@ -317,15 +283,12 @@ impl NamespaceRow {
     }
 }
 
-/// A ref of the catalog, as the view `refs` shows it (BR-1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefRow {
     pub ref_id: i32,
     pub name: String,
-    /// `branch` or `tag`.
     pub kind: String,
     pub protected: bool,
-    /// The parent's name, for a ref forked from another.
     pub parent: Option<String>,
     pub fork_seq: Option<i64>,
     pub created_seq: i64,

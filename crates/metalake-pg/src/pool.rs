@@ -1,11 +1,3 @@
-//! The connections a client of the protocol holds: a pool, whose clients prepare each statement once. It lives in
-//! the SDK so that no other crate depends on a Postgres driver (ADR 0003 §3.5).
-//!
-//! A pool connects as its connection string says, over TLS as [`tls`] reads it. Given a [`Credential`], it connects
-//! with the password the credential answers instead, which may last minutes, as a cloud's token does: Postgres checks
-//! a password when a connection opens and never again, so a connection outlives the password it opened with, and a
-//! new one is opened with a fresh one.
-
 use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -19,21 +11,13 @@ use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::{Error, ErrorKind, Result, tls};
 
-/// How long a caller waits for a connection when all are taken.
 const WAIT: Duration = Duration::from_secs(60);
-/// How long before a password expires a new one is asked for, so that none expires while a connection opens with it.
 const MARGIN: Duration = Duration::from_secs(60);
 
-/// What each connection runs once opened. The catalog's statements take milliseconds through indexes; Postgres judges
-/// them by costs its estimates of set-returning functions inflate, and would compile them to machine code, hundreds of
-/// milliseconds for a statement of three rows. Set on the session only: the server and its other clients keep their
-/// own, and a connection string's `options=-c jit=on` is read before it, so this one holds.
 const NO_JIT: &str = "set jit = off";
 
-/// A pooled connection: a [`Session`](crate::Session) that prepares each statement once.
 pub type PooledSession = deadpool_postgres::Client;
 
-/// A password, and when it expires if it does.
 #[derive(Clone)]
 pub struct Password {
     pub value: String,
@@ -48,12 +32,10 @@ impl fmt::Debug for Password {
     }
 }
 
-/// What answers the password a connection opens with: a cloud's token for its identity, minted when one is asked for.
 pub trait Credential: Send + Sync + fmt::Debug {
     fn password(&self) -> BoxFuture<'_, Result<Password>>;
 }
 
-/// A credential's password, kept until shortly before it expires.
 #[derive(Debug)]
 struct Fresh {
     credential: Arc<dyn Credential>,
@@ -61,7 +43,6 @@ struct Fresh {
 }
 
 impl Fresh {
-    /// The password, asked for again when there is none or it is about to expire.
     async fn password(&self) -> Result<String> {
         let mut current = self.current.lock().await;
         let stale = match &*current {
@@ -77,7 +58,6 @@ impl Fresh {
     }
 }
 
-/// Opens a connection with the credential's password of the moment.
 struct WithCredential {
     tls: MakeRustlsConnect,
     fresh: Arc<Fresh>,
@@ -90,7 +70,6 @@ impl Connect for WithCredential {
     ) -> BoxFuture<'_, Result<(Client, tokio::task::JoinHandle<()>), tokio_postgres::Error>> {
         let (tls, mut config) = (self.tls.clone(), config.clone());
         Box::pin(async move {
-            // The pool asked for one before it asked for a connection (`Pool::get`), so this answers it.
             let password = self
                 .fresh
                 .current
@@ -106,24 +85,21 @@ impl Connect for WithCredential {
     }
 }
 
-/// Who connects where, as a connection string says: what a cloud's token is minted for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    /// The first host, by name or address.
     pub host: String,
     pub port: u16,
     pub user: String,
 }
 
 impl Target {
-    /// The target of a libpq connection string or URL.
     pub fn of(url: &str) -> Result<Self> {
         let (rest, tls) = tls::split(url)?;
         let config: tokio_postgres::Config = tls
             .driver_string(&rest)
             .parse()
             .map_err(|e: tokio_postgres::Error| Error::new(ErrorKind::Postgres, e.to_string()))?;
-        // A socket is a host only on Unix, so that elsewhere every host is one by name or address.
+        // Unix sockets only on Unix; elsewhere hosts are names or addresses
         #[allow(clippy::unnecessary_find_map)]
         let host = config.get_hosts().iter().find_map(|host| match host {
             tokio_postgres::config::Host::Tcp(name) => Some(name.clone()),
@@ -140,13 +116,11 @@ impl Target {
     }
 }
 
-/// How a connection of one's own opens: as the pool's do.
 struct Opener {
     config: tokio_postgres::Config,
     tls: MakeRustlsConnect,
 }
 
-/// A pool of connections to one Postgres database.
 #[derive(Clone)]
 pub struct Pool(deadpool_postgres::Pool, Duration, Option<Arc<Fresh>>, Arc<Opener>);
 
@@ -157,18 +131,14 @@ impl fmt::Debug for Pool {
 }
 
 impl Pool {
-    /// A pool of up to `size` connections to the database of `url`, a libpq connection string or URL. No connection
-    /// is opened until one is asked for.
     pub fn new(url: &str, size: usize) -> Result<Self> {
         Self::waiting(url, size, WAIT)
     }
 
-    /// The same, with callers waiting `wait` for a connection, and then refused: nothing was sent, so it is a plain failure.
     pub fn waiting(url: &str, size: usize, wait: Duration) -> Result<Self> {
         Self::connecting(url, size, wait, None)
     }
 
-    /// The same, connecting with `credential`'s password, when one is given, in place of any the string names.
     pub fn connecting(url: &str, size: usize, wait: Duration, credential: Option<Arc<dyn Credential>>) -> Result<Self> {
         let (rest, tls) = tls::split(url)?;
         let config: tokio_postgres::Config = tls
@@ -210,8 +180,6 @@ impl Pool {
         Ok(Self(pool, wait, fresh, opener))
     }
 
-    /// A connection of its own, outside the pool, listening on `channel`: each notification's payload as it comes. A
-    /// pooled connection cannot listen, since the pool drops what its connections receive besides answers.
     pub async fn listen(&self, channel: &str) -> Result<Listener> {
         let mut config = self.3.config.clone();
         if let Some(fresh) = &self.2 {
@@ -224,7 +192,7 @@ impl Pool {
         }
         let (client, mut connection) = config.connect(self.3.tls.clone()).await?;
         let (send, receive) = mpsc::unbounded_channel();
-        // The connection is driven here, so that its notifications are read: they come between answers.
+        // drive the connection here to read notifications
         tokio::spawn(async move {
             let mut messages = futures_util::stream::poll_fn(move |cx| connection.poll_message(cx));
             while let Some(Ok(message)) = messages.next().await {
@@ -244,14 +212,10 @@ impl Pool {
         })
     }
 
-    /// Closes the idle connections, and those in use as they come back. The pool opens no more.
     pub fn close(&self) {
         self.0.close();
     }
 
-    /// A connection of the pool, opened if none is free.
-    /// With a credential, its password is made fresh first, for a connection this may open. When the credential fails,
-    /// an open connection is still given, as it signed in already; only one that must open says why it cannot.
     pub async fn get(&self) -> Result<PooledSession> {
         let unrefreshed = match &self.2 {
             Some(fresh) => fresh.password().await.err(),
@@ -280,7 +244,6 @@ impl Pool {
     }
 }
 
-/// A connection listening on a channel ([`Pool::listen`]). Dropped, it closes.
 pub struct Listener {
     _client: Client,
     receive: mpsc::UnboundedReceiver<String>,
@@ -293,7 +256,6 @@ impl fmt::Debug for Listener {
 }
 
 impl Listener {
-    /// The next notification's payload; none once the connection is lost.
     pub async fn next(&mut self) -> Option<String> {
         self.receive.recv().await
     }
