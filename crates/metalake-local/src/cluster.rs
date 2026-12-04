@@ -1,9 +1,3 @@
-//! The cluster inside a lake, and the calls that start and stop it. Nothing but the tools of Postgres touches its data
-//! directory.
-//!
-//! On Linux and macOS it listens on a socket in the lake, closed to other users, with no TCP. Windows has no such
-//! sockets here, so it listens on the loopback, behind a password kept in the lake.
-
 use std::env;
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
@@ -20,21 +14,14 @@ use uuid::Uuid;
 use crate::{Binaries, Error, MAJOR, Result};
 
 const WINDOWS: bool = cfg!(windows);
-/// The role every connection uses: a lake on one machine has one (ADR 0003 §2.7).
 const USER: &str = "metalake";
 const DATABASE: &str = "postgres";
-/// A socket's port, which only names its file.
 const SOCKET_PORT: u16 = 5432;
-/// The longest path of a socket, which macOS sets lowest, less the name of its file.
 const SOCKET_DIR_MAX: usize = 103 - ".s.PGSQL.5432".len() - 1;
-/// How many ports to try, as another process can take one between choosing it and binding it.
 const PORT_ATTEMPTS: usize = 5;
-/// How long `pg_ctl` waits, in seconds.
 const WAIT: &str = "60";
-/// How long a server may take to be ready, recovery included, and how often to look.
 const READY_WAIT: Duration = Duration::from_secs(60);
 const READY_POLL: Duration = Duration::from_millis(20);
-/// Written once: small, since this serves one lake on a machine doing other things.
 const SETTINGS: &str = "
 shared_buffers = 16MB
 max_connections = 20
@@ -45,7 +32,6 @@ log_timezone = 'UTC'
 include_if_exists = 'where.conf'
 ";
 
-/// A lake's cluster.
 #[derive(Debug, Clone)]
 pub struct Cluster {
     binaries: Binaries,
@@ -53,7 +39,6 @@ pub struct Cluster {
 }
 
 impl Cluster {
-    /// A new cluster in `lake`, which is made if need be.
     pub fn init(lake: &Path, binaries: Binaries) -> Result<Self> {
         fs::create_dir_all(lake)?;
         let cluster = Self {
@@ -82,7 +67,6 @@ impl Cluster {
         Ok(cluster)
     }
 
-    /// The cluster already in `lake`, refused if these binaries cannot run it.
     pub fn open(lake: &Path, binaries: Binaries) -> Result<Self> {
         let cluster = Self {
             binaries,
@@ -97,7 +81,6 @@ impl Cluster {
         }
     }
 
-    /// Whether the cluster's server is up.
     pub fn is_running(&self) -> Result<bool> {
         let status = self
             .binaries
@@ -111,9 +94,6 @@ impl Cluster {
         Ok(status.success())
     }
 
-    /// The server, up, and how to reach it. It stays up after the caller is gone: at rest it costs little, and starting
-    /// it costs every command half a second where it is slowest. Callers take turns, so one of them starts it, and
-    /// none reads where it listens while that is being written.
     pub fn ensure(&self) -> Result<String> {
         let _gate = self.gate()?;
         let mut stale = None;
@@ -125,9 +105,6 @@ impl Cluster {
         self.connection()
     }
 
-    /// Waits for the server to take connections, which its PID file says on its eighth line. `pg_ctl -w` is not enough:
-    /// after a crash it can return on the file the dead server left, `stale`, which says ready and names its port, while
-    /// the new one is still recovering. A server another process started may be at that point too.
     fn wait_until_ready(&self, stale: Option<&str>) -> Result<()> {
         let began = Instant::now();
         while began.elapsed() < READY_WAIT {
@@ -144,7 +121,6 @@ impl Cluster {
         }))
     }
 
-    /// Stops the server if it is up, ending the sessions it has.
     pub fn stop(&self) -> Result<()> {
         let _gate = self.gate()?;
         if !self.is_running()? {
@@ -161,7 +137,6 @@ impl Cluster {
         )
     }
 
-    /// Whoever holds this is the only one starting or stopping the server. The system lets go of it if they die.
     fn gate(&self) -> Result<File> {
         let gate = OpenOptions::new()
             .create(true)
@@ -172,7 +147,6 @@ impl Cluster {
         Ok(gate)
     }
 
-    /// Starts the server and waits until it takes connections.
     fn start(&self) -> Result<()> {
         if !WINDOWS {
             fs::create_dir_all(self.socket_dir()?)?;
@@ -203,8 +177,6 @@ impl Cluster {
         Err(self.with_log(failure))
     }
 
-    /// Runs `pg_ctl start`, and answers its exit code. Nothing of ours may reach the server, which outlives us: not
-    /// even a file for what `pg_ctl` says. It logs.
     fn pg_ctl_start(&self) -> Result<i32> {
         let (data, log) = (self.data(), self.log());
         let args = [
@@ -220,7 +192,6 @@ impl Cluster {
         run_inheriting_nothing(&self.binaries.directory().join("pg_ctl"), &args)
     }
 
-    /// How to reach the server that is up: a libpq connection string.
     fn connection(&self) -> Result<String> {
         if !WINDOWS {
             let host = quoted(&self.socket_dir()?.to_string_lossy());
@@ -233,7 +204,6 @@ impl Cluster {
         ))
     }
 
-    /// The port the server took, which its PID file says on its fourth line.
     fn port(&self) -> Result<String> {
         let pid = fs::read_to_string(self.pid_file())?;
         let port = pid.lines().nth(3).map(str::trim).filter(|p| !p.is_empty());
@@ -266,8 +236,6 @@ impl Cluster {
         ))
     }
 
-    /// Where the socket goes: in the lake, unless its path is too long for one, when it goes to a directory of the
-    /// machine named after the lake.
     fn socket_dir(&self) -> Result<PathBuf> {
         let inside = self.lake.join("run");
         if inside.as_os_str().len() <= SOCKET_DIR_MAX {
@@ -278,7 +246,6 @@ impl Cluster {
         Ok(env::temp_dir().join(format!("metalake-{:016x}", hasher.finish())))
     }
 
-    /// `failure`, with the end of the server's log, which says why.
     fn with_log(&self, failure: Error) -> Error {
         let log = fs::read_to_string(self.log()).unwrap_or_default();
         let lines: Vec<&str> = log.lines().collect();
@@ -293,8 +260,6 @@ impl Cluster {
     }
 }
 
-/// Runs a program that inherits no handle. A launcher above us, such as Python's, can leave copies of a pipe of stdout
-/// that we cannot name, and a server holding one keeps whoever reads that pipe waiting. `Command` always inherits.
 #[cfg(windows)]
 fn run_inheriting_nothing(program: &Path, args: &[&OsStr]) -> Result<i32> {
     use std::ffi::c_void;
@@ -361,8 +326,6 @@ fn run_inheriting_nothing(program: &Path, args: &[&OsStr]) -> Result<i32> {
         reserved3: null_mut(),
         handles: [null_mut(); 3],
     };
-    // Safety: every pointer is to a value of this frame, or null where the call allows it, and each handle is closed
-    // once.
     unsafe {
         let mut process: ProcessInformation = std::mem::zeroed();
         let created = CreateProcessW(
@@ -400,12 +363,10 @@ fn run_inheriting_nothing(program: &Path, args: &[&OsStr]) -> Result<i32> {
     Ok(status.code().unwrap_or(-1))
 }
 
-/// A value of a libpq connection string.
 fn quoted(value: &str) -> String {
     format!("'{}'", value.replace('\\', "\\\\").replace('\'', "\\'"))
 }
 
-/// Runs a tool of Postgres that starts nothing to its end, its output kept to explain a failure.
 fn run(what: &str, command: &mut Command) -> Result<()> {
     let output = env::temp_dir().join(format!("metalake-{}.out", Uuid::new_v4().simple()));
     let file = File::create(&output)?;

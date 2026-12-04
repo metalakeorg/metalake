@@ -1,6 +1,3 @@
-//! Where Postgres's binaries are: one copy per machine, shared by every lake. Who gets them is apart from what is done
-//! with them, so a package that ships its own only has to say where they are.
-
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,10 +9,8 @@ use postgresql_archive::configuration::theseus::URL;
 
 use crate::{Error, Result};
 
-/// The major version every lake of this MetaLake runs, which a cluster cannot leave without `pg_upgrade`.
 pub const MAJOR: u32 = 17;
 
-/// Names a directory of binaries, for a package that ships them.
 const ENVIRONMENT: &str = "METALAKE_POSTGRES_BIN";
 
 #[derive(Debug, Clone)]
@@ -24,26 +19,22 @@ pub struct Binaries {
 }
 
 impl Binaries {
-    /// The binaries the environment names, which is how a package says it ships them; failing that, this machine's,
-    /// fetched the first time, with their hash checked.
     pub fn find() -> Result<Self> {
         if let Some(bin) = env::var_os(ENVIRONMENT) {
             return Self::at(PathBuf::from(bin));
         }
         let installed = home()?.join(".metalake").join("postgres").join(MAJOR.to_string());
         if !installed.is_dir() {
-            // On a thread of its own: these calls run a runtime, which cannot start inside a caller's.
+            // own thread: the fetch runs a runtime, which cannot nest
             let target = installed.clone();
             let fetched = thread::spawn(move || fetch(&target)).join();
             fetched.expect("fetching binaries does not panic")?;
         }
-        // What this fetched is the version it asked for, and every command comes through here.
         Ok(Self {
             bin: installed.join("bin"),
         })
     }
 
-    /// The binaries in `bin`, if they are of the version every lake runs.
     pub fn at(bin: PathBuf) -> Result<Self> {
         let binaries = Self { bin };
         let found = binaries.major()?;
@@ -64,7 +55,6 @@ impl Binaries {
         &self.bin
     }
 
-    /// The major version of these binaries, from what `pg_ctl` says of itself.
     fn major(&self) -> Result<u32> {
         let output = self
             .tool("pg_ctl")
@@ -81,7 +71,6 @@ impl Binaries {
     }
 }
 
-/// Fetches the binaries into `target`, which appears whole or not at all.
 fn fetch(target: &Path) -> Result<()> {
     let wanted = VersionReq::parse(&format!("={MAJOR}")).expect("a version requirement");
     let (_, archive) = get_archive(URL, &wanted)?;

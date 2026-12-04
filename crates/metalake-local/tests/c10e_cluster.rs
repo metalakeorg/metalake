@@ -1,6 +1,3 @@
-//! C10e1 (ADR 0003 §7): a lake's own Postgres: real binaries, a real cluster, and the catalog on it. The binaries are
-//! fetched the first time, so this needs the network once. Run by `cargo test -p metalake-local`.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -11,7 +8,6 @@ use std::time::{Duration, Instant};
 use metalake::{Catalog, CatalogConfig};
 use metalake_local::{Binaries, Cluster, Error};
 
-/// A path for a new lake, which does not exist yet.
 fn path() -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     std::env::temp_dir().join(format!(
@@ -38,7 +34,6 @@ async fn init_catalog_on_pg_cluster() -> Result<(), Box<dyn std::error::Error>> 
     println!("start {:?}", began.elapsed());
     assert!(cluster.is_running()?);
 
-    // `init` fails without `btree_gist`, which the format's tables need, and `track_commit_timestamp`.
     let began = Instant::now();
     let config = CatalogConfig::new(connection, "metalake").warehouse("memory:///lake");
     let catalog = Catalog::init(config, None).await?;
@@ -54,7 +49,6 @@ async fn init_catalog_on_pg_cluster() -> Result<(), Box<dyn std::error::Error>> 
     println!("stop {:?}", began.elapsed());
     assert!(!cluster.is_running()?);
 
-    // It starts again, as it was.
     let again = Cluster::open(&lake, binaries.clone())?;
     let mut starts = Vec::new();
     for _ in 0..5 {
@@ -97,8 +91,6 @@ fn pg_binaries_unsupported_version() {
     assert!(matches!(none, Err(Error::Binaries(_))), "{none:?}");
 }
 
-/// What the tests below run as a process of its own: it brings up the server of the lake in `LAKE`, says how to reach it
-/// and leaves.
 #[test]
 #[ignore = "run by the tests below"]
 fn helper_process_connect() {
@@ -109,7 +101,6 @@ fn helper_process_connect() {
     println!("connection: {}", cluster.ensure().unwrap());
 }
 
-/// A command for that process.
 fn process(lake: &std::path::Path) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
@@ -118,7 +109,6 @@ fn process(lake: &std::path::Path) -> Command {
     command
 }
 
-/// A lake whose server is stopped when the test ends, however it ends.
 struct Lake {
     path: PathBuf,
     cluster: Cluster,
@@ -185,14 +175,13 @@ async fn server_crash_recovery() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(committed.len(), 1);
     drop(catalog);
 
-    // As a crash would, with no shutdown.
+    // simulate a crash: no shutdown
     let pid = fs::read_to_string(lake.path.join("postgres/postmaster.pid"))?;
     let pid = pid.lines().next().unwrap().trim().to_string();
     let killed = match cfg!(windows) {
         true => Command::new("taskkill").args(["/F", "/T", "/PID", &pid]).output()?,
         false => Command::new("kill").args(["-9", &pid]).output()?,
     };
-    // `taskkill` fails over a child that has already gone, so what counts is that the server is down.
     for _ in 0..100 {
         if !lake.cluster.is_running()? {
             break;
