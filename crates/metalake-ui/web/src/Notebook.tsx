@@ -1,7 +1,3 @@
-// The Notebook (ADR 0008): JupyterLab, run by the Python metalake was installed in, embedded in the UI. This page says
-// whether this `metalake` can give one, and how to make it able: without Python there is none; without JupyterLab, the
-// line that installs it. With it, the page starts it, the first time it is opened, and says so until it serves.
-
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type NotebookState, notebook, startNotebook } from "./client";
@@ -9,9 +5,7 @@ import { Failed } from "./Failed";
 
 export function NotebookPage() {
   const state = useQuery({ queryKey: ["notebook"], queryFn: () => notebook() });
-  // Started once JupyterLab is known to be there, and asked again each time the page opens: a start of one that runs
-  // answers at once, and one that ended since is started again, rather than shown as running. A start that failed is
-  // said, not tried again until asked.
+  // start on each open: no-op if running, restarts if ended; failures shown, not retried
   const started = useQuery({
     queryKey: ["notebook", "start"],
     queryFn: () => startNotebook(),
@@ -20,8 +14,7 @@ export function NotebookPage() {
     staleTime: 0,
     refetchOnMount: "always",
   });
-  // JupyterLab, once it serves: the whole page, on the UI's origin, opened with its token once (ADR 0008 §5).
-  // Only what the start answers now: while it asks again, or after it failed, a past answer's frame would be dead.
+  // ADR 0008 §5: same origin, token once; only the current start's answer (a stale frame would be dead)
   const open = started.isFetching || started.error ? undefined : started.data?.open;
   if (open) {
     return (
@@ -49,7 +42,6 @@ export function NotebookPage() {
   );
 }
 
-/** JupyterLab starting, serving, or failed to start, with why. */
 export function Starting({ running, failure, again }: { running: boolean; failure: Error | null; again: () => void }) {
   if (failure) {
     return (
@@ -76,7 +68,6 @@ export function Starting({ running, failure, again }: { running: boolean; failur
   );
 }
 
-/** What this `metalake` can do, and what to do about it. */
 export function Said({ state, again, looking }: { state: NotebookState; again: () => void; looking: boolean }) {
   const text = "mt-2 text-sm text-zinc-600 dark:text-zinc-400";
   if (!state.python) {
@@ -114,7 +105,6 @@ export function Said({ state, again, looking }: { state: NotebookState; again: (
   );
 }
 
-/** The line that installs it, to copy. */
 function Install({ line }: { line: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {

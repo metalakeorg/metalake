@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { TOKEN } from "../playwright.config";
 
 test("the URL with the run's token reaches the API, and leaves the address bar", async ({ page }) => {
-  // The pages are listed once the API answers the token.
   const pages = page.getByRole("navigation", { name: "Pages" });
   await page.goto(`/#token=${TOKEN}`);
   await expect(pages).toBeVisible();

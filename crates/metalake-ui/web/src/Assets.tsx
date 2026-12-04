@@ -1,6 +1,3 @@
-// A page's assets: the meta tables of the catalog on one ref, which the branch selector above them picks, or a tag of
-// that branch's, which the tag selector below it picks: the branch as it was when tagged, read only.
-
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -8,13 +5,11 @@ import { type Column, tableDetails } from "./client";
 import { CatalogIcon, RefIcon, SchemaIcon, TableIcon, TypeIcon } from "./icons";
 import { CATALOG } from "./live";
 
-/** What a page may show of the tree: the ref's catalog, a schema by its levels, or a table. */
 export type Asset =
   | { kind: "ref" }
   | { kind: "schema"; namespace: string[] }
   | { kind: "table"; namespace: string[]; name: string };
 
-/** Whether two assets are the same one. */
 export function same(a: Asset | undefined, b: Asset): boolean {
   if (!a || a.kind !== b.kind) return false;
   if (a.kind === "ref") return true;
@@ -23,20 +18,17 @@ export function same(a: Asset | undefined, b: Asset): boolean {
   return a.kind !== "table" || (b.kind === "table" && a.name === b.name);
 }
 
-/** A meta table of the catalog: its namespace's parts, and its name. */
 export interface Table {
   namespace: string[];
   name: string;
 }
 
-/** The namespaces of `tables`, each with its tables, both in name order. */
 export function byNamespace(
   tables: readonly Table[],
   schemas: readonly string[][] = [],
 ): [string, string[], string[]][] {
-  // Grouped by the levels, which a dot inside one may not tell apart once they are joined by dots.
+  // group by level arrays: dotted names are ambiguous once joined
   const grouped = new Map<string, { levels: string[]; names: string[] }>();
-  // A schema with no table yet is in the tree too, empty.
   for (const levels of schemas) grouped.set(levels.join("\u001f"), { levels, names: [] });
   for (const table of tables) {
     const key = table.namespace.join("\u001f");
@@ -53,10 +45,6 @@ export function byNamespace(
     .sort(([a, , x], [b, , y]) => a.localeCompare(b) || x.length - y.length);
 }
 
-/**
- * The catalogs of `tables` (I7): a namespace's first level, each with its schemas, the levels after it, as
- * [`byNamespace`] groups them, in name order. A catalog with no schema yet is there, empty.
- */
 export function byCatalog(
   tables: readonly Table[],
   schemas: readonly string[][] = [],
@@ -71,10 +59,6 @@ export function byCatalog(
   return [...catalogs.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
-/**
- * The panel: the branch, its tags, and the tables of the ref shown, by namespace: the tag picked, or else the branch.
- * `tables` is absent while they are read, and `failure` says why they could not be.
- */
 export function Assets({
   branches,
   tags = [],
@@ -91,25 +75,18 @@ export function Assets({
   columns = false,
   onInsert,
 }: {
-  /** Makes each table and column of the tree offer its name, as a statement says it, to the page's editor. */
   onInsert?: ((text: string) => void) | undefined;
-  /** Makes each table of the tree fold open on its columns. */
   columns?: boolean;
-  /** Makes each name of the tree pick what it names, which the page then shows. */
   onPick?: ((asset: Asset) => void) | undefined;
   picked?: Asset | undefined;
   branches: readonly string[];
-  /** The tags made from the branch. */
   tags?: readonly string[];
-  /** What a page adds below the refs, above the tree. */
   children?: ReactNode;
   branch: string;
-  /** The tag picked, of the branch's; none shows the branch. */
   tag?: string | null;
   onBranch: (branch: string) => void;
   onTag?: (tag: string | null) => void;
   tables: readonly Table[] | undefined;
-  /** The schemas of the ref, by their levels: each one in the tree, an empty one too. */
   schemas?: readonly string[][] | undefined;
   failure?: Error | null;
 }) {
@@ -168,7 +145,6 @@ export function Assets({
   );
 }
 
-/** A node of the tree that folds: its name, and what it holds below it, open at first. Its name picks it, if it may. */
 function Node({
   icon,
   note,
@@ -178,7 +154,6 @@ function Node({
   current,
 }: {
   icon: ReactNode;
-  /** A word on it, at its right. */
   note?: string | undefined;
   name: string;
   children: ReactNode;
@@ -197,7 +172,6 @@ function Node({
             type="button"
             aria-current={current ? "true" : undefined}
             onClick={(event) => {
-              // Picks it, and leaves it folded as it was.
               event.preventDefault();
               onName();
             }}
@@ -217,7 +191,6 @@ function Node({
   );
 }
 
-/** The tree of what the ref holds: its catalog, which is the ref itself; its schemas; their tables. */
 function Tables({
   branch,
   tagged,
@@ -249,7 +222,6 @@ function Tables({
   if (tables === undefined) {
     return <p className="px-1 text-xs text-zinc-500">Reading the catalog…</p>;
   }
-  // The ref frames every catalog of the lake, each with its schemas, each with its tables (I7).
   const catalogs = byCatalog(tables, schemas);
   return (
     <Node
@@ -298,7 +270,6 @@ function Tables({
 
 const ROW = "flex items-center gap-1 rounded px-1 py-0.5 font-mono hover:bg-zinc-100 dark:hover:bg-zinc-800";
 
-/** A table of the tree: its name, which may pick it, and its columns, folded at first, if it may show them. */
 function TableNode({
   on,
   levels,
@@ -332,7 +303,6 @@ function TableNode({
   ) : (
     <span className="min-w-0 flex-1 truncate">{name}</span>
   );
-  // The table as a statement names it (I7): its catalog, its schema, and its name; the ref is the session's.
   const [catalog = "", ...schema] = levels;
   const put = onInsert && (
     <Put name={name} onPut={() => onInsert([catalog, schema.join("."), name].map(identifier).join("."))} />
@@ -363,7 +333,6 @@ function TableNode({
   );
 }
 
-/** A table's columns, read when it is unfolded; a nested one below the column it is a field of. */
 function Columns({
   on,
   levels,
@@ -375,7 +344,6 @@ function Columns({
   name: string;
   onInsert?: ((text: string) => void) | undefined;
 }) {
-  // The key the Catalog's view of the table reads it by: one read serves both.
   const details = useQuery({
     queryKey: [...CATALOG, "table", on, ...levels, name],
     queryFn: () => tableDetails(on, levels, name),
@@ -394,7 +362,6 @@ function Columns({
   return <ul aria-label={`Columns of ${name}`}>{rows(null, [])}</ul>;
 }
 
-/** A column, below the columns it is a field of, `path`. */
 function ColumnRow({
   column,
   path,
@@ -404,7 +371,6 @@ function ColumnRow({
   path: string[];
   onInsert?: ((text: string) => void) | undefined;
 }) {
-  // A field of a struct, as a statement says it: its column, then each field's name in brackets.
   const [top, ...fields] = [...path, column.name];
   const said = `${identifier(top ?? column.name)}${fields.map((f) => `['${f.replaceAll("'", "''")}']`).join("")}`;
   return (
@@ -420,12 +386,10 @@ function ColumnRow({
   );
 }
 
-/** A name as a statement says it: bare if it may be, else quoted. */
 export function identifier(name: string): string {
   return /^[a-z_][a-z0-9_]*$/.test(name) ? name : `"${name.replaceAll('"', '""')}"`;
 }
 
-/** The arrow that puts a name in the editor: seen only while its row is pointed at, or it is focused. */
 function Put({ name, onPut }: { name: string; onPut: () => void }) {
   return (
     <button
@@ -433,7 +397,6 @@ function Put({ name, onPut }: { name: string; onPut: () => void }) {
       aria-label={`Put ${name} in the editor`}
       title="Put in the editor"
       onClick={(event) => {
-        // Puts it, and leaves the table folded as it was.
         event.preventDefault();
         event.stopPropagation();
         onPut();

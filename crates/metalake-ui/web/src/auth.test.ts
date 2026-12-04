@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt, api, forget, KEY, type Place, Unauthorized } from "./auth";
 
-/** An address and a storage of a test's own. */
 function at(hash: string, kept: Record<string, string> = {}): Place & { kept: Record<string, string>; url: string[] } {
   const kept_ = { ...kept };
   const url: string[] = [];

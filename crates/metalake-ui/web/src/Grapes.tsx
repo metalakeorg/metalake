@@ -1,5 +1,4 @@
-// MetaLake's grapes, as the landing draws them (metalakelanding's `assets/uvas.svg`): in their colours, and white in
-// the dark theme.
+// from metalakelanding assets/uvas.svg; white in the dark theme
 
 export function Grapes({ className }: { className?: string }) {
   return (

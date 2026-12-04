@@ -2,7 +2,6 @@ import { columnFromArray, int64, tableFromColumns, tableToIPC, timestamp, utf8 }
 import { describe, expect, it } from "vitest";
 import { decode, show, toJson } from "./result";
 
-/** An Arrow IPC stream of `columns`, as the server writes one. */
 function arrow(columns: Record<string, ReturnType<typeof columnFromArray>>): ArrayBuffer {
   const bytes = tableToIPC(tableFromColumns(columns), { format: "stream" }) as Uint8Array;
   return bytes.slice().buffer;
@@ -18,7 +17,7 @@ describe("decode", () => {
     const result = decode(bytes, true);
     expect(result.columns).toEqual(["k", "s", "at"]);
     expect(result.truncated).toBe(true);
-    // A 64-bit integer past 2^53 keeps every digit.
+    // int64 past 2^53 keeps every digit
     expect(result.rows[1]?.[0]).toBe(9007199254740993n);
     expect(result.rows[1]?.[1]).toBeNull();
     expect(result.rows[0]?.[2]).toBeInstanceOf(Date);

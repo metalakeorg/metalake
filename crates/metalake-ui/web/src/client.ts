@@ -1,5 +1,4 @@
-// The UI's API, typed from its OpenAPI spec (ADR 0007 §4.1): `schema.d.ts` is generated from `openapi.json`, which the
-// router's own spec is compared with, so that a path or a field the server changes fails the type check here.
+// typed from schema.d.ts, generated from openapi.json, which is checked against the router
 
 import createClient, { type Middleware } from "openapi-fetch";
 import { token, Unauthorized } from "./auth";
@@ -9,7 +8,6 @@ import type { components, paths } from "./schema";
 export type Status = components["schemas"]["Status"];
 export type Fault = components["schemas"]["Fault"];
 
-/** A request the API answered with a failure: its kind and message, as the command line says them. */
 export class Failure extends Error {
   readonly fault: Fault;
 
@@ -20,7 +18,6 @@ export class Failure extends Error {
   }
 }
 
-/** Every request bears the run's token; a refusal of it is `Unauthorized`, which the frame says. */
 const bearer: Middleware = {
   onRequest({ request }) {
     const given = token();
@@ -33,7 +30,6 @@ const bearer: Middleware = {
   },
 };
 
-/** A client of the API, over `call`, which a test gives. */
 export function client(call: typeof fetch = (request) => fetch(request)) {
   const api = createClient<paths>({ baseUrl: globalThis.location?.origin ?? "", fetch: (request) => call(request) });
   api.use(bearer);
@@ -42,7 +38,6 @@ export function client(call: typeof fetch = (request) => fetch(request)) {
 
 export type Client = ReturnType<typeof client>;
 
-/** What the lake is. */
 export async function status(api: Client = client()): Promise<Status> {
   const { data, error } = await api.GET("/api/v1/status");
   if (error) throw new Failure(error);
@@ -53,14 +48,12 @@ export type Ref = components["schemas"]["Ref"];
 export type Table = components["schemas"]["Table"];
 export type Mark = components["schemas"]["Mark"];
 
-/** Every branch and tag. */
 export async function refs(api: Client = client()): Promise<Ref[]> {
   const { data, error } = await api.GET("/api/v1/refs");
   if (error) throw new Failure(error);
   return data;
 }
 
-/** The tables `on` sees at its head. */
 export async function tables(on: string, api: Client = client()): Promise<Table[]> {
   const { data, error } = await api.GET("/api/v1/refs/{ref}/tables", { params: { path: { ref: on } } });
   if (error) throw new Failure(error);
@@ -74,19 +67,17 @@ export type TableDetails = components["schemas"]["TableDetails"];
 export type Snapshot = components["schemas"]["Snapshot"];
 export type Column = components["schemas"]["Column"];
 
-/** A schema's levels as a path names them: joined by U+001F, as Iceberg's REST catalog does. */
+// U+001F joins levels, as Iceberg REST
 export function schemaPath(namespace: readonly string[]): string {
   return namespace.join("");
 }
 
-/** A ref: what it is, what it holds, and its schemas. */
 export async function refDetails(on: string, api: Client = client()): Promise<RefDetails> {
   const { data, error } = await api.GET("/api/v1/refs/{ref}", { params: { path: { ref: on } } });
   if (error) throw new Failure(error);
   return data;
 }
 
-/** A ref's commits, the latest first. */
 export async function commits(on: string, limit?: number, api: Client = client()): Promise<Commit[]> {
   const { data, error } = await api.GET("/api/v1/refs/{ref}/commits", {
     params: { path: { ref: on }, query: limit === undefined ? {} : { limit } },
@@ -95,7 +86,6 @@ export async function commits(on: string, limit?: number, api: Client = client()
   return data;
 }
 
-/** A schema of a ref, by its levels: its properties and its tables. */
 export async function schemaDetails(
   on: string,
   namespace: readonly string[],
@@ -108,7 +98,6 @@ export async function schemaDetails(
   return data;
 }
 
-/** A table of a ref: its columns, layout, size and Iceberg state. */
 export async function tableDetails(
   on: string,
   namespace: readonly string[],
@@ -122,7 +111,6 @@ export async function tableDetails(
   return data;
 }
 
-/** A table's snapshots on a ref, the latest first. */
 export async function snapshots(
   on: string,
   namespace: readonly string[],
@@ -137,13 +125,8 @@ export async function snapshots(
   return data;
 }
 
-/** How many rows a statement answers to the page. */
 export const LIMIT = 10_000;
 
-/**
- * Runs a text's statements on the lake, names that say no ref on `branch`, and answers the first rows of the last. An
- * abort of `signal` drops the request, and the server stops the statement.
- */
 export async function run(sql: string, branch: string, signal?: AbortSignal, api: Client = client()): Promise<Result> {
   const { data, error, response } = await api.POST("/api/v1/sql", {
     body: { sql, branch, limit: LIMIT },
@@ -158,30 +141,18 @@ export type StepResult = components["schemas"]["StepResult"];
 export type StepState = components["schemas"]["StepState"];
 export type Written = components["schemas"]["WrittenResult"];
 
-/** A statement of a run, as the page holds it: what it is, how it ended, and its rows read. */
 export interface Step {
   index: number;
-  /** The statement, as written. */
   sql: string;
   state: StepState;
-  /** The engine that ran it, when not the lake's own: `duckdb`, or one the lake's file names. */
   engine?: string;
-  /** How long it took; none for one not run. */
   ms?: number;
-  /** The ref the run is on once it ran, which `USE BRANCH` and `USE TAG` move: what the next run starts on. */
   ref?: string;
-  /** A read's first rows. */
   result?: Result;
-  /** What a write did: its commit, and how many rows it wrote. */
   written?: Written;
   fault?: Fault;
 }
 
-/**
- * Runs a text's statements on the lake on one session, names that say no ref on `branch`, and gives each statement as
- * it ends, in order: a line of the server's NDJSON each. An abort of `signal` drops the request, and the server stops
- * the run. A text the server refuses as a whole, before any statement runs, fails with its fault.
- */
 export async function* runSteps(
   sql: string,
   branch: string,
@@ -202,7 +173,7 @@ export async function* runSteps(
       const { done, value } = await reader.read();
       if (done) break;
       held += value;
-      // A chunk may end within a line: what follows its last newline waits for the next.
+      // chunks may split lines: keep the tail
       let end = held.indexOf("\n");
       while (end >= 0) {
         const line = held.slice(0, end);
@@ -217,7 +188,6 @@ export async function* runSteps(
   }
 }
 
-/** A line of a run, its rows decoded from their base64. */
 export function step(line: StepResult): Step {
   const read: Step = { index: line.index, sql: line.sql, state: line.state };
   if (line.ms != null) read.ms = line.ms;
@@ -238,14 +208,12 @@ function fromBase64(text: string): ArrayBuffer {
 
 export type NotebookState = components["schemas"]["Notebook"];
 
-/** Whether this `metalake` can give a Notebook: a Python, and JupyterLab in it. */
 export async function notebook(api: Client = client()): Promise<NotebookState> {
   const { data, error } = await api.GET("/api/v1/notebook");
   if (error) throw new Failure(error);
   return data;
 }
 
-/** Starts the UI's JupyterLab, unless it runs already, once it serves: what the Notebook can do then. */
 export async function startNotebook(api: Client = client()): Promise<NotebookState> {
   const { data, error } = await api.POST("/api/v1/notebook/start");
   if (error) throw new Failure(error);

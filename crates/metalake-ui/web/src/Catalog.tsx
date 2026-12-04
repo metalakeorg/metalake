@@ -1,6 +1,3 @@
-// The Catalog page, where all of the lake is shown: a sidebar of the ref picked, a branch or a tag, and its tree; and the
-// view of what the tree picks, the ref's catalog at first.
-
 import { useState } from "react";
 import { type Asset, Assets } from "./Assets";
 import { usePicked } from "./picked";
@@ -8,11 +5,9 @@ import { RefView, SchemaView, TableView } from "./views";
 
 export function CatalogPage() {
   const picked = usePicked();
-  // What the view shows, of the ref picked: a ref picked anew shows its catalog.
   const [shown, setShown] = useState<{ on: string; asset: Asset }>({ on: picked.ref, asset: { kind: "ref" } });
   const asset: Asset = shown.on === picked.ref ? shown.asset : { kind: "ref" };
   const show = (next: Asset) => setShown({ on: picked.ref, asset: next });
-  // A ref picked shows its catalog, whatever was shown of it before.
   const pickBranch = (branch: string) => {
     picked.pickBranch(branch);
     setShown({ on: branch, asset: { kind: "ref" } });

@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Assets, byCatalog, byNamespace, identifier } from "./Assets";
 
-/** A lake's tables (I7): a namespace's first level is its catalog, the levels after it its schema. */
 const TABLES = [
   { namespace: ["default", "sales"], name: "orders" },
   { namespace: ["default", "default"], name: "t" },

@@ -2,9 +2,7 @@ import { execSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { TOKEN } from "../playwright.config";
 
-// The Catalog's views on a lake (ADR 0007): a ref's, a schema's and a table's, read from the lake and kept as it is.
-
-/** The command that reaches the lake the UI serves (`metalake --lake DIR`), as the end-to-end job sets it. */
+// METALAKE: the command reaching the served lake, set by the e2e job
 const lake = process.env.METALAKE;
 
 test("a table's view: its columns, rows, sample and snapshots, and a commit seen without a reload", async ({
@@ -17,11 +15,9 @@ test("a table's view: its columns, rows, sample and snapshots, and a commit seen
   );
   await page.goto(`/catalog#token=${TOKEN}`);
 
-  // The ref's catalog at first, its new schema among its schemas.
   const catalog = page.getByRole("region", { name: "Branch main" });
   await expect(catalog.getByRole("table", { name: "Schemas" })).toContainText(name);
 
-  // The schema, then its table, from the tree: in the catalog `default` (I7).
   const assets = page.getByRole("complementary", { name: "Assets" });
   await assets.getByRole("button", { name, exact: true }).click();
   await expect(
@@ -42,7 +38,6 @@ test("a table's view: its columns, rows, sample and snapshots, and a commit seen
   await expect(snapshots).not.toHaveCount(0);
   const before = await snapshots.count();
 
-  // A commit made elsewhere: the view reads the table again, as the lake's event says it changed.
   execSync(`${lake} sql "insert into ${name}.t values (3, 'c')"`);
   await expect(snapshots).toHaveCount(before + 1, { timeout: 15_000 });
   await table.getByRole("tab", { name: "Details" }).click();

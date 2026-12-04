@@ -1,5 +1,4 @@
-// The icons of the tree (Lucide, ISC): a ref, a catalog, a schema, a table, and a column by the family of its type, of the
-// types MetaLake reads and writes (Iceberg's: `crates/metalake/src/schema.rs`).
+// Lucide icons (ISC)
 
 import {
   Binary,
@@ -33,7 +32,6 @@ export const CatalogIcon = () => shown(Database);
 export const SchemaIcon = () => shown(Folder);
 export const TableIcon = () => shown(Table2);
 
-/** A type's family, by its name as the lake says it: `long`, `decimal(10,2)`, `fixed[16]`, `timestamptz_ns`… */
 export function family(type: string): LucideIcon {
   if (type === "int" || type === "long") return Hash;
   if (type === "float" || type === "double" || type.startsWith("decimal")) return DecimalsArrowRight;
@@ -50,7 +48,6 @@ export function family(type: string): LucideIcon {
   return CircleDashed;
 }
 
-/** A column's icon, by its type's family. */
 export function TypeIcon({ type }: { type: string }) {
   const Icon = family(type);
   return <Icon aria-hidden data-type={type} strokeWidth={1.75} className={CLASS} />;

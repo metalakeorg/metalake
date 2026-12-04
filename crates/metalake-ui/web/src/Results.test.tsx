@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Step } from "./client";
 import { opened, PAGE, Results, type Run } from "./Results";
 
-/** A read of `n` rows of one column. */
 function read(n: number, index = 0): Step {
   const result = { columns: ["k"], rows: Array.from({ length: n }, (_, i) => [i + 1]), truncated: false };
   return { index, sql: `select k from t${index}`, state: "ok", ms: 5, result };

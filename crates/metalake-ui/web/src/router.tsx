@@ -1,5 +1,4 @@
-// The frontend's routes: one per page of the sidebar, under the frame. Paths are the server's too: any path that is not
-// under `/api` gets `index.html`, so a page's address may be bookmarked and reloaded (ADR 0007 §4.3).
+// non-/api paths serve index.html, so pages are bookmarkable (ADR 0007 §4.3)
 
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
 import { CatalogPage } from "./Catalog";
@@ -13,7 +12,6 @@ import { toggleTheme } from "./theme";
 
 function Shell() {
   const server = useServer();
-  // The catalog shown is kept as the lake is, once the server is known to answer this page.
   useLive(server.state === "ready");
   return (
     <Frame server={server} nav={<Nav />}>
@@ -65,7 +63,6 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** The theme's toggle, at the foot of the sidebar: the landing's half-filled circle. */
 function ThemeToggle() {
   return (
     <button

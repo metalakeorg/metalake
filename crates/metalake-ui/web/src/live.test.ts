@@ -13,7 +13,6 @@ describe("Parser", () => {
   });
 });
 
-/** A server whose events are `text`, then end. */
 const serving =
   (text: string, status = 200) =>
   async () =>
@@ -58,7 +57,6 @@ describe("same", () => {
     expect(same(null, { seq: 1, recent: 1, deleted: 0 })).toBe(false);
     expect(same({ seq: 1, recent: 1, deleted: 0 }, { seq: 1, recent: 1, deleted: 0 })).toBe(true);
     expect(same({ seq: 1, recent: 1, deleted: 0 }, { seq: 1, recent: 1, deleted: 1 })).toBe(false);
-    // A commit that landed after a later one: the latest sequence is the same, the count of recent ones is not.
     expect(same({ seq: 2, recent: 1, deleted: 0 }, { seq: 2, recent: 2, deleted: 0 })).toBe(false);
   });
 });

@@ -13,7 +13,6 @@ const LAKE: Status = {
   refs: [{ name: "main", kind: "branch" }],
 };
 
-/** A server that answers `body` with `code`, and what it was asked. */
 function server(code: number, body: unknown) {
   const asked: Request[] = [];
   const call = async (request: RequestInfo | URL) => {
@@ -52,7 +51,6 @@ describe("status", () => {
   });
 });
 
-/** A server that answers a run's lines as `chunks`, each sent once `next()` is called: a chunk may end within a line. */
 function streaming(chunks: string[]) {
   const asked: Request[] = [];
   let push: (() => void) | undefined;
@@ -73,7 +71,6 @@ function streaming(chunks: string[]) {
   return { api: client(call as typeof fetch), asked, next: () => push?.() };
 }
 
-/** Arrow IPC of one column `n`, in base64, as a run's line holds a read's rows. */
 function rowsOf(values: bigint[]): string {
   const bytes = tableToIPC(tableFromColumns({ n: columnFromArray(values, int64()) }), {
     format: "stream",
@@ -108,7 +105,7 @@ describe("runSteps", () => {
       fault: { kind: "usage", message: "no column nope", retryable: false },
     });
     const skipped = JSON.stringify({ index: 3, sql: "drop table t", state: "skipped" });
-    // The first line split in two chunks, the rest in one.
+    // first line split across chunks
     const { api, asked, next } = streaming([
       read.slice(0, 20),
       `${read.slice(20)}\n`,

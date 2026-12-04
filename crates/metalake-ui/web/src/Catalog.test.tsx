@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CatalogPage } from "./Catalog";
 import { SAMPLE } from "./views";
 
-/** A lake of a branch and a tag, each with a table of its own, in the schema `shop` of the catalog `default` (I7). */
 const LAKE: Record<string, unknown> = {
   "/api/v1/refs": [
     { name: "main", kind: "branch", parent: null, fork_seq: null, created_seq: 1, protected: true },
@@ -23,7 +22,7 @@ const LAKE: Record<string, unknown> = {
     size: { tables: 1, rows: 3, bytes: 2048 },
     schemas: [{ namespace: ["default", "shop"], size: { tables: 1, rows: 3, bytes: 2048 } }],
   },
-  // A schema's levels travel joined by U+001F, escaped in the path.
+  // levels joined by U+001F, escaped
   "/api/v1/refs/main/schemas/default%1Fshop": {
     namespace: ["default", "shop"],
     properties: { owner_team: "sales" },
@@ -58,7 +57,6 @@ const LAKE: Record<string, unknown> = {
   ],
 };
 
-/** What each `POST /api/v1/sql` asked: a table's sample. */
 let asked: { sql: string; branch: string }[] = [];
 
 beforeEach(() => {
@@ -129,7 +127,6 @@ describe("CatalogPage", () => {
     fireEvent.click(assets.getByRole("button", { name: "customers" }));
     const view = within(await screen.findByRole("region", { name: "Table default.shop.customers" }));
     expect(view.getByText("main.default.shop")).toBeInTheDocument();
-    // Its sample names its catalog, its schema and itself, and runs on the ref: no name says a ref (I7).
     const sample = { sql: `select * from "default"."shop"."customers" limit ${SAMPLE}`, branch: "main" };
     await vi.waitFor(() => expect(asked).toContainEqual(expect.objectContaining(sample)));
     expect(view.getByRole("heading", { level: 1 })).toHaveTextContent("customerstable");

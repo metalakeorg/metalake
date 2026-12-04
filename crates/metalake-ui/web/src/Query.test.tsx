@@ -5,7 +5,6 @@ import { columnFromArray, int64, tableFromColumns, tableToIPC } from "@uwdata/fl
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryPage } from "./Query";
 
-/** A lake of two branches: `main` with `default.sales.orders`, `dev` with `default.default.t` too (I7). */
 const LAKE: Record<string, unknown> = {
   "/api/v1/refs": [
     { name: "main", kind: "branch", parent: null, fork_seq: null, created_seq: 1, protected: true },
@@ -42,17 +41,10 @@ const LAKE: Record<string, unknown> = {
   ],
 };
 
-/** What each `POST /api/v1/sql/run` asked. */
 let asked: { sql: string; branch: string; limit: number }[] = [];
 
-/** The branches a run made, with `create branch x`, which `/api/v1/refs` then lists. */
 let made: string[] = [];
 
-/**
- * A run's lines, a statement each, split at `;`: a read of `k` 1 and 2, and more it left. A statement that says `fail`
- * fails, as a write that conflicts; those after it are not run. `refuse` is refused as a whole. Each that ran says the
- * ref the run is on: `use branch x` and `use tag x` move it, and `create branch x` makes `x`, as the lake does.
- */
 async function runs(request: Request): Promise<Response> {
   const statement = (await request.json()) as { sql: string; branch: string; limit: number };
   asked.push(statement);
@@ -123,7 +115,6 @@ function page() {
   );
 }
 
-/** Writes `text` in the editor, as typing would. */
 function write(text: string) {
   const content = screen.getByRole("textbox", { name: "SQL" });
   const view = EditorView.findFromDOM(content);
@@ -135,7 +126,6 @@ function write(text: string) {
   );
 }
 
-/** What the editor holds. */
 function text(): string {
   return EditorView.findFromDOM(screen.getByRole("textbox", { name: "SQL" }))?.state.doc.toString() ?? "";
 }
@@ -164,7 +154,6 @@ describe("QueryPage", () => {
 
     fireEvent.change(assets.getByRole("combobox", { name: "Branch" }), { target: { value: "dev" } });
     expect(await assets.findByRole("list", { name: "default.default" })).toHaveTextContent("t");
-    // v1 was made from main: dev has no tags.
     const tag = assets.getByRole("combobox", { name: "Tag" });
     expect(within(tag).queryByRole("option", { name: "v1" })).toBeNull();
     expect(tag).toBeDisabled();

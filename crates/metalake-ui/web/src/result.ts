@@ -1,17 +1,14 @@
-// A statement's rows, as `POST /api/v1/sql` answers them: an Arrow IPC stream, read with Flechette (ADR 0007 §4.1), so
-// that each value keeps its type: a 64-bit integer as a `BigInt`, a timestamp as a `Date`.
+// Arrow IPC via Flechette (ADR 0007 §4.1): int64 as BigInt, timestamps as Date
 
 import { tableFromIPC } from "@uwdata/flechette";
 
-/** A statement's first rows, by column; and whether it answered more. */
 export interface Result {
   columns: string[];
-  /** Each row's values, in the columns' order. */
   rows: unknown[][];
   truncated: boolean;
 }
 
-/** The rows of an Arrow IPC stream, by position: two columns of one name stay two. */
+// by position: duplicate names stay distinct
 export function decode(bytes: ArrayBuffer, truncated: boolean): Result {
   const table = tableFromIPC(new Uint8Array(bytes), { useBigInt: true, useDate: true });
   const columns = table.schema.fields.map((field) => field.name);
@@ -23,7 +20,6 @@ export function decode(bytes: ArrayBuffer, truncated: boolean): Result {
   return { columns, rows, truncated };
 }
 
-/** A value as the grid shows it: `NULL` for a null, a time in ISO 8601, a nested value as JSON. */
 export function show(value: unknown): string {
   if (value === null || value === undefined) return "NULL";
   if (value instanceof Date) return value.toISOString();
@@ -35,8 +31,7 @@ export function show(value: unknown): string {
   return String(value);
 }
 
-/** A value as JSON has it: a 64-bit integer as a number while it is exact, else as its digits; a time in ISO 8601;
- * bytes as the grid says them. */
+// int64 as a number only while exact
 function plain(value: unknown): unknown {
   if (value === undefined) return null;
   if (typeof value === "bigint") {
@@ -49,8 +44,6 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-/** The rows as JSON: an array of objects by column name. A name that repeats takes the first suffix (`k_2`, `k_3`…)
- * that no other column has, so that every column keeps its value. */
 export function toJson(result: Result): string {
   const names = new Set(result.columns);
   const used = new Set<string>();

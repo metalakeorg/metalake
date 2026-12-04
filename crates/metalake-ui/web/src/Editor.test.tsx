@@ -2,7 +2,6 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Editor, VERBS } from "./Editor";
 
-/** The words the editor colours as keywords in `text`, lowercase. */
 function keywords(text: string): string[] {
   const { container } = render(<Editor value={text} onChange={() => {}} onRun={() => {}} />);
   return [...container.querySelectorAll(".tok-keyword")].map((e) => e.textContent?.toLowerCase() ?? "");

@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, Unauthorized } from "./auth";
 
-/** The API's version this frontend was built against; a server of another refuses to be misread (ADR 0007 §4.1). */
+// ADR 0007 §4.1: a mismatched API version is refused
 export const API = 1;
 
-/** What the frontend knows of the server it was served by. */
 export type Server =
   | { state: "asking" }
   | { state: "ready"; api: number }
@@ -12,7 +11,6 @@ export type Server =
   | { state: "other"; api: number }
   | { state: "unreachable"; message: string };
 
-/** Asks the server its API's version, once. */
 export function useServer(call: typeof fetch = fetch): Server {
   const [server, setServer] = useState<Server>({ state: "asking" });
   useEffect(() => {

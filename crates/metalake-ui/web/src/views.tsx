@@ -1,6 +1,3 @@
-// The Catalog's views of an asset, as a catalog of assets shows one: a header, and its tabs. Plain and in the page's
-// style, for their look to be shaped later. What each shows is read from the lake and kept as it is (ADR 0007).
-
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { commits, refDetails, run, schemaDetails, snapshots, tableDetails } from "./client";
@@ -8,12 +5,10 @@ import { Failed } from "./Failed";
 import { CATALOG } from "./live";
 import { Results } from "./Results";
 
-/** A count, as the page writes one. */
 export function count(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** Bytes, in the unit that keeps them short. */
 export function bytes(n: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = n;
@@ -25,14 +20,12 @@ export function bytes(n: number): string {
   return unit === 0 ? `${n} B` : `${value.toFixed(1)} ${units[unit]}`;
 }
 
-/** A time the lake wrote, as this machine's clock reads it. */
 export function when(at: string | null | undefined): string {
   if (!at) return "—";
   const date = new Date(at);
   return Number.isNaN(date.getTime()) ? at : date.toLocaleString();
 }
 
-/** An asset's view: its kind and name above, and its tabs. */
 export function View({
   kind,
   name,
@@ -43,9 +36,7 @@ export function View({
 }: {
   kind: string;
   name: string;
-  /** Where it is, said above its name in place of its kind. */
   path?: string | undefined;
-  /** What its title says, if not its name. */
   heading?: string | undefined;
   badge?: string | undefined;
   tabs: { title: string; body: () => ReactNode }[];
@@ -85,7 +76,6 @@ export function View({
   );
 }
 
-/** Facts, as a list of terms and what each is. */
 export function Facts({ facts }: { facts: [string, ReactNode][] }) {
   return (
     <dl className="grid max-w-2xl grid-cols-[12rem_1fr] gap-x-4 gap-y-1.5">
@@ -102,7 +92,6 @@ export function Facts({ facts }: { facts: [string, ReactNode][] }) {
 const TH = "border-zinc-200 border-b px-2 py-1.5 text-left font-semibold dark:border-zinc-800";
 const TD = "border-zinc-100 border-b px-2 py-1 dark:border-zinc-900";
 
-/** Rows of a list: its columns' titles, and each row's cells; a row picked by `onRow` when it is given. */
 export function Grid({
   label,
   columns,
@@ -149,13 +138,11 @@ export function Grid({
   );
 }
 
-/** What a view says while it reads, or why it could not. */
 function Reading({ error, what }: { error: Error | null; what: string }) {
   if (error) return <Failed title={`The ${what} could not be read`} error={error} />;
   return <p className="px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">Reading the {what}…</p>;
 }
 
-/** The view of a ref, the catalog the tree shows: what it is and holds, its schemas, and its commits. */
 export function RefView({ on, onSchema }: { on: string; onSchema?: (namespace: string[]) => void }) {
   const details = useQuery({ queryKey: [...CATALOG, "ref", on], queryFn: () => refDetails(on) });
   const history = useQuery({ queryKey: [...CATALOG, "commits", on], queryFn: () => commits(on) });
@@ -237,7 +224,6 @@ export function RefView({ on, onSchema }: { on: string; onSchema?: (namespace: s
   );
 }
 
-/** The view of a schema: what it holds and its tables, and its properties. */
 export function SchemaView({
   on,
   namespace,
@@ -323,15 +309,13 @@ export function SchemaView({
   );
 }
 
-/** An SQL identifier, quoted: a name of the lake may hold any character. */
+// lake names may hold any character
 function quoted(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
-/** How many rows a table's sample shows. */
 export const SAMPLE = 100;
 
-/** The view of a table: its columns, a sample of its rows, what it is and holds, and its snapshots. */
 export function TableView({ on, namespace, name }: { on: string; namespace: string[]; name: string }) {
   const key = [on, ...namespace, name];
   const details = useQuery({
@@ -342,7 +326,6 @@ export function TableView({ on, namespace, name }: { on: string; namespace: stri
     queryKey: [...CATALOG, "snapshots", ...key],
     queryFn: () => snapshots(on, namespace, name),
   });
-  // The catalog, the schema and the table, run on this ref (I7): no name says a ref, the run does.
   const [catalog = "", ...schema] = namespace;
   const sql = `select * from ${quoted(catalog)}.${quoted(schema.join("."))}.${quoted(name)} limit ${SAMPLE}`;
   const sample = useQuery({
@@ -355,7 +338,6 @@ export function TableView({ on, namespace, name }: { on: string; namespace: stri
   });
   const d = details.data;
   if (!d) return <Reading error={details.error} what="table" />;
-  // A nested column says the columns it is a field of before its name.
   const byId = new Map(d.columns.map((c) => [c.id, c]));
   const path = (id: number | null | undefined): string[] => {
     const column = id == null ? undefined : byId.get(id);

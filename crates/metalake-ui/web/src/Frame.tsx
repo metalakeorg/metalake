@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 import { Grapes } from "./Grapes";
 import type { Server } from "./server";
 
-/** The frame every page sits in: a header naming the product and the server's state; the sidebar beside the page; or,
- * in place of both, what keeps the page from showing. */
 export function Frame({ server, nav, children }: { server?: Server; nav?: ReactNode; children?: ReactNode }) {
   const ready = server === undefined || server.state === "ready";
   return (
@@ -20,7 +18,6 @@ export function Frame({ server, nav, children }: { server?: Server; nav?: ReactN
   );
 }
 
-/** What the page says when it cannot show. */
 function Blocked({ server }: { server: Server | undefined }) {
   switch (server?.state) {
     case undefined:

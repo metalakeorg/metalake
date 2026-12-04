@@ -1,6 +1,4 @@
-// What the Query page ran: a result per statement, one shown at a time, each with how it ended: a read's rows in a grid of its columns, a page
-// of them at a time, of which only the rows in sight are drawn (TanStack Virtual, ADR 0007 §5.2); a write's commit; a
-// failure; or that it was not run.
+// virtualized grid (TanStack Virtual, ADR 0007 §5.2)
 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight, CircleCheck, CircleMinus, CircleX } from "lucide-react";
@@ -8,10 +6,6 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Failure, type Fault, LIMIT, type Step } from "./client";
 import { type Result, show, toJson } from "./result";
 
-/**
- * What a run came to: its statements as each ended, while it runs and after. `failed` is a run refused as a whole,
- * before any statement ran. `id` tells one run from the next.
- */
 export type Run =
   | { kind: "idle" }
   | { kind: "empty" }
@@ -20,7 +14,6 @@ export type Run =
   | { kind: "done"; id: number; steps: Step[] }
   | { kind: "failed"; error: Error };
 
-/** The tab a run opens on: the statement that failed, or else the last that ran. */
 export function opened(steps: readonly Step[]): number {
   const failed = steps.findIndex((step) => step.state === "error");
   if (failed >= 0) return failed;
@@ -28,9 +21,7 @@ export function opened(steps: readonly Step[]): number {
   return Math.max(ran, 0);
 }
 
-/** The height of a row of the grid, in pixels. */
 const ROW = 28;
-/** The rows of a page of the grid. */
 export const PAGE = 100;
 const HEAD = "border-zinc-200 border-b px-2 py-1.5 font-semibold whitespace-nowrap dark:border-zinc-800";
 const TURN =
@@ -64,7 +55,6 @@ function Said({ state }: { state: Run }) {
   }
 }
 
-/** A failure, as the command line says it. */
 function Fails({ kind, error }: { kind: string | undefined; error: { message: string } }) {
   return (
     <p role="alert" className="p-4 font-mono text-red-700 text-xs dark:text-red-400">
@@ -73,12 +63,6 @@ function Fails({ kind, error }: { kind: string | undefined; error: { message: st
   );
 }
 
-/**
- * A run's statements, one result shown at a time, turned with the arrows of `‹ Result 2 of 5 ›`, which lead the
- * result's own line: its rows, time and Copy JSON, or its commit. Until one is turned to, the one shown follows the
- * run: the latest while it runs, then the statement that failed or the last that ran. One statement alone has no
- * arrows.
- */
 function Steps({ state }: { state: Extract<Run, { steps: Step[] }> }) {
   const { steps } = state;
   const [picked, setPicked] = useState<number | null>(null);
@@ -119,7 +103,6 @@ function Steps({ state }: { state: Extract<Run, { steps: Step[] }> }) {
         </button>
       </nav>
     ) : null;
-  // The engine that ran it, after the arrows, when not the lake's own: `USING duckdb`, or one the lake's file names.
   const lead =
     turns || step?.engine ? (
       <>
@@ -143,7 +126,6 @@ function Steps({ state }: { state: Extract<Run, { steps: Step[] }> }) {
   );
 }
 
-/** How a statement ended, as an icon its tab shows. */
 function Ended({ step }: { step: Step }) {
   const size = { size: 13, "aria-hidden": true } as const;
   switch (step.state) {
@@ -156,10 +138,6 @@ function Ended({ step }: { step: Step }) {
   }
 }
 
-/**
- * What one statement came to, under its line, which `turns` leads: its rows, its commit, that it ran, its failure, or
- * that it was not run.
- */
 function Answer({ step, turns }: { step: Step; turns: ReactNode }) {
   const took = step.ms === undefined ? null : <span>{(step.ms / 1000).toFixed(2)} s</span>;
   if (step.result) return <Grid result={step.result} ms={step.ms ?? 0} turns={turns} />;
@@ -204,7 +182,6 @@ function Answer({ step, turns }: { step: Step; turns: ReactNode }) {
 
 function Grid({ result, ms, turns }: { result: Result; ms: number; turns?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  // The page is the result's it was turned on: a new result opens on its first page.
   const [at, setAt] = useState({ result, page: 0 });
   const page = at.result === result ? at.page : 0;
   const pages = Math.max(1, Math.ceil(result.rows.length / PAGE));
@@ -221,9 +198,8 @@ function Grid({ result, ms, turns }: { result: Result; ms: number; turns?: React
     overscan: 20,
   });
   const count = result.rows.length.toLocaleString("en-US");
-  // Two columns may share a name: each is known by its position.
+  // columns keyed by position: names may repeat
   const columns = useMemo(() => result.columns.map((name, at) => ({ id: `${at}:${name}`, name, at })), [result]);
-  // Only the rows in sight are drawn; a row above and one below stand for the rest, at their height.
   const items = rows.getVirtualItems();
   const above = items[0]?.start ?? 0;
   const below = rows.getTotalSize() - (items.at(-1)?.end ?? 0);
@@ -299,7 +275,6 @@ function Grid({ result, ms, turns }: { result: Result; ms: number; turns?: React
   );
 }
 
-/** Copies the rows shown, as JSON, to the clipboard; says it did, or that it could not. */
 function CopyJson({ result }: { result: Result }) {
   const [said, setSaid] = useState<"" | "Copied" | "Not copied">("");
   const copy = () => {
