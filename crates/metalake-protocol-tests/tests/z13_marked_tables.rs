@@ -1,15 +1,9 @@
-//! Z13: what a follower of the feed pays to know what to do with a step of it, as a catalog's tables grow: the tables
-//! each commit made a snapshot of (`commit_tables`), and the tables marked (`tables_with_property`). Catalogs of 10 to
-//! 10⁴ tables on main, each with a property of its own, two of them marked; each call timed and its blocks counted. A
-//! measurement, to read: run it with `--ignored --nocapture`.
-
 use metalake_protocol_tests::cost::cost;
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, commit_protocol};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
 use serde_json::json;
 use uuid::Uuid;
 
-/// Tables a commit creates at most.
 const PER_COMMIT: usize = 500;
 const KEY: &str = "metalake.iceberg.metadata";
 

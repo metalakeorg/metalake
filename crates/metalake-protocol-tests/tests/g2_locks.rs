@@ -1,9 +1,3 @@
-//! G2: the locks of the protocol under real concurrency, on two connections to one catalog (ADR 0002 §21.4).
-//! - Two commits that give two tables one name: the second waits for the first, then is refused (TBL-1).
-//! - A branch created while a commit of its parent is in flight waits for it, and sees what it committed.
-//! - A merge waits for the commits in flight on the parent, and a commit that arrives after the merge asked waits
-//!   behind it: the exclusive request is not starved.
-
 use std::time::Duration;
 
 use metalake_protocol_tests::records::stored_file;
@@ -56,7 +50,6 @@ async fn pid(c: &Client) -> Result<i32, Error> {
     Ok(c.query_one("select pg_backend_pid()", &[]).await?.get(0))
 }
 
-/// How many of these backends wait on an advisory lock (tests run in parallel, so only their own count).
 async fn waiting(c: &Client, pids: &[i32]) -> Result<i64, Error> {
     let sql = "select count(*) from pg_locks where locktype = 'advisory' and not granted and pid = any ($1)";
     Ok(c.query_one(sql, &[&pids]).await?.get(0))
@@ -137,7 +130,6 @@ async fn merge_lock_fairness() -> Result<(), Error> {
         .await?
         .get(0);
     append(&a, branch, "gs://lake/on-branch.parquet").await?;
-    // A commit of main in flight; the merge asks for main and waits.
     a.batch_execute("begin").await?;
     append(&a, 1, "gs://lake/first.parquet").await?;
     let merge = tokio::spawn(async move {
@@ -147,7 +139,6 @@ async fn merge_lock_fairness() -> Result<(), Error> {
         (b, result)
     });
     until_waiting(&watcher, merger).await?;
-    // A commit that arrives now waits behind the merge.
     let late = connect().await?;
     let latecomer = pid(&late).await?;
     late.batch_execute(&format!("set search_path = {}", quote_ident(&schema)))

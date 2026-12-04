@@ -1,9 +1,3 @@
-//! The protocol's test harness (ADR 0003 §5).
-//!
-//! It installs, in one Postgres database, a catalog with the protocol (`sql/v0/` over the tables of `spec/v0/schema/`)
-//! and a catalog with the reference of the specification (`spec/v0/schema/` and `spec/v0/reference/`), and compares
-//! their rows. The reference is the oracle: whatever both are asked to do, they must end with the same rows.
-
 pub mod cost;
 pub mod differential;
 pub mod records;
@@ -16,23 +10,18 @@ use tokio_postgres::{Client, NoTls};
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
-/// Columns that differ between two catalogs by nature, not by what they hold: when a transaction ran.
 const VOLATILE_COLUMNS: &[(&str, &str)] = &[
     ("commit", "xid"),
     ("commit", "committed_at"),
     ("deletion_queue", "expired_at"),
 ];
 
-/// Rows of `meta` that identify a catalog, or belong to the protocol alone.
 const OWN_META_KEYS: &[&str] = &["catalog_uuid", "created_at", "protocol_version"];
 
-/// The root of the repository.
 pub fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The `.sql` files of a directory of the repository, in file-name order (bytewise, as the runner of the
-/// specification loads them).
 fn sources(dir: &str) -> Result<Vec<(PathBuf, String)>, Error> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(repository().join(dir))?
         .map(|entry| entry.map(|e| e.path()))
@@ -47,7 +36,6 @@ fn sources(dir: &str) -> Result<Vec<(PathBuf, String)>, Error> {
 
 pub use metalake_pg::{quote_ident, render};
 
-/// A schema name no other test uses.
 pub fn fresh_schema(prefix: &str) -> String {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     format!(
@@ -57,9 +45,6 @@ pub fn fresh_schema(prefix: &str) -> String {
     )
 }
 
-/// A connection to the database of `DATABASE_URL`. Docker forwards the port to the host some time after the server
-/// is ready inside the container, and a connection attempted before that hangs until it is reset: each attempt
-/// gives up after three seconds, and the first minute is retried.
 pub async fn connect() -> Result<Client, Error> {
     let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set: run sql/test.sh")?;
     let mut config: tokio_postgres::Config = url.parse()?;
@@ -80,8 +65,6 @@ pub async fn connect() -> Result<Client, Error> {
     Ok(client)
 }
 
-/// Loads `files` into a new schema, in one transaction: the schema exists complete or not at all. Installs in one
-/// database take turns, because two transactions creating the same extension at once collide.
 async fn install(client: &Client, schema: &str, files: Vec<(PathBuf, String)>) -> Result<(), Error> {
     let quoted = quote_ident(schema);
     let start = format!(
@@ -110,8 +93,6 @@ async fn install(client: &Client, schema: &str, files: Vec<(PathBuf, String)>) -
     Ok(())
 }
 
-/// A catalog with the protocol, installed by the SDK as `metalake init` does, in namespace `db`, which the tests put
-/// their tables in (revision 0.1, NS-2). The SDK installs in a transaction of its own, on a connection of its own.
 pub async fn install_protocol(_client: &Client, schema: &str) -> Result<(), Error> {
     let mut own = connect().await?;
     metalake_pg::init(&mut own, schema, None, None).await?;
@@ -123,24 +104,19 @@ pub async fn install_protocol(_client: &Client, schema: &str) -> Result<(), Erro
     Ok(())
 }
 
-/// The protocol version these sources install.
 pub const PROTOCOL_VERSION: &str = metalake_pg::PROTOCOL_VERSION;
 
-/// `metalake migrate`, by the SDK, on a connection of its own. Returns the sequence of the format's migration, if
-/// any.
 pub async fn migrate_protocol(_client: &Client, schema: &str) -> Result<Option<i64>, Error> {
     let mut own = connect().await?;
     Ok(metalake_pg::migrate(&mut own, schema).await?)
 }
 
-/// A catalog with the reference of the specification.
 pub async fn install_reference(client: &Client, schema: &str) -> Result<(), Error> {
     let mut files = sources("spec/v0/schema")?;
     files.extend(sources("spec/v0/reference")?);
     install(client, schema, files).await
 }
 
-/// The rows of one table of a catalog that differ from the other's.
 #[derive(Debug, PartialEq)]
 pub struct Difference {
     pub table: String,
@@ -148,7 +124,6 @@ pub struct Difference {
     pub only_in_second: Vec<String>,
 }
 
-/// The base tables of a schema.
 async fn tables(client: &Client, schema: &str) -> Result<Vec<String>, Error> {
     let rows = client
         .query(
@@ -160,7 +135,6 @@ async fn tables(client: &Client, schema: &str) -> Result<Vec<String>, Error> {
     Ok(rows.iter().map(|r| r.get(0)).collect())
 }
 
-/// The rows of a table as text, sorted, without its volatile columns and identifying `meta` rows.
 async fn rows(client: &Client, schema: &str, table: &str) -> Result<Vec<String>, Error> {
     let columns: Vec<String> = client
         .query(
@@ -194,8 +168,6 @@ async fn rows(client: &Client, schema: &str, table: &str) -> Result<Vec<String>,
     Ok(client.query_one(&sql, &[]).await?.get(0))
 }
 
-/// Every difference between the rows of two catalogs, table by table. Two catalogs with different tables are an
-/// error, not a difference.
 pub async fn compare(client: &Client, first: &str, second: &str) -> Result<Vec<Difference>, Error> {
     let names = tables(client, first).await?;
     let others = tables(client, second).await?;

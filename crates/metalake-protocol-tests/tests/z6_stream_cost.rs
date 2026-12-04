@@ -1,12 +1,7 @@
-//! Z6: what following a table costs (CHG-1, CHG-3, RET-1), as the table and its history grow. Catalogs with up to 10⁶ files
-//! and up to 10⁶ commits, seeded in bulk, and real commits on top: each call timed and its blocks counted. A measurement,
-//! to read: run it with `--ignored --nocapture`.
-
 use metalake_protocol_tests::cost::{TABLE, commit_of, cost, real, seed};
 use metalake_protocol_tests::{Error, connect, quote_ident};
 use uuid::Uuid;
 
-/// Real commits on top of what is seeded.
 const REAL: usize = 5;
 
 #[tokio::test]

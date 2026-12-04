@@ -1,8 +1,3 @@
-//! C1c (ADR 0003 §7): what a call of the SDK costs over its function's own time, which `pg_stat_statements` measures
-//! in the server, and over the round trip. Commits of one file to one table and reads of a table's snapshot, from a pool's client, which
-//! prepares each statement once. A measurement: run it with `--ignored`, and
-//! `PGARGS="-c shared_preload_libraries=pg_stat_statements"`.
-
 use std::time::Instant;
 
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
@@ -49,21 +44,18 @@ async fn call_overhead_is_bounded() -> Result<(), Error> {
         }),
         ..Default::default()
     };
-    // The table, and a warm-up: the statements are prepared and the server's caches filled.
     for i in 0..20 {
         p.commit(&client, &commit(i)).await?;
         p.snapshot_at(&client, 1, t, None).await?;
     }
     on.batch_execute("select pg_stat_statements_reset()").await?;
 
-    // The round trip alone: a prepared `select 1` on the same connection.
     let one = client.prepare_cached("select 1").await?;
     let start = Instant::now();
     for _ in 0..CALLS {
         client.query_one(&one, &[]).await?;
     }
     let trip_ms = start.elapsed().as_secs_f64() * 1e3 / CALLS as f64;
-    // A transaction that writes, and nothing else: the cost of committing it.
     let write = client.prepare_cached("select pg_current_xact_id()::text").await?;
     let start = Instant::now();
     for _ in 0..CALLS {

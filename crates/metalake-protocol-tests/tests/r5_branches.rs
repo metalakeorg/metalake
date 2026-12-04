@@ -1,8 +1,3 @@
-//! R5: the protocol's branches and merge, against the reference. Random sequences of commits on random refs
-//! (files, removals, vectors, properties, fields, renames, new tables), branches and tags (at a kept snapshot or not),
-//! merges (with merged vectors supplied, short, or missing) and deletions; after every step both catalogs answer
-//! alike and hold the same rows.
-
 use metalake_protocol_tests::differential::{Commit, Pair, TableChange, clone_catalog};
 use metalake_protocol_tests::records::{VectorSet, stored_file};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, install_reference, quote_ident};
@@ -15,7 +10,6 @@ use uuid::Uuid;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-/// What each call answered, across all cases (see the end of the test).
 static TALLY: Mutex<Option<HashMap<String, u32>>> = Mutex::new(None);
 
 fn count(what: String) {
@@ -60,14 +54,12 @@ enum Step {
     Delete {
         r: u8,
     },
-    /// The same kind of change on a branch and on its parent, then a merge: where the two meet, it conflicts.
     Both {
         r: u8,
         table: u16,
         change: Change,
         supply: u8,
     },
-    /// R7: what a ref keeps (RET-1), and a collection (RET-3, RET-4) by both.
     Retain {
         r: u8,
         min_snapshots: u8,
@@ -101,7 +93,6 @@ fn step() -> impl Strategy<Value = Step> {
     ]
 }
 
-/// The answer of a call that is not a commit: its value, or the SQLSTATE of its refusal.
 type Called = Result<Option<i64>, String>;
 
 fn called(result: Result<tokio_postgres::Row, tokio_postgres::Error>) -> Result<Called, Error> {
@@ -179,7 +170,6 @@ impl Run {
         Ok(())
     }
 
-    /// TBL-1, VIS-9: on every ref, each name a table may have finds what the list of all the ref's tables holds of it.
     async fn tables_named_match(&self) -> Result<(), Error> {
         let p = quote_ident(&self.pair.protocol);
         let on = &self.pair.on_protocol;
@@ -225,8 +215,6 @@ impl Run {
         Ok(rows.iter().map(|r| r.get(0)).collect())
     }
 
-    /// Calls a function on both catalogs, the reference's in its search_path and the protocol's qualified (`@p`), and
-    /// checks that they answered alike and hold the same rows.
     async fn call(
         &self,
         reference: &str,
@@ -272,15 +260,12 @@ impl Run {
         Ok(by_reference)
     }
 
-    /// Both expire (RET-4), the protocol in batches: they must delete the same rows and queue the same objects.
-    /// Returns the rows deleted and the queue.
     async fn collect(&self) -> Result<(i64, Vec<String>), Error> {
         let queue = "select array(select path || ':' || kind from deletion_queue order by 1)";
         let rows: i64 = self.pair.on_reference.query_one("select expire()", &[]).await?.get(0);
         let reference: Vec<String> = self.pair.on_reference.query_one(queue, &[]).await?.get(0);
         let p = quote_ident(&self.pair.protocol);
         let on = &self.pair.on_protocol;
-        // The protocol in small batches, until a batch deletes nothing: it must end where the reference does.
         let mut deleted = 0i64;
         loop {
             let k: i64 = on.query_one(&format!("select {p}.expire(3)"), &[]).await?.get(0);
@@ -447,7 +432,6 @@ impl Run {
                 let at: Option<i64> = match at {
                     None => None,
                     Some(a) => {
-                        // A snapshot of the parent, or now and then a sequence that is not one.
                         let rows = self
                             .pair
                             .on_reference
@@ -479,7 +463,6 @@ impl Run {
                 let b = pick(r);
                 let mut vectors = Vec::new();
                 if *supply > 0 {
-                    // The files whose vector both sides changed, with a merged vector holding both, or one short.
                     let rows = self
                         .pair
                         .on_reference
@@ -535,7 +518,6 @@ impl Run {
                 change,
                 supply,
             } => {
-                // A live branch with a parent, chosen among those there are.
                 let branches: Vec<(i32, i32)> = self
                     .pair
                     .on_reference
@@ -589,7 +571,6 @@ impl Run {
     async fn draw(&self, t: Uuid) -> Result<i32, Error> {
         let sql = "select next_id($1, 'field')";
         let by_reference: i32 = self.pair.on_reference.query_one(sql, &[&t]).await?.get(0);
-        // next_id is the reference's, and resolves through the catalog's search_path.
         let p = &self.pair.on_protocol;
         p.batch_execute(&format!("set search_path = {}", quote_ident(&self.pair.protocol)))
             .await?;
@@ -602,7 +583,6 @@ impl Run {
     }
 }
 
-/// A head stays when collection takes the snapshot it was first read from: found by the random run.
 #[test]
 fn head_after_collected_snapshot() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -672,7 +652,7 @@ fn branches_and_merges_match_reference() {
     let mut lines: Vec<_> = tally.iter().collect();
     lines.sort();
     eprintln!("{lines:#?}");
-    // At the default number of cases only: a shorter run, as for mutants, need not reach every answer.
+    // default case count only; shorter runs (mutants) need not cover every answer
     if std::env::var("CASES").is_ok() {
         return;
     }
@@ -692,7 +672,6 @@ fn branches_and_merges_match_reference() {
     }
 }
 
-/// RET-4: a file removed on a ref that keeps no snapshot is queued by both, once.
 #[tokio::test]
 async fn removed_file_collected() -> Result<(), Error> {
     let mut run = Run::new().await?;
@@ -720,9 +699,6 @@ async fn removed_file_collected() -> Result<(), Error> {
     Ok(())
 }
 
-/// RET-2 to RET-4: scenes a short random run seldom reaches, each on a fresh pair; both expire alike, the protocol in
-/// batches. A file a branch still reads at its fork, a deleted branch, a file merged into main from a branch then
-/// deleted, a commit of namespaces only within the retention, and an inline file.
 #[tokio::test]
 async fn retention_matches_reference() -> Result<(), Error> {
     let append = |r: u8| Step::Commit {
@@ -778,7 +754,6 @@ async fn retention_matches_reference() -> Result<(), Error> {
         run.pair.drop().await?;
     }
 
-    // A commit of namespaces only, within the retention, and an inline file removed.
     let mut run = Run::new().await?;
     run.apply(&append(0)).await?;
     let t = Uuid::from_u128(0x8001);
@@ -832,7 +807,6 @@ async fn retention_matches_reference() -> Result<(), Error> {
     };
     run.pair.commit(&remove).await?;
     run.apply(&append(0)).await?;
-    // Above the floor: kept for the feed.
     let spaces = Commit {
         ref_id: 1,
         operation: "update".into(),

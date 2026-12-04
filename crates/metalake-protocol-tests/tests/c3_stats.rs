@@ -1,8 +1,3 @@
-//! C3b (ADR 0003 §7): a file's statistics from its Parquet footer. A file written by arrow-rs in three row groups,
-//! with nulls, NaN, -0.0, long multi-byte strings and a struct, gives the bounds the reference computes from the same
-//! values (`encode_bound`, then `truncate_lower` and `truncate_upper` on the least and the greatest); the protocol
-//! accepts the file, and `plan` prunes on its cluster key where it should.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -33,7 +28,6 @@ fn field(id: i32, parent: Option<i32>, position: i32, name: &str, ty: &str, requ
            "required": required})
 }
 
-/// A catalog with table `db.t` of every kind of column the test writes, clustered by `i`, its second column.
 async fn table(schema: &str) -> Result<(Catalog, Table), Error> {
     let catalog = Catalog::init(CatalogConfig::new(url(), schema), None).await?;
     let pool = Pool::new(&url(), 1)?;
@@ -66,7 +60,6 @@ async fn table(schema: &str) -> Result<(Catalog, Table), Error> {
     Ok((catalog, table))
 }
 
-/// The values of row `n` of the file: (k, i, d, s, b, dt, ts, dec, u, x), nulls where `None`.
 #[allow(clippy::type_complexity)]
 fn row(
     n: i64,
@@ -101,7 +94,6 @@ fn row(
         .clone();
     (
         n,
-        // `i` is null in the whole second row group.
         (n % 4 != 0 && !(5..10).contains(&n)).then_some(n as i32 * 7 - 30),
         d,
         s,
@@ -145,7 +137,6 @@ fn batch(table: &Table, rows: std::ops::Range<i64>) -> RecordBatch {
     RecordBatch::try_new(schema, columns).unwrap()
 }
 
-/// A Parquet file of `rows`, in row groups of `group` rows.
 fn write(table: &Table, rows: i64, group: usize) -> Bytes {
     let properties = WriterProperties::builder()
         .set_max_row_group_row_count(Some(group))
@@ -161,7 +152,6 @@ fn write(table: &Table, rows: i64, group: usize) -> Bytes {
     Bytes::from(out)
 }
 
-/// Days from 1970-01-01 as an ISO date (Howard Hinnant's civil_from_days).
 fn iso_date(days: i64) -> String {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -193,7 +183,6 @@ fn decimal_text(unscaled: i128, scale: u32) -> String {
     format!("{}{whole}.{fraction}", if unscaled < 0 { "-" } else { "" })
 }
 
-/// The values of each field in the file as the reference reads them, nulls and NaN left out (STA-6).
 fn values_by_field(rows: i64) -> Vec<(i32, &'static str, Vec<String>, i64)> {
     let r: Vec<_> = (0..rows).map(row).collect();
     let texts = |f: &dyn Fn(&_) -> Option<String>| -> (Vec<String>, i64) {
@@ -269,7 +258,6 @@ async fn footer_statistics_match_reference() -> Result<(), Error> {
     ))
     .await?;
 
-    // The protocol takes the file, and prunes on k, which holds 0 to 14, at its second position.
     let footer_size = stats::footer_size(&file).expect("a Parquet tail");
     let add = got.into_file_add(
         table.id(),
@@ -319,8 +307,6 @@ async fn footer_statistics_match_reference() -> Result<(), Error> {
     Ok(())
 }
 
-/// The target of §7: a footer of 10⁶ rows in 8 row groups gives its statistics in at most 1 ms. A measurement: run
-/// it with `--ignored`, in release.
 #[tokio::test]
 #[ignore]
 async fn footer_statistics_cost_is_bounded() -> Result<(), Error> {

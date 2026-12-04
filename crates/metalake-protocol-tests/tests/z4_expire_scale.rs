@@ -1,7 +1,3 @@
-//! Z4 (ADR 0002 §22.7): expiring costs what was closed, not the size of the catalog. Two catalogs with 10⁴ closed,
-//! collectable rows each and 10⁵ and 10⁶ live rows; three batches of `expire(1000)` in each, timed, and whether they
-//! scanned `data_file`. A measurement: run it with `--ignored`.
-
 use std::time::Instant;
 
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, commit_protocol};
@@ -14,7 +10,6 @@ use uuid::Uuid;
 const CLOSED: i64 = 10_000;
 const BATCH: i64 = 1_000;
 
-/// Seeds `live` live rows and CLOSED rows closed below main's floor, all of one table; returns the schema.
 async fn seed(on: &Client, live: i64) -> Result<String, Error> {
     let schema = fresh_schema("p");
     install_protocol(on, &schema).await?;
@@ -44,7 +39,6 @@ async fn seed(on: &Client, live: i64) -> Result<String, Error> {
             return Err("seeding was refused".into());
         }
     }
-    // Main keeps its latest snapshot only: its floor is the last commit, s1; the closed rows end at s1.
     let (s0, s1): (i64, i64) = {
         let row = on
             .query_one(
@@ -75,7 +69,6 @@ async fn expire_cost_proportional_to_closed_rows() -> Result<(), Error> {
     for live in std::env::var("LIVE").map_or(vec![100_000i64, 1_000_000], |v| vec![v.parse().unwrap()]) {
         let schema = seed(&on, live).await?;
         let p = quote_ident(&schema);
-        // Three batches of the default size, each in its own transaction, as the worker runs them.
         let (mut times, mut seq, mut deleted) = (Vec::new(), 0i64, 0i64);
         for _ in 0..3 {
             on.batch_execute("begin").await?;

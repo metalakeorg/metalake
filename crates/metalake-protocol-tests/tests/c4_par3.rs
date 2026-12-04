@@ -1,8 +1,3 @@
-//! PAR-3 in the protocol: a commit refuses a file whose partition values its statistics contradict, as the
-//! reference's does. A table partitioned by identity, day, bucket and truncate; files that agree with their values,
-//! and one file for each way to contradict them, each committed to both catalogs, which must answer alike; then the
-//! files the core's writer makes, which the protocol takes.
-
 use std::sync::Arc;
 
 use arrow_array::{Int64Array, RecordBatch, StringArray, TimestampMicrosecondArray};
@@ -22,7 +17,6 @@ fn table() -> Uuid {
     Uuid::from_u128(T)
 }
 
-/// The statistics of a file: the bounds of k, r, at and s, and their null counts.
 struct Stats {
     k: (i64, i64),
     r: Option<(&'static str, &'static str)>,
@@ -42,7 +36,6 @@ impl Stats {
         }
     }
 
-    /// The partition values that agree with these statistics.
     fn partition(&self) -> Value {
         let r = self.r.map_or(Scalar::Null, |(lo, _)| Scalar::String(lo));
         json!([
@@ -162,7 +155,6 @@ async fn par3_contradicting_partition_refused() -> Result<(), Error> {
     let committed = |o: &Outcome| matches!(o, Outcome::Committed(_));
     let refused = |o: &Outcome| o == &Outcome::Refused("22023".into());
 
-    // Files whose values agree: one value of k, and a range of k, whose bucket is not checked.
     assert!(committed(
         &pair
             .commit(&append(good.file(spec, "agrees", good.partition())))
@@ -191,7 +183,6 @@ async fn par3_contradicting_partition_refused() -> Result<(), Error> {
             .await?
     ));
 
-    // One file for each way to contradict them.
     let mut null_with_values = good.partition();
     null_with_values[0] = Value::Null;
     let nulls_in_a_value = Stats {
@@ -240,7 +231,6 @@ async fn par3_contradicting_partition_refused() -> Result<(), Error> {
         assert!(refused(&answer), "{what}: {answer:?}");
     }
 
-    // The core's writer, on the protocol's catalog: its files agree with their values, and the protocol takes them.
     let url = std::env::var("DATABASE_URL")?;
     let catalog = Catalog::connect(CatalogConfig::new(url, &protocol)).await?;
     let main = catalog.branch("main").await?;

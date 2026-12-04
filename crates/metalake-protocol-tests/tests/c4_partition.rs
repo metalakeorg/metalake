@@ -1,6 +1,3 @@
-//! C4c (ADR 0003 §7): the core's partition transforms (PAR-1) against the reference's `transform_value`, value for
-//! value, on random values of each type and every transform that applies to it.
-
 use metalake::partition::{Scalar, Transform};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_reference, quote_ident};
 use proptest::prelude::*;
@@ -24,7 +21,6 @@ fn draw<T: std::fmt::Debug>(strategy: impl Strategy<Value = T>, edges: Vec<T>) -
     values
 }
 
-/// The reference's partition value of each value: `text` maps `$1`'s element `x` to the text the reference takes.
 async fn reference<T: ToSql + Sync>(
     on: &Client,
     ty: &str,
@@ -39,7 +35,6 @@ async fn reference<T: ToSql + Sync>(
     Ok(on.query_one(&query, &[&values, &ty, &transform]).await?.get(0))
 }
 
-/// Holds the core's transform of every value to the reference's.
 async fn check<T: ToSql + Sync + std::fmt::Debug>(
     on: &Client,
     ty: &str,
@@ -90,7 +85,6 @@ async fn transforms_match_reference() -> Result<(), Error> {
     })
     .await?;
 
-    // Days Postgres can hold, from 4713 BC.
     let days = draw(-2_440_000i32..2_900_000, vec![-1, 0, 1, 17_486]);
     let calendar = ["year", "month", "day", "bucket[16]"];
     check(
@@ -104,7 +98,6 @@ async fn transforms_match_reference() -> Result<(), Error> {
     )
     .await?;
 
-    // Postgres multiplies an interval in float8: the value goes in as whole days and microseconds, both exact.
     let micros = draw(
         -100_000_000_000_000_000i64..100_000_000_000_000_000,
         vec![-1, 0, 1, 1_510_871_468_000_000],
@@ -118,7 +111,6 @@ async fn transforms_match_reference() -> Result<(), Error> {
     })
     .await?;
 
-    // Decimals of 38 digits at every scale, as text.
     let limit = 10i128.pow(37);
     for scale in [0u32, 2, 9, 38] {
         let unscaled = draw(-limit..limit, vec![-1, 0, 1, 1420]);

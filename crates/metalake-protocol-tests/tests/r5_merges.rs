@@ -1,8 +1,3 @@
-//! R5: merges the random sequences of `r5_branches` reach only by chance, once each. MRG-5: a file's vector changed
-//! on a branch and on its parent; the merge is refused without a merged vector or with one that does not hold both
-//! sides, and goes through with one that does, or by itself when both vectors are inline. MRG-3: the two sides add a
-//! field of the same name, and the merge, which would leave the table with two, is refused.
-
 use metalake_protocol_tests::differential::{Commit, Outcome, Pair, TableChange, clone_catalog};
 use metalake_protocol_tests::records::{VectorSet, stored_file};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, install_reference, quote_ident};
@@ -26,7 +21,6 @@ async fn commit(pair: &Pair, r: i32, change: TableChange) -> Result<(), Error> {
     }
 }
 
-/// A vector of `cardinality` rows on file `fid` as ref `r` sees it, inline or in a file.
 async fn vector(pair: &Pair, r: i32, fid: i64, cardinality: i64, inline: bool) -> Result<VectorSet, Error> {
     let base_seq: Option<i64> = pair
         .on_reference
@@ -34,7 +28,6 @@ async fn vector(pair: &Pair, r: i32, fid: i64, cardinality: i64, inline: bool) -
         .await?
         .get(0);
     let sql = "select dv_encode(array(select generate_series($1::bigint, $2::bigint - 1)))";
-    // The two sides delete different rows, so that only a union holds both.
     let blob: Option<Vec<u8>> = if inline {
         Some(
             pair.on_reference
@@ -57,7 +50,6 @@ async fn vector(pair: &Pair, r: i32, fid: i64, cardinality: i64, inline: bool) -
     })
 }
 
-/// A pair with table T and one file on main, and a branch of main.
 async fn forked() -> Result<(Pair, i32, i64), Error> {
     let (protocol, reference) = (fresh_schema("p"), fresh_schema("r"));
     let on_protocol = connect().await?;
@@ -122,7 +114,6 @@ async fn forked() -> Result<(Pair, i32, i64), Error> {
     Ok((pair, branch, fid))
 }
 
-/// The file's vector changed on both sides.
 async fn diverged(inline: bool) -> Result<(Pair, i32, i64), Error> {
     let (pair, branch, fid) = forked().await?;
     for (r, cardinality) in [(1, 3), (branch, 5)] {
@@ -141,7 +132,6 @@ async fn diverged(inline: bool) -> Result<(Pair, i32, i64), Error> {
     Ok((pair, branch, fid))
 }
 
-/// Merges on both with `merged` supplied, and returns whether both merged (they must agree).
 async fn merge(pair: &Pair, branch: i32, merged: Option<VectorSet>) -> Result<bool, Error> {
     let dvs: Vec<_> = merged
         .iter()

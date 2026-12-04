@@ -1,5 +1,3 @@
-//! R7: intents (RET-7). An expired intent no file refers to is an orphan; forget_intents forgets only orphans.
-
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
 
 #[tokio::test]
@@ -36,7 +34,6 @@ async fn forget_intents_orphans_only() -> Result<(), Error> {
     Ok(())
 }
 
-/// RET-5, RET-8: a commit waits for an expiring that holds a path it adds, and a path in the deletion queue is refused.
 #[tokio::test]
 async fn ret8_queued_path_refused_held_path_waits() -> Result<(), Error> {
     use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, commit_protocol};
@@ -78,7 +75,6 @@ async fn ret8_queued_path_refused_held_path_waits() -> Result<(), Error> {
             .await?
             .outcome,
     )];
-    // An expiring holds gs://lake/b.parquet: a commit of it waits.
     other
         .batch_execute(&format!("begin; select {p}.path_lock('gs://lake/b.parquet', true)"))
         .await?;
@@ -90,7 +86,6 @@ async fn ret8_queued_path_refused_held_path_waits() -> Result<(), Error> {
     ));
     on.batch_execute("reset lock_timeout").await?;
     other.batch_execute("rollback").await?;
-    // A queued path is refused; another is not.
     on.batch_execute(&format!(
         "insert into {p}.deletion_queue values ('gs://lake/c.parquet', 'data', now())"
     ))

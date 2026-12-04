@@ -1,5 +1,3 @@
-//! R8: the protocol's interface (ADR 0003 §2.1, §2.7, §2.8): versions and `migrate`.
-
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, clone_catalog, commit_protocol};
 use metalake_protocol_tests::records::stored_file;
 use metalake_protocol_tests::{Error, compare, connect, fresh_schema, install_protocol, migrate_protocol, quote_ident};
@@ -31,7 +29,6 @@ async fn create_table(client: &Client, schema: &str, r: i32, t: u128) -> Result<
     }
 }
 
-/// The definition of every function of the catalog, by signature.
 async fn functions(client: &Client, schema: &str) -> Result<Vec<(String, String)>, Error> {
     Ok(client
         .query(
@@ -45,7 +42,6 @@ async fn functions(client: &Client, schema: &str) -> Result<Vec<(String, String)
         .collect())
 }
 
-/// Migrating twice changes no row and no function, and a catalog it does not know is refused without a change.
 #[tokio::test]
 async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
     let (schema, twin) = (fresh_schema("p"), fresh_schema("p"));
@@ -80,7 +76,6 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         return Err(format!("versions {versions:?}").into());
     }
 
-    // A catalog of revision 0.2 migrates to 0.5 with no row changed: writer_version, and owned_prefix empty (§18).
     on.batch_execute(&format!("update {p}.meta set value = '2' where key = 'writer_version'"))
         .await?;
     migrate_protocol(&on, &schema).await?;
@@ -107,7 +102,6 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         }
     }
 
-    // A catalog of writer_version 0: migrating it gives its tables their namespaces (§18), and commits go on.
     on.batch_execute(&format!(
         "update {p}.meta set value = '0' where key = 'writer_version'; delete from {p}.namespace"
     ))
@@ -132,8 +126,6 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
     Ok(())
 }
 
-/// §2.8: on two refs, after a rename into another namespace, a drop, a new field and a namespace's property, each
-/// view answers what the visibility functions do, for a client whose search_path is elsewhere.
 #[tokio::test]
 async fn views_match_visibility_functions() -> Result<(), Error> {
     let schema = fresh_schema("p");
@@ -181,7 +173,6 @@ async fn views_match_visibility_functions() -> Result<(), Error> {
         }
     }
     on.batch_execute("set search_path = public").await?;
-    // Each pair: the view, and the same rows from the visibility functions, as text in one order.
     let latest = 9223372036854775806i64;
     let pairs = [
         (
@@ -234,7 +225,6 @@ async fn views_match_visibility_functions() -> Result<(), Error> {
             return Err(format!("{view}: {got:?}, expected {expected:?}").into());
         }
     }
-    // The renamed table is a.x on b with its new field, and db.t on main; the dropped one only on b.
     let tables: Vec<String> = on
         .query(
             &format!("select ref || ':' || array_to_string(namespace, '.') || '.' || name from {p}.tables order by 1"),
@@ -252,7 +242,6 @@ async fn views_match_visibility_functions() -> Result<(), Error> {
     Ok(())
 }
 
-/// The SQLSTATE a statement answers, or "ok".
 async fn answer(client: &Client, sql: &str) -> String {
     match client.batch_execute(sql).await {
         Ok(()) => "ok".into(),
@@ -265,8 +254,6 @@ async fn answer(client: &Client, sql: &str) -> String {
     }
 }
 
-/// §2.7: a reader reads and cannot write; a writer writes only through the functions; every function that runs as
-/// the owner pins its search_path; and migrating keeps the rights.
 #[tokio::test]
 async fn role_permissions() -> Result<(), Error> {
     let schema = fresh_schema("p");

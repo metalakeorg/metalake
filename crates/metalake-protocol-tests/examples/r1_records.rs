@@ -1,9 +1,3 @@
-//! R1: does a batch of files cost more as an array of records (`file_add[]`) than as parallel arrays (ADR 0003
-//! §8.1)? Both feed the same minimal append, on the same Postgres, alternating. `synchronous_commit = off`, so the
-//! comparison is of the call, not of the disk.
-//!
-//!   DATABASE_URL=... cargo run --release --example r1_records
-
 use std::time::{Duration, Instant};
 
 use metalake_protocol_tests::records::{FileAdd, stored_file};

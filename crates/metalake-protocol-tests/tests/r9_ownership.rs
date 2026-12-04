@@ -1,8 +1,3 @@
-//! R9: ownership (revision 0.5, OWN-1, OWN-2, RET-4, CMT-9), the protocol against the reference. A table holds files
-//! under its location and files elsewhere, as a Hive table registered in place; it adopts a prefix; a path is refused
-//! twice; a compaction and an expiring queue only what a table owns; a name mapping moves the catalog to format 1.
-//! After every commit, and after each expiring, both catalogs answer alike and hold the same rows.
-
 use metalake_protocol_tests::differential::{Commit, Outcome, Pair, TableChange, clone_catalog};
 use metalake_protocol_tests::records::stored_file;
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, install_reference, quote_ident};
@@ -50,7 +45,6 @@ fn change(t: Uuid, paths: &[&str], removes: &[i64], definition: Option<Value>) -
     }
 }
 
-/// What each catalog queued, and the format it is at.
 async fn state(pair: &Pair, schema: &str) -> Result<(Vec<String>, String), Error> {
     let on = if schema == pair.protocol {
         &pair.on_protocol
@@ -80,7 +74,6 @@ async fn own1_ret4_cmt9_match_reference() -> Result<(), Error> {
     });
     let committed = |o: Outcome| matches!(o, Outcome::Committed(_));
 
-    // A table whose files lie in Hive's directory, and one under its location.
     let hive = ["gs://hive/ventas/dt=1/a.parquet", "gs://hive/ventas/dt=2/b.parquet"];
     assert!(committed(pair.commit(&change(t, &hive, &[], Some(create))).await?));
     assert!(committed(
@@ -131,7 +124,6 @@ async fn own1_ret4_cmt9_match_reference() -> Result<(), Error> {
     );
     assert_eq!(state(&pair, &pair.reference).await?.0, queued);
 
-    // Adopted, the rest of Hive's directory is owned: once compacted away, it is queued.
     assert!(committed(
         pair.commit(&change(t, &[], &[], Some(json!({"own": ["gs://hive/ventas/"]}))))
             .await?
@@ -158,7 +150,6 @@ async fn own1_ret4_cmt9_match_reference() -> Result<(), Error> {
         ["gs://hive/ventas/dt=2/b.parquet", "gs://lake/ventas/c.parquet"]
     );
 
-    // §18: a name mapping moves the catalog to format 1, in both.
     let mapping = json!({"properties": {"schema.name-mapping.default": "[{\"field-id\": 1, \"names\": [\"k\"]}]"}});
     assert!(committed(pair.commit(&change(t, &[], &[], Some(mapping))).await?));
     assert_eq!(state(&pair, &pair.protocol).await?.1, "1");

@@ -1,6 +1,3 @@
-//! Differential testing (ADR 0003 §5): one commit, expressed for the protocol and for the reference, applied to a
-//! catalog of each; both must answer alike and leave the same rows.
-
 use serde_json::{Value, json};
 use tokio_postgres::Client;
 use uuid::Uuid;
@@ -8,16 +5,13 @@ use uuid::Uuid;
 use crate::records::{FileAdd, FileRef, TableExpect, VectorSet};
 use crate::{Difference, Error, compare, quote_ident};
 
-/// What a commit does to one table.
 #[derive(Debug, Clone, Default)]
 pub struct TableChange {
     pub table_id: Uuid,
     pub adds: Vec<FileAdd>,
     pub removes: Vec<i64>,
     pub vectors: Vec<VectorSet>,
-    /// `Some(None)` expects the table to have no snapshot on the ref.
     pub expected: Option<Option<i64>>,
-    /// Definition changes, in the reference's shape (`create`, `rename`, `fields`…).
     pub definition: Option<Value>,
 }
 
@@ -27,12 +21,9 @@ pub struct Commit {
     pub operation: String,
     pub tables: Vec<TableChange>,
     pub app: Option<(String, i64)>,
-    /// Revision 0.1: namespace changes, in the reference's shape (`[{"namespace": [...], "create": true}]`).
     pub namespaces: Option<Value>,
 }
 
-/// How a catalog answered: the sequence of the commit, or the SQLSTATE of its refusal. Two answers are alike when
-/// their outcomes are equal; the message of a refusal is kept to explain a difference, not compared.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     Committed(i64),
@@ -59,7 +50,6 @@ fn hex_array(values: &[Option<Vec<u8>>]) -> Value {
 }
 
 impl Commit {
-    /// The commit as the reference's `commit(jsonb)` takes it.
     pub fn reference_json(&self) -> Value {
         let tables: Vec<Value> = self
             .tables
@@ -146,7 +136,6 @@ fn answer(result: Result<i64, tokio_postgres::Error>) -> Result<Answer, Error> {
     }
 }
 
-/// Applies a commit through the reference's `commit(jsonb)`, on a connection whose search_path is its catalog.
 pub async fn commit_reference(client: &Client, commit: &Commit) -> Result<Answer, Error> {
     let result = client
         .query_one("select commit($1)", &[&commit.reference_json()])
@@ -155,7 +144,6 @@ pub async fn commit_reference(client: &Client, commit: &Commit) -> Result<Answer
     answer(result)
 }
 
-/// Applies a commit through the protocol of the catalog in `schema`.
 pub async fn commit_protocol(client: &Client, schema: &str, commit: &Commit) -> Result<Answer, Error> {
     let files: Vec<FileAdd> = commit.tables.iter().flat_map(|t| t.adds.clone()).collect();
     let removed: Vec<FileRef> = commit
@@ -216,7 +204,6 @@ pub async fn commit_protocol(client: &Client, schema: &str, commit: &Commit) -> 
     }
 }
 
-/// The two catalogs of a differential test, each with its own connection.
 pub struct Pair {
     pub protocol: String,
     pub reference: String,
@@ -225,7 +212,6 @@ pub struct Pair {
 }
 
 impl Pair {
-    /// Applies a commit to both catalogs and checks that they answered alike and hold the same rows.
     pub async fn commit(&self, commit: &Commit) -> Result<Outcome, Error> {
         let by_reference = commit_reference(&self.on_reference, commit).await?;
         let by_protocol = commit_protocol(&self.on_protocol, &self.protocol, commit).await?;
@@ -243,8 +229,6 @@ impl Pair {
         Ok(by_reference.outcome)
     }
 
-    /// How many sequence numbers a refused commit consumes is the implementation's freedom (CMT-3, ID-4): after a
-    /// refusal, the protocol's sequences continue from the reference's, so that later commits compare.
     async fn align_sequences(&self) -> Result<(), Error> {
         let (p, r) = (quote_ident(&self.protocol), quote_ident(&self.reference));
         let mut sql = String::new();
@@ -255,7 +239,6 @@ impl Pair {
         Ok(())
     }
 
-    /// CHG-3: both catalogs answer the same for the changes of every commit, to every table, on every ref.
     pub async fn same_commit_changes(&self) -> Result<(), Error> {
         let p = quote_ident(&self.protocol);
         let points = self
@@ -297,7 +280,6 @@ impl Pair {
         }
     }
 
-    /// Runs the same statements in both catalogs, with the search_path of each.
     pub async fn both(&self, sql: &str) -> Result<(), Error> {
         self.on_reference.batch_execute(sql).await?;
         self.on_protocol
@@ -321,9 +303,6 @@ impl Pair {
     }
 }
 
-/// Copies every row and sequence of one catalog into another of the same format: the reference sets a scene up,
-/// and the protocol continues from it.
-/// What a statement answers, or the SQLSTATE that refused it.
 async fn changes_of(client: &Client, sql: &str) -> Result<String, Error> {
     match client.query_one(sql, &[]).await {
         Ok(row) => Ok(row.get(0)),

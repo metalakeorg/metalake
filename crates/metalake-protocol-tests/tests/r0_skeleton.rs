@@ -1,5 +1,3 @@
-//! R0: the protocol and the reference install side by side, and the harness sees any difference between them.
-
 use metalake_protocol_tests::{Error, compare, connect, fresh_schema, install_protocol, install_reference};
 
 #[tokio::test]
@@ -64,7 +62,6 @@ async fn failed_install_rolls_back() -> Result<(), Error> {
     let client = connect().await?;
     let schema = fresh_schema("protocol");
     install_protocol(&client, &schema).await?;
-    // The same schema again: creating it fails, the transaction is rolled back and the connection stays usable.
     assert!(install_protocol(&client, &schema).await.is_err());
     let count: i64 = client
         .query_one(

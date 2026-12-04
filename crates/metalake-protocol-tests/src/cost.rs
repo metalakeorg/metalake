@@ -1,6 +1,3 @@
-//! What the cost measurements share (`z*`): a catalog seeded in bulk with a table of many files and a long history, real
-//! commits on top, and a statement timed with the blocks it touched.
-
 use serde_json::{Value, json};
 use tokio_postgres::Client;
 use uuid::Uuid;
@@ -9,12 +6,9 @@ use crate::differential::{Commit, Outcome, TableChange, commit_protocol};
 use crate::records::stored_file;
 use crate::{Error, fresh_schema, install_protocol, quote_ident};
 
-/// The table seeded.
 pub const TABLE: u128 = 0x26;
-/// Runs of a call, of which the median counts.
 const RUNS: usize = 7;
 
-/// A commit on main of table `t`: `adds` new files, the files `removes` taken away, and a definition if given.
 pub fn commit_of(t: Uuid, adds: usize, removes: Vec<i64>, definition: Option<Value>) -> Commit {
     let adds = (0..adds)
         .map(|i| stored_file(t, format!("gs://lake/real-{}-{i}.parquet", Uuid::new_v4()), 10, 1, 0, 9))
@@ -34,7 +28,6 @@ pub fn commit_of(t: Uuid, adds: usize, removes: Vec<i64>, definition: Option<Val
     }
 }
 
-/// Commits through the protocol, and answers its sequence.
 pub async fn real(on: &Client, schema: &str, commit: &Commit) -> Result<i64, Error> {
     match commit_protocol(on, schema, commit).await?.outcome {
         Outcome::Committed(seq) => Ok(seq),
@@ -42,7 +35,6 @@ pub async fn real(on: &Client, schema: &str, commit: &Commit) -> Result<i64, Err
     }
 }
 
-/// A table with `files` files and `history` commits older than the last few.
 pub async fn seed(on: &Client, files: i64, history: i64) -> Result<String, Error> {
     let schema = fresh_schema("z");
     install_protocol(on, &schema).await?;
@@ -73,7 +65,6 @@ pub async fn seed(on: &Client, files: i64, history: i64) -> Result<String, Error
     Ok(schema)
 }
 
-/// The median time of a statement, in ms, and the blocks it touched.
 pub async fn cost(on: &Client, sql: &str) -> Result<(f64, i64), Error> {
     let mut times = Vec::new();
     let mut blocks = 0;

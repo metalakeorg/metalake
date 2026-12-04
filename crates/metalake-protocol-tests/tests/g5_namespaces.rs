@@ -1,8 +1,3 @@
-//! G5: the protocol's commit of namespaces (revision 0.1, NS-1 to NS-5), against the reference. Random sequences of
-//! namespace changes (created with properties, properties set and removed, dropped, created again, parent and child
-//! in one commit) and of tables created, renamed and dropped across namespaces that exist, were dropped or never
-//! existed, on main and on a branch; after every commit both catalogs answer alike and hold the same rows.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -17,7 +12,6 @@ const LATEST: i64 = 9223372036854775806;
 const MAIN: i32 = 1;
 const BRANCH: i32 = 2;
 
-/// The namespaces steps draw from: `zz` is never created.
 const SPACES: [&[&str]; 6] = [&["db"], &["a"], &["a", "b"], &["c"], &["c", "d"], &["zz"]];
 
 #[derive(Debug, Clone)]
@@ -83,7 +77,6 @@ impl Run {
         }
     }
 
-    /// The commit a step describes on ref r, or None when there is nothing to act on.
     async fn resolve(&mut self, r: i32, s: &Step) -> Result<Option<Commit>, Error> {
         let tables = self.tables(r).await?;
         let pick = |p: &u16| (!tables.is_empty()).then(|| tables[*p as usize % tables.len()].clone());
@@ -192,7 +185,6 @@ fn namespace_commits_match_reference() {
         cases,
         ..Config::default()
     });
-    // What each kind of step did, printed: the refusals a run may not reach are deterministic tests below.
     let tally: Mutex<HashMap<(String, String), u32>> = Mutex::new(HashMap::new());
     let steps = prop::collection::vec((prop_oneof![3 => Just(MAIN), 1 => Just(BRANCH)], step()), 1..20);
     runner
@@ -226,7 +218,6 @@ fn namespace_commits_match_reference() {
     eprintln!("{lines:?}");
 }
 
-/// LAY-5: both refuse to commit to a catalog whose writer_version they do not know, and to one of version 0.
 #[tokio::test]
 async fn lay5_unknown_writer_version_refused() -> Result<(), Error> {
     let pair = fresh().await?;
@@ -249,9 +240,6 @@ async fn lay5_unknown_writer_version_refused() -> Result<(), Error> {
     pair.drop().await
 }
 
-/// The refusals a short random run may not reach: a path that is no namespace (NS-1), a dropped namespace named
-/// before one that never existed (NS-2, in the order the commit names them), and a table created in a dropped
-/// namespace or a namespace dropped with a table in it (NS-3, a conflict).
 #[tokio::test]
 async fn namespace_refusals_match_reference() -> Result<(), Error> {
     let mut run = Run {

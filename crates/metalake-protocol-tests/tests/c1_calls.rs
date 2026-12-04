@@ -1,7 +1,3 @@
-//! C1b, C1c (ADR 0003 §7): the SDK's calls against a real catalog. A scene goes through every call of the interface
-//! once and checks what each answers; the calls are held to the functions in `pg_proc`; refusals arrive with their
-//! kind and rule; and only the SDK depends on the Postgres driver.
-
 use std::time::{Duration, SystemTime};
 
 use futures_util::TryStreamExt;
@@ -135,7 +131,6 @@ async fn ftr1_add_footers_by_path() -> Result<(), Error> {
     unknown.files[0].footer_size = 0;
     p.commit(&on, &unknown).await?;
 
-    // b's footer is not known, so any footer is stored; a's is 10,000 bytes, and another length is not; c is no file
     let paths = ["gs://lake/b.parquet", "gs://lake/a.parquet", "gs://lake/c.parquet"].map(String::from);
     let footers = vec![vec![7u8; 77], vec![1u8; 5], vec![2u8; 5]];
     assert_eq!(p.add_footers(&on, t, &paths, &footers).await?, 1);
@@ -211,7 +206,6 @@ async fn rest6_added_files_of_matches_added_files() -> Result<(), Error> {
         Ok(shown(p.added_files_of(&on, r, t, ats).await?.try_collect().await?))
     };
 
-    // the same as a call a commit, in the order of commits and then of files, whatever order they are asked in
     let main = [third, first, second];
     let mut ordered = main;
     ordered.sort_unstable();
@@ -227,7 +221,6 @@ async fn rest6_added_files_of_matches_added_files() -> Result<(), Error> {
             "gs://lake/d.parquet"
         ]
     );
-    // a commit of another ref adds nothing here, and nothing asked finds nothing
     assert!(at_once(1, &[on_dev]).await?.is_empty());
     assert_eq!(at_once(dev, &[on_dev]).await?, one_by_one(dev, &[on_dev]).await?);
     assert!(at_once(1, &[]).await?.is_empty());
@@ -255,7 +248,6 @@ async fn chg1_commit_tables_many_commits() -> Result<(), Error> {
     both.files
         .push(stored_file(u, "gs://lake/u2.parquet".into(), 10, 1, 100, 109));
     let on_dev = p.commit(&on, &both).await?.commit_seq;
-    // a property set alone makes a snapshot too, so that a follower sees a table marked by its commit
     let property = Commit {
         ref_id: 1,
         operation: "update".into(),
@@ -300,7 +292,6 @@ async fn tbl2_tables_with_property_by_ref() -> Result<(), Error> {
         async || -> Result<Vec<(i32, Uuid)>, Error> { Ok(p.tables_with_property(&on, KEY, "on-commit").await?) };
     assert!(marked().await?.is_empty(), "nothing marked");
 
-    // main marks t; a branch made after sees it marked, and one made before
     let before = p.create_ref(&on, &CreateRef::branch("before", 1)).await?;
     p.commit(&on, &set(1, t, json!("on-commit"))).await?;
     let dev = p.create_ref(&on, &CreateRef::branch("dev", 1)).await?;
@@ -311,16 +302,13 @@ async fn tbl2_tables_with_property_by_ref() -> Result<(), Error> {
     );
     let _ = before;
 
-    // the branch unmarks it for itself; main still has it; u is marked on the branch alone
     p.commit(&on, &set(dev, t, json!("on-load"))).await?;
     p.commit(&on, &set(dev, u, json!("on-commit"))).await?;
     assert_eq!(marked().await?, [(1, t), (dev, u)]);
 
-    // removed on main, it is no longer marked there
     p.commit(&on, &set(1, t, json!(null))).await?;
     assert_eq!(marked().await?, [(dev, u)]);
 
-    // a table dropped, and a ref deleted, are marked nowhere
     p.commit(&on, &set(1, t, json!("on-commit"))).await?;
     let drop = Commit {
         ref_id: 1,
@@ -354,7 +342,6 @@ async fn tbl1_table_named_by_ref() -> Result<(), Error> {
         ..Default::default()
     };
 
-    // a tag sees what main saw; a branch renames the table, which main still has by its old name
     let tag = CreateRef {
         kind: "tag".into(),
         ..CreateRef::branch("q3", 1)
@@ -369,7 +356,6 @@ async fn tbl1_table_named_by_ref() -> Result<(), Error> {
     assert_eq!(named(1, "t").await?, Some(t), "main keeps its name");
     assert_eq!(named(1, "u").await?, None);
 
-    // main drops it, and a new table takes the name; the tag still sees the first
     p.commit(&on, &definition(json!({"drop": true}))).await?;
     assert_eq!(named(1, "t").await?, None, "dropped");
     let other = Uuid::from_u128(0xc2);
@@ -384,7 +370,6 @@ async fn tbl1_table_named_by_ref() -> Result<(), Error> {
     assert_eq!(named(1, "t").await?, Some(other), "the name's new table");
     assert_eq!(named(tag, "t").await?, Some(t), "the tag's table");
 
-    // at a sequence, the sequence given; at the latest, the read point tables_latest gives
     let latest = p.tables_latest(&on, &[1]).await?;
     let seq = latest.iter().find(|l| l.name == "t").unwrap().seq;
     assert_eq!(p.table_named(&on, 1, &db, "t", None).await?, Some((other, seq)));
@@ -403,7 +388,6 @@ async fn calls_match_functions() -> Result<(), Error> {
     let p = Protocol::new(&schema);
     let t = Uuid::from_u128(0xc1);
 
-    // Writing: a commit, and the same one again under its idempotency key.
     let first = p.commit(&on, &create(t)).await?;
     assert!(first.applied);
     let again = p.commit(&on, &create(t)).await?;
@@ -412,7 +396,6 @@ async fn calls_match_functions() -> Result<(), Error> {
     let drawn = p.next_file_id(&on).await?;
     assert!(p.next_file_id(&on).await? > drawn, "each file id once");
 
-    // Reading: the plan streams the file, and prunes it on its field.
     let files: Vec<_> = p.plan(&on, 1, t, None, None).await?.try_collect().await?;
     assert_eq!(
         files.iter().map(|f| f.path.as_deref()).collect::<Vec<_>>(),
@@ -437,7 +420,6 @@ async fn calls_match_functions() -> Result<(), Error> {
     assert!(point.seq >= first.commit_seq);
     p.is_stable(&on, point.horizon).await?;
 
-    // Branches: a branch, a commit on it, the report of its merge, and the merge.
     let dev = p.create_ref(&on, &CreateRef::branch("dev", 1)).await?;
     p.commit(&on, &append(dev, t, "gs://lake/b.parquet", 10)).await?;
     let report = p.merge_report(&on, &Merge::of(dev)).await?;
@@ -462,7 +444,7 @@ async fn calls_match_functions() -> Result<(), Error> {
         [("added", Some("gs://lake/b.parquet"), 10)]
     );
 
-    // Time: the feed and a read as of a time deliver only what committed more than a second ago.
+    // feed only delivers commits older than 1 s
     std::thread::sleep(Duration::from_millis(1200));
     assert!(p.fill_committed_at(&on, None).await? >= 1);
     let feed = p.changes(&on, None, None, None).await?;
@@ -473,7 +455,6 @@ async fn calls_match_functions() -> Result<(), Error> {
     let now = SystemTime::now() - Duration::from_millis(1100);
     assert_eq!(p.as_of_time(&on, 1, t, now).await?, Some(merged.commit_seq));
 
-    // The tables now: a table's sequence is its latest snapshot, and a branch reads what it inherited from its base.
     let child = p.create_ref(&on, &CreateRef::branch("child", 1)).await?;
     let latest = p.tables_latest(&on, &[1, child]).await?;
     assert_eq!(latest.len(), 2);
@@ -485,7 +466,6 @@ async fn calls_match_functions() -> Result<(), Error> {
     };
     assert_eq!(planned(child, latest[1].seq).await?.len(), 2, "the files it inherited");
 
-    // A commit in flight is not in it, though it has drawn a higher sequence.
     let other = connect().await?;
     other.batch_execute("begin").await?;
     let flying = p.commit(&other, &append(1, t, "gs://lake/c.parquet", 10)).await?;
@@ -494,13 +474,11 @@ async fn calls_match_functions() -> Result<(), Error> {
     other.batch_execute("commit").await?;
     assert_eq!(p.tables_latest(&on, &[1]).await?[0].seq, flying.commit_seq);
 
-    // Intents: an intent that expires at once is an orphan, and is forgotten.
     let path = vec!["gs://lake/orphan.parquet".to_string()];
     p.register_intents(&on, 1, t, &path, Duration::ZERO).await?;
     assert_eq!(p.orphans(&on, None).await?, path);
     assert_eq!(p.forget_intents(&on, &path).await?, 1);
 
-    // Retention: main keeps its latest snapshot; expiring collects; nothing is due before the grace.
     p.delete_ref(&on, dev).await?;
     p.set_retention(
         &on,
@@ -567,7 +545,6 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     Ok(())
 }
 
-/// A read of a long history pays for what it returns: from each head, through at most `depth` snapshots, once each.
 #[tokio::test]
 async fn chg3_tombstones_and_new_base() -> Result<(), Error> {
     let on = connect().await?;
@@ -657,8 +634,6 @@ async fn ancestors_bounded_per_head() -> Result<(), Error> {
     Ok(())
 }
 
-/// CMT-12 against the protocol's own function: a commit adds keys to a summary, those of the snapshot prevail, and keys
-/// alone touch the table.
 #[tokio::test]
 async fn cmt12_summary_keeps_keys() -> Result<(), Error> {
     let on = connect().await?;
@@ -695,8 +670,6 @@ async fn cmt12_summary_keeps_keys() -> Result<(), Error> {
     Ok(())
 }
 
-/// Every call has its function, with the same parameters in the same order, and the calls marked as writing are
-/// those `writing_functions()` grants to writers alone.
 #[tokio::test]
 async fn calls_cover_catalog_functions() -> Result<(), Error> {
     let on = connect().await?;
@@ -742,7 +715,6 @@ async fn calls_cover_catalog_functions() -> Result<(), Error> {
     Ok(())
 }
 
-/// No SQL outside the SDK (ADR 0003 §3.5): no crate but the SDK and this harness depends on the Postgres driver.
 #[test]
 fn driver_dependency_limited_to_sdk() {
     let output = std::process::Command::new(env!("CARGO"))

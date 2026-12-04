@@ -1,8 +1,3 @@
-//! R3: the protocol's commit of definitions, against the reference. Random sequences of definition changes on two
-//! fresh catalogs with a branch: tables created (with partitioning, a sort order and files in the same commit),
-//! renamed and dropped; fields added, promoted, changed against the rules and dropped; properties, partition specs,
-//! sort orders and cluster keys. Faulty changes are refused by both, with the same SQLSTATE.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -91,7 +86,6 @@ fn def() -> impl Strategy<Value = Def> {
     ]
 }
 
-/// A visible field of a table, as the reference sees it.
 struct Field {
     id: i32,
     name: String,
@@ -142,7 +136,6 @@ impl Run {
             .collect())
     }
 
-    /// Draws an id in both catalogs, as a writer does before its commit (ID-5); both must draw the same.
     async fn draw(&self, t: Uuid, kind: &str) -> Result<i32, Error> {
         let sql = "select next_id($1, $2)";
         let by_reference: i32 = self.pair.on_reference.query_one(sql, &[&t, &kind]).await?.get(0);
@@ -170,8 +163,6 @@ impl Run {
         )
     }
 
-    /// The commit a definition change describes, resolved against the reference's state; None when there is no
-    /// table to act on.
     async fn resolve(&mut self, r: i32, d: &Def) -> Result<Option<Commit>, Error> {
         let tables = self.tables(r).await?;
         let pick = |p: &u16| (!tables.is_empty()).then(|| tables[*p as usize % tables.len()]);
@@ -337,7 +328,6 @@ async fn fresh() -> Result<Pair, Error> {
     on_reference
         .batch_execute(&format!("set search_path = {}", quote_ident(&reference)))
         .await?;
-    // One table before the branch, so that every step on either ref has something to act on.
     let seed = TableChange {
         table_id: Uuid::from_u128(0x4000),
         definition: Some(json!({
@@ -382,8 +372,6 @@ fn definition_commits_match_reference() {
         ..Config::default()
     };
     let mut runner = TestRunner::new(config);
-    // What each kind of change did, across all cases: a kind that never commits, or never is refused when it can
-    // be, would make the comparison vacuous.
     let tally: Mutex<HashMap<(String, bool), u32>> = Mutex::new(HashMap::new());
     let steps = prop::collection::vec((prop_oneof![3 => Just(MAIN), 1 => Just(BRANCH)], def()), 1..14);
     runner
@@ -416,7 +404,7 @@ fn definition_commits_match_reference() {
     let mut kinds: Vec<_> = tally.iter().collect();
     kinds.sort();
     eprintln!("{kinds:?}");
-    // At the default number of cases only: a shorter run, as for mutants, need not reach every answer.
+    // default case count only; shorter runs (mutants) need not cover every answer
     if std::env::var("CASES").is_ok() {
         return;
     }

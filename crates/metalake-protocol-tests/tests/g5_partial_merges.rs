@@ -1,9 +1,3 @@
-//! G5: the protocol's partial merge (revision 0.1, MRG-6 to MRG-8), against the reference. Four tables, two in `db`
-//! and two in `a`; random changes on main and on a branch (properties, files, vectors, fields, namespace properties,
-//! the same change on both sides, commits that span two tables), then merges of a random selection of tables and
-//! namespaces, split or not, with merged vectors supplied or not; after every call both catalogs answer alike and
-//! hold the same rows. A second test checks that `merge_report` answers what the merge then does.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -254,7 +248,6 @@ impl Run {
         Ok(c)
     }
 
-    /// The merged vectors a merge of the branch needs: one per file whose vector both sides changed.
     async fn supplied(&mut self) -> Result<Vec<VectorSet>, Error> {
         let rows = self
             .pair
@@ -433,7 +426,6 @@ fn partial_merges_match_reference() {
     eprintln!("{lines:?}");
 }
 
-/// `merge_report` tries a merge without effect: it answers what the merge then does, and changes nothing.
 #[tokio::test]
 async fn merge_report_matches_merge() -> Result<(), Error> {
     let mut run = Run::new().await?;
@@ -451,7 +443,6 @@ async fn merge_report_matches_merge() -> Result<(), Error> {
         )
     };
     let t: Vec<Uuid> = TABLES.iter().map(|x| Uuid::from_u128(*x)).collect();
-    // One commit changed t2 and t3: a selection that cuts it fails.
     let refused: Value = run
         .pair
         .on_protocol
@@ -463,7 +454,6 @@ async fn merge_report_matches_merge() -> Result<(), Error> {
     if refused["ok"] != json!(false) || refused["state"] != json!("40001") || refused["rule"] != json!("MRG-7") {
         return Err(format!("the report of a merge that cuts a commit: {refused}").into());
     }
-    // With both, it goes through: the report names what is merged and what is rebased.
     let ok: Value = run
         .pair
         .on_protocol
@@ -482,14 +472,10 @@ async fn merge_report_matches_merge() -> Result<(), Error> {
     {
         return Err(format!("the report of a merge that goes through: {ok}").into());
     }
-    // And the merge does it.
     run.merge(0b1101, 0, false, false).await?;
     run.pair.drop().await
 }
 
-/// What a short random run may not reach, each on a fresh pair: a selection of a table the branch did not change
-/// (MRG-6), a split commit allowed by `split`, a vector of the rest both sides changed (united on the branch), and a
-/// field both sides added under one name to a table of the rest (the rebase leaves it invalid, MRG-8).
 #[tokio::test]
 async fn partial_merge_edge_cases() -> Result<(), Error> {
     let scenes: [(&[Step], u8, bool, &str); 4] = [

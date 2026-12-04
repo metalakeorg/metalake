@@ -1,14 +1,10 @@
-//! The records of the protocol's calls, the SDK's, and the helpers the tests build them with.
-
 pub use metalake_pg::records::{FileAdd, FileRef, TableExpect, VectorSet};
 use uuid::Uuid;
 
-/// The bound encoding of a `long` (STA-5).
 pub fn encode_long(v: i64) -> Vec<u8> {
     ((v as u64) ^ (1 << 63)).to_be_bytes().to_vec()
 }
 
-/// A stored file with one statistics field, the long `field`, holding `[lo, hi]`.
 pub fn stored_file(table_id: Uuid, path: String, records: i64, field: i32, lo: i64, hi: i64) -> FileAdd {
     FileAdd {
         table_id,

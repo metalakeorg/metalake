@@ -1,7 +1,3 @@
-//! C2a (ADR 0003 §7): a table as a read sees it. `describe` answers a table's definition at a ref and a sequence,
-//! and `tables_at` the tables there: a branch sees its own changes and its parent does not, a read in the past sees
-//! the table as it was, and a renamed or dropped table is found, or not, where it should be.
-
 use metalake_pg::{Commit, CreateRef, Protocol};
 use metalake_protocol_tests::records::stored_file;
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
@@ -22,7 +18,6 @@ fn field(id: i32, parent: Option<i32>, position: i32, name: &str, ty: &str, requ
            "required": required})
 }
 
-/// The definition's fields, as (field id, parent, name, type), in the order `describe` gives them.
 fn fields(d: &Value) -> Vec<(i64, Option<i64>, String, String)> {
     d["fields"]
         .as_array()
@@ -67,7 +62,6 @@ async fn describe_by_ref() -> Result<(), Error> {
         }),
     );
     create.files = vec![stored_file(t, "gs://lake/t/a.parquet".into(), 10, 1, 0, 9)];
-    // Another table first, so that a definition is always the one asked for.
     let w = Uuid::from_u128(0xc2b);
     p.commit(
         &on,
@@ -121,7 +115,6 @@ async fn describe_by_ref() -> Result<(), Error> {
         ["t", "w"]
     );
 
-    // A branch adds a field, changes a property and renames the table: its parent sees none of it.
     let dev = p.create_ref(&on, &CreateRef::branch("dev", 1)).await?;
     let y = p.next_id(&on, t, "field").await?;
     let renamed = p
@@ -143,7 +136,6 @@ async fn describe_by_ref() -> Result<(), Error> {
         (on_dev["name"].clone(), on_dev["properties"].clone()),
         (json!("u"), json!({"owner": "b"}))
     );
-    // The counters are the table's, not a ref's: what `dev` drew, `main` is told too, and nothing else of it changes.
     let mut again = p.describe(&on, 1, t, None).await?.expect("main sees the table");
     assert_eq!(again["last_field_id"], json!(y));
     again["last_field_id"] = main["last_field_id"].clone();
@@ -163,7 +155,6 @@ async fn describe_by_ref() -> Result<(), Error> {
     assert_eq!((before["name"].clone(), fields(&before).len()), (json!("t"), 8));
     assert_eq!(before["properties"], json!({"owner": "a"}));
 
-    // Dropped on main, the table is gone there, and still there in the past and on the branch.
     let dropped = p.commit(&on, &change(1, t, json!({"drop": true}))).await?.commit_seq;
     assert_eq!(p.describe(&on, 1, t, None).await?, None);
     let left: Vec<String> = p.tables_at(&on, 1, None).await?.into_iter().map(|n| n.name).collect();

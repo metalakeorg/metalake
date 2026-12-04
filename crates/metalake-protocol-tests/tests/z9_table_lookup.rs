@@ -1,15 +1,9 @@
-//! Z9: what finding one table by its name costs (`Ref::table`), as a catalog's tables grow: every path that opens a table
-//! by name pays it — the Iceberg service on each request, DataFusion on each query, a sink's commit, and maintenance once
-//! per table. Catalogs of 10 to 10⁴ tables on main, created through the protocol; each call timed and its blocks counted.
-//! A measurement, to read: run it with `--ignored --nocapture`.
-
 use metalake_protocol_tests::cost::cost;
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, commit_protocol};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
 use serde_json::json;
 use uuid::Uuid;
 
-/// Tables a commit creates at most.
 const PER_COMMIT: usize = 500;
 
 fn table(i: usize) -> TableChange {
@@ -78,7 +72,6 @@ async fn table_lookup_cost_by_tables() -> Result<(), Error> {
         }
         for (name, sql) in calls {
             let (ms, blocks) = cost(&on, &sql).await?;
-            // a pass of maintenance opens every table by name: as many lookups as tables
             let pass = ms * tables as f64 / 1000.0;
             lines.push(format!("{tables:>7} | {name:<34} {ms:>10.3} {blocks:>9} {pass:>14.2}"));
         }

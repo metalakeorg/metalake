@@ -1,7 +1,3 @@
-//! Z8: what an Iceberg commit pays to find the files it names (`files_at_paths`, ICE-6), as the table grows. Tables of
-//! 10⁴ to 10⁶ files, seeded in bulk; ten paths and ten ids asked, each call timed and its blocks counted. A
-//! measurement, to read: run it with `--ignored --nocapture`.
-
 use metalake_protocol_tests::cost::{TABLE, cost, seed};
 use metalake_protocol_tests::{Error, connect, quote_ident};
 use uuid::Uuid;

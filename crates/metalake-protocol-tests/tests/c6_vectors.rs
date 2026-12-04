@@ -1,7 +1,3 @@
-//! C6a (ADR 0003 §7): the core's deletion vectors against the reference's `dv_encode` and `dv_positions` (DV-2),
-//! byte for byte both ways, on random sets of positions and on the edges of Roaring's layout: none, one, a full
-//! container (a bitset), positions across 2^16 and 2^32, and far ones; damaged blobs are refused by both.
-
 use metalake::Error as CoreError;
 use metalake::vectors::DeletionVector;
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_reference, quote_ident};
@@ -54,7 +50,6 @@ async fn vector_encoding_matches_reference() -> Result<(), Error> {
         assert_eq!(back.cardinality(), positions.len() as u64);
     }
 
-    // Damage the reference refuses, the core refuses too.
     let blob = DeletionVector::from_positions([1, 2, 70_000]).to_blob();
     let mut damaged = Vec::new();
     for at in [0, 4, 9, 20, blob.len() - 1] {

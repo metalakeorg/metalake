@@ -1,8 +1,3 @@
-//! R6: time and changes (§14 of the text) against the reference. One protocol catalog takes real commits: on two
-//! tables of main and one of a branch, one that draws its sequence early and commits late (TT-2), some filled by the
-//! filler and some not (TT-1). The reference then gets a copy of it, with the same transactions, and both answer
-//! the feed from every cursor and a read as of every instant around a commit alike.
-
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, clone_catalog, commit_protocol};
 use metalake_protocol_tests::records::{VectorSet, stored_file};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, install_reference, quote_ident};
@@ -56,7 +51,6 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
         .get(0);
     let b = b as i32;
     commit(&on, &protocol, b, 2, 0, true).await?;
-    // The slow commit draws its sequence now and commits after the others.
     slow.batch_execute("begin").await?;
     commit(&slow, &protocol, 1, 1, 1, false).await?;
     for n in 1..6 {
@@ -64,8 +58,6 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
         commit(&on, &protocol, b, 2, n, false).await?;
     }
     slow.batch_execute("commit").await?;
-    // Filled after the slow commit, so that the filled commits are out of commit order; two of them share a time,
-    // which only the cursor's sequence tells apart; the last two are left to the transaction's timestamp.
     on.query_one(&format!("select {p}.fill_committed_at()"), &[]).await?;
     on.batch_execute(&format!(
         "update {p}.commit set committed_at = (select committed_at from {p}.commit where commit_seq = 2)
@@ -120,10 +112,8 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
     on.batch_execute("select pg_sleep(1.1)").await?;
     clone_catalog(&on, &protocol, &reference).await?;
     let r = quote_ident(&reference);
-    // The reference resolves its functions through the search_path; the protocol's are qualified.
     on.batch_execute(&format!("set search_path = {r}")).await?;
 
-    // The slow commit is out of commit order, and the feed has filled commits and commits not yet filled.
     let row = on
         .query_one(
             &format!(
@@ -269,7 +259,6 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
         }
     }
 
-    // Too recent a time is refused by both.
     let now = "select {s}.as_of_time(1, $1, now())";
     for s in [&r, &p] {
         let refused = on
@@ -286,9 +275,6 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
     Ok(())
 }
 
-/// CHG-1 reads in catalog order through the index, from the cursor on: at 10⁵ commits, the plan of a call scans
-/// `commit_by_time` and `commit_unfilled`, and not the table. Commits of less than one second ago, filled or not,
-/// are not delivered yet.
 #[tokio::test]
 async fn change_feed_index_scan() -> Result<(), Error> {
     let protocol = fresh_schema("p");
@@ -303,7 +289,6 @@ async fn change_feed_index_scan() -> Result<(), Error> {
          analyze {p}.commit"
     ))
     .await?;
-    // In a transaction of its own: the one above may take more than a second.
     on.batch_execute(&format!(
         "insert into {p}.commit (commit_seq, ref_id, xid, committed_at, author, actor, operation)
          values (100001, 1, pg_current_xact_id(), now(), 'a', 'a', 'append')"
@@ -351,7 +336,6 @@ fn rows(rows: Vec<tokio_postgres::Row>) -> Vec<(i64, i32, Timestamp, String)> {
     rows.iter().map(|r| (r.get(0), r.get(1), r.get(2), r.get(3))).collect()
 }
 
-/// What a statement answers in one catalog, as text: its rows, or the SQLSTATE of its refusal.
 async fn answer(on: &Client, sql: &str, params: &[&(dyn ToSql + Sync)]) -> Result<String, Error> {
     match on
         .query(
@@ -368,7 +352,6 @@ async fn answer(on: &Client, sql: &str, params: &[&(dyn ToSql + Sync)]) -> Resul
     }
 }
 
-/// Runs `sql`, with `{s}` the catalog, in the reference and in the protocol, and requires the same answer.
 async fn same(on: &Client, r: &str, p: &str, sql: &str, params: &[&(dyn ToSql + Sync)]) -> Result<String, Error> {
     let want = answer(on, &sql.replace("{s}", r), params).await?;
     let got = answer(on, &sql.replace("{s}", p), params).await?;

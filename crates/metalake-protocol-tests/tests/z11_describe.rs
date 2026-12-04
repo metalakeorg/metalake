@@ -1,7 +1,3 @@
-//! Z11: what reading one table's definition costs (`describe`), as its history grows: `Ref::table` asks it on every
-//! open, and a first load through Iceberg twice a snapshot. The call whole, and each of its parts alone, at the latest
-//! sequence and at an old one. A measurement, to read: run it with `--ignored --nocapture`.
-
 use metalake_protocol_tests::cost::{TABLE, cost, seed};
 use metalake_protocol_tests::{Error, connect, quote_ident};
 use uuid::Uuid;
@@ -23,7 +19,6 @@ async fn describe_cost_by_history() -> Result<(), Error> {
             .await?
             .get(0);
         let old = head - history / 2;
-        // the parts name the protocol's tables unqualified, as describe's own search_path has them
         on.batch_execute(&format!("set search_path = {p}, pg_catalog")).await?;
         let parts = |at: i64| {
             vec![
@@ -60,7 +55,6 @@ async fn describe_cost_by_history() -> Result<(), Error> {
                 ("select 1 (floor)", "select 1".to_string()),
             ]
         };
-        // describe's body as a statement of its own: what planning it takes, apart from running it
         let body: String = on
             .query_one(
                 "select p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace

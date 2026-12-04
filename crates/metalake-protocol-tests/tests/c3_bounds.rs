@@ -1,7 +1,3 @@
-//! C3a (ADR 0003 §7): the core's bound encoding (STA-5) and truncation (STA-8) against the reference's
-//! `encode_bound`, `truncate_lower` and `truncate_upper`, byte for byte, on random values of each type and on fixed
-//! edges; and the property the encoding exists for, that bounds order as their values.
-
 use std::cmp::Ordering;
 
 use metalake::bounds::{self, Truncation};
@@ -17,7 +13,6 @@ fn cases() -> usize {
     std::env::var("CASES").ok().and_then(|c| c.parse().ok()).unwrap_or(256)
 }
 
-/// `n` values of `strategy`, drawn deterministically, followed by `edges`.
 fn draw<T: std::fmt::Debug>(strategy: impl Strategy<Value = T>, edges: Vec<T>) -> Vec<T> {
     let mut runner = TestRunner::deterministic();
     let mut values: Vec<T> = (0..cases())
@@ -27,7 +22,6 @@ fn draw<T: std::fmt::Debug>(strategy: impl Strategy<Value = T>, edges: Vec<T>) -
     values
 }
 
-/// The reference's answer for each value, in order: `sql` maps the array `$1`, aliased `x`, to one `bytea` each.
 async fn reference<T: ToSql + Sync>(
     on: &Client,
     array: &str,
@@ -75,7 +69,6 @@ async fn bound_encoding_matches_reference() -> Result<(), Error> {
         &ints,
     );
 
-    // Days Postgres can hold, from 4713 BC.
     let days = draw(-2_440_000i32..2_900_000, vec![-2_440_000, -1, 0, 1]);
     let want = reference(
         &on,
@@ -91,7 +84,6 @@ async fn bound_encoding_matches_reference() -> Result<(), Error> {
         &days,
     );
 
-    // Postgres multiplies an interval in float8: the value goes in as whole days and microseconds, both exact.
     let micros = draw(-100_000_000_000_000_000i64..100_000_000_000_000_000, vec![-1, 0, 1]);
     let want = reference(
         &on,
@@ -159,7 +151,6 @@ async fn bound_encoding_matches_reference() -> Result<(), Error> {
         &floats,
     );
 
-    // Decimals of 38 digits at every scale, as the reference reads them: text.
     let limit = 10i128.pow(38) - 1;
     let decimals = draw(
         (-limit..=limit, 0u32..=38),
@@ -278,7 +269,6 @@ async fn bound_encoding_matches_reference() -> Result<(), Error> {
     Ok(())
 }
 
-/// The text of a decimal of scale `scale` whose unscaled value is `unscaled`.
 fn decimal_text(unscaled: i128, scale: u32) -> String {
     let digits = unscaled.unsigned_abs().to_string();
     let digits = format!("{digits:0>width$}", width = scale as usize + 1);
@@ -291,7 +281,6 @@ fn decimal_text(unscaled: i128, scale: u32) -> String {
     }
 }
 
-/// Bounds order as their values: for each type, `encode(a) < encode(b)` exactly when `a < b`.
 #[test]
 fn bound_order_matches_values() {
     let mut runner = TestRunner::new(proptest::test_runner::Config::with_cases(cases() as u32));

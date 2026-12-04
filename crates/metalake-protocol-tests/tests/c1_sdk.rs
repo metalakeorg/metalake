@@ -1,12 +1,8 @@
-//! C1 (ADR 0003 §7): the protocol's SDK, `metalake-pg`, against a real catalog.
-
 use std::time::Duration;
 
 use metalake_pg::{ErrorKind, Pool, check_versions, versions};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
 
-/// A catalog the SDK installed speaks its versions; one of another format, or of another protocol until migrated, is
-/// refused as unsupported; one of a newer writer is read, not written.
 #[tokio::test]
 async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     let on = connect().await?;
@@ -25,7 +21,6 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     );
     assert!(found.writable());
 
-    // Format 1, a catalog with a name mapping (revision 0.5), is read and written.
     on.execute(
         &format!("update {p}.meta set value = '1' where key = 'format_version'"),
         &[],
@@ -38,7 +33,6 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     )
     .await?;
 
-    // An older protocol is refused until migrated: its `expire` would delete files a table only references.
     for (key, value, back) in [
         ("format_version", "2", "0"),
         ("protocol_version", "0", "2"),
@@ -73,7 +67,6 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     Ok(())
 }
 
-/// A pool with nothing free refuses in the end, and says so, rather than leave its caller waiting for ever.
 #[tokio::test]
 async fn pool_exhausted_wait_timeout() -> Result<(), Error> {
     let url = std::env::var("DATABASE_URL")?;

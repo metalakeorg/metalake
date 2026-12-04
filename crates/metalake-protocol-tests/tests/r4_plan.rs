@@ -1,9 +1,3 @@
-//! R4: the protocol's `plan`, against the reference. The reference builds a random history (appends with bounds in
-//! several layouts, removals, vectors, branches, merges, a field promoted from date to timestamp), the protocol's
-//! catalog is cloned from it, and random reads (a ref, a sequence, a field and a range) must open the same files with
-//! the same vectors as the reference's `prune` and `visible_dvs`. A second test checks with `EXPLAIN` that `plan` is
-//! inlined into a prepared statement and reaches the files through the index of their bound range.
-
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, clone_catalog, commit_reference};
 use metalake_protocol_tests::records::{FileAdd, VectorSet, encode_long, stored_file};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, install_reference, quote_ident};
@@ -23,7 +17,6 @@ fn encode_int32(v: i32) -> Vec<u8> {
 
 #[derive(Debug, Clone)]
 enum Step {
-    /// Files on a ref: `layout` orders their statistics ([k, d], [d, k], [k] or none), bounds from the seeds.
     Append {
         r: u8,
         files: Vec<(u8, u16, u8, u8, u8)>,
@@ -46,7 +39,6 @@ enum Step {
         r: u8,
     },
     Promote,
-    /// Drops `d`, whose bounds files keep: a read on it no longer prunes.
     DropD,
 }
 
@@ -141,7 +133,6 @@ impl Scene {
         Ok(scene)
     }
 
-    /// Commits through the reference; a refusal is part of a random history and leaves it as it was.
     async fn commit(&mut self, r: i32, change: TableChange) -> Result<(), Error> {
         let c = Commit {
             ref_id: r,
@@ -295,11 +286,10 @@ impl Scene {
             }
             Step::Merge { r } => {
                 let r = self.pick_ref(*r);
-                if r != 1 {
-                    // A merge with nothing to bring answers NULL.
-                    if let Ok(row) = self.on_reference.query_one("select merge($1)", &[&r]).await {
-                        self.seqs.extend(row.get::<_, Option<i64>>(0));
-                    }
+                if r != 1
+                    && let Ok(row) = self.on_reference.query_one("select merge($1)", &[&r]).await
+                {
+                    self.seqs.extend(row.get::<_, Option<i64>>(0));
                 }
                 Ok(())
             }
@@ -337,7 +327,6 @@ impl Scene {
         }
     }
 
-    /// The encoded end of a range on field `f`, in its current type.
     fn end(&self, f: Option<i32>, v: Option<u16>) -> Option<Vec<u8>> {
         let v = v?;
         Some(match f {
@@ -368,7 +357,6 @@ impl Scene {
             .await?
             .get(0);
         let sql = format!(
-            // `begin_seq` is the protocol's, for who lists files, and `listed_files` is held to the reference apart.
             "select coalesce(json_agg(x order by x.file_id)::text, '[]') from              (select file_id, path, spec_id, partition, record_count, file_size, footer_size, first_row_id, content,
                      footer, vector_begin_seq, vector_path, vector_offset, vector_size, vector_cardinality, vector_inline
                 from {}.plan($1, $2, $3, $4, $5, $6)) x",
@@ -432,9 +420,6 @@ fn plans_match_reference() {
         .unwrap();
 }
 
-/// `plan` is inlined into a prepared statement, and its generic plan, the one a connection caches, reaches the files
-/// through `data_file_bound`. Sequential scans are disabled, since a table of a few rows is read faster without an
-/// index: the test checks that the index serves the query, not that the planner prefers it at this size.
 #[tokio::test]
 async fn plan_inlined_with_index_scan() -> Result<(), Error> {
     let mut scene = Scene::new().await?;

@@ -1,8 +1,3 @@
-//! Z14: a commit costs what it adds, not the size of its table (CMT-9). The same commit of 1,000 files into a table
-//! that holds none and into one that holds 20,000 live files: their times stay within 4x of each other. A CMT-9
-//! check that looks at every file the table sees, once per file added, takes 20,000,000 rows to the second commit,
-//! seconds, against milliseconds; the check by path reads the few files that bear each path.
-
 use std::time::Instant;
 
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, commit_protocol};
@@ -40,7 +35,6 @@ async fn commit(on: &Client, schema: &str, change: TableChange) -> Result<(), Er
     }
 }
 
-/// A catalog whose table holds `held` live files on main.
 async fn catalog(on: &Client, held: i64) -> Result<String, Error> {
     let schema = fresh_schema("z14");
     install_protocol(on, &schema).await?;
@@ -100,7 +94,6 @@ async fn commit_cost_does_not_grow_with_the_table() -> Result<(), Error> {
         empty * 1e3,
         full * 1e3
     );
-    // A floor of 50 ms keeps a fast first commit from making the bound too tight to hold on a loaded runner.
     assert!(
         full <= RATIO * empty.max(0.05),
         "a commit into a table of {HELD} files took {full:.3} s, more than {RATIO}x the {empty:.3} s into an empty one"

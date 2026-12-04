@@ -1,8 +1,3 @@
-//! R2: the protocol's commit of data, against the reference. Random sequences of commits on a scene the reference
-//! sets up (two tables with files on `main`, a branch and a tag): appends, inline files and footers, removals,
-//! deletion vectors, `replace`, `expected`, idempotency and intents, valid and faulty. After every commit both
-//! catalogs must have answered alike and hold the same rows.
-
 use std::collections::HashMap;
 
 use metalake_protocol_tests::differential::{Commit, Outcome, Pair, TableChange, clone_catalog};
@@ -23,7 +18,6 @@ fn tables() -> [Uuid; 2] {
     [Uuid::from_u128(0x1001), Uuid::from_u128(0x1002)]
 }
 
-/// A file the reference would refuse, each for one rule the protocol must enforce too.
 #[derive(Debug, Clone, Copy)]
 enum Fault {
     RepeatedField,
@@ -111,11 +105,12 @@ fn step() -> impl Strategy<Value = Step> {
         .prop_map(|(on, first, second, expect, app, intent, first_table)| {
             let t = usize::from(!first_table);
             let mut changes = vec![(t, first)];
-            if let Some(second) = second {
-                // A replace stands alone, so that a faulty commit has one fault the reference meets first.
-                if !matches!(changes[0].1, Act::Replace { .. }) && !matches!(second, Act::Replace { .. }) {
-                    changes.push((1 - t, second));
-                }
+            // a replace stands alone: one fault per commit
+            if let Some(second) = second
+                && !matches!(changes[0].1, Act::Replace { .. })
+                && !matches!(second, Act::Replace { .. })
+            {
+                changes.push((1 - t, second));
             }
             Step {
                 on,
@@ -127,7 +122,6 @@ fn step() -> impl Strategy<Value = Step> {
         })
 }
 
-/// A visible file of a ref and table, as the reference sees it now.
 struct Visible {
     file_id: i64,
     records: i64,
@@ -172,7 +166,6 @@ impl Run {
         let k = self.next * 100;
         let mut f = stored_file(t, self.path(), 10 + self.next % 90, 1, k, k + 99);
         if t == tables()[0] {
-            // The double field 2, with a NaN count, as Iceberg writes it.
             f.stat_field_ids.push(2);
             f.lower.push(Some(encode_long(k)));
             f.upper.push(Some(encode_long(k + 1)));
@@ -214,7 +207,6 @@ impl Run {
             .await
     }
 
-    /// The commit a step describes, resolved against the reference's current state.
     async fn resolve(&mut self, step: &Step) -> Result<Commit, Error> {
         let r = step.on;
         let mut operation = "append".to_string();
@@ -398,8 +390,6 @@ impl Run {
     }
 }
 
-/// The scene: two tables created through the reference, files on `main`, a branch and a tag, copied into the
-/// protocol's catalog.
 async fn scene() -> Result<Pair, Error> {
     let (protocol, reference) = (fresh_schema("p"), fresh_schema("r"));
     let on_protocol = connect().await?;
