@@ -1,11 +1,3 @@
-//! Where a statement runs: in the client's own process, or on the cluster. The router is the session's query planner,
-//! the step that turns a logical plan into one that runs, and it holds both of the lake's: the local one, whose plan
-//! runs where it is, and Ballista's, whose plan sends the logical plan to the scheduler. What it returns is the
-//! decision carried out: neither DataFusion nor Ballista learns there was one.
-//!
-//! `metalake.engine` says which: `local` or `cluster` forces it; `auto`, or unset, plans locally, measures what the
-//! plan reads, and lets the rule choose. A statement the rule sends to a cluster that does not answer runs locally.
-
 use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -21,31 +13,20 @@ use metalake_datafusion::{Engine, Measure, MetaLakeOptions, measure};
 use crate::address;
 use tokio::net::TcpStream;
 
-/// Bytes read, after pruning, from which a statement that does not shuffle goes to the cluster: where the cluster's
-/// fixed cost (sending the plan, splitting it in stages, handing out tasks) pays off. A starting point, not a
-/// measurement; `metalake.engine.threshold` sets it.
 pub const THRESHOLD: u64 = 1 << 30;
 
-/// The same for a statement that shuffles: one process holds a hash join's or aggregation's state in its memory, a
-/// cluster splits it, so the cluster pays off sooner. `metalake.engine.shuffle_threshold` sets it.
 pub const SHUFFLE_THRESHOLD: u64 = 256 << 20;
 
-/// How long an answer on whether the scheduler is there holds.
 const REACHABLE_FOR: Duration = Duration::from_secs(30);
 
-/// How long the scheduler has to answer.
 const CONNECT_WITHIN: Duration = Duration::from_secs(1);
 
-/// Where a statement runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
     Local,
     Cluster,
 }
 
-/// The rule (v1): a statement that reads no MetaLake table runs locally; one that does goes to the cluster from a
-/// number of bytes after pruning, lower when it shuffles. Same measure and options, same route. Answers the threshold
-/// it applied too.
 pub fn route(measure: &Measure, options: &MetaLakeOptions) -> (Route, u64) {
     let threshold = match measure.shuffle {
         true => options.engine_shuffle_threshold.unwrap_or(SHUFFLE_THRESHOLD),
@@ -58,7 +39,6 @@ pub fn route(measure: &Measure, options: &MetaLakeOptions) -> (Route, u64) {
     (route, threshold)
 }
 
-/// A session's query planner over the local one and the cluster's.
 #[derive(Debug)]
 pub struct Router {
     local: Arc<dyn QueryPlanner + Send + Sync>,
@@ -67,7 +47,6 @@ pub struct Router {
 }
 
 impl Router {
-    /// A router over `local` and `cluster`, whose scheduler is at `scheduler` (`df://host:port`).
     pub fn new(
         local: Arc<dyn QueryPlanner + Send + Sync>,
         cluster: Arc<dyn QueryPlanner + Send + Sync>,
@@ -80,13 +59,11 @@ impl Router {
         }
     }
 
-    /// `session`'s MetaLake options.
     fn options(session: &dyn Session) -> MetaLakeOptions {
         let options = session.config_options().extensions.get::<MetaLakeOptions>();
         options.cloned().unwrap_or_default()
     }
 
-    /// The rule's route for `plan`, the cluster's only if it answers.
     async fn decide(&self, plan: &Arc<dyn ExecutionPlan>, options: &MetaLakeOptions) -> Result<Route> {
         let measured = measure(plan).await?;
         let (mut route, threshold) = route(&measured, options);
@@ -114,7 +91,6 @@ impl QueryPlanner for Router {
         let options = Self::options(session);
         match options.engine.unwrap_or(Engine::Auto) {
             Engine::Local => self.local.create_physical_plan(plan, session).await,
-            // Forced: a cluster that does not answer is an error, not a local run.
             Engine::Cluster => self.cluster.create_physical_plan(plan, session).await,
             Engine::Auto => {
                 let local = self.local.create_physical_plan(plan, session).await?;
@@ -127,18 +103,13 @@ impl QueryPlanner for Router {
     }
 }
 
-/// The scheduler, as far as knowing whether it is there: its port takes a connection. Not whether it is well, or has
-/// executors free, which is v2's.
 struct Scheduler {
     address: String,
-    /// The last answer, and when.
     last: Mutex<Option<(Instant, bool)>>,
 }
 
 impl Scheduler {
     fn new(url: &str) -> Self {
-        // `df://host:port/…` → `host:port`, an IPv6 host in brackets; an address that is none is kept as given, and
-        // does not answer.
         let address = match address::host_port(url) {
             Ok((host, port)) => format!("{host}:{port}"),
             Err(_) => url.to_string(),
@@ -149,7 +120,6 @@ impl Scheduler {
         }
     }
 
-    /// Whether the scheduler takes a connection, asked at most once in `REACHABLE_FOR`.
     async fn reachable(&self) -> bool {
         if let Some((at, answer)) = *self.last.lock().expect("an answer is only replaced")
             && at.elapsed() < REACHABLE_FOR

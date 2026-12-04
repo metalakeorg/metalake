@@ -1,17 +1,11 @@
-//! A scheduler's address, as a client and an executor are given it: `df://host:port`, `host:port` or a host alone, an
-//! IPv6 host in brackets (`df://[::1]:50050`). Ballista's port when it names none.
-
 use datafusion::error::{DataFusionError, Result};
 
-/// Ballista's scheduler port.
 pub(crate) const DEFAULT_PORT: u16 = 50050;
 
-/// The host and port of `url`. An IPv6 host keeps its brackets, as a URL or a socket address writes it.
 pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let authority = rest.split('/').next().unwrap_or(rest);
     let (host, port) = match authority.strip_prefix('[') {
-        // An IPv6 host: the port, if any, follows its closing bracket.
         Some(inside) => {
             let (address, after) = inside
                 .split_once(']')

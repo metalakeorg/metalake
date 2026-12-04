@@ -1,7 +1,3 @@
-//! A scheduler of MetaLake's plans on Ballista, configured by the environment: `METALAKE_POSTGRES` (and `PGPASSWORD`,
-//! `METALAKE_SCHEMA`), the warehouse's credentials (`AWS_*`, `GOOGLE_*`, `AZURE_*`), `METALAKE_SCHEDULER_BIND`
-//! (`0.0.0.0:50050`) and `METALAKE_SCHEDULER_HOST`, the name it is reached by. `RUST_LOG` sets what it logs.
-
 use metalake_ballista::serve::{SchedulerSettings, run_scheduler};
 
 #[tokio::main]

@@ -1,7 +1,3 @@
-//! C17 (ADR 0006 milestone 6): a cluster of processes of its own. The binaries `metalake-scheduler` and two
-//! `metalake-executor`s, started as a deployment would, by the environment alone, over a warehouse on disk; a client
-//! that knows the scheduler's address and nothing else reads through them what a local session reads.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -20,7 +16,6 @@ use metalake::environment::storage_options;
 use metalake::{Catalog, CatalogConfig, NewTable, Storage, TableWriter, WriteOptions};
 use metalake_datafusion::MetaLake;
 
-/// The processes of a cluster, stopped when this goes.
 struct Processes(Vec<Child>);
 
 impl Drop for Processes {
@@ -36,7 +31,6 @@ fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
-/// Waits until `port` takes a connection, or fails.
 fn listening(port: u16, what: &str) {
     let until = Instant::now() + Duration::from_secs(60);
     while TcpStream::connect(("127.0.0.1", port)).is_err() {
@@ -45,7 +39,6 @@ fn listening(port: u16, what: &str) {
     }
 }
 
-/// `dir` as a warehouse's URL.
 fn file_url(dir: &Path) -> String {
     let path = dir.to_string_lossy().replace('\\', "/");
     format!("file:///{}/", path.trim_start_matches('/'))
@@ -69,7 +62,6 @@ async fn rows(context: &SessionContext, sql: &str) -> Result<String, Box<dyn std
 
 #[tokio::test(flavor = "multi_thread")]
 async fn binaries_answer_as_a_local_session() -> Result<(), Box<dyn std::error::Error>> {
-    // A lake on disk: `db.t`, four files of 25 rows.
     let schema = fresh_schema();
     let dir = std::env::temp_dir().join(&schema);
     std::fs::create_dir_all(&dir)?;
@@ -99,7 +91,6 @@ async fn binaries_answer_as_a_local_session() -> Result<(), Box<dyn std::error::
         main.transaction().append(writer.finish().await?).commit().await?;
     }
 
-    // The cluster: its processes, configured by the environment alone.
     let scheduler = free_port();
     let mut processes = Processes(Vec::new());
     processes.0.push(
@@ -134,7 +125,6 @@ async fn binaries_answer_as_a_local_session() -> Result<(), Box<dyn std::error::
         listening(flight, "an executor");
     }
 
-    // The client: the lake, and the scheduler's address.
     let client = MetaLake::new(catalog, storage).await?;
     let local = client.context()?;
     let cluster = metalake_ballista::session(&client, &format!("df://127.0.0.1:{scheduler}")).await?;

@@ -1,10 +1,3 @@
-//! A scheduler and an executor of a lake as processes of their own, configured by the environment alone, as the SDK is:
-//! what the binaries `metalake-scheduler` and `metalake-executor` run. Nothing here knows where they are deployed.
-//!
-//! The scheduler is the cluster's one entry point: it plans with the lake's catalog, and serves the results of a job
-//! itself, so that a client reaches the cluster by the scheduler's address alone and executors may live where it
-//! cannot reach them.
-
 use std::env;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -21,35 +14,22 @@ use metalake_datafusion::MetaLake;
 
 use crate::{address, executor, scheduler};
 
-/// Where the scheduler listens, unless `METALAKE_SCHEDULER_BIND` says.
 const DEFAULT_SCHEDULER_BIND: &str = "0.0.0.0:50050";
-/// Where an executor listens, unless `METALAKE_EXECUTOR_BIND` says.
 const DEFAULT_EXECUTOR_BIND: &str = "0.0.0.0";
-/// An executor's ports: Arrow Flight, for the results of its tasks, and gRPC.
 const DEFAULT_EXECUTOR_PORT: u16 = 50051;
 const DEFAULT_EXECUTOR_GRPC_PORT: u16 = 50052;
 
-/// The scheduler's address the binaries also take: `df://host:port`, as the SDK's `METALAKE_SCHEDULER`.
 pub const SCHEDULER: &str = environment::SCHEDULER;
-/// Where the scheduler listens: `host:port`.
 pub const SCHEDULER_BIND: &str = "METALAKE_SCHEDULER_BIND";
-/// The name the scheduler is reached by, which it gives executors and clients.
 pub const SCHEDULER_HOST: &str = "METALAKE_SCHEDULER_HOST";
-/// The lake's warehouse, which an executor without Postgres cannot ask the catalog for.
 pub const WAREHOUSE: &str = "METALAKE_WAREHOUSE";
-/// Where an executor listens: a host.
 pub const EXECUTOR_BIND_HOST: &str = "METALAKE_EXECUTOR_BIND";
-/// The name an executor is reached by, which it gives the scheduler.
 pub const EXECUTOR_HOST: &str = "METALAKE_EXECUTOR_HOST";
-/// An executor's Arrow Flight port and gRPC port.
 pub const EXECUTOR_PORT: &str = "METALAKE_EXECUTOR_PORT";
 pub const EXECUTOR_GRPC_PORT: &str = "METALAKE_EXECUTOR_GRPC_PORT";
-/// How many tasks an executor runs at once: its cores, unless this says.
 pub const EXECUTOR_SLOTS: &str = "METALAKE_EXECUTOR_SLOTS";
-/// Where an executor keeps the files a shuffle writes.
 pub const EXECUTOR_WORK_DIR: &str = "METALAKE_EXECUTOR_WORK_DIR";
 
-/// What a scheduler is started with.
 #[derive(Debug, Clone)]
 pub struct SchedulerSettings {
     pub catalog: CatalogConfig,
@@ -58,8 +38,6 @@ pub struct SchedulerSettings {
 }
 
 impl SchedulerSettings {
-    /// From the environment: `METALAKE_POSTGRES` (and `PGPASSWORD`, `METALAKE_SCHEMA`), where it listens, and the name
-    /// it is reached by.
     pub fn from_env() -> Result<Self> {
         let bind = var(SCHEDULER_BIND).unwrap_or_else(|| DEFAULT_SCHEDULER_BIND.into());
         let bind: SocketAddr = parsed(SCHEDULER_BIND, &bind)?;
@@ -71,14 +49,10 @@ impl SchedulerSettings {
     }
 }
 
-/// What an executor is started with.
 #[derive(Debug, Clone)]
 pub struct ExecutorSettings {
-    /// The scheduler it registers with: host and port.
     pub scheduler: (String, u16),
-    /// The warehouse it reads; none, the catalog's, when it has one.
     pub warehouse: Option<String>,
-    /// The catalog it commits with, if it writes (milestone 7 takes it away).
     pub catalog: Option<CatalogConfig>,
     pub bind_host: String,
     pub host: Option<String>,
@@ -89,8 +63,6 @@ pub struct ExecutorSettings {
 }
 
 impl ExecutorSettings {
-    /// From the environment: `METALAKE_SCHEDULER`, `METALAKE_WAREHOUSE` or `METALAKE_POSTGRES` (both when it writes),
-    /// where it listens, the name it is reached by, its slots and work directory.
     pub fn from_env() -> Result<Self> {
         let scheduler = var(SCHEDULER).ok_or_else(|| missing(SCHEDULER, "an executor registers with the scheduler"))?;
         let catalog = catalog();
@@ -124,7 +96,6 @@ impl ExecutorSettings {
     }
 }
 
-/// Runs a scheduler until its process ends.
 pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
     let catalog = Catalog::connect(settings.catalog).await.map_err(external)?;
     let warehouse = catalog
@@ -149,7 +120,6 @@ pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
         .map_err(external)
 }
 
-/// Runs an executor until its process ends: a signal, or the scheduler asks it to stop.
 pub async fn run_executor(settings: ExecutorSettings) -> Result<()> {
     let catalog = match settings.catalog {
         Some(config) => Some(Catalog::connect(config).await.map_err(external)?),
@@ -181,7 +151,6 @@ pub async fn run_executor(settings: ExecutorSettings) -> Result<()> {
     start_executor_process(Arc::new(config)).await.map_err(external)
 }
 
-/// The catalog the environment names, with its password.
 fn catalog() -> Option<CatalogConfig> {
     let postgres = var(environment::POSTGRES)?;
     let postgres = with_password(&postgres, var(environment::PASSWORD).as_deref());
@@ -189,7 +158,6 @@ fn catalog() -> Option<CatalogConfig> {
     Some(CatalogConfig::new(postgres, &schema))
 }
 
-/// The store of `warehouse`, with the environment's credentials.
 fn storage(warehouse: &str) -> Result<Storage> {
     Storage::new(warehouse, storage_options(env::vars_os())).map_err(external)
 }

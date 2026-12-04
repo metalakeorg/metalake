@@ -1,10 +1,3 @@
-//! A Ballista cluster in this process: a scheduler with a catalog of its own and an executor with storage and nothing
-//! registered, as a real cluster's, talking gRPC and Arrow Flight on local ports. Ballista's own `standalone_with_state`
-//! would give both the client's session, catalog and store already there, and prove nothing of the processes apart.
-//!
-//! Ballista's servers run until their runtime ends, and give no handle to stop them: they run in a runtime of the
-//! cluster's own, which ends when the cluster is dropped, or when starting it fails half way.
-
 use std::ops::Deref;
 use std::time::Duration;
 
@@ -20,18 +13,14 @@ use tokio::runtime::Runtime;
 
 use crate::{client, executor, scheduler};
 
-/// How many tasks the executor runs at once.
 const SLOTS: usize = 4;
 
-/// A cluster in this process and a session of it. It derefs to its session; dropped, its servers stop.
 pub struct Standalone {
     session: SessionContext,
     scheduler: String,
     _servers: Servers,
 }
 
-/// The runtime the servers run in, which ends when this is dropped: without blocking, as it may be dropped inside
-/// another runtime, where a runtime's own drop would panic.
 struct Servers(Option<Runtime>);
 
 impl Drop for Servers {
@@ -43,7 +32,6 @@ impl Drop for Servers {
 }
 
 impl Standalone {
-    /// The scheduler's address, `df://localhost:port`.
     pub fn scheduler(&self) -> &str {
         &self.scheduler
     }
@@ -57,8 +45,6 @@ impl Deref for Standalone {
     }
 }
 
-/// A session of `client` on a cluster in this process: a scheduler planning on `scheduler`, a lake connected apart,
-/// and an executor reading with `executor` and, with `writes`, committing on it.
 pub async fn standalone(
     client: &MetaLake,
     scheduler: MetaLake,
@@ -102,7 +88,6 @@ pub async fn standalone(
         .map_err(external)?;
         Ok::<_, DataFusionError>(address)
     });
-    // Should this fail, `servers` is dropped on the way out, and what started stops with it.
     let address = match started.await {
         Ok(address) => address?,
         Err(e) => return Err(external(e)),

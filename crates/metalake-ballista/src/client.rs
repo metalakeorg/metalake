@@ -1,6 +1,3 @@
-//! A client of a Ballista cluster over a lake: the lake's own session, whose statements go to the scheduler. The same
-//! SQL, catalogs and tables as a local session; its logical plans carry MetaLake's tables as values.
-
 use std::sync::Arc;
 
 use ballista::extension::SessionContextExt;
@@ -13,8 +10,6 @@ use metalake_datafusion::MetaLake;
 
 use crate::router::Router;
 
-/// A session of `lake` that reaches the Ballista scheduler at `scheduler` (`df://host:port`): its statements run there,
-/// or where the session is, as `metalake.engine` says.
 pub async fn session(lake: &MetaLake, scheduler: &str) -> Result<SessionContext> {
     let state = with_codecs(lake, lake.context()?.state());
     let local = state.query_planner().clone();
@@ -26,7 +21,6 @@ pub async fn session(lake: &MetaLake, scheduler: &str) -> Result<SessionContext>
     Ok(SessionContext::new_with_state(state))
 }
 
-/// `state` with MetaLake's codecs, each over Ballista's own.
 pub(crate) fn with_codecs(lake: &MetaLake, state: SessionState) -> SessionState {
     let logical = lake.logical_codec(Arc::new(BallistaLogicalExtensionCodec::default()));
     let physical = lake.physical_codec(Arc::new(BallistaPhysicalExtensionCodec::default()));
