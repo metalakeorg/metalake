@@ -1,4 +1,4 @@
--- MetaLake v0 · reference DDL · the rows a new catalog starts with (LAY-2, ID-2).
+-- v0 DDL · initial rows (LAY-2, ID-2)
 
 insert into meta values
   ('format_version', '0'),

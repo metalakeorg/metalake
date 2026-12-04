@@ -1,4 +1,4 @@
--- MetaLake v0 · reference DDL · schema, partitioning and ordering (§4.3).
+-- v0 DDL · schema, partitioning, ordering (§4.3)
 
 create table field (
   table_id uuid not null references tbl,

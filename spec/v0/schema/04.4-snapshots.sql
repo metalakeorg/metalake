@@ -1,4 +1,4 @@
--- MetaLake v0 · reference DDL · snapshots and writes (§4.4).
+-- v0 DDL · snapshots, writes (§4.4)
 
 create table snapshot (
   table_id uuid not null references tbl,

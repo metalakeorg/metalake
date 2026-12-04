@@ -1,4 +1,4 @@
--- MetaLake v0 · reference DDL · refs and commits (§4.1).
+-- v0 DDL · refs, commits (§4.1)
 
 create table ref (
   ref_id int primary key,

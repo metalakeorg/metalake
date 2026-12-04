@@ -1,7 +1,6 @@
--- MetaLake v0 · reference DDL · the catalog: meta and sequences (§2, §3).
+-- v0 DDL · catalog: meta, sequences (§2, §3)
 
--- Loaded in file-name order into an empty schema, which becomes one catalog (LAY-1). 9223372036854775807 is OPEN
--- (LAY-4).
+-- LAY-1: one schema per catalog, loaded in file-name order. LAY-4: 9223372036854775807 is OPEN.
 
 create table meta (
   key text primary key,

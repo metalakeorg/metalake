@@ -1,4 +1,4 @@
--- MetaLake v0 · reference DDL · tables (§4.2).
+-- v0 DDL · tables (§4.2)
 
 create table tbl (
   table_id uuid primary key,
@@ -12,7 +12,7 @@ create table table_counter (
   last_partition_field_id int not null default 999,
   last_sort_order_id int not null default 0);
 
--- Versioned tables (§5.4): the key, then ref_id, begin_seq and end_seq; one live row per key and ref (VIS-10).
+-- §5.4 versioned: key, ref_id, begin_seq, end_seq. VIS-10.
 
 create table table_name (
   table_id uuid not null references tbl,
@@ -40,7 +40,7 @@ create table table_property (
 create unique index table_property_live on table_property (table_id, key, ref_id)
   where end_seq = 9223372036854775807;
 
--- Revision 0.1 · NS-1 to NS-4: namespaces and their properties, versioned objects keyed by their path.
+-- rev 0.1 · NS-1..NS-4: namespaces, keyed by path
 create table namespace (
   namespace text[] not null,
   dropped boolean not null default false,

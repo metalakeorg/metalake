@@ -1,4 +1,4 @@
--- MetaLake v0 · reference DDL · data (§4.5).
+-- v0 DDL · data (§4.5)
 
 create table data_file (
   table_id uuid not null references tbl,
@@ -24,21 +24,17 @@ create table data_file (
   primary key (table_id, file_id, begin_seq),
   check (begin_seq < end_seq),
   check (jsonb_typeof(partition) = 'array'),
-  -- STA-2: parallel statistic arrays.
+  -- STA-2
   check (cardinality(lower) = cardinality(stat_field_ids) and cardinality(upper) = cardinality(stat_field_ids)
      and cardinality(null_count) = cardinality(stat_field_ids) and cardinality(nan_count) = cardinality(stat_field_ids)
      and coalesce(cardinality(value_count) = cardinality(stat_field_ids), true)));
--- VIS-7: one live row per file.
+-- VIS-7
 create unique index data_file_live on data_file (table_id, file_id) where end_seq = 9223372036854775807;
 create index data_file_ref on data_file (table_id, ref_id, begin_seq);
--- STA-3 and STA-10: the bounds of the first statistics position, the first cluster key field when writers follow
--- STA-3, indexed as an int8range of their first 8 bytes read as an integer (halved, so that a closed range never
--- overflows). Bounds keep their order in those bytes (STA-5), so the range overlaps a predicate's whenever the bounds
--- do, and a query rechecks the bounds themselves. A range of bytea would need a distance GiST cannot take from bytea.
--- - A missing bound leaves its side of the range open.
--- - Bounds that are not ordered values (STA-9) are indexed as the range between their keys and never pruned (STA-10).
--- - A query on a field promoted from date also takes the files whose bounds still have 4 bytes (STA-7).
--- The function uses only built-ins: index expressions run with a safe search_path, and it stays inlinable.
+-- STA-3, STA-10: first-position bounds as int8range of their first 8 bytes, halved (no overflow).
+-- Order-preserving (STA-5); queries recheck the bounds. GiST has no bytea distance.
+-- Missing bound: open side. Unordered bounds (STA-9): never pruned. Promoted dates: 4-byte bounds too (STA-7).
+-- Built-ins only: safe search_path in index expressions, stays inlinable.
 create extension if not exists btree_gist schema public;
 create function bound_range(lower bytea, upper bytea) returns int8range language sql immutable parallel safe as $$
   select case when ((('x' || rpad(encode(substring(upper for 8), 'hex'), 16, '0'))::bit(64)::bigint # (-9223372036854775808)::bigint) >> 1) < ((('x' || rpad(encode(substring(lower for 8), 'hex'), 16, '0'))::bit(64)::bigint # (-9223372036854775808)::bigint) >> 1)
@@ -58,7 +54,7 @@ create table tombstone (
 create unique index tombstone_live on tombstone (table_id, file_id, ref_id) where end_seq = 9223372036854775807;
 create index tombstone_ref on tombstone (table_id, ref_id, begin_seq);
 
--- §10 · deletion vectors: versioned by (table_id, file_id); one live row per key and ref (VIS-10); DV-3.
+-- §10 · deletion vectors, keyed by (table_id, file_id). VIS-10, DV-3.
 create table deletion_vector (
   table_id uuid not null references tbl,
   file_id bigint not null,
@@ -77,7 +73,7 @@ create table deletion_vector (
 create unique index deletion_vector_live on deletion_vector (table_id, file_id, ref_id)
   where end_seq = 9223372036854775807;
 
--- §11 · inline files and footers
+-- §11 · inline files, footers
 create table inline_file (
   table_id uuid not null references tbl,
   file_id bigint not null,
