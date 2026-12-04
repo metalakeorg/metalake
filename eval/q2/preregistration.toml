@@ -4,13 +4,13 @@
 id = "q2"
 title = "Planning cost against table size"
 question = "How does the time to plan a query grow with the number of files of a table, in MetaLake and in Delta Lake?"
-status = "draft"                     # draft | frozen
+status = "frozen"                     # draft | frozen
 registered = "2026-12-03"
 metalake = "0.10.1"                  # 0.9.0 checked CMT-9 against every file of the table, 0.10.0 planned through a scan of
                                      # every file of the catalog and compiled its statements by JIT: seeding or planning 10^7 files
                                      # measured those, not the design
 delta = "deltalake-core 1.1.5"
-harness_commit = ""                  # set when frozen
+harness_commit = "c3c5106ef9b6bf0e750113be31bec3022150c5e6"  # the harness frozen with it
 
 [[hypothesis]]
 id = "H1"
