@@ -29,15 +29,12 @@ use crate::{Error, Lake, Prepared, RegisterRequest, RegisterSchemaRequest, Resul
 const GRAMMAR: &str = "REGISTER TABLE name [FROM 'path'] [PARTITIONED BY (column TYPE, …)] [LOCATION 'url'] [ADOPT] \
                        [CHECK], or REGISTER SCHEMA name FROM 'path' [ADOPT] [CHECK]";
 
-/// `REGISTER TABLE` or `REGISTER SCHEMA`, as a statement says it: the request but its branch, the session's.
 #[derive(Debug, Clone)]
 pub enum RegisterVerb {
     Table(RegisterRequest),
     Schema(RegisterSchemaRequest),
 }
 
-/// The registering a text says, if it says one. `REGISTER` starts no other statement, so a text that starts so is this
-/// or is refused.
 pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
     let Some(mut words) = Words::of(text) else {
         return Ok(None);
@@ -77,7 +74,6 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
     Ok(Some(RegisterVerb::Table(verb)))
 }
 
-/// `REGISTER SCHEMA name FROM 'path' [ADOPT] [CHECK]`, past its first two words.
 fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
     let mut verb = RegisterSchemaRequest {
         schema: words.dotted("the schema")?,
@@ -108,7 +104,6 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
     Ok(verb)
 }
 
-/// `(column TYPE, …)`, each type as SQL names it, as the partition types `register` takes.
 fn columns(words: &mut Words) -> Result<Vec<(String, String)>> {
     let usage = || Error::usage("PARTITIONED BY (column TYPE, …), a type of DATE, INT, BIGINT, STRING or BOOLEAN");
     if words.next() != Some(Token::LParen) {
@@ -134,8 +129,6 @@ fn columns(words: &mut Words) -> Result<Vec<(String, String)>> {
     }
 }
 
-/// Registers on `on`, the session's branch. A table's report is one row, its refused files failing it, saying each;
-/// a schema's is a row per table, those not registered among them, saying why.
 pub async fn run(lake: &Lake, verb: RegisterVerb, on: &str) -> Result<Prepared> {
     match verb {
         RegisterVerb::Table(mut verb) => {
@@ -166,7 +159,6 @@ pub async fn run(lake: &Lake, verb: RegisterVerb, on: &str) -> Result<Prepared> 
     }
 }
 
-/// A row of the answer: a table's report, or a table of a schema not registered, and why.
 enum Row<'a> {
     Report(&'a Report),
     Failed(&'a str, &'a str),
@@ -181,7 +173,6 @@ fn refusals(report: &Report) -> String {
     lines.join("\n")
 }
 
-/// The reports as rows, one per table.
 fn rows(rows: &[Row]) -> Result<Prepared> {
     let empty = Report::default();
     let report = |row: &Row| -> Report {
@@ -309,7 +300,6 @@ mod tests {
         assert_eq!(all.location.as_deref(), Some("s3://b/lake/t"));
         assert!(all.adopt && all.check);
 
-        // Clauses in any order.
         let any = verb("register table t check from 'x'");
         assert!(any.check && any.source.as_deref() == Some("x"));
     }

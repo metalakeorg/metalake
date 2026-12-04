@@ -1,7 +1,3 @@
-//! A statement sent to Trino by its client protocol (`POST /v1/statement`, then each `nextUri` until there is none),
-//! with the lake's catalog as the session's, so that `demo.t` is the lake's `demo.t`. Its rows come back as JSON, each
-//! column with its Trino type, and are made Arrow: each type Arrow has exactly, from its text; any other, as its text.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,13 +11,9 @@ use serde_json::Value;
 use super::EngineConfig;
 use crate::{Error, Result};
 
-/// How long a statement may wait for the next of its pages before it is given up: Trino answers each within a second
-/// while it runs, so this is for a coordinator that is gone.
 const PAGE: Duration = Duration::from_secs(300);
-/// How many times a page Trino asks to be asked again for (502, 503, 504) is asked again.
 const AGAIN: u32 = 5;
 
-/// A Trino the lake names, ready to be sent statements.
 #[derive(Debug, Clone)]
 pub struct Trino {
     url: String,
@@ -30,7 +22,6 @@ pub struct Trino {
     http: reqwest::Client,
 }
 
-/// A page of a statement's answer.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Page {
@@ -55,8 +46,6 @@ struct Failed {
 }
 
 impl Trino {
-    /// The engine `config` names, its secret read from the environment now: a variable named and unset is said here,
-    /// before anything is sent.
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         let secret = |variable: &str| {
             std::env::var(variable)
@@ -98,12 +87,10 @@ impl Trino {
         })
     }
 
-    /// The lake's catalog in this Trino.
     pub fn catalog(&self) -> &str {
         &self.catalog
     }
 
-    /// Runs one statement, and answers its rows. A statement Trino refuses fails with Trino's own words.
     pub async fn sql(&self, text: &str) -> Result<(SchemaRef, Vec<RecordBatch>)> {
         let mut page = self
             .page(
@@ -131,7 +118,6 @@ impl Trino {
         arrow_of(&columns.unwrap_or_default(), &rows)
     }
 
-    /// One page, asked again while Trino says it is busy.
     async fn page(&self, request: reqwest::RequestBuilder) -> Result<Page> {
         let reach = |e: reqwest::Error| Error::failed(format!("trino at {}: {e}", self.url));
         for again in 0..=AGAIN {
@@ -160,7 +146,6 @@ impl Trino {
     }
 }
 
-/// The Arrow type a Trino type is, when Arrow has it exactly; `None` for one shown as its text.
 fn arrow_type(trino_type: &str) -> Option<DataType> {
     let base = trino_type.split('(').next().unwrap_or(trino_type).trim();
     let precision = || {
@@ -186,7 +171,6 @@ fn arrow_type(trino_type: &str) -> Option<DataType> {
     })
 }
 
-/// A value as text: a string as it is; a number or a boolean as written; anything else, as its JSON.
 fn text(value: &Value) -> Option<String> {
     match value {
         Value::Null => None,
@@ -197,8 +181,6 @@ fn text(value: &Value) -> Option<String> {
     }
 }
 
-/// Trino's rows, one batch: each column of a type Arrow has exactly in it, cast from its text; a value that will not
-/// cast leaves its column as text, rather than lose it.
 fn arrow_of(columns: &[Column], rows: &[Vec<Value>]) -> Result<(SchemaRef, Vec<RecordBatch>)> {
     let strict = CastOptions {
         safe: false,
@@ -308,8 +290,6 @@ mod tests {
         use super::super::*;
         use crate::{EngineConfig, EngineKind};
 
-        /// A Trino that answers as Trino does: the statement asked, then a page that says the next, then the rows. It
-        /// keeps the headers of each request; `fail` it refuses, `busy` is answered 503 once, `nobody` 401.
         #[derive(Clone, Default)]
         struct Fake {
             base: Arc<Mutex<String>>,

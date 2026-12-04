@@ -1,19 +1,14 @@
-//! The words of a statement MetaLake reads before DataFusion does: a pipeline's verbs, a ref's (I5). A cursor over the
-//! tokens of one statement, past whitespace and comments, which each grammar reads its own way.
-
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer, Whitespace};
 
 use crate::{Error, Result};
 
-/// The tokens of a statement, past whitespace and comments.
 pub(crate) struct Words {
     tokens: Vec<Token>,
     at: usize,
 }
 
 impl Words {
-    /// The words of `text`, or none if the tokenizer cannot read it: DataFusion then says what is wrong with it.
     pub(crate) fn of(text: &str) -> Option<Self> {
         let tokens = Tokenizer::new(&GenericDialect {}, text).tokenize().ok()?;
         Some(Self { tokens, at: 0 })
@@ -25,7 +20,6 @@ impl Words {
         }
     }
 
-    /// The next token, past whitespace and comments.
     pub(crate) fn next(&mut self) -> Option<Token> {
         self.skip();
         let token = self.tokens.get(self.at).cloned();
@@ -33,7 +27,6 @@ impl Words {
         token
     }
 
-    /// The next word, if it is a bare one, in capitals, without taking it.
     pub(crate) fn peek_keyword(&mut self) -> Option<String> {
         self.skip();
         match self.tokens.get(self.at) {
@@ -42,7 +35,6 @@ impl Words {
         }
     }
 
-    /// The next word, if it is a bare one, in capitals.
     pub(crate) fn keyword(&mut self) -> Option<String> {
         match self.next() {
             Some(Token::Word(w)) if w.quote_style.is_none() => Some(w.value.to_ascii_uppercase()),
@@ -50,7 +42,6 @@ impl Words {
         }
     }
 
-    /// Takes the next word if it is `keyword`, and says whether it was.
     pub(crate) fn take(&mut self, keyword: &str) -> bool {
         let found = self.peek_keyword().as_deref() == Some(keyword);
         if found {
@@ -59,7 +50,6 @@ impl Words {
         found
     }
 
-    /// A name: unquoted, it is lowercase as SQL folds it; quoted, as written. `what` says whose, when it is missing.
     pub(crate) fn name(&mut self, what: &str) -> Result<String> {
         match self.next() {
             Some(Token::Word(w)) if w.quote_style.is_none() => Ok(w.value.to_ascii_lowercase()),
@@ -68,13 +58,11 @@ impl Words {
         }
     }
 
-    /// The next token, past whitespace and comments, without taking it.
     pub(crate) fn peek(&mut self) -> Option<Token> {
         self.skip();
         self.tokens.get(self.at).cloned()
     }
 
-    /// Whether nothing but `;` is left.
     pub(crate) fn at_end(&mut self) -> bool {
         self.skip();
         self.tokens[self.at.min(self.tokens.len())..]
@@ -82,7 +70,6 @@ impl Words {
             .all(|t| matches!(t, Token::SemiColon | Token::Whitespace(_)))
     }
 
-    /// A whole number, after the clause `what`.
     pub(crate) fn number(&mut self, what: &str) -> Result<i64> {
         match self.next() {
             Some(Token::Number(n, _)) => n
@@ -95,7 +82,6 @@ impl Words {
         }
     }
 
-    /// A string, `'…'`, after the clause `what`.
     pub(crate) fn string(&mut self, what: &str) -> Result<String> {
         match self.next() {
             Some(Token::SingleQuotedString(s)) => Ok(s),
@@ -103,7 +89,6 @@ impl Words {
         }
     }
 
-    /// A name of names joined by `.`, `namespace.table`, each folded or kept as [`Words::name`] does.
     pub(crate) fn dotted(&mut self, what: &str) -> Result<String> {
         let mut parts = vec![self.name(what)?];
         while self.peek() == Some(Token::Period) {
@@ -113,7 +98,6 @@ impl Words {
         Ok(parts.join("."))
     }
 
-    /// What follows, as written, with no `;` at its end.
     pub(crate) fn rest(&mut self) -> String {
         let text: String = self.tokens[self.at.min(self.tokens.len())..]
             .iter()
@@ -122,7 +106,6 @@ impl Words {
         text.trim().trim_end_matches(';').trim().to_string()
     }
 
-    /// Nothing but a `;` and whitespace is left.
     pub(crate) fn end(&mut self) -> Result<()> {
         loop {
             match self.next() {

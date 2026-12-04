@@ -1,13 +1,3 @@
-//! Writing a stream into a table from one producer, as rows come. A writer gathers them and commits on its own cadence:
-//! a commit each `commit_every`, or sooner when what it holds reaches `max_bytes`. With a key, each commit is idempotent
-//! (CMT-5) with the highest version the producer gave its rows, so that a producer that fell over asks the writer where
-//! it was and gives again what came after; what it gives again of before is skipped. A version is a unit of the
-//! producer's, as a Kafka offset or a step a follower took: several writes may give one, and a commit never splits it.
-//!
-//! A writer has no thread of its own: it looks at its cadence when rows are given, and rows that wait while a producer
-//! is quiet go with the next ones, a flush, or its close. A key is one producer's: two writers with one key would each
-//! skip the other's versions, and the second to commit is refused.
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -20,24 +10,17 @@ use futures_util::stream;
 use crate::write::{Details, TablePath, Written};
 use crate::{Error, Kind, Lake, Result, Session};
 
-/// How rows go into the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mode {
     Append,
-    /// By these columns: a row replaces the one with its key, and of rows with one key in a commit the last one given
-    /// stays.
     Upsert(Vec<String>),
 }
 
-/// How a writer commits.
 #[derive(Debug, Clone)]
 pub struct WriterOptions {
-    /// The producer's idempotency key. Without one, a commit that is sent again applies again.
     pub app_id: Option<String>,
     pub mode: Mode,
-    /// The longest rows wait for their commit, once a write looks: the horizon a follower sees commits at (CHG-1).
     pub commit_every: Duration,
-    /// What it holds before it commits, measured as Arrow holds it in memory.
     pub max_bytes: usize,
     pub author: Option<String>,
     pub message: Option<String>,
@@ -56,18 +39,13 @@ impl Default for WriterOptions {
     }
 }
 
-/// What a write did.
 #[derive(Debug)]
 pub enum Wrote {
-    /// It holds the rows for its next commit.
     Buffered,
-    /// It committed them, with what it held.
     Committed(Written),
-    /// Its version is at or below the key's: the table already has them.
     Skipped,
 }
 
-/// A producer's writer into one table.
 pub struct Writer {
     lake: Arc<Lake>,
     session: Option<Session>,
@@ -76,14 +54,11 @@ pub struct Writer {
     held: Vec<RecordBatch>,
     bytes: usize,
     since: Option<Instant>,
-    /// The version the key reached in the table.
     version: Option<i64>,
-    /// The highest version it holds rows of.
     pending: Option<i64>,
 }
 
 impl Lake {
-    /// A writer into a table, which knows where its key is.
     pub async fn writer(self: &Arc<Self>, path: &TablePath, options: WriterOptions) -> Result<Writer> {
         let (on, table) = self.table(path).await?;
         on.writable()?;
@@ -118,16 +93,10 @@ impl Lake {
 }
 
 impl Writer {
-    /// The version the key reached in the table: a producer goes on with what comes after it. None without a key, or
-    /// before its first commit.
     pub fn version(&self) -> Option<i64> {
         self.version
     }
 
-    /// Takes rows, with the producer's version of them when it has a key. A version is a unit of the producer's: several
-    /// writes may give one, versions never go back, and a commit never splits one. Without a key it commits once its
-    /// cadence says, with these rows; with one, once its cadence says and another version comes, before its rows, so
-    /// that what it commits is whole.
     pub async fn write(&mut self, batch: RecordBatch, version: Option<i64>) -> Result<Wrote> {
         match (&self.options.app_id, version) {
             (Some(_), None) => return Err(Error::usage("a writer with a key needs the version of each write")),
@@ -146,9 +115,7 @@ impl Writer {
         {
             return Err(Error::usage("the rows of one writer have one schema"));
         }
-        // No rows give no version: an empty write must not lend its version to rows it holds of an earlier one. It still
-        // lets the cadence commit what is held, as a heartbeat of a quiet producer: without a key, or with a version
-        // past what is held, which is then whole.
+        // empty batch carries no version but still lets the cadence commit (heartbeat)
         if batch.num_rows() == 0 {
             let whole = version.is_none() || version != self.pending;
             if whole
@@ -178,7 +145,6 @@ impl Writer {
         })
     }
 
-    /// Whether its cadence says to commit what it holds.
     fn due(&self) -> bool {
         self.bytes >= self.options.max_bytes
             || self
@@ -186,14 +152,6 @@ impl Writer {
                 .is_some_and(|since| since.elapsed() >= self.options.commit_every)
     }
 
-    /// Commits what it holds, if anything: with a key, a caller flushes between versions. A commit that fails keeps the
-    /// rows, and is sent again by the next one: with a key, a commit that had applied after all, its answer lost, is
-    /// found by the key standing at its version, and is not sent again.
-    ///
-    /// With a key, the key is read first: if it stands neither where this writer left it nor at the version it holds,
-    /// another writer has it, and nothing is committed. A writer that takes the key between that read and the commit is
-    /// not seen; one key per producer is what makes that impossible, as the protocol does not compare a key's version
-    /// with an expected one.
     pub async fn flush(&mut self) -> Result<Option<Written>> {
         if self.held.is_empty() {
             return Ok(None);
@@ -226,12 +184,10 @@ impl Writer {
                 self.lake.append(&self.path, &given, rows, details).await?
             }
         };
-        // Rows that changed nothing made no commit, and say nothing of the key.
         if let Some(app_id) = &self.options.app_id
             && !written.applied
             && written.commit.is_some()
         {
-            // The key was at this version or past it already: an earlier send of these rows, or another writer.
             if self.lake.key_version(&self.path.on, app_id).await? != self.pending {
                 return Err(self.taken());
             }
@@ -244,7 +200,6 @@ impl Writer {
         Ok(Some(written))
     }
 
-    /// What an earlier send of the rows it holds committed, its answer lost: the key stands at their version.
     async fn applied_before(&mut self) -> Result<Written> {
         let app_id = self.options.app_id.as_deref().unwrap_or_default();
         let on = self.lake.find_ref(&self.path.on).await?;
@@ -261,7 +216,6 @@ impl Writer {
         })
     }
 
-    /// Another writer has the key: what it holds is not this writer's to commit.
     fn taken(&mut self) -> Error {
         self.clear();
         Error::new(
@@ -274,7 +228,6 @@ impl Writer {
         )
     }
 
-    /// Commits what it holds, and ends.
     pub async fn close(mut self) -> Result<Option<Written>> {
         self.flush().await
     }
@@ -286,7 +239,6 @@ impl Writer {
     }
 }
 
-/// The rows held, with one row per key: the last one given of each.
 fn last_of_each_key(schema: &SchemaRef, held: &[RecordBatch], keys: &[String]) -> Result<RecordBatch> {
     let all = concat_batches(schema, held)?;
     let columns = keys

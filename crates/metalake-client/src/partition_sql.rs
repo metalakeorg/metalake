@@ -24,15 +24,12 @@ use crate::{Error, Result};
 const GRAMMAR: &str = "ALTER TABLE name ADD PARTITION FIELD term [AS name], DROP PARTITION FIELD term, or \
                        REPLACE PARTITION FIELD term WITH term [AS name]";
 
-/// A change of a table's partitioning, as a statement says it, with its names as written.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartitionVerb {
-    /// The table's name, part by part.
     pub table: Vec<Ident>,
     action: Action,
 }
 
-/// A term as written: its column, its transform, and the name `AS` gives its field.
 #[derive(Debug, Clone, PartialEq)]
 struct Term {
     column: Ident,
@@ -48,7 +45,6 @@ enum Action {
 }
 
 impl PartitionVerb {
-    /// The change, its names folded as [`fold`] folds them.
     pub fn change(&self, normalize: bool) -> TableChange {
         let term = |t: &Term| {
             let term = PartitionTerm::new(fold(&t.column, normalize), t.transform.clone());
@@ -68,7 +64,6 @@ impl PartitionVerb {
     }
 }
 
-/// A name as DataFusion reads it: to lowercase unless quoted, when the session normalizes identifiers.
 pub fn fold(ident: &Ident, normalize: bool) -> String {
     match (normalize, ident.quote_style) {
         (true, None) => ident.value.to_ascii_lowercase(),
@@ -76,8 +71,6 @@ pub fn fold(ident: &Ident, normalize: bool) -> String {
     }
 }
 
-/// The partitioning change a text says, if it says one: none for every other statement, `ALTER TABLE` among them. One
-/// that starts as one and goes on wrongly is refused, saying how it is written.
 pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
     let Some(mut words) = Words::of(text) else {
         return Ok(None);
@@ -112,7 +105,6 @@ pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
     Ok(Some(PartitionVerb { table, action }))
 }
 
-/// The next word as an identifier, as written.
 fn ident(words: &mut Words, what: &str) -> Result<Ident> {
     match words.next() {
         Some(Token::Word(w)) => Ok(Ident {
@@ -124,7 +116,6 @@ fn ident(words: &mut Words, what: &str) -> Result<Ident> {
     }
 }
 
-/// A name of parts joined by `.`.
 fn parts(words: &mut Words) -> Result<Vec<Ident>> {
     let mut parts = vec![ident(words, "the table")?];
     while words.peek() == Some(Token::Period) {
@@ -134,7 +125,6 @@ fn parts(words: &mut Words) -> Result<Vec<Ident>> {
     Ok(parts)
 }
 
-/// A term, and the name `AS` gives its field.
 fn named(words: &mut Words) -> Result<Term> {
     let mut term = term(words)?;
     if words.take("AS") {
@@ -143,7 +133,6 @@ fn named(words: &mut Words) -> Result<Term> {
     Ok(term)
 }
 
-/// A column, or a transform of one: `bucket(16, id)`, `days(ts)`.
 fn term(words: &mut Words) -> Result<Term> {
     let first = ident(words, "the partition field's column")?;
     if words.peek() == Some(Token::Period) {
@@ -199,7 +188,6 @@ fn term(words: &mut Words) -> Result<Term> {
     })
 }
 
-/// What a transform takes besides its column.
 fn arity(transform: &str) -> &'static str {
     match transform {
         "bucket" => " and a number of buckets, bucket(16, id)",

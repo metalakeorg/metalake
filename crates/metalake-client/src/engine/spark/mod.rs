@@ -1,13 +1,3 @@
-//! A statement sent to Spark through Spark Connect: gRPC, one `ExecutePlan` a statement, its rows answered as Arrow.
-//! It is sent as PySpark's `spark.sql` sends it, a `SqlCommand`: Spark runs a command (DDL, DML, `SHOW`, `SET`) at
-//! once and answers its rows within; a query it answers as a relation, which a second `ExecutePlan` runs.
-//!
-//! Statements on a ref run in a Spark session of that ref, which the lake's catalogs are set on under their own names,
-//! each asking the lake's Iceberg server for itself on that ref (`catalog@ref`): what `USING` sends reads the same names
-//! MetaLake does. Spark keeps a catalog as it was first set, so a ref has a session of its own.
-//!
-//! The protocol is Spark 3.5's (`proto/`, written by `spark-connect/generate.sh`); a newer server answers it too.
-
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::{Arc, Mutex};
@@ -51,17 +41,12 @@ use proto::{
     config_request, interrupt_request, plan, relation, release_execute_request,
 };
 
-/// Spark Connect's client, each call carrying the engine's token.
 type Client = SparkConnectServiceClient<InterceptedService<Channel, Bearer>>;
 
-/// Where Spark Connect answers when its url names no port.
 const PORT: u16 = 15002;
-/// The largest message Spark may answer, an Arrow batch: as PySpark takes it.
 const MESSAGE: usize = 128 * 1024 * 1024;
-/// How this side names itself to Spark.
 const CLIENT: &str = "metalake";
 
-/// Where a Spark Connect server answers, from its `sc://host[:port][/;use_ssl=true]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Endpoint {
     host: String,
@@ -70,7 +55,6 @@ pub(crate) struct Endpoint {
 }
 
 impl Endpoint {
-    /// Refuses what is not Spark Connect's url, or holds what never goes in one here: a token is in `token_env`.
     pub(crate) fn parse(url: &str) -> Result<Self> {
         let parsed = Url::parse(url).map_err(|e| Error::usage(format!("a Spark engine's url {url}: {e}")))?;
         if parsed.scheme() != "sc" {
@@ -116,7 +100,6 @@ impl Endpoint {
         })
     }
 
-    /// Whether the server is this machine, where a token may go unencrypted, as PySpark lets it.
     pub(crate) fn is_local(&self) -> bool {
         matches!(self.host.as_str(), "localhost" | "127.0.0.1" | "[::1]" | "::1")
     }
@@ -131,7 +114,6 @@ impl Endpoint {
     }
 }
 
-/// The token each call carries, when the engine signs in by one.
 #[derive(Debug, Clone)]
 struct Bearer(Option<MetadataValue<tonic::metadata::Ascii>>);
 
@@ -144,8 +126,6 @@ impl Interceptor for Bearer {
     }
 }
 
-/// A Spark the lake names, ready to be sent statements: clones share its sessions, which are released when the last
-/// is dropped.
 #[derive(Debug, Clone)]
 pub struct Spark {
     inner: Arc<Inner>,
@@ -157,24 +137,18 @@ struct Inner {
     channel: Channel,
     bearer: Bearer,
     user: String,
-    /// Where Spark reaches the lake's Iceberg server, when the engine names it: what a check asks Spark to reach.
     lake_url: Option<String>,
-    /// The Spark session of each ref statements ran on, by the ref's name: a ref's catalogs are set on a session of
-    /// its own, so that each catalog, which Spark keeps as it was first set, is that ref's.
     sessions: Mutex<HashMap<String, Held>>,
 }
 
-/// A Spark session, and the lake's catalogs set on it, each with the settings it was set with.
 #[derive(Debug, Clone)]
 struct Held {
     id: String,
     catalogs: HashMap<String, Vec<(String, String)>>,
 }
 
-/// A catalog of the lake as Spark is given it: its name, and the session's settings that make it.
 pub(crate) type CatalogSettings = (String, Vec<(String, String)>);
 
-/// Why a statement was not run: Spark's session is not the one it was, or anything else.
 enum Failed {
     SessionChanged,
     Error(Error),
@@ -187,8 +161,6 @@ impl From<Error> for Failed {
 }
 
 impl Spark {
-    /// The engine `config` names, its secret read from the environment now: a variable named and unset is said here,
-    /// before anything is sent. Spark is reached at the first statement.
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         let endpoint = Endpoint::parse(&config.url)?;
         let bearer = match &config.token_env {
@@ -236,14 +208,10 @@ impl Spark {
         }
     }
 
-    /// Runs one statement on `main`, no catalog of the lake set: Spark's own, as a check asks.
     pub async fn sql(&self, text: &str) -> Result<(SchemaRef, Vec<RecordBatch>)> {
         self.sql_on(crate::MAIN, &[], text).await
     }
 
-    /// Whether Spark reaches the lake's Iceberg server, as its `lake_url` names it: a catalog of its own on a session
-    /// of its own, `metalake_check`, asked for the lake's namespaces on `main`. With no `lake_url`, Spark is given the
-    /// server this lake starts when a statement runs, which a check of the file alone cannot name.
     pub async fn check_lake(&self) -> std::result::Result<String, String> {
         let Some(lake_url) = &self.inner.lake_url else {
             return Err("not asked: the engine names no lake_url, so Spark is given this lake's own server when a                         statement runs; `USING <engine> show namespaces in default` asks it"
@@ -280,9 +248,6 @@ impl Spark {
         }
     }
 
-    /// Runs one statement in the Spark session of the ref `on`, `catalogs` set on it first if they are not, and
-    /// answers its rows. A statement Spark refuses fails with Spark's own words. If Spark restarted, and so lost the
-    /// session and what was set on it, a session is begun again, once.
     pub async fn sql_on(
         &self,
         on: &str,
@@ -313,8 +278,7 @@ impl Spark {
         text: &str,
     ) -> std::result::Result<(SchemaRef, Vec<RecordBatch>), Failed> {
         let mut session = self.session(on);
-        // Spark keeps a catalog as it was first set, so one whose settings changed since, as when the lake's server
-        // started again at another address, is set on a session begun anew.
+        // Spark caches catalog config; changed settings need a new session
         let changed = catalogs
             .iter()
             .any(|(catalog, settings)| session.catalogs.get(catalog).is_some_and(|set| set != settings));
@@ -338,7 +302,6 @@ impl Spark {
         };
         match self.execute(&session.id, command).await? {
             Answer::Rows(schema, batches) => Ok((schema, batches)),
-            // A query: Spark answers the relation to run.
             Answer::Relation(relation) => {
                 let root = Plan {
                     op_type: Some(plan::OpType::Root(relation)),
@@ -355,7 +318,6 @@ impl Spark {
         }
     }
 
-    /// The session of `on`, begun if there is none.
     fn session(&self, on: &str) -> Held {
         let mut sessions = self.inner.sessions.lock().unwrap_or_else(|e| e.into_inner());
         sessions
@@ -374,13 +336,11 @@ impl Spark {
         }
     }
 
-    /// Forgets the session of `on`: one Spark lost already, as when it restarted.
     fn forget(&self, on: &str) -> Option<Held> {
         let mut sessions = self.inner.sessions.lock().unwrap_or_else(|e| e.into_inner());
         sessions.remove(on)
     }
 
-    /// Forgets the session of `on` and releases it in Spark, as the last clone dropped releases the rest.
     fn release(&self, on: &str) {
         let Some(held) = self.forget(on) else {
             return;
@@ -398,7 +358,6 @@ impl Spark {
         });
     }
 
-    /// Asks `call` of a client, again while Spark says it cannot answer now, waiting longer each time.
     async fn again<T, F, Fut>(&self, mut call: F) -> std::result::Result<T, Status>
     where
         F: FnMut(Client) -> Fut,
@@ -425,7 +384,6 @@ impl Spark {
         }
     }
 
-    /// Sets `settings` on session `id`.
     async fn set(&self, id: &str, settings: &[(String, String)]) -> std::result::Result<(), Failed> {
         let request = ConfigRequest {
             session_id: id.to_string(),
@@ -452,8 +410,6 @@ impl Spark {
         Ok(())
     }
 
-    /// Runs `plan` in session `id`, reattachable: Spark ends a stream after two minutes or a gibibyte, and only
-    /// `ResultComplete` says the answer is all there; until then the stream is taken up again where it ended.
     async fn execute(&self, id: &str, plan: Plan) -> std::result::Result<Answer, Failed> {
         let operation = uuid::Uuid::new_v4().to_string();
         let request = ExecutePlanRequest {
@@ -469,7 +425,6 @@ impl Spark {
             }],
             tags: Vec::new(),
         };
-        // Dropped before its answer is all there, as Cancel and Ctrl-C drop it, the statement is interrupted in Spark.
         let mut running = Running {
             spark: self.clone(),
             session: id.to_string(),
@@ -527,7 +482,6 @@ impl Spark {
             }
         }
         running.done = true;
-        // What Spark holds of the answer, to take it up again, is let go: what is taken is all.
         let release = ReleaseExecuteRequest {
             session_id: id.to_string(),
             user_context: Some(self.user_context()),
@@ -542,7 +496,6 @@ impl Spark {
     }
 }
 
-/// A statement running in Spark, interrupted if its answer is not all taken.
 struct Running {
     spark: Spark,
     session: String,
@@ -573,7 +526,6 @@ impl Drop for Running {
 }
 
 impl Drop for Inner {
-    /// Each session this side began is released, if the server knows how (Spark 4.0 on); a 3.5 server keeps them.
     fn drop(&mut self) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
@@ -597,7 +549,6 @@ impl Drop for Inner {
     }
 }
 
-/// `ReleaseSession`, Spark 4.0's, which the 3.5 protocol this is written from lacks: its two messages by hand.
 #[derive(Clone, PartialEq, prost::Message)]
 struct ReleaseSessionRequest {
     #[prost(string, tag = "1")]
@@ -645,13 +596,11 @@ async fn release_session(
     Ok(())
 }
 
-/// What one `ExecutePlan` answered: rows, or for a query sent as a command, the relation that runs it.
 enum Answer {
     Rows(SchemaRef, Vec<RecordBatch>),
     Relation(Relation),
 }
 
-/// An answer as its responses arrive.
 #[derive(Default)]
 struct Collected {
     schema: Option<SchemaRef>,
@@ -697,7 +646,6 @@ impl Collected {
     }
 }
 
-/// An Arrow IPC stream, as Spark answers each batch: its schema, then its batches.
 fn arrow(data: &[u8]) -> Result<(SchemaRef, Vec<RecordBatch>)> {
     let reader = StreamReader::try_new(Cursor::new(data), None)
         .map_err(|e| Error::failed(format!("spark's answer is not Arrow: {e}")))?;

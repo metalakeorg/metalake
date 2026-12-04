@@ -1,7 +1,3 @@
-//! An engine's profile for a lake: what the engine needs to connect to the lake's Iceberg REST server, derived each time
-//! from the lake (its server's URI, its warehouse's store) and the engine, and nothing kept. Each face hands it on in
-//! its own way: the command line prints it in the engine's own form, Python connects the engine with it.
-
 use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
@@ -12,20 +8,12 @@ use url::Url;
 use super::{Iceberg, duckdb, flink, jars, pyiceberg, spark, trino};
 use crate::{Error, Result};
 
-/// The version of Iceberg's Java libraries a profile names: the one CI and the REST Compatibility Kit hold the service
-/// to, so that a profile names what was tested.
 pub const ICEBERG_JAVA: &str = "1.11.0";
-/// The Spark, and its Scala, whose Iceberg runtime a Spark profile names.
 pub const SPARK: &str = "3.5";
 pub const SCALA: &str = "2.12";
-/// The Hadoop whose client jars a Flink profile names: Iceberg's Flink runtime needs Hadoop's classes, which Flink
-/// does not carry.
 pub const HADOOP: &str = "3.4.1";
-/// The Flink whose Iceberg runtime a Flink profile names.
 pub const FLINK: &str = "1.20";
 
-/// The engines with a profile, named as text by `FromStr` and `Display`. Polars and Daft take PyIceberg's catalog as
-/// it is, and need none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Engine {
     PyIceberg,
@@ -75,20 +63,16 @@ impl FromStr for Engine {
     }
 }
 
-/// Where a lake keeps its files, by its warehouse's scheme: what decides what an engine adds to read them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Store {
     Local,
     S3,
     Gcs,
     Azure,
-    /// HDFS or ViewFS, which an engine reads through Hadoop's file system, with the cluster's configuration and its own
-    /// Kerberos identity: no credentials are vended for it.
     Hdfs,
 }
 
 impl Store {
-    /// The store of a warehouse's URL.
     pub fn of(warehouse: &str) -> Result<Store> {
         let url = Url::parse(warehouse).map_err(|e| Error::failed(format!("the warehouse {warehouse}: {e}")))?;
         match url.scheme() {
@@ -104,8 +88,6 @@ impl Store {
     }
 }
 
-/// The directory of a Hadoop cluster's configuration, as Hadoop's own scripts find it: `HADOOP_CONF_DIR`, else
-/// `HADOOP_HOME/etc/hadoop`.
 fn hadoop_conf() -> Option<String> {
     let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     var("HADOOP_CONF_DIR").or_else(|| {
@@ -119,64 +101,39 @@ fn hadoop_conf() -> Option<String> {
     })
 }
 
-/// For a JVM that writes a lake's files on GCS with the credentials the lake's server vends: no file to read a quota
-/// project from. Google's Java clients read `quota_project_id` from the file `GOOGLE_APPLICATION_CREDENTIALS` names,
-/// the JVM's property first and then the environment's, whatever credentials they are given, and send it as
-/// `x-goog-user-project`; a vended token is Storage's alone and cannot be billed to a project, so Google refuses the
-/// write (`serviceusage.services.use`). An empty name reads no file. Nothing else in the JVM asks for it: the token is
-/// the vended one.
 pub(super) const NO_QUOTA_PROJECT: &str = "-DGOOGLE_APPLICATION_CREDENTIALS=";
 
-/// What a lake gives a profile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    /// The lake's Iceberg REST server.
     pub uri: String,
-    /// Where its files are.
     pub store: Store,
-    /// The warehouse's URL.
     pub warehouse: String,
-    /// What the engine bears to be a writer to the lake's server (REST-11): the lake's token, for its own server.
     pub token: Option<String>,
-    /// On S3, the region and, for a store of its own, the endpoint the lake's store reaches it by, as its environment
-    /// says: what an engine that reads the store itself, as Trino, is told besides its credentials.
     pub region: Option<String>,
     pub endpoint: Option<String>,
-    /// On HDFS, the directory of the cluster's `core-site.xml` and `hdfs-site.xml` as this process finds it
-    /// (`HADOOP_CONF_DIR`, else `HADOOP_HOME/etc/hadoop`): what an engine that is not started with it, as Trino, is
-    /// told. Spark and Flink read it from their own environment.
     pub hadoop_conf: Option<String>,
-    /// The ref the engine is on (I6): a ref's name, which it stays on; `session:<id>`, a session, whose ref it follows
-    /// request by request; none for `main`.
     pub on: Option<String>,
-    /// The catalog of the lake the engine sees (I7), whose schemas are its namespaces: none for `default`.
     pub catalog: Option<String>,
 }
 
-/// What a warehouse starts with that asks the server for a session rather than a ref, as the server reads it.
 pub const SESSION: &str = "session:";
 
 impl Target {
-    /// This target, on the ref `on`: `main` asks for no warehouse, so that its profile is what it always was.
     pub fn on(mut self, on: &str) -> Target {
         self.on = (on != crate::MAIN).then(|| on.to_string());
         self
     }
 
-    /// This target, following session `id`: on whatever ref the session says it is on, at each request.
     pub fn in_session(mut self, id: &str) -> Target {
         self.on = Some(format!("{SESSION}{id}"));
         self
     }
 
-    /// This target, seeing the lake's catalog `catalog`: `default` asks for no warehouse of its own (I7).
     pub fn in_catalog(mut self, catalog: &str) -> Target {
         self.catalog = (catalog != metalake::path::DEFAULT_CATALOG).then(|| catalog.to_string());
         self
     }
 
-    /// The `warehouse` the engine asks the server for: `catalog@ref`, or `catalog@session:<id>` (I6, I7); none for the
-    /// catalog `default` on `main`, which a client that asks for no warehouse sees.
     pub fn asks(&self) -> Option<String> {
         let catalog = self.catalog.as_deref().unwrap_or(metalake::path::DEFAULT_CATALOG);
         match (&self.catalog, &self.on) {
@@ -186,14 +143,11 @@ impl Target {
         }
     }
 
-    /// Whether the engine follows a session, whose ref may move under a table the engine has loaded: one that keeps
-    /// tables it loaded (Spark's and Flink's catalogs, by default) is told to keep none.
     pub fn follows_a_session(&self) -> bool {
         self.on.as_deref().is_some_and(|on| on.starts_with(SESSION))
     }
 }
 
-/// A library of Iceberg's an engine loads, by its Maven coordinates.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Artifact {
     pub group: &'static str,
@@ -202,7 +156,6 @@ pub struct Artifact {
 }
 
 impl Artifact {
-    /// One of Iceberg's, at [`ICEBERG_JAVA`].
     pub fn iceberg(name: impl Into<String>) -> Artifact {
         Artifact {
             group: "org.apache.iceberg",
@@ -211,7 +164,6 @@ impl Artifact {
         }
     }
 
-    /// One of Hadoop's, at [`HADOOP`].
     pub fn hadoop(name: &str) -> Artifact {
         Artifact {
             group: "org.apache.hadoop",
@@ -220,36 +172,27 @@ impl Artifact {
         }
     }
 
-    /// `group:name:version`, as Spark resolves it.
     pub fn coordinate(&self) -> String {
         format!("{}:{}:{}", self.group, self.name, self.version)
     }
 
-    /// Its jar's file name, `name-version.jar`.
     pub fn file_name(&self) -> String {
         format!("{}-{}.jar", self.name, self.version)
     }
 
-    /// Its jar's path in a Maven repository.
     pub fn path(&self) -> String {
         let group = self.group.replace('.', "/");
         format!("{group}/{}/{}/{}", self.name, self.version, self.file_name())
     }
 
-    /// Its jar on Maven Central.
     pub fn url(&self) -> String {
         format!("https://repo1.maven.org/maven2/{}", self.path())
     }
 }
 
-/// The header by which a Java engine asks the server for credentials to the lake's files, as Iceberg's REST catalog
-/// sends every catalog property under `header.`.
 pub(crate) const DELEGATION: (&str, &str) = ("header.X-Iceberg-Access-Delegation", "vended-credentials");
 
 impl Store {
-    /// The library of Iceberg's by which a Java engine reads this store with the credentials the server vends; none for
-    /// a local warehouse or HDFS, which Hadoop's file system reads with no credentials vended. Without it, Iceberg falls
-    /// back to Hadoop's file system, which ignores them.
     pub(crate) fn bundle(self) -> Option<Artifact> {
         match self {
             Store::Local | Store::Hdfs => None,
@@ -260,24 +203,17 @@ impl Store {
     }
 }
 
-/// What an engine needs to connect to a lake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Profile {
     pub engine: Engine,
-    /// The name the lake's catalog takes in the engine: `lake` reads `lake.db.t`.
     pub name: String,
-    /// What can be set on an engine already running: the catalog's own.
     pub properties: BTreeMap<String, String>,
-    /// What is fixed only as an engine starts: its packages, extensions, jars.
     pub startup: BTreeMap<String, String>,
-    /// The libraries it loads.
     pub artifacts: Vec<Artifact>,
-    /// What the lake gave it.
     pub target: Target,
 }
 
 impl Profile {
-    /// An engine's, with nothing in it yet.
     pub(super) fn new(engine: Engine, name: &str, target: &Target) -> Profile {
         Profile {
             engine,
@@ -289,7 +225,6 @@ impl Profile {
         }
     }
 
-    /// The profile in the engine's own form: what the command line prints.
     pub fn render(&self) -> String {
         match self.engine {
             Engine::PyIceberg => pyiceberg::render(self),
@@ -300,7 +235,6 @@ impl Profile {
         }
     }
 
-    /// For an engine connected by statements, DuckDB and Flink: those statements, in order.
     pub fn statements(&self) -> Vec<String> {
         match self.engine {
             Engine::DuckDb => duckdb::statements(self),
@@ -310,15 +244,12 @@ impl Profile {
     }
 }
 
-/// In the engine's own form, as [`Profile::render`] gives it.
 impl fmt::Display for Profile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.render().trim_end_matches('\n'))
     }
 }
 
-/// What a program reads of a profile: the engine, the catalog's name, the server's URI, both sets of properties, and
-/// the libraries by their coordinates.
 impl Serialize for Profile {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         #[derive(Serialize)]
@@ -342,7 +273,6 @@ impl Serialize for Profile {
     }
 }
 
-/// The profile of `engine` for a lake at `target`, its catalog named `name`.
 pub fn profile(engine: Engine, name: &str, target: &Target) -> Result<Profile> {
     let name = catalog_name(name)?;
     match engine {
@@ -354,7 +284,6 @@ pub fn profile(engine: Engine, name: &str, target: &Target) -> Result<Profile> {
     }
 }
 
-/// A catalog's name as an engine takes it: an identifier, since it goes into statements and file names.
 fn catalog_name(name: &str) -> Result<&str> {
     let mut chars = name.chars();
     let first = chars.next().is_some_and(|c| c.is_ascii_lowercase() || c == '_');
@@ -368,15 +297,11 @@ fn catalog_name(name: &str) -> Result<&str> {
 }
 
 impl Iceberg<'_> {
-    /// What this lake gives a profile: its server's URI, the server started if it is not, and its warehouse's store.
     pub async fn target(&self) -> Result<Target> {
         let server = self.ensure().await?;
         self.target_of(server.url, Some(server.token))
     }
 
-    /// What this lake gives a profile for its server at `uri`, one that runs elsewhere, as `metalake iceberg serve`
-    /// there: nothing is started here. The token an engine bears to write is the one that server was started with, in
-    /// `METALAKE_ICEBERG_TOKEN`; without it, the engine reads.
     pub fn target_at(&self, uri: &str) -> Result<Target> {
         let parsed = url::Url::parse(uri).map_err(|e| Error::usage(format!("the server's uri {uri}: {e}")))?;
         if !matches!(parsed.scheme(), "http" | "https") {
@@ -408,32 +333,23 @@ impl Iceberg<'_> {
         })
     }
 
-    /// The profile of `engine` for this lake on `main`, its catalog named `name`, with the jars it is given as files
-    /// fetched.
     pub async fn profile(&self, engine: Engine, name: &str) -> Result<Profile> {
         self.profile_on(engine, name, crate::MAIN, metalake::path::DEFAULT_CATALOG)
             .await
     }
 
-    /// The same, on the ref `on`, seeing the lake's catalog `catalog`: the engine reads and writes that catalog's
-    /// schemas and tables on that ref (I6, I7).
     pub async fn profile_on(&self, engine: Engine, name: &str, on: &str, catalog: &str) -> Result<Profile> {
-        // A name refused before a server is started for it.
         catalog_name(name)?;
         let target = self.target().await?.on(on).in_catalog(catalog);
         self.profile_for(engine, name, &target).await
     }
 
-    /// The profile of `engine` for this lake's server at `uri`, which runs elsewhere, on the ref `on`: nothing is started
-    /// here.
     pub async fn profile_at(&self, engine: Engine, name: &str, uri: &str, on: &str, catalog: &str) -> Result<Profile> {
         catalog_name(name)?;
         let target = self.target_at(uri)?.on(on).in_catalog(catalog);
         self.profile_for(engine, name, &target).await
     }
 
-    /// The profile of `engine` for session `id`, which is on `on` now (I6): the engine follows the session, reading and
-    /// writing whatever ref it says it is on, with no new connection. The server is told `on` first.
     pub async fn profile_in_session(
         &self,
         engine: Engine,
@@ -448,8 +364,6 @@ impl Iceberg<'_> {
         self.profile_for(engine, name, &target).await
     }
 
-    /// Tells the lake's server on this machine that session `id` is on `on`, from its next request: what `lake.on` and
-    /// a notebook's selector do. The server is started if it is not; the request bears the lake's token.
     pub async fn follow(&self, id: &str, on: &str) -> Result<()> {
         let server = self.ensure().await?;
         let mut url = url::Url::parse(&server.url).map_err(|e| Error::failed(format!("the server's url: {e}")))?;
@@ -546,8 +460,6 @@ mod tests {
         );
     }
 
-    /// On a ref other than `main`, each engine asks the server for it as its warehouse, in its own words (I6); on
-    /// `main`, its profile is what it always was.
     #[test]
     fn i6_each_engine_asks_for_the_ref_as_its_warehouse() {
         let target = Target {
@@ -584,7 +496,6 @@ mod tests {
         assert!(quoted.contains("ATTACH 'default@ana''s' AS lake"), "{quoted}");
     }
 
-    /// A catalog other than `default` is asked for with the ref, or alone on `main` (I7).
     #[test]
     fn i7_each_engine_asks_for_its_catalog() {
         let target = Target {
@@ -614,8 +525,6 @@ mod tests {
         assert!(duckdb.contains("ATTACH 'ventas' AS lake ("), "{duckdb}");
     }
 
-    /// Following a session, each engine asks for `session:<id>` as its warehouse, and those whose catalog keeps the
-    /// tables it loaded, Spark and Flink, are told to keep none (I6).
     #[test]
     fn i6_each_engine_follows_a_session_and_caches_no_table() {
         let target = Target {

@@ -1,6 +1,3 @@
-//! What Spark Connect says when it refuses, as MetaLake says it: Spark's message, its error class and SQL state from
-//! the `google.rpc.ErrorInfo` its status carries, and which refusals are asked again.
-
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -9,13 +6,10 @@ use tonic::{Code, Status};
 
 use crate::Error;
 
-/// How many times a call Spark could not answer now is asked again, and the first wait, four times longer each time
-/// up to [`LONGEST`]: as PySpark's, cut to seconds, since a face waits on it.
 pub(super) const AGAIN: u32 = 5;
 pub(super) const FIRST: Duration = Duration::from_millis(50);
 pub(super) const LONGEST: Duration = Duration::from_secs(5);
 
-/// `google.rpc.Status`, the details a gRPC status carries.
 #[derive(Clone, PartialEq, Message)]
 struct RpcStatus {
     #[prost(int32, tag = "1")]
@@ -26,7 +20,6 @@ struct RpcStatus {
     details: Vec<prost_types::Any>,
 }
 
-/// `google.rpc.ErrorInfo`: Spark's exception class as `reason`; `errorClass`, `sqlState` among its metadata.
 #[derive(Clone, PartialEq, Message)]
 struct ErrorInfo {
     #[prost(string, tag = "1")]
@@ -37,7 +30,6 @@ struct ErrorInfo {
     metadata: HashMap<String, String>,
 }
 
-/// The `ErrorInfo` a status carries, if it does.
 fn info(status: &Status) -> Option<ErrorInfo> {
     let details = RpcStatus::decode(status.details()).ok()?;
     details
@@ -47,13 +39,11 @@ fn info(status: &Status) -> Option<ErrorInfo> {
         .and_then(|any| ErrorInfo::decode(any.value.as_slice()).ok())
 }
 
-/// Whether Spark asks to be asked again: it is not reached now, or a stream it held was taken by another.
 pub(super) fn retryable(status: &Status) -> bool {
     status.code() == Code::Unavailable
         || (status.code() == Code::Internal && status.message().contains("INVALID_CURSOR.DISCONNECTED"))
 }
 
-/// Whether the Spark session is not the one statements ran in: the server restarted, and what was set on it is gone.
 pub(super) fn session_changed(status: &Status) -> bool {
     status.message().contains("INVALID_HANDLE.SESSION_CHANGED")
         || info(status).is_some_and(|i| {
@@ -63,7 +53,6 @@ pub(super) fn session_changed(status: &Status) -> bool {
         })
 }
 
-/// A refusal in Spark's words: its message, with its error class and SQL state when the message does not say them.
 pub(super) fn said(url: &str, status: &Status) -> Error {
     let mut message = status.message().trim().to_string();
     if message.is_empty() {

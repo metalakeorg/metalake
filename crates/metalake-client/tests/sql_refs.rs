@@ -1,6 +1,3 @@
-//! A ref's whole life in SQL (I5), end to end on the tests' Postgres: create, use, write, merge, log, tag, retain and
-//! drop, each a statement of the session that `metalake sql`, `lake.sql` and Query all run, answering rows.
-
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use datafusion::arrow::util::pretty::pretty_format_batches;
@@ -11,7 +8,6 @@ fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
 }
 
-/// A lake of its own on the tests' Postgres, with `demo.t` holding 1 and 2 on `main`.
 async fn lake() -> Lake {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!(
@@ -38,14 +34,12 @@ async fn lake() -> Lake {
     lake
 }
 
-/// What a text answers, as a table.
 async fn sql(session: &Session, text: &str) -> String {
     let prepared = session.run(text).await.unwrap_or_else(|e| panic!("{text}: {e}"));
     let batches: Vec<_> = prepared.read().unwrap().try_collect().await.unwrap();
     pretty_format_batches(&batches).unwrap().to_string()
 }
 
-/// The message a text is refused with.
 async fn refused(session: &Session, text: &str) -> String {
     match session.run(text).await {
         Ok(_) => panic!("{text}: not refused"),
@@ -57,7 +51,6 @@ async fn refused(session: &Session, text: &str) -> String {
 async fn i5_a_branch_lives_its_whole_life_in_sql() {
     let lake = lake().await;
     let session = Session::new(&lake).await.unwrap();
-    // A second session stays on `main`: no name says its ref (I7).
     let on_main = Session::new(&lake).await.unwrap();
 
     let created = sql(&session, "create branch dev").await;
@@ -76,7 +69,6 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
         "a name taken is refused"
     );
 
-    // USE moves the session: a name that says no ref is the ref's, as `lake.on` makes it.
     let used = sql(
         &session,
         "use branch dev; insert into demo.t values (3); select count(*) as n from demo.t",
@@ -141,7 +133,6 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
 async fn i5_a_ref_verb_under_using_stays_the_clients() {
     let lake = lake().await;
     let session = Session::new(&lake).await.unwrap();
-    // No DuckDB here: were it sent to the engine, it would fail; the client's verbs never are.
     let shown = sql(&session, "using duckdb; show branches").await;
     assert!(shown.contains("| main "), "{shown}");
 }

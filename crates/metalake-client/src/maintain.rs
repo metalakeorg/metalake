@@ -1,8 +1,3 @@
-//! Runs the core's tasks once, for whatever schedules it. Every task is safe to repeat, and to run beside commits. In
-//! order, what rewrites comes before what takes away: a compaction's old files are collectable only once expiring queues
-//! them, and only then can a sweep delete them. Footers are filled after the rewrites, which replace small files with
-//! files that have theirs.
-
 use std::time::Duration;
 
 use metalake::{Ref, Storage, Table, TableName};
@@ -15,16 +10,13 @@ pub enum Task {
     Times,
     Flush,
     Compact,
-    /// The footers of files that came without one, kept in the catalog (FTR-1).
     Footers,
     Expire,
     Sweep,
     Orphans,
-    /// What a client left in a table's location: asked for by table, as it alone lists storage (RET-7b).
     Strays,
 }
 
-/// How old an object must be for `strays` to take it: more than any write in progress.
 const STRAY_AGE: Duration = Duration::from_secs(3 * 24 * 3600);
 
 const ORDER: [Task; 7] = [
@@ -38,7 +30,6 @@ const ORDER: [Task; 7] = [
 ];
 
 impl Task {
-    /// A task by the name it goes by.
     pub fn parse(name: &str) -> Result<Self> {
         let tasks = ORDER.into_iter().chain([Task::Strays]);
         tasks.clone().find(|task| task.name() == name).ok_or_else(|| {
@@ -60,13 +51,11 @@ impl Task {
         }
     }
 
-    /// Whether it runs table by table, on one ref or one table if asked.
     fn by_table(self) -> bool {
         matches!(self, Task::Flush | Task::Compact | Task::Footers)
     }
 }
 
-/// What to run: every task, or one, and a rewrite on one ref or one table.
 #[derive(Debug, Default)]
 pub struct MaintainRequest {
     pub task: Option<Task>,
@@ -80,11 +69,9 @@ pub struct Done {
     #[serde(rename = "ref")]
     pub on: Option<String>,
     pub table: Option<String>,
-    /// How many rows or objects went, or the commit of a rewrite, if it wrote one.
     pub result: Option<u64>,
 }
 
-/// What was done, even when a task failed: the rest of the run is safe to repeat.
 #[derive(Debug)]
 pub struct MaintainRun {
     pub done: Vec<Done>,
@@ -92,7 +79,6 @@ pub struct MaintainRun {
 }
 
 impl Lake {
-    /// Runs the tasks in order, up to the first that fails.
     pub async fn maintain(&self, request: &MaintainRequest) -> Result<MaintainRun> {
         let scoped = request.on.is_some() || request.table.is_some();
         let strays = matches!(request.task, Some(Task::Strays));
@@ -170,7 +156,6 @@ impl Lake {
         Ok(())
     }
 
-    /// A task of one table: a rewrite's commit, if it wrote one, or how many footers were kept.
     async fn by_table(&self, task: Task, table: &Table, storage: &Storage) -> Result<Option<u64>> {
         let maintenance = self.catalog.maintenance();
         let commit = match task {
@@ -181,7 +166,6 @@ impl Lake {
         Ok(commit.map(|seq| seq as u64))
     }
 
-    /// The branches a rewrite goes over: a tag takes no commits (BR-2).
     async fn branches(&self, request: &MaintainRequest) -> Result<Vec<Ref>> {
         let mut refs = self.catalog.refs().await?;
         refs.retain(|r| r.kind() == "branch");
@@ -195,11 +179,8 @@ impl Lake {
     }
 }
 
-/// The tables of a branch to rewrite, read now, since a rewrite is refused if what it read has changed.
 async fn tables(request: &MaintainRequest, on: &Ref) -> Result<Vec<Table>> {
     if let Some(name) = &request.table {
-        // Over every branch, a table need not be on each. On a branch that was named, it must.
-        // As every face reads a name (I7): `demo.t` is `default.demo.t`.
         let wanted = crate::TablePath::parse_on(name, on.name())?;
         let here = |t: &TableName| t.namespace == wanted.namespace && t.name == wanted.name;
         if request.on.is_none() && !on.tables().await?.iter().any(here) {

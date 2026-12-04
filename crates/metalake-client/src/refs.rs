@@ -1,5 +1,3 @@
-//! The life of a ref, one operation of two kinds. Reading and writing one is a statement, since a ref is a catalog.
-
 use std::time::Duration;
 
 use metalake::path::{check_ref_name, split_point};
@@ -23,7 +21,6 @@ impl RefKind {
     }
 }
 
-/// What a ref is.
 #[derive(Debug, Clone, Serialize)]
 pub struct RefInfo {
     pub name: String,
@@ -48,7 +45,6 @@ impl From<RefRow> for RefInfo {
 }
 
 impl Lake {
-    /// Every ref, or those of one kind.
     pub async fn refs(&self, kind: Option<RefKind>) -> Result<Vec<RefInfo>> {
         let rows = self.catalog.describe_refs().await?;
         let mut refs: Vec<RefInfo> = rows.into_iter().map(RefInfo::from).collect();
@@ -58,27 +54,20 @@ impl Lake {
         Ok(refs)
     }
 
-    /// The tables `on` sees at its head, each by its namespace and name.
     pub async fn tables(&self, on: &str) -> Result<Vec<TableName>> {
         let found = self.catalog.refs().await?.into_iter().find(|r| r.name() == on);
         let named = found.ok_or_else(|| Error::usage(format!("no ref {on}")))?;
         Ok(named.tables().await?)
     }
 
-    /// The lake's marks as they move: the first now, then each that differs, as the catalog notifies a change or as
-    /// it is read again `every` so long (ADR 0007: what the UI shows of the catalog is kept as it is).
     pub async fn watch(&self, every: Duration) -> Result<Watch> {
         Ok(self.catalog.watch(every).await?)
     }
 
-    /// Whether a ref of this name exists.
     pub async fn has_ref(&self, name: &str) -> Result<bool> {
         Ok(self.catalog.refs().await?.iter().any(|r| r.name() == name))
     }
 
-    /// A ref by its name, which must exist; or at a point, a commit sequence or a time (`name@1234`,
-    /// `name@2026-11-04T10:00:00Z`), as `USE BRANCH … AS OF` leaves a session (I7). A ref's own name, `@` included
-    /// before BR-4, comes first; the point is after the last `@`.
     pub async fn find_ref(&self, name: &str) -> Result<Ref> {
         let refs = self.catalog.refs().await?;
         let named = |name: &str| refs.iter().find(|r| r.name() == name).cloned();
@@ -88,13 +77,11 @@ impl Lake {
         if let Some((on, at)) = split_point(name)
             && let Some(found) = named(on)
         {
-            // As the engine reads the point `AS OF` gives.
             return Ok(metalake_datafusion::ref_at(found, at)?);
         }
         Err(Error::failed(format!("no ref {name}")))
     }
 
-    /// A new ref, from `main` unless it says otherwise.
     pub async fn create_ref(&self, kind: RefKind, name: &str, from: Option<&str>) -> Result<RefInfo> {
         // BR-4, before the protocol refuses it: a wrong use, with nothing tried.
         check_ref_name(name).map_err(|e| Error::usage(e.to_string()))?;
@@ -107,7 +94,6 @@ impl Lake {
         created.ok_or_else(|| Error::failed(format!("no ref {name}")))
     }
 
-    /// Deletes a ref. Its name is never used again.
     pub async fn delete_ref(&self, kind: RefKind, name: &str) -> Result<()> {
         let named = match kind {
             RefKind::Branch => self.catalog.branch(name).await?,
@@ -116,8 +102,6 @@ impl Lake {
         Ok(named.delete().await?)
     }
 
-    /// The ref and point a new one starts from: `main`, or `main@1234`. A ref's own name, `@` included before BR-4,
-    /// comes first, as in SQL. A time has no one sequence to start from, so it is refused here, with what to do.
     async fn source(&self, from: &str) -> Result<Ref> {
         let refs = self.catalog.refs().await?;
         let named = |name: &str| refs.iter().find(|r| r.name() == name);
@@ -135,7 +119,6 @@ impl Lake {
     }
 }
 
-/// A table of a ref, by its name as every face reads one: `t`, `schema.t` or `catalog.schema.t` (I7).
 pub async fn table(on: &Ref, name: &str) -> Result<Table> {
     let path = crate::TablePath::parse_on(name, on.name())?;
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();

@@ -1,8 +1,3 @@
-//! What Flink's SQL Gateway (REST v3) sends and answers, as its source writes it (`rest/serde`), not as its generated
-//! spec names it; and its rows as Arrow. Each value is read as the text the JSON holds, a DECIMAL's digits all kept,
-//! and cast strictly to the column's Arrow type; a type Arrow has no cast to from text keeps its text, a nested one as
-//! JSON. A streaming result carries each row's kind first: Flink answers a changelog, `+I`, `-U`, `+U`, `-D`.
-
 use std::sync::Arc;
 
 use base64::Engine as _;
@@ -14,21 +9,18 @@ use serde_json::value::RawValue;
 
 use crate::{Error, Result};
 
-/// `POST /v3/sessions`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Opened {
     pub session_handle: String,
 }
 
-/// `POST /v3/sessions/{s}/statements`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Submitted {
     pub operation_handle: String,
 }
 
-/// `GET …/operations/{o}/result/{token}?rowFormat=JSON`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Fetched {
@@ -62,7 +54,6 @@ pub(super) struct Column {
     pub logical_type: LogicalType,
 }
 
-/// A column's type as `LogicalTypeJsonSerializer` writes it: its root, and what the root takes.
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct LogicalType {
     #[serde(rename = "type")]
@@ -83,14 +74,12 @@ pub(super) struct Row {
     pub fields: Vec<Box<RawValue>>,
 }
 
-/// `{"errors": [...]}`, Flink REST's error body.
 #[derive(Debug, Deserialize)]
 pub(super) struct Failed {
     #[serde(default)]
     pub errors: Vec<String>,
 }
 
-/// A row's kind as a changelog column says it.
 fn kind(kind: &str) -> &'static str {
     match kind {
         "UPDATE_BEFORE" => "-U",
@@ -100,7 +89,6 @@ fn kind(kind: &str) -> &'static str {
     }
 }
 
-/// A timestamp's unit from its precision: milliseconds up to 3, microseconds up to 6, else nanoseconds.
 fn unit(precision: Option<u8>) -> TimeUnit {
     match precision.unwrap_or(6) {
         0..=3 => TimeUnit::Millisecond,
@@ -109,7 +97,6 @@ fn unit(precision: Option<u8>) -> TimeUnit {
     }
 }
 
-/// The Arrow type a Flink type is cast to from its text; none keeps the text.
 pub(super) fn arrow_type(t: &LogicalType) -> Option<DataType> {
     Some(match t.root.as_str() {
         "BOOLEAN" => DataType::Boolean,
@@ -130,7 +117,6 @@ pub(super) fn arrow_type(t: &LogicalType) -> Option<DataType> {
     })
 }
 
-/// A value as its text: a string's own, a number's digits as written, `null` none, anything else its JSON.
 fn text(value: &RawValue) -> Option<String> {
     let raw = value.get().trim();
     if raw == "null" {
@@ -142,7 +128,6 @@ fn text(value: &RawValue) -> Option<String> {
     Some(raw.to_string())
 }
 
-/// A page's rows as one batch: `with_kind` puts each row's kind first, as a streaming result has it.
 pub(super) fn arrow_of(columns: &[Column], rows: &[Row], with_kind: bool) -> Result<(SchemaRef, Vec<RecordBatch>)> {
     let strict = CastOptions {
         safe: false,
@@ -195,7 +180,6 @@ pub(super) fn arrow_of(columns: &[Column], rows: &[Row], with_kind: bool) -> Res
     Ok((schema.clone(), vec![RecordBatch::try_new(schema, arrays)?]))
 }
 
-/// What a failed call says: the deepest `Caused by:` of the trace Flink sends, or its last error.
 pub(super) fn cause(body: &str) -> String {
     let errors = serde_json::from_str::<Failed>(body)
         .map(|f| f.errors)
@@ -221,7 +205,6 @@ mod tests {
         serde_json::from_str(json).unwrap()
     }
 
-    /// As the Gateway answers `SELECT 1` (Flink's documents) and a page of a streaming aggregate.
     #[test]
     fn a_page_reads_as_the_gateway_writes_it() {
         let page = read(

@@ -22,29 +22,20 @@ use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer};
 use super::check_engine_name;
 use crate::{Error, Result};
 
-/// The lake's own engine, by the name `USING` gives it: `USING metalake` goes back to it.
 pub const OWN: &str = "metalake";
 
-/// A statement for an engine other than the lake's own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Using {
-    /// The engine, as the statement names it: lowercase, as SQL folds a bare name.
     pub engine: String,
-    /// The engine's statement, as written.
     pub sql: String,
 }
 
-/// What a text that starts `USING` says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UsingOf {
-    /// `USING <engine> <statement>`: this statement on that engine. On `metalake`, the lake's own.
     Statement { engine: String, sql: String },
-    /// `USING <engine>` alone: the statements after it on that engine.
     Switch(String),
 }
 
-/// The `USING` a text says, if it says one: none for every other statement. One that starts `USING` and names no
-/// engine by a name an engine can take is refused.
 pub fn using_of(text: &str) -> Result<Option<UsingOf>> {
     let Ok(tokens) = Tokenizer::new(&GenericDialect {}, text).tokenize() else {
         return Ok(None);
@@ -65,12 +56,10 @@ pub fn using_of(text: &str) -> Result<Option<UsingOf>> {
             ));
         }
     };
-    // The lake's own and the local engines are named as they are; any other, as a named engine may be.
     if engine != OWN && !super::LOCAL.contains(&engine.as_str()) {
         check_engine_name(&engine)?;
     }
     let rest = &tokens[named + 1..];
-    // Whitespace and comments alone are no statement: what is left chooses the engine for what follows.
     if rest.iter().all(|t| matches!(t, Token::Whitespace(_))) {
         return Ok(Some(UsingOf::Switch(engine)));
     }
@@ -81,16 +70,12 @@ pub fn using_of(text: &str) -> Result<Option<UsingOf>> {
     }))
 }
 
-/// Where a piece of a text runs, the engine chosen so far given: on the lake's own engine (`None`, the text as it is),
-/// on another (`Some(Using)`), or nowhere, a `USING` alone, which only chooses the engine for what follows.
 pub(crate) enum Placed {
     Own(String),
     Other(Using),
-    /// A `USING` alone: the engine it chooses for what follows.
     Chosen(String),
 }
 
-/// Places a piece of a text, and keeps the engine `chosen` for the pieces after it.
 pub(crate) fn place(piece: &str, chosen: &mut Option<String>) -> Result<Placed> {
     match using_of(piece)? {
         Some(UsingOf::Switch(engine)) => {
@@ -99,8 +84,6 @@ pub(crate) fn place(piece: &str, chosen: &mut Option<String>) -> Result<Placed> 
         }
         Some(UsingOf::Statement { engine, sql }) if engine == OWN => Ok(Placed::Own(sql)),
         Some(UsingOf::Statement { engine, sql }) => Ok(Placed::Other(Using { engine, sql })),
-        // A pipeline's verb, or a ref's, stays the client's, whatever engine is chosen. A partition field's change is
-        // Iceberg's SQL, which the chosen engine speaks too: it goes there, to the table that engine names.
         None => {
             let own = match crate::session::client_verb(piece)? {
                 None | Some(crate::session::Step::Partition(_)) => false,
@@ -182,8 +165,6 @@ mod tests {
         }
     }
 
-    /// Which engine runs each step of a text: none named, the lake's; a statement's own `USING`, that one; after a
-    /// `USING` alone, that one, until another; a pipeline's verbs, always the client's.
     fn engines(text: &str) -> Vec<String> {
         Session::steps(text)
             .unwrap()
@@ -253,8 +234,6 @@ mod tests {
         assert_eq!(using.sql, "select * from read_parquet('x.parquet') limit 2");
     }
 
-    /// Each step with the piece of the text it was written as, one to one, and the engine a face shows beside it: none
-    /// for the lake's own.
     #[test]
     fn each_step_keeps_its_text_and_says_its_engine() {
         let sourced = Session::sourced_steps(

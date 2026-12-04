@@ -1,6 +1,3 @@
-//! C10g: when each table's Iceberg metadata is written, as every face sets it (REST-9): in one commit for the tables
-//! named, on one ref, all of them or none, and only where it changes; and where a table set to `on-commit` stands.
-
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -12,7 +9,6 @@ fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
 }
 
-/// A lake on the tests' Postgres, its file and warehouse in a directory of its own, with tables `names` in `db`.
 async fn lake(names: &[&str]) -> (Lake, PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!("client_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -52,7 +48,6 @@ async fn lake(names: &[&str]) -> (Lake, PathBuf) {
     (lake, dir)
 }
 
-/// The value of the property of `name` on `on`.
 async fn value(on: &Ref, name: &str) -> Option<String> {
     let t = on.table(&["default", "db"], name).await.unwrap();
     let definition = on.definition(&t, None).await.unwrap();
@@ -73,7 +68,6 @@ async fn rest9_on_commit_one_commit_for_all() {
     assert_eq!(value(&main, "b").await.as_deref(), Some("on-commit"));
     assert_eq!(value(&main, "c").await, None);
 
-    // again, nothing changes; with one more, only that one does
     assert_eq!(lake.iceberg().on_commit("main", &["db.a", "db.b"]).await.unwrap(), None);
     assert!(
         lake.iceberg()
@@ -140,7 +134,6 @@ async fn rest6_status_reports_unwritten_commits() {
     assert_eq!(a.behind, 2, "its creation and the commit that set it");
     assert!(a.since.is_some());
 
-    // a metadata file that serves the head, as the service writes it: nothing behind
     let main = lake.catalog.branch("main").await.unwrap();
     let location = main
         .table(&["default", "db"], "a")

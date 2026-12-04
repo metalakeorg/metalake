@@ -1,10 +1,3 @@
-//! Engines a lake's faces send statements to: a cluster elsewhere, such as Trino, Spark or Flink, that reaches the lake through
-//! its Iceberg REST server. Each is named once in the lake's `metalake.toml`, `[engines.<name>]`, with where it answers and
-//! who asks; a secret is never written there, only the variable of the environment that holds it.
-//!
-//! Naming an engine reaches nothing: it is written whether or not the engine runs, or reaches the lake. What it takes
-//! to send it a statement is checked when one is sent, and by `check`.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -29,7 +22,6 @@ pub use trino::Trino;
 pub use using::{OWN, Using, UsingOf, using_of};
 pub(crate) use using::{Placed, place};
 
-/// An engine the lake names, ready to be sent statements.
 #[derive(Debug, Clone)]
 pub enum Remote {
     Trino(Trino),
@@ -38,7 +30,6 @@ pub enum Remote {
 }
 
 impl Remote {
-    /// The engine `config` names: its secret is read from the environment now, and nothing is sent yet.
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         match config.kind {
             EngineKind::Trino => Ok(Self::Trino(Trino::new(name, config)?)),
@@ -47,7 +38,6 @@ impl Remote {
         }
     }
 
-    /// Runs one statement on it, and answers its rows.
     pub async fn sql(&self, text: &str) -> Result<(SchemaRef, Vec<RecordBatch>)> {
         match self {
             Self::Trino(trino) => trino.sql(text).await,
@@ -56,7 +46,6 @@ impl Remote {
         }
     }
 
-    /// The lake's catalog in it.
     pub fn catalog(&self) -> &str {
         match self {
             Self::Trino(trino) => trino.catalog(),
@@ -64,12 +53,8 @@ impl Remote {
         }
     }
 
-    /// Whether each of the two links a statement takes holds, apart: this side reaches the engine and is let in, and
-    /// the engine reaches the lake, through the lake's Iceberg server, as its catalog. The second is not asked when
-    /// the first fails.
     pub async fn check(&self) -> Checked {
         if let Self::Flink(flink) = self {
-            // Not a query: one, in streaming, is refused.
             let engine = flink
                 .sql("SHOW CATALOGS")
                 .await
@@ -114,12 +99,9 @@ impl Remote {
     }
 }
 
-/// What `check` found of each link: what holds, or why not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
-    /// This side → the engine.
     pub engine: std::result::Result<String, String>,
-    /// The engine → the lake, through its Iceberg server.
     pub lake: std::result::Result<String, String>,
 }
 
@@ -128,7 +110,6 @@ impl Checked {
         self.engine.is_ok() && self.lake.is_ok()
     }
 
-    /// As rows: a link each, whether it holds, and what was found.
     pub fn rows(&self, name: &str) -> Result<(SchemaRef, RecordBatch)> {
         let schema = Arc::new(Schema::new(vec![
             Field::new("link", DataType::Utf8, false),
@@ -157,21 +138,15 @@ impl Checked {
     }
 }
 
-/// The catalog the lake is in an engine, unless its entry names another: what `metalake iceberg connect` names it.
 pub const CATALOG: &str = "lake";
 
-/// What the catalog of an engine MetaLake gives the lake's catalogs to (Spark, Flink) is, as rows show it: each of
-/// the lake's, by its own name.
 const OWN_NAMES: &str = "the lake's, by their names";
 
-/// The kinds of engine a lake can send statements to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EngineKind {
     Trino,
-    /// Through Spark Connect.
     Spark,
-    /// Through Flink's SQL Gateway.
     Flink,
 }
 
@@ -196,7 +171,6 @@ impl EngineKind {
     }
 }
 
-/// How Flink runs what it is sent: its own default, streaming, unless an engine says batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RuntimeMode {
@@ -223,39 +197,27 @@ impl RuntimeMode {
     }
 }
 
-/// An engine as `[engines.<name>]` holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EngineConfig {
     #[serde(rename = "type")]
     pub kind: EngineKind,
-    /// Where it answers: Trino's coordinator, `https://trino.example:8443`; Spark Connect's server,
-    /// `sc://spark.example:15002`; Flink's SQL Gateway, `https://flink.example:8083`.
     pub url: String,
-    /// Who asks, as the engine knows them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
-    /// The variable of the environment that holds a bearer token for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token_env: Option<String>,
-    /// The variable of the environment that holds the user's password for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_env: Option<String>,
-    /// The lake's catalog in the engine; [`CATALOG`] when not given. Not Spark's: there each of the lake's catalogs is
-    /// set on the session by its own name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub catalog: Option<String>,
-    /// Where the engine reaches the lake's Iceberg REST server, when MetaLake sets the lake's catalogs on it (Spark's):
-    /// a server elsewhere, `metalake iceberg serve`; when not given, the one this lake starts on this machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lake_url: Option<String>,
-    /// How Flink runs statements, `streaming` or `batch`: Flink's own default, streaming, when not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<RuntimeMode>,
 }
 
 impl EngineConfig {
-    /// Refuses what could never be asked: a URL its kind does not take, a password with no user, two secrets.
     pub fn validate(&self) -> Result<()> {
         match self.kind {
             EngineKind::Trino => {
@@ -344,7 +306,6 @@ impl EngineConfig {
         Ok(())
     }
 
-    /// The lake's catalog in the engine.
     pub fn catalog(&self) -> &str {
         match self.kind {
             EngineKind::Trino => self.catalog.as_deref().unwrap_or(CATALOG),
@@ -352,7 +313,6 @@ impl EngineConfig {
         }
     }
 
-    /// How it signs in, as a person reads it: never the secret.
     pub fn auth(&self) -> String {
         match (&self.token_env, &self.password_env) {
             (Some(token), _) => format!("token from ${token}"),
@@ -362,7 +322,6 @@ impl EngineConfig {
     }
 }
 
-/// Refuses a lake server's url that is not http or https.
 fn lake_url(lake_url: Option<&str>) -> Result<()> {
     let Some(lake_url) = lake_url else {
         return Ok(());
@@ -376,16 +335,10 @@ fn lake_url(lake_url: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// The engines a lake names, by name.
 pub type Engines = BTreeMap<String, EngineConfig>;
 
-/// The engines a session has sent statements to, by name, each with the entry it was made from, kept for the
-/// session's life: a Spark keeps its sessions in it, and what a statement set there holds for the next. An entry the
-/// file says otherwise now, replaced, makes the engine anew.
 pub(crate) type Remotes = Arc<std::sync::Mutex<BTreeMap<String, (EngineConfig, Remote)>>>;
 
-/// One statement `USING` an engine, on `lake`, the session reading `on`: a local engine, run in a process of its own and
-/// connected to `on` (I6), or one the lake's file names, sent the statement. A local engine's name is never another's.
 pub(crate) async fn run_using(
     lake: &crate::Lake,
     on: &str,
@@ -420,8 +373,7 @@ pub(crate) async fn run_using(
         }
     };
     let (schema, batches) = match &remote {
-        // Trino was connected to the lake's catalog by whoever runs it, on the ref they chose (`metalake iceberg connect
-        // --ref`): MetaLake cannot move it, and on another ref than `main` it would answer for that one without a word.
+        // Trino's ref is fixed at connect time; we cannot switch it
         Remote::Trino(trino) => {
             if on != crate::MAIN {
                 return Err(Error::usage(format!(
@@ -431,7 +383,6 @@ pub(crate) async fn run_using(
             }
             trino.sql(&using.sql).await?
         }
-        // Spark is given the lake's catalogs on `on` by MetaLake itself.
         Remote::Spark(spark) => {
             if on.contains('@') {
                 return Err(Error::usage(format!(
@@ -442,7 +393,6 @@ pub(crate) async fn run_using(
             let catalogs = spark_catalogs(lake, on, config).await?;
             spark.sql_on(on, &catalogs, &using.sql).await?
         }
-        // Flink is given the lake's catalogs on `on` by MetaLake itself, as Spark is.
         Remote::Flink(flink) => {
             if on.contains('@') {
                 return Err(Error::usage(format!(
@@ -458,10 +408,6 @@ pub(crate) async fn run_using(
     crate::Prepared::from_batches(schema, batches)
 }
 
-/// Each of the lake's catalogs on `on`, as Spark's session is given it: the Spark profile's catalog under the catalog's
-/// own name, asking the lake's Iceberg server for that catalog on `on`, keeping no table it loaded, since MetaLake's
-/// own statements write the same tables between Spark's. Its server is the one `config` names, or this lake's on this
-/// machine; the jars and extensions a profile starts Spark with are the server's own, not set here.
 async fn spark_catalogs(lake: &crate::Lake, on: &str, config: &EngineConfig) -> Result<Vec<spark::CatalogSettings>> {
     let settings = lake_catalogs(lake, on, config, crate::iceberg::Engine::Spark)
         .await?
@@ -475,9 +421,6 @@ async fn spark_catalogs(lake: &crate::Lake, on: &str, config: &EngineConfig) -> 
     Ok(settings)
 }
 
-/// Each of the lake's catalogs on `on`, as Flink's session is given it: `CREATE CATALOG` under the catalog's own name,
-/// quoted (`default` is a word Flink's SQL keeps), from Flink's profile, keeping no table it loaded. The jars Flink
-/// starts with are the Gateway's own, not set here.
 async fn flink_catalogs(lake: &crate::Lake, on: &str, config: &EngineConfig) -> Result<Vec<flink::CatalogStatement>> {
     Ok(lake_catalogs(lake, on, config, crate::iceberg::Engine::Flink)
         .await?
@@ -490,7 +433,6 @@ async fn flink_catalogs(lake: &crate::Lake, on: &str, config: &EngineConfig) -> 
         .collect())
 }
 
-/// `CREATE CATALOG `name` WITH ('type' = …, …)`, `type` first as Flink's documents write it.
 fn create_catalog(name: &str, properties: &BTreeMap<String, String>) -> String {
     let literal = |value: &str| format!("'{}'", value.replace('\'', "''"));
     let with = properties
@@ -503,8 +445,6 @@ fn create_catalog(name: &str, properties: &BTreeMap<String, String>) -> String {
     format!("CREATE CATALOG `{}` WITH ({with})", name.replace('`', "``"))
 }
 
-/// The lake's catalogs on `on`, `default` always among them, each with `engine`'s profile asking the lake's Iceberg
-/// server for that catalog on `on`. The server is the one `config` names, or this lake's on this machine.
 async fn lake_catalogs(
     lake: &crate::Lake,
     on: &str,
@@ -529,8 +469,6 @@ async fn lake_catalogs(
         .collect()
 }
 
-/// Whether Flink reaches the lake's Iceberg server, as its `lake_url` names it: a catalog of its own on a session of
-/// its own, `metalake_check`, asked for the lake's databases on `main`.
 async fn flink_check_lake(flink: &Flink) -> std::result::Result<String, String> {
     let Some(lake_url) = flink.lake_url() else {
         return Err(
@@ -569,8 +507,6 @@ async fn flink_check_lake(flink: &Flink) -> std::result::Result<String, String> 
     }
 }
 
-/// One statement on the engine the lake names, on `main`, as `USING <name>` sends it from a session of its own: for
-/// Spark, the lake's catalogs set on it first. What `Engine.sql` runs.
 pub async fn sql_on_engine(lake: &crate::Lake, name: &str, text: &str) -> Result<crate::Prepared> {
     let using = Using {
         engine: name.to_string(),
@@ -579,7 +515,6 @@ pub async fn sql_on_engine(lake: &crate::Lake, name: &str, text: &str) -> Result
     run_using(lake, crate::MAIN, &using, &Remotes::default()).await
 }
 
-/// Refuses a name `USING` could not take bare: lowercase letters, digits and `_`, not first a digit.
 pub fn check_engine_name(name: &str) -> Result<()> {
     if LOCAL.contains(&name) {
         return Err(Error::usage(format!(
@@ -602,7 +537,6 @@ pub fn check_engine_name(name: &str) -> Result<()> {
     }
 }
 
-/// Engines as rows: what `metalake engine list` answers.
 pub fn engine_rows(engines: &Engines) -> Result<(SchemaRef, RecordBatch)> {
     let schema = Arc::new(Schema::new(vec![
         Field::new("name", DataType::Utf8, false),

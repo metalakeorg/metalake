@@ -1,7 +1,3 @@
-//! Following a table through the client (CHG-3 to CHG-5): where a reader is is the `_commit_seq` of the last rows it
-//! dealt with, it goes on after it, ranges of commits chain without gaps, and a copy into another table that keeps that
-//! number as its idempotency key takes each commit once across a restart.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -22,7 +18,6 @@ fn shape() -> Arc<Schema> {
     Arc::new(Schema::new(vec![Field::new("k", DataType::Int64, false)]))
 }
 
-/// A lake on the tests' Postgres, in a directory of its own, with tables `names` in `db`.
 async fn lake(names: &[&str]) -> (Lake, PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!("follow_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -65,7 +60,6 @@ fn path(text: &str) -> TablePath {
     TablePath::parse(text).unwrap()
 }
 
-/// Appends `keys`, and answers the commit's sequence.
 async fn append(lake: &Lake, to: &TablePath, keys: std::ops::Range<i64>, details: Details) -> i64 {
     let batch = RecordBatch::try_new(shape(), vec![Arc::new(Int64Array::from_iter_values(keys))]).unwrap();
     let written = lake
@@ -75,12 +69,10 @@ async fn append(lake: &Lake, to: &TablePath, keys: std::ops::Range<i64>, details
     written.commit.expect("a commit")
 }
 
-/// A commit is in the feed once it is a second old (CHG-1).
 async fn settle() {
     tokio::time::sleep(Duration::from_millis(1150)).await;
 }
 
-/// Each row: `(what, key, commit)`, sorted.
 async fn rows(changes: Changes) -> Vec<(String, i64, i64)> {
     let batches: Vec<RecordBatch> = changes.try_collect().await.unwrap();
     let mut rows = Vec::new();
@@ -96,7 +88,6 @@ async fn rows(changes: Changes) -> Vec<(String, i64, i64)> {
     rows
 }
 
-/// Every row there is now.
 async fn drain(follower: &mut Follower) -> Vec<(String, i64, i64)> {
     let mut all = Vec::new();
     while let Some(step) = follower.next().await.unwrap() {
@@ -138,7 +129,6 @@ async fn follow_goes_on_after_position() {
     );
     assert_eq!(follower.position(), Some(deleted));
 
-    // Another reader, from that number alone, takes only what comes after it.
     let mut again = lake.follow(&t, StartAt::After(deleted)).await.unwrap();
     assert_eq!(again.position(), Some(deleted));
     assert_eq!(drain(&mut again).await, []);
@@ -148,7 +138,6 @@ async fn follow_goes_on_after_position() {
     assert_eq!(drain(&mut follower).await, [row("insert", 5, later)]);
     assert_eq!(again.position(), follower.position());
 
-    // From now, nothing that was before.
     let mut latest = lake.follow(&t, StartAt::Latest).await.unwrap();
     assert_eq!(drain(&mut latest).await, []);
     lake.close();
@@ -174,7 +163,6 @@ async fn changes_between_commits() {
     let rest = rows(lake.changes(&t, two, None).await.unwrap().1).await;
     assert_eq!(rest, [row("delete", 0, three)]);
 
-    // (one, two] then (two, three] is (one, three].
     let mut chained = [first, rest].concat();
     chained.sort();
     assert_eq!(rows(lake.changes(&t, one, Some(three)).await.unwrap().1).await, chained);
@@ -185,7 +173,6 @@ async fn changes_between_commits() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// What a copy takes of a step: its inserted keys.
 async fn inserted(step: Changes) -> Vec<RecordBatch> {
     let batches: Vec<RecordBatch> = step.try_collect().await.unwrap();
     batches
@@ -194,8 +181,6 @@ async fn inserted(step: Changes) -> Vec<RecordBatch> {
         .collect()
 }
 
-/// A copier: it follows `source` from where its writer's key is, and writes each step into `copy` with the step's
-/// position as its version: one step, or until it is past `until`. It answers where its key stopped.
 async fn copier(lake: &Arc<Lake>, until: Option<i64>) -> Option<i64> {
     let options = WriterOptions {
         app_id: Some("copier".into()),
@@ -208,7 +193,6 @@ async fn copier(lake: &Arc<Lake>, until: Option<i64>) -> Option<i64> {
     loop {
         let step = follower.wait(Duration::from_millis(50)).await.unwrap();
         let batches = inserted(step).await;
-        // Once its rows are read, the step counts.
         let position = follower.position();
         for batch in batches {
             writer.write(batch, position).await.unwrap();
@@ -227,10 +211,8 @@ async fn copy_with_key_takes_each_commit_once() {
     let source = path("db.source");
     append(&lake, &source, 0..3, Details::default()).await;
 
-    // A copier takes the table as it is, then falls over.
     let first = copier(&lake, None).await.expect("its key");
 
-    // While it is down, commits come; one that comes back goes on after its key, and takes each of them once.
     let mut last = 0;
     for n in 1..4i64 {
         last = append(&lake, &source, n * 10..n * 10 + 3, Details::default()).await;
@@ -283,16 +265,13 @@ async fn wait_takes_commit_when_it_comes() {
     let mut follower = lake.follow(&t, StartAt::Latest).await.unwrap();
     let interval = Duration::from_millis(50);
 
-    // The start comes at once, and has no rows.
     assert_eq!(rows(follower.wait(interval).await.unwrap()).await, []);
     let start = follower.position();
 
-    // A wait dropped before anything came leaves the follower where it was.
     let dropped = tokio::time::timeout(Duration::from_millis(300), follower.wait(interval)).await;
     assert!(dropped.is_err(), "nothing came");
     assert_eq!(follower.position(), start);
 
-    // A commit that lands while it waits is what it answers, once it is a second old.
     let later = append(&lake, &t, 1..3, Details::default()).await;
     let came = tokio::time::timeout(Duration::from_secs(10), follower.wait(interval))
         .await
@@ -306,7 +285,6 @@ async fn wait_takes_commit_when_it_comes() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Changes the columns of `db.t` on `main` in one commit, as the specification's `fields` says (§6).
 async fn define(lake: &Lake, fields: Vec<serde_json::Value>) {
     let main = lake.catalog.branch("main").await.unwrap();
     let t = main.table(&["default", "db"], "t").await.unwrap();
@@ -317,7 +295,6 @@ async fn define(lake: &Lake, fields: Vec<serde_json::Value>) {
         .unwrap();
 }
 
-/// A new id for a field of `db.t`.
 async fn field_id(lake: &Lake) -> i32 {
     let main = lake.catalog.branch("main").await.unwrap();
     let t = main.table(&["default", "db"], "t").await.unwrap();
@@ -337,7 +314,6 @@ async fn follow_goes_on_after_added_column() {
     let mut follower = lake.follow(&t, StartAt::Snapshot).await.unwrap();
     rows(follower.next().await.unwrap().expect("the read")).await;
 
-    // A commit under the old columns, then one that adds a column, then a row that has it.
     let before = append(&lake, &t, 10..12, Details::default()).await;
     let id = field_id(&lake).await;
     define(
@@ -362,7 +338,6 @@ async fn follow_goes_on_after_added_column() {
         .unwrap();
     settle().await;
 
-    // It goes on under the new columns: the rows of the earlier commit have the new one null.
     let mut seen = Vec::new();
     while let Some(step) = follower.next().await.unwrap() {
         let batches: Vec<RecordBatch> = step.try_collect().await.unwrap();
@@ -437,7 +412,6 @@ async fn follow_step_not_read_given_again() {
     let added = append(&lake, &t, 2..4, Details::default()).await;
     settle().await;
 
-    // Its rows dropped before their end: the step does not count, and comes again.
     let dropped = follower.next().await.unwrap().expect("the commit");
     drop(dropped);
     assert_eq!(follower.position(), Some(first));
@@ -460,7 +434,6 @@ async fn follow_dropped_read_given_again_at_its_point() {
     let read_at = follower.position();
     assert_eq!(read_at, None, "the read does not count");
 
-    // A commit lands before the read is given again: the read is the one it was, and the commit comes after it.
     let later = append(&lake, &t, 2..3, Details::default()).await;
     settle().await;
     let again = rows(follower.next().await.unwrap().expect("the read again")).await;
@@ -480,7 +453,6 @@ async fn sql_table_changes_as_changes() {
     let two = append(&lake, &t, 2..4, Details::default()).await;
     settle().await;
 
-    // A statement over the range reads what the library's call does, and a prepared read gives it again.
     let session = Session::new(&lake).await.unwrap();
     let prepared = session
         .run(&format!("select * from table_changes('db.t', {one}, {two})"))

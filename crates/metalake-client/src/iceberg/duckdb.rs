@@ -1,12 +1,6 @@
-//! DuckDB's profile: its `iceberg` extension, and the lake attached as an Iceberg REST catalog by its endpoint, with no
-//! authorization while the server has none. Nothing more on any store: DuckDB asks the server for credentials by
-//! default, and renews an expiring one through `loadCredentials`. DuckDB has no file system for HDFS: a lake there is
-//! refused, rather than attached and then unread.
-
 use super::profile::{Engine, Profile, Store, Target};
 use crate::{Error, Result};
 
-/// The option DuckDB's `ATTACH` names first, the kind of catalog.
 const TYPE: &str = "TYPE";
 
 pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
@@ -19,7 +13,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
     let mut profile = Profile::new(Engine::DuckDb, name, target);
     profile.properties.insert(TYPE.into(), "iceberg".into());
     profile.properties.insert("ENDPOINT".into(), target.uri.clone());
-    // A token takes the place of no authorization: DuckDB refuses both together.
     match &target.token {
         Some(token) => profile.properties.insert("TOKEN".into(), token.clone()),
         None => profile.properties.insert("AUTHORIZATION_TYPE".into(), "none".into()),
@@ -27,8 +20,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
     Ok(profile)
 }
 
-/// The extension, then the catalog attached under the profile's name: `TYPE` first and bare, as DuckDB's documents
-/// write it, then each option a string.
 pub(super) fn statements(profile: &Profile) -> Vec<String> {
     let kind = profile.properties.get(TYPE).map(|kind| format!("{TYPE} {kind}"));
     let options = kind
@@ -45,8 +36,6 @@ pub(super) fn statements(profile: &Profile) -> Vec<String> {
     vec![
         "INSTALL iceberg".into(),
         "LOAD iceberg".into(),
-        // The warehouse the catalog asks the server for: its catalog and the ref it is on, or none for `default` on
-        // `main` (I6, I7).
         format!(
             "ATTACH {} AS {} ({options})",
             literal(&profile.target.asks().unwrap_or_default()),
@@ -55,7 +44,6 @@ pub(super) fn statements(profile: &Profile) -> Vec<String> {
     ]
 }
 
-/// As the DuckDB shell takes it: each statement ended.
 pub(super) fn render(profile: &Profile) -> String {
     statements(profile)
         .iter()
@@ -63,7 +51,6 @@ pub(super) fn render(profile: &Profile) -> String {
         .collect()
 }
 
-/// A SQL string literal.
 fn literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }

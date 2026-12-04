@@ -1,5 +1,3 @@
-//! A lake that names a Ballista scheduler: its sessions carry the router, which sends a statement to the cluster or
-//! runs it here. The cluster is Ballista's in this process; the lake reaches it by its address, as one elsewhere.
 #![cfg(feature = "distributed")]
 
 use std::path::PathBuf;
@@ -18,7 +16,6 @@ fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
 }
 
-/// A lake on the tests' Postgres, in a directory of its own, with the table `db.t` and a few rows.
 async fn lake() -> (Lake, PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!("dist_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -69,15 +66,11 @@ async fn rows(session: &Session, text: &str) -> Result<String, Box<dyn std::erro
     Ok(pretty_format_batches(&batches)?.to_string())
 }
 
-/// A port nothing listens on: one bound and let go.
 fn closed_port() -> u16 {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.local_addr().unwrap().port()
 }
 
-/// A lake that names the scheduler: forced to the cluster, its session's statements run there, with the rows a local
-/// session reads. A lake that names a scheduler that does not answer: forced, a read fails, which a session without the
-/// router would not; in `auto`, it runs here.
 #[tokio::test(flavor = "multi_thread")]
 async fn session_reaches_the_cluster() -> Result<(), Box<dyn std::error::Error>> {
     let (lake, dir) = lake().await;

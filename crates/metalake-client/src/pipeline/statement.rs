@@ -1,7 +1,3 @@
-//! What a pipeline's query reads and writes, by MetaLake's names. Arroyo reads the same query by the same rule when it
-//! plans it (`names_of` in metalake-arroyo); this is the check a client makes first, so that a mistake is said at once,
-//! and not later in a pipeline's log.
-
 use datafusion::common::TableReference;
 use datafusion::sql::parser::Statement as DFStatement;
 use datafusion::sql::planner::object_name_to_table_reference;
@@ -12,18 +8,14 @@ use datafusion::sql::sqlparser::parser::Parser;
 
 use crate::{Error, Result, TablePath};
 
-/// Identifiers are normalized as Arroyo's planner normalizes them.
 const NORMALIZE: bool = true;
 
-/// The tables of the lake a pipeline reads, and those it writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Names {
     pub reads: Vec<TablePath>,
     pub writes: Vec<TablePath>,
 }
 
-/// What `query` reads and writes. A pipeline writes into at least one table, with `INSERT INTO t SELECT …`, names only
-/// the lake's tables, and never reads one it writes, since it would feed itself.
 pub fn names_of(query: &str, on: &str) -> Result<Names> {
     let statements = Parser::parse_sql(&GenericDialect {}, query)
         .map_err(|e| Error::usage(format!("the pipeline's query does not parse: {e}")))?;
@@ -79,13 +71,11 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
     Ok(Names { reads, writes })
 }
 
-/// The tables a statement reads, without the names of its CTEs.
 fn relations(statement: &Statement, on: &str) -> Result<Vec<TablePath>> {
     let (relations, _ctes) = resolve_table_references(&DFStatement::Statement(Box::new(statement.clone())), NORMALIZE)?;
     Ok(relations.iter().map(|r| path_of(r, on)).collect())
 }
 
-/// On the pipeline's ref `on`, which no name says (I7).
 fn path_of(reference: &TableReference, on: &str) -> TablePath {
     TablePath::from_parts(on, reference.catalog(), reference.schema(), reference.table())
 }
@@ -98,7 +88,6 @@ mod tests {
         names.iter().map(|n| TablePath::parse(n).unwrap()).collect()
     }
 
-    /// `default.shop.customers` is `shop.customers`: one table by two spellings (I7).
     #[test]
     fn i7_reads_and_writes() {
         let names = names_of(
@@ -110,7 +99,6 @@ mod tests {
         assert_eq!(names.reads, paths(&["shop.orders", "shop.customers"]));
     }
 
-    /// Every table is on the pipeline's ref, which no name says.
     #[test]
     fn i7_on_the_pipelines_ref() {
         let names = names_of("INSERT INTO ventas.eu.totals SELECT * FROM s", "dev").unwrap();

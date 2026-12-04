@@ -1,10 +1,3 @@
-//! What the catalog says of a ref, a schema and a table, for a page that shows them as a catalog of assets does (ADR
-//! 0007, the Catalog views): what each is, how much it holds, and its history. Read only, at the ref's head; a tag's
-//! is the lake as it was when tagged.
-//!
-//! How much a table holds is summed from its live files as the catalog lists them, without reading one: rows less
-//! those its deletion vectors delete, bytes, and how many files are stored or kept inline in the catalog.
-
 use std::collections::BTreeMap;
 
 use futures_util::StreamExt;
@@ -16,7 +9,6 @@ use crate::iceberg::IcebergTable;
 use crate::refs::RefInfo;
 use crate::{Error, Lake, Result};
 
-/// How much something holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Size {
     pub tables: i64,
@@ -32,40 +24,30 @@ impl Size {
     }
 }
 
-/// How much a table holds, from its live files.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct TableSize {
-    /// Its rows: those of its files, less those their deletion vectors delete.
     pub rows: i64,
     pub bytes: i64,
-    /// Its files stored in the warehouse.
     pub files: i64,
-    /// Its files kept in the catalog itself, until they are flushed (INL-1).
     pub inline_files: i64,
-    /// The rows its deletion vectors delete.
     pub deleted_rows: i64,
 }
 
-/// A ref, what it holds, and its schemas.
 #[derive(Debug, Clone, Serialize)]
 pub struct RefDetails {
     #[serde(flatten)]
     pub info: RefInfo,
-    /// Where the lake's files are.
     pub warehouse: Option<String>,
     pub size: Size,
     pub schemas: Vec<SchemaSummary>,
 }
 
-/// A schema, by its levels, and what it holds. A level may hold a dot: a schema is known by its levels, never by
-/// their names joined.
 #[derive(Debug, Clone, Serialize)]
 pub struct SchemaSummary {
     pub namespace: Vec<String>,
     pub size: Size,
 }
 
-/// A schema, its properties, and its tables.
 #[derive(Debug, Clone, Serialize)]
 pub struct SchemaDetails {
     pub namespace: Vec<String>,
@@ -74,55 +56,42 @@ pub struct SchemaDetails {
     pub tables: Vec<TableSummary>,
 }
 
-/// A table of a schema, what it holds, and when it last changed.
 #[derive(Debug, Clone, Serialize)]
 pub struct TableSummary {
     pub name: String,
     pub rows: i64,
     pub bytes: i64,
-    /// When its latest snapshot on the ref was committed.
     pub changed_at: Option<String>,
 }
 
-/// A column of a table, nested ones included.
 #[derive(Debug, Clone, Serialize)]
 pub struct Column {
     pub id: i32,
-    /// The column it is a field of, for a nested one.
     pub parent: Option<i32>,
     pub name: String,
-    /// Its type, as the catalog writes it (Iceberg's).
     pub r#type: String,
     pub required: bool,
     pub doc: Option<String>,
-    /// What a write that does not name it gives it.
     pub default: Option<Value>,
 }
 
-/// A table: what it is, how it is laid out, how much it holds, and where its Iceberg metadata stands.
 #[derive(Debug, Clone, Serialize)]
 pub struct TableDetails {
     pub namespace: Vec<String>,
     pub name: String,
     pub id: String,
-    /// The prefix its files are written under.
     pub location: String,
     pub columns: Vec<Column>,
     #[serde(flatten)]
     pub size: TableSize,
-    /// Its default partition spec, as Iceberg writes one; none for a table that has none.
     pub partition: Option<Value>,
-    /// Its default sort order, as Iceberg writes one.
     pub sort_order: Option<Value>,
-    /// The columns whose statistics are indexed for pruning.
     pub cluster_key: Vec<String>,
     pub properties: BTreeMap<String, String>,
-    /// Where its Iceberg metadata stands, for a table set to write it on commit.
     pub iceberg: Option<IcebergTable>,
 }
 
 impl Lake {
-    /// A ref: what it is, what it holds, and its schemas, each with what it holds.
     pub async fn ref_details(&self, on: &str) -> Result<RefDetails> {
         let info = self
             .refs(None)
@@ -155,7 +124,6 @@ impl Lake {
         })
     }
 
-    /// A schema of a ref, by its levels: its properties, and its tables, each with what it holds.
     pub async fn schema_details(&self, on: &str, schema: &[String]) -> Result<SchemaDetails> {
         let named = self.find_ref(on).await?;
         let wanted = schema.to_vec();
@@ -188,7 +156,6 @@ impl Lake {
         })
     }
 
-    /// A table of a ref, by its schema's levels and its name.
     pub async fn table_details(&self, on: &str, schema: &[String], name: &str) -> Result<TableDetails> {
         let named = self.find_ref(on).await?;
         let table = named.table(&parts(schema), name).await?;
@@ -200,10 +167,8 @@ impl Lake {
                 .find(|f| f.field_id == *id)
                 .map(|f| f.name.clone())
         };
-        // Asked only of a table set to write its Iceberg metadata on commit: reading that metadata needs the lake's
-        // storage, which a catalog of tables at locations of their own may not have.
+        // needs lake storage, which external-location catalogs may lack
         let iceberg = if table.properties().get(ICEBERG_METADATA).map(String::as_str) == Some("on-commit") {
-            // The table's own, not one found among the ref's by a name that two schemas' tables may share.
             Some(self.iceberg().state(&named, &table).await?)
         } else {
             None
@@ -225,7 +190,6 @@ impl Lake {
         })
     }
 
-    /// A table's snapshots on a ref, by its schema's levels and its name, the latest first.
     pub async fn table_snapshots(
         &self,
         on: &str,
@@ -238,7 +202,6 @@ impl Lake {
         Ok(named.snapshots(&table, limit).await?)
     }
 
-    /// What a table holds, from the files the catalog lists for it.
     async fn table_size(&self, table: &Table) -> Result<TableSize> {
         let mut size = TableSize::default();
         let mut files = Scan::new(&self.catalog, table).list().await?;
@@ -258,12 +221,10 @@ impl Lake {
     }
 }
 
-/// A namespace's parts, as a ref takes them.
 fn parts(namespace: &[String]) -> Vec<&str> {
     namespace.iter().map(String::as_str).collect()
 }
 
-/// A table's columns, in their order, nested ones after their parent.
 fn columns(table: &Table) -> Vec<Column> {
     let mut fields: Vec<_> = table.fields().to_vec();
     fields.sort_by_key(|f| (f.parent_field_id.unwrap_or(0), f.position));
@@ -281,7 +242,6 @@ fn columns(table: &Table) -> Vec<Column> {
         .collect()
 }
 
-/// A namespace's properties, as text, which a property's value is.
 fn properties(value: &Value) -> BTreeMap<String, String> {
     value
         .as_object()

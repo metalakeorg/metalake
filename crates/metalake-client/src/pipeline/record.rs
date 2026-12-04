@@ -1,7 +1,3 @@
-//! A pipeline as the lake keeps it: `_pipelines/<name>/pipeline.json` in its warehouse, beside `state/`, where Arroyo
-//! keeps its checkpoints. Both last as long as the lake, so that a pipeline is resumed from any machine that reaches it.
-//! A name is taken once: the record is created only if it is not there.
-
 use std::future::Future;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -11,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-/// What was asked of a pipeline: whether it runs is the runner's to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Desired {
@@ -19,21 +14,16 @@ pub enum Desired {
     Suspended,
 }
 
-/// How a pipeline runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RunnerKind {
-    /// `arroyo run`, a process of the machine.
     Process,
-    /// The same, in a container of Arroyo's image.
     Docker,
 }
 
-/// Where a pipeline runs: its process or its container, on a machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: RunnerKind,
-    /// A process id, or a container's name.
     pub id: String,
     pub host: String,
 }
@@ -44,11 +34,9 @@ pub struct Record {
     pub query: String,
     pub parallelism: u32,
     pub desired: Desired,
-    /// Seconds since the epoch.
     pub created_at: u64,
     pub reads: Vec<String>,
     pub writes: Vec<String>,
-    /// The ref its tables are on, which their names do not say (I7).
     #[serde(default = "main")]
     pub on: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -75,7 +63,6 @@ impl Record {
     }
 }
 
-/// A pipeline's name: a letter, then letters, digits, `_` and `-`, as a container's name and a path take it.
 pub fn check_name(name: &str) -> Result<()> {
     let mut chars = name.chars();
     let first = chars.next().is_some_and(|c| c.is_ascii_lowercase());
@@ -88,7 +75,6 @@ pub fn check_name(name: &str) -> Result<()> {
     )))
 }
 
-/// The pipelines of a lake, in its warehouse.
 pub struct Records {
     storage: Storage,
     base: String,
@@ -96,11 +82,9 @@ pub struct Records {
 
 const RECORD: &str = "pipeline.json";
 const LOCK: &str = "lock";
-/// Longer than any change of a pipeline takes: a stop waits 90 seconds for its checkpoint.
 const LOCK_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 
 impl Records {
-    /// The pipelines of the lake whose warehouse is `warehouse`, a URL.
     pub fn new(storage: Storage, warehouse: &str) -> Self {
         let base = format!("{}/_pipelines", warehouse.trim_end_matches('/'));
         Self { storage, base }
@@ -114,12 +98,10 @@ impl Records {
         format!("{}/{RECORD}", self.dir(name))
     }
 
-    /// Where Arroyo keeps the pipeline's checkpoints and its own state.
     pub fn state(&self, name: &str) -> String {
         format!("{}/state", self.dir(name))
     }
 
-    /// Takes the name, if no pipeline has it.
     pub async fn create(&self, record: &Record) -> Result<()> {
         let path = self.storage.path(&self.url(&record.name))?;
         let options = PutOptions {
@@ -143,7 +125,6 @@ impl Records {
         Ok(self.storage.put(&self.url(&record.name), bytes.into()).await?)
     }
 
-    /// Whether a pipeline has the name.
     pub async fn has(&self, name: &str) -> Result<bool> {
         Ok(self.storage.exists(&self.url(name)).await?)
     }
@@ -157,7 +138,6 @@ impl Records {
         serde_json::from_slice(&bytes).map_err(|e| Error::failed(format!("the pipeline {name} is unreadable: {e}")))
     }
 
-    /// Every pipeline, by name.
     pub async fn list(&self) -> Result<Vec<Record>> {
         let mut names: Vec<String> = self
             .storage
@@ -165,7 +145,6 @@ impl Records {
             .await?
             .into_iter()
             .filter_map(|(url, _)| {
-                // By what follows the directory: a store may spell its base with one slash more.
                 let (_, rest) = url.rsplit_once("/_pipelines/")?;
                 let name = rest.strip_suffix(&format!("/{RECORD}"))?;
                 (!name.contains('/')).then(|| name.to_string())
@@ -179,8 +158,6 @@ impl Records {
         Ok(records)
     }
 
-    /// Runs `work` holding the pipeline's lock, which it releases however `work` ends: with its result, with an error,
-    /// or dropped before its end, as a caller interrupted drops it.
     pub async fn locked<T>(&self, name: &str, work: impl Future<Output = Result<T>>) -> Result<T> {
         let lock = self.lock(name).await?;
         let done = work.await;
@@ -188,9 +165,6 @@ impl Records {
         done
     }
 
-    /// Takes the pipeline's lock, so that one caller at a time changes it: two resuming it at once would start two
-    /// runners on one state. A lock older than any change takes (a stop's checkpoint, a start's settling) was left by
-    /// a caller that died, and is taken over by replacing that very lock, so that two callers cannot both take it.
     async fn lock(&self, name: &str) -> Result<Lock> {
         let url = format!("{}/{LOCK}", self.dir(name));
         let path = self.storage.path(&url)?;
@@ -210,7 +184,6 @@ impl Records {
             }
         };
         let busy = |held: &str| {
-            // `token host time`, or `host time` as a lock was first written.
             let parts: Vec<&str> = held.split(' ').collect();
             let host = match parts.as_slice() {
                 [_, host, _] | [host, _] if !host.is_empty() => host,
@@ -235,7 +208,6 @@ impl Records {
         }
         let held = match store.get(&path).await {
             Ok(held) => held,
-            // Released meanwhile: take it now, or say who did.
             Err(object_store::Error::NotFound { .. }) => {
                 return match taken(PutMode::Create).await {
                     Ok(_) => Ok(lock),
@@ -257,8 +229,6 @@ impl Records {
         match taken(PutMode::Update(version)).await {
             Ok(_) => Ok(lock),
             Err(object_store::Error::Precondition { .. }) => Err(busy("")),
-            // A store with no conditional update, as a local directory: the stale lock is removed and taken anew,
-            // where two callers taking it at once is the one window left.
             Err(object_store::Error::NotImplemented { .. }) => {
                 let _ = store.delete(&path).await;
                 match taken(PutMode::Create).await {
@@ -271,7 +241,6 @@ impl Records {
         }
     }
 
-    /// The record and the state: what is left of the pipeline in the lake. Its lock is its holder's to release.
     pub async fn delete(&self, name: &str) -> Result<()> {
         for (url, _) in self.storage.list(&self.dir(name)).await? {
             if url.ends_with(&format!("/{LOCK}")) {
@@ -283,11 +252,9 @@ impl Records {
     }
 }
 
-/// A pipeline's lock, held until released or dropped.
 pub struct Lock {
     store: std::sync::Arc<dyn ObjectStore>,
     path: object_store::path::Path,
-    /// What this holder wrote, so that it releases its own lock and never one another took over.
     token: String,
     released: bool,
 }
@@ -300,7 +267,6 @@ impl Lock {
 }
 
 impl Drop for Lock {
-    /// Dropped before its release, as when a caller interrupts a change: released in the background.
     fn drop(&mut self) {
         if self.released {
             return;
@@ -311,7 +277,6 @@ impl Drop for Lock {
     }
 }
 
-/// Removes the lock if it is still the one `token` wrote.
 async fn release(store: std::sync::Arc<dyn ObjectStore>, path: object_store::path::Path, token: String) {
     let Ok(held) = store.get(&path).await else {
         return;
@@ -411,7 +376,6 @@ mod tests {
             .await
             .expect("released however the work ended");
 
-        // A lock a dead caller left is taken over once it is old.
         let lock = format!("{}/{LOCK}", records.dir("t"));
         records
             .storage
@@ -432,7 +396,6 @@ mod tests {
         records
             .locked("t", async {
                 records.delete("t").await?;
-                // Dropped, its name is free, but not to change while its dropper holds it.
                 let other = records.locked("t", async { Ok(()) }).await.unwrap_err();
                 assert!(other.message.contains("being changed"), "{}", other.message);
                 Ok(())
@@ -450,7 +413,6 @@ mod tests {
         let records = Records::new(Storage::in_memory(), "memory:///wh");
         let lock = format!("{}/{LOCK}", records.dir("t"));
         let mine = records.lock("t").await.unwrap();
-        // Another took it over meanwhile, as after a takeover: releasing mine leaves theirs.
         records
             .storage
             .put(&lock, "theirs host 9999999999".as_bytes().to_vec().into())

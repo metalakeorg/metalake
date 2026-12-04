@@ -1,6 +1,3 @@
-//! Merges a branch into its parent, or says what that would do. Postgres decides, but the union of two vectors changed on
-//! both sides is bytes, so the core takes the store too.
-
 use std::collections::HashMap;
 use std::env;
 use std::fmt;
@@ -11,7 +8,6 @@ use uuid::Uuid;
 
 use crate::{Error, Lake, Result, table};
 
-/// A merge to make or to check. Tables are `[catalog.]schema.table`, and none means every table.
 #[derive(Debug, Default)]
 pub struct MergeRequest {
     pub branch: String,
@@ -19,14 +15,12 @@ pub struct MergeRequest {
     pub split: bool,
     pub message: Option<String>,
     pub author: Option<String>,
-    /// Says what the merge would do, and changes nothing.
     pub check: bool,
 }
 
 #[derive(Debug, Serialize)]
 pub struct MergeOutcome {
     pub branch: String,
-    /// `merged`, `nothing`, or, with `check`, `would merge`.
     pub outcome: &'static str,
     pub commit: Option<i64>,
     pub merged: Vec<String>,
@@ -50,7 +44,6 @@ impl fmt::Display for MergeOutcome {
 }
 
 impl Lake {
-    /// Merges a branch, or says what that would do. A check refused says so by a conflict, as the merge itself would.
     pub async fn merge(&self, request: &MergeRequest) -> Result<MergeOutcome> {
         let branch = self.catalog.branch(&request.branch).await?;
         let mut merge = branch.merge();
@@ -74,7 +67,6 @@ impl Lake {
         let (merged, rebased) = match merge.report().await? {
             MergeReport::Nothing => return Ok(outcome(request, "nothing")),
             MergeReport::Refused { rule, message } if request.check => return Err(Error::conflict(rule, message)),
-            // A commit says why better than a report does: its refusal has a kind.
             MergeReport::Refused { .. } => (vec![], vec![]),
             MergeReport::Merges { merged, rebased } => (merged, rebased),
         };
@@ -94,8 +86,6 @@ impl Lake {
         Ok(done)
     }
 
-    /// The names of the tables of a branch and its parent, by id: a report speaks in ids, and a table may be on one
-    /// alone.
     async fn names(&self, branch: &Ref) -> Result<HashMap<Uuid, String>> {
         let refs = self.catalog.describe_refs().await?;
         let parent = refs
@@ -121,7 +111,6 @@ fn outcome(request: &MergeRequest, outcome: &'static str) -> MergeOutcome {
     }
 }
 
-/// The tables named, by `[catalog.]schema.table`.
 async fn selection(branch: &Ref, tables: &[String]) -> Result<Vec<Table>> {
     let mut selected = Vec::with_capacity(tables.len());
     for name in tables {
@@ -130,7 +119,6 @@ async fn selection(branch: &Ref, tables: &[String]) -> Result<Vec<Table>> {
     Ok(selected)
 }
 
-/// Who a commit names: as asked, or the person at the machine.
 pub(crate) fn person(asked: Option<String>) -> Option<String> {
     let named = ["METALAKE_AUTHOR", "USER", "USERNAME"];
     asked.or_else(|| named.iter().find_map(|v| env::var(v).ok()))

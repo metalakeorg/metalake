@@ -20,7 +20,6 @@ use serde_json::json;
 use crate::words::Words;
 use crate::{Error, Prepared, Result};
 
-/// A catalog's verb, as a statement says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogVerb {
     Create { name: String, if_not_exists: bool },
@@ -28,8 +27,6 @@ pub enum CatalogVerb {
     Show,
 }
 
-/// The catalog verb a text says, if it says one. `CREATE CATALOG`, `DROP CATALOG` and `SHOW CATALOGS` start no other
-/// statement, so a text that starts so is this or is refused.
 pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
     let Some(mut words) = Words::of(text) else {
         return Ok(None);
@@ -63,7 +60,6 @@ pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
     Ok(Some(verb))
 }
 
-/// The catalogs of `on`: the first levels of its namespaces, in order.
 pub(crate) async fn catalogs(on: &Ref) -> Result<Vec<String>> {
     let mut names: Vec<String> = on
         .namespaces()
@@ -77,7 +73,6 @@ pub(crate) async fn catalogs(on: &Ref) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Runs a verb on `on`, the session's ref, and answers its rows.
 pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
     match verb {
         CatalogVerb::Show => rows("name", catalogs(on).await?),
@@ -118,7 +113,6 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
     }
 }
 
-/// A catalog's name holds no `@`, which an Iceberg warehouse puts between it and its ref (`ventas@dev`).
 pub(crate) fn check_name(name: &str) -> Result<()> {
     if name.contains('@') {
         return Err(Error::usage(format!(
@@ -128,7 +122,6 @@ pub(crate) fn check_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// One column of names, as rows.
 fn rows(column: &str, names: Vec<String>) -> Result<Prepared> {
     let schema = Arc::new(Schema::new(vec![Field::new(column, DataType::Utf8, false)]));
     let values: ArrayRef = Arc::new(names.into_iter().map(Some).collect::<StringArray>());

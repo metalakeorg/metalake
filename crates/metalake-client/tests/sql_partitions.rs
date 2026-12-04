@@ -1,7 +1,3 @@
-//! A table's partitioning evolved in SQL, end to end on the tests' Postgres: an unpartitioned table (spec 0) partitioned
-//! by `month(ts)` (spec 1), then by `day(ts)` (spec 2), by Iceberg's `ALTER TABLE … PARTITION FIELD`; the files written
-//! under each spec keep it, and all are read as one table (TBL-3).
-
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use datafusion::arrow::util::pretty::pretty_format_batches;
@@ -14,14 +10,12 @@ fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
 }
 
-/// What a text answers, as a table.
 async fn sql(session: &Session, text: &str) -> String {
     let prepared = session.run(text).await.unwrap_or_else(|e| panic!("{text}: {e}"));
     let batches: Vec<_> = prepared.read().unwrap().try_collect().await.unwrap();
     pretty_format_batches(&batches).unwrap().to_string()
 }
 
-/// The message a text is refused with.
 async fn refused(session: &Session, text: &str) -> String {
     match session.run(text).await {
         Ok(_) => panic!("{text}: not refused"),
@@ -97,7 +91,6 @@ async fn month_to_day_in_sql() {
         "{read}"
     );
 
-    // Refused as Iceberg refuses them, and nothing changes.
     let redundant = refused(&session, "alter table demo.e add partition field hours(ts)").await;
     assert!(redundant.contains("redundant"), "{redundant}");
     let missing = refused(&session, "alter table demo.e drop partition field ts_month").await;
@@ -113,7 +106,6 @@ async fn month_to_day_in_sql() {
         .unwrap();
     assert_eq!(table.spec_id(), Some(2));
 
-    // Dropped by its name, the table is unpartitioned from then on; Hive's partition statements stay DataFusion's.
     sql(&session, "alter table demo.e drop partition field ts_day").await;
     let table = catalog
         .branch("main")

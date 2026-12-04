@@ -1,6 +1,3 @@
-//! What MetaLake's faces share (ADR 0003 §4). A face turns what it is given into calls and their answers into its own
-//! form, and decides nothing: which lake is meant and what each verb does live here, once.
-
 mod catalogs_sql;
 mod details;
 mod engine;
@@ -25,7 +22,6 @@ mod status;
 mod words;
 mod write;
 
-/// The ref a lake starts on, and a session reads and writes unless told another.
 pub const MAIN: &str = "main";
 
 pub use details::{Column, RefDetails, SchemaDetails, SchemaSummary, Size, TableDetails, TableSize, TableSummary};
@@ -44,7 +40,6 @@ pub use ingest::{Mode, Writer, WriterOptions, Wrote};
 pub use lake::{Lake, LakeFile};
 pub use maintain::{Done, MaintainRequest, MaintainRun, Task};
 pub use merge::{MergeOutcome, MergeRequest};
-/// A ref's name and the point after it, `main@1234`, as every face reads one (BR-4).
 pub use metalake::path::split_point;
 pub use metalake::register::{Refusal, Report, SchemaReport, TableOutcome};
 pub use metalake::{Auth, CommitEntry, Mark, Retention, SnapshotEntry, TableName, Watch};

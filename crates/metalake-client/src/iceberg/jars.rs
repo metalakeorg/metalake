@@ -1,7 +1,3 @@
-//! The jars an engine is given as files (the classpath Flink starts with), fetched once from Maven Central into this user's
-//! MetaLake directory, as `metalake-local` fetches Postgres. Each is held to the SHA-512 pinned here for its version,
-//! so that a jar is the one CI tested, whatever the mirror serves; one with no pinned hash is not fetched.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -15,8 +11,6 @@ use crate::{Error, Result, server};
 
 const MAVEN: &str = "https://repo1.maven.org/maven2";
 
-/// The SHA-512 of each jar a profile names: as Maven Central publishes it beside the jar, or, for Hadoop's, which has
-/// only SHA-1 there, computed from the jar once its SHA-1 was checked.
 const PINNED: &[(&str, &str, &str, &str)] = &[
     (
         "org.apache.iceberg",
@@ -56,18 +50,15 @@ const PINNED: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
-/// The directory of the jars this user's engines were given.
 pub(crate) fn directory() -> Result<PathBuf> {
     let servers = server::directory()?;
     Ok(servers.parent().unwrap_or(&servers).join("jars"))
 }
 
-/// Where `artifact`'s jar is, once fetched.
 pub(crate) fn path(directory: &Path, artifact: &Artifact) -> PathBuf {
     directory.join(artifact.file_name())
 }
 
-/// The jars of `artifacts`, each fetched unless it already is.
 pub(crate) async fn fetch(artifacts: &[Artifact]) -> Result<Vec<PathBuf>> {
     let maven = HttpBuilder::new()
         .with_url(MAVEN)
@@ -82,7 +73,6 @@ pub(crate) async fn fetch(artifacts: &[Artifact]) -> Result<Vec<PathBuf>> {
     Ok(fetched)
 }
 
-/// The SHA-512 pinned for `artifact`.
 fn pinned(artifact: &Artifact) -> Result<&'static str> {
     PINNED
         .iter()
@@ -93,8 +83,6 @@ fn pinned(artifact: &Artifact) -> Result<&'static str> {
         .ok_or_else(|| Error::failed(format!("no hash is pinned for {}", artifact.coordinate())))
 }
 
-/// One jar, from `store`, into `directory`: written whole under another name and renamed once its hash is the one
-/// expected, so that a jar there is always one that was checked.
 async fn fetch_one(store: &dyn ObjectStore, directory: &Path, artifact: &Artifact, sha512: &str) -> Result<PathBuf> {
     let target = path(directory, artifact);
     if target.exists() {
@@ -120,7 +108,6 @@ async fn fetch_one(store: &dyn ObjectStore, directory: &Path, artifact: &Artifac
     fs::write(&partial, &bytes)?;
     if let Err(e) = fs::rename(&partial, &target) {
         let _ = fs::remove_file(&partial);
-        // Another caller renamed the same jar first.
         if !target.exists() {
             return Err(e.into());
         }
@@ -185,7 +172,6 @@ mod tests {
         let directory = temporary();
         fs::create_dir_all(&directory).unwrap();
         fs::write(path(&directory, &artifact), b"fetched before").unwrap();
-        // The store has none: a jar there is not fetched again.
         let fetched = fetch_one(&InMemory::new(), &directory, &artifact, "unused")
             .await
             .unwrap();
@@ -207,7 +193,6 @@ mod tests {
         assert!(pinned(&Artifact::iceberg("iceberg-hive-runtime")).is_err());
     }
 
-    /// The real jar, from Maven Central: run by hand, `--ignored`.
     #[tokio::test]
     #[ignore]
     async fn fetch_flink_runtime_from_maven() {

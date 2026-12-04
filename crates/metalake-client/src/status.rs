@@ -1,6 +1,3 @@
-//! What a lake is. The catalog's connection is here for any Postgres client, since the metadata's views are queried in
-//! Postgres's own SQL (ADR 0003 §2.8).
-
 use std::fmt;
 
 use serde::Serialize;

@@ -1,11 +1,5 @@
-//! Spark's profile: Iceberg's Spark runtime and SQL extensions, fixed as a session starts, and the lake as a REST
-//! catalog, which Spark loads the first time the catalog is named and so can be set on a session already running. On
-//! an object store, the cloud's bundle and the header that asks the server for credentials. On HDFS, neither: Spark reads
-//! it through Hadoop's file system, with the cluster's configuration (`HADOOP_CONF_DIR`) and its own Kerberos identity.
-
 use super::profile::{Artifact, DELEGATION, Engine, NO_QUOTA_PROJECT, Profile, SCALA, SPARK, Store, Target};
 
-/// Iceberg's SQL extensions: `MERGE INTO`, its procedures, `ALTER TABLE … WRITE ORDERED BY`.
 const EXTENSIONS: &str = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions";
 const CATALOG: &str = "org.apache.iceberg.spark.SparkCatalog";
 
@@ -19,7 +13,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     let packages: Vec<String> = profile.artifacts.iter().map(Artifact::coordinate).collect();
     profile.startup.insert("spark.jars.packages".into(), packages.join(","));
     profile.startup.insert("spark.sql.extensions".into(), EXTENSIONS.into());
-    // On GCS, the driver and each executor write with the vended token alone, billed to no project.
     if target.store == Store::Gcs {
         for jvm in ["spark.driver.extraJavaOptions", "spark.executor.extraJavaOptions"] {
             profile.startup.insert(jvm.into(), NO_QUOTA_PROJECT.into());
@@ -44,8 +37,7 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     if let Some(on) = &target.asks() {
         set("warehouse", on);
     }
-    // Iceberg's catalog keeps the tables it loaded for 30 s by default: following a session, a table must be the
-    // session's ref's at each statement.
+    // Iceberg caches loaded tables for 30 s: re-resolve per statement
     if target.follows_a_session() {
         set("cache-enabled", "false");
     }
@@ -55,7 +47,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     profile
 }
 
-/// As `spark-defaults.conf` has it, a key and its value on each line: what starts a session first.
 pub(super) fn render(profile: &Profile) -> String {
     profile
         .startup
@@ -124,8 +115,6 @@ mod tests {
         );
     }
 
-    /// On GCS, the driver and the executors read no quota project, which a vended token cannot be billed to; elsewhere,
-    /// their options are the user's.
     #[test]
     fn spark_profile_gcs_bills_no_project() {
         let gcs = profile(Engine::Spark, "lake", &target(Store::Gcs, "gs://bucket/lake")).unwrap();

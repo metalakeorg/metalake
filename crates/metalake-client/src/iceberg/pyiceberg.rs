@@ -1,7 +1,3 @@
-//! PyIceberg's profile: a REST catalog by its URI, nothing else on any store, since PyIceberg asks the server for
-//! credentials by default and applies what it vends. Polars and Daft take the catalog it gives as it is. On HDFS,
-//! PyArrow's file IO reads it through `libhdfs`, Hadoop's own client, which the file says it needs.
-
 use super::profile::{Engine, Profile, Store, Target};
 
 pub(super) fn profile(name: &str, target: &Target) -> Profile {
@@ -14,8 +10,7 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     if let Some(on) = &target.asks() {
         profile.properties.insert("warehouse".into(), on.clone());
     }
-    // PyArrow's file IO, PyIceberg's default, reads `file:///C:/…` as the path `/C:/…`, which Windows refuses; fsspec's
-    // reads a drive's path as it is.
+    // PyArrow FileIO mangles file:///C:/ paths on Windows; use fsspec
     if target.store == Store::Local && on_a_drive(&target.warehouse) {
         profile
             .properties
@@ -24,13 +19,11 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     profile
 }
 
-/// Whether a `file:` URL is of a path on a Windows drive, `file:///C:/…`.
 fn on_a_drive(warehouse: &str) -> bool {
     let path = warehouse.strip_prefix("file:///").unwrap_or("").as_bytes();
     path.len() >= 2 && path[0].is_ascii_alphabetic() && path[1] == b':'
 }
 
-/// As `~/.pyiceberg.yaml` has it, where every tool that loads catalogs through PyIceberg finds it by its name.
 pub(super) fn render(profile: &Profile) -> String {
     let mut yaml = String::new();
     if profile.target.store == Store::Hdfs {
@@ -41,7 +34,7 @@ pub(super) fn render(profile: &Profile) -> String {
     }
     yaml.push_str(&format!("catalog:\n  {}:\n", profile.name));
     for (key, value) in &profile.properties {
-        // A JSON string is a YAML one: quoted, so that no value is read as anything else.
+        // JSON-quoted so YAML reads every value as a string
         yaml.push_str(&format!("    {key}: {}\n", serde_json::Value::from(value.as_str())));
     }
     yaml

@@ -1,11 +1,3 @@
-//! Engines that run on this machine, as a library: DuckDB. They are Python's, so they run where `metalake` was
-//! installed with pip, whose extension says how when it loads ([`set_local_runner`]): the same call a notebook makes,
-//! `lake.iceberg.duckdb()`, in a process of its own, so that an engine that fails as native code fails ends that
-//! process and not this one ([`LocalFailure::Stopped`]). A `metalake` built alone has no Python, and says so.
-//!
-//! The lake reaches the engine as a notebook's does: its Iceberg server on this machine, started if it is not, and the
-//! engine's profile, which attaches the lake as `lake`; then `USE lake.default`, so that `demo.t` is the lake's `demo.t`.
-
 use std::sync::{Arc, OnceLock};
 
 use datafusion::arrow::array::RecordBatch;
@@ -15,22 +7,15 @@ use super::Using;
 use crate::iceberg::Engine;
 use crate::{Error, Lake, Prepared, Result};
 
-/// The engines that run on this machine, each statement in a worker process.
 pub const LOCAL: [&str; 1] = ["duckdb"];
 
-/// Why a local engine did not answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocalFailure {
-    /// The engine is not installed in this Python: what to install says how.
     Missing(String),
-    /// The engine refused the statement, in its words.
     Failed(String),
-    /// The process the engine runs in ended while it ran the statement: how it ended, as [`how_it_ended`] says.
     Stopped(String),
 }
 
-/// How a process ended, in words: what an engine's native code does when it fails is end its process, by a code
-/// Windows gives or a signal Unix sends.
 pub fn how_it_ended(status: std::process::ExitStatus) -> String {
     #[cfg(unix)]
     {
@@ -67,20 +52,16 @@ pub fn how_it_ended(status: std::process::ExitStatus) -> String {
     }
 }
 
-/// Runs one statement on a local engine: the engine's name, the statements that connect it to the lake (run once per
-/// connection), and the statement. It answers the statement's rows.
 pub type LocalRunner = Arc<
     dyn Fn(&str, &[String], &str) -> std::result::Result<(SchemaRef, Vec<RecordBatch>), LocalFailure> + Send + Sync,
 >;
 
 static RUNNER: OnceLock<LocalRunner> = OnceLock::new();
 
-/// Says how this process runs a local engine, once; later calls change nothing.
 pub fn set_local_runner(runner: LocalRunner) {
     let _ = RUNNER.set(runner);
 }
 
-/// One statement `USING` a local engine, on `lake`, the session reading `on`.
 pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Prepared> {
     let runner = RUNNER.get().cloned().ok_or_else(|| {
         Error::usage(format!(
@@ -88,17 +69,14 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
             using.engine, using.engine
         ))
     })?;
-    // On the session's ref: its namespaces and tables, as the selector of whatever face runs it says (I6). The
-    // worker keeps a connection per setup, and the ref is part of it, so that one ref's connection is never another's.
-    // The lake's catalog `default`, whose schemas are DuckDB's (I7): `demo.t` there is `default.demo.t` here.
+    // one connection per (setup, ref): refs never share one
     let catalog = metalake::path::DEFAULT_CATALOG;
     let profile = lake
         .iceberg()
         .profile_on(Engine::DuckDb, crate::CATALOG, on, catalog)
         .await?;
     let mut setup = profile.statements();
-    // `USE lake` alone means its schema `main`, which a lake has none of: `default`, which every catalog of a new lake
-    // has, so that a bare `t` is `default.default.t`, and `demo.t` the schema `demo`'s.
+    // a lake has no `main` schema; bare `t` resolves to default.default.t
     setup.push(format!("USE {}.{}", crate::CATALOG, metalake::path::DEFAULT_NAMESPACE));
     let (engine, sql) = (using.engine.clone(), using.sql.clone());
     let answered = tokio::task::spawn_blocking(move || runner(&engine, &setup, &sql))

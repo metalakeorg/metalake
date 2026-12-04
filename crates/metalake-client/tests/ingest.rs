@@ -1,8 +1,3 @@
-//! A producer's writer into a table: it commits on its cadence, by time or by what it holds; with a key, each commit is
-//! idempotent with the producer's version, a producer that comes back goes on after the version the key reached and
-//! what it gives again of before is skipped; an upsert keeps the last row of each key; two producers with one key are
-//! told apart.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -26,7 +21,6 @@ fn shape() -> Arc<Schema> {
     ]))
 }
 
-/// A lake on the tests' Postgres, in a directory of its own, with the table `db.t`.
 async fn lake() -> (Arc<Lake>, PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!("ingest_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -81,7 +75,6 @@ fn keyed(app_id: &str) -> WriterOptions {
     }
 }
 
-/// What `db.t` holds, by key.
 async fn table(lake: &Lake) -> Vec<(i64, String)> {
     let session = Session::new(lake).await.unwrap();
     let read = session.run("select k, v from db.t order by k, v").await.unwrap();
@@ -113,7 +106,6 @@ async fn writer_commits_on_cadence() {
     let mut writer = lake.writer(&t(), options).await.unwrap();
     assert_eq!(writer.version(), None);
 
-    // Held until its time comes and another version with it: then what it held is committed, whole.
     assert!(matches!(
         writer.write(rows(&[(1, "a")]), Some(1)).await.unwrap(),
         Wrote::Buffered
@@ -138,7 +130,6 @@ async fn writer_commits_on_cadence() {
     writer.close().await.unwrap().expect("what it held");
     assert_eq!(lake.key_version("main", "cadence").await.unwrap(), Some(3));
 
-    // Or as soon as what it holds is as large as it may be.
     let options = WriterOptions {
         max_bytes: 1,
         ..keyed("bytes")
@@ -168,11 +159,9 @@ async fn writer_goes_on_after_its_key() {
         first.write(rows(&[(v, "first")]), Some(v)).await.unwrap();
     }
     first.flush().await.unwrap().expect("a commit");
-    // It falls over holding rows it never committed.
     first.write(rows(&[(4, "lost")]), Some(4)).await.unwrap();
     drop(first);
 
-    // A producer that comes back asks where it was, and gives what came after; what it gives of before is skipped.
     let mut again = lake.writer(&t(), keyed("producer")).await.unwrap();
     assert_eq!(again.version(), Some(3));
     for v in 2..=3 {
@@ -247,7 +236,6 @@ async fn writer_second_producer_conflicts() {
     one.write(rows(&[(1, "one")]), Some(5)).await.unwrap();
     one.flush().await.unwrap().expect("a commit");
 
-    // The other took the key past where this one read it.
     two.write(rows(&[(2, "two")]), Some(3)).await.unwrap();
     let refused = two.flush().await.unwrap_err();
     assert_eq!(refused.kind, Kind::Conflict, "{}", refused.message);
@@ -271,7 +259,6 @@ async fn writer_empty_write_lends_no_version() {
         "the rows were of 1"
     );
 
-    // The rows of 2 that come later are not taken for done.
     let mut again = lake.writer(&t(), keyed("empty")).await.unwrap();
     assert!(matches!(
         again.write(rows(&[(2, "b")]), Some(2)).await.unwrap(),
@@ -288,7 +275,6 @@ async fn writer_lost_answer_is_its_own_commit() {
     let mut writer = lake.writer(&t(), keyed("lost")).await.unwrap();
     writer.write(rows(&[(1, "a")]), Some(5)).await.unwrap();
 
-    // Its send applied, and the answer never came back: the key stands at its version.
     let details = metalake_client::Details {
         idempotent: Some(("lost".into(), 5)),
         ..Default::default()
@@ -314,7 +300,6 @@ async fn writer_stale_producer_ahead_conflicts() {
     one.write(rows(&[(1, "one")]), Some(5)).await.unwrap();
     one.flush().await.unwrap().expect("a commit");
 
-    // A version past the other's is no less another writer's key.
     two.write(rows(&[(2, "two")]), Some(6)).await.unwrap();
     let refused = two.flush().await.unwrap_err();
     assert_eq!(refused.kind, Kind::Conflict, "{}", refused.message);
@@ -340,7 +325,6 @@ async fn writer_empty_write_is_heartbeat() {
     ));
     assert_eq!(table(&lake).await, pairs(&[(1, "a")]));
 
-    // With a key, a later version says what is held is whole; the same version does not.
     let options = WriterOptions {
         commit_every: every,
         ..keyed("beat")
@@ -361,8 +345,6 @@ async fn writer_empty_write_is_heartbeat() {
     done(lake, dir).await;
 }
 
-/// A text's steps, one by one on one session, as a face that shows each one's answer runs them: a write runs when
-/// prepared and answers its commit, a read answers its rows, and the read after the write sees it.
 #[tokio::test]
 async fn steps_one_by_one_answer_each_its_own() {
     let (lake, dir) = lake().await;

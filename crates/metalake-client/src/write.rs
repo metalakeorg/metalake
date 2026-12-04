@@ -1,6 +1,3 @@
-//! Writing to a table by its name, as a statement would name it. Rows from outside come in the representation of whatever
-//! made them, and the core takes only the table's own, so this is where one becomes the other.
-
 use datafusion::arrow::array::{ArrayRef, RecordBatch};
 use datafusion::arrow::compute::{CastOptions, cast_with_options};
 use datafusion::arrow::datatypes::{DataType, Schema, SchemaRef, TimeUnit};
@@ -11,15 +8,12 @@ use serde::Serialize;
 use crate::merge::person;
 use crate::{Error, Lake, Result, Session};
 
-/// Where a table is, as SQL says it: the core's rule, which every face reads names by.
 pub use metalake::TablePath;
 
-/// A name as a statement says it, whatever it holds.
 fn quoted(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
-/// The `merge into` of an upsert. A table of nothing but its key has nothing to update.
 fn merge_text(table: &str, source: &str, schema: &Schema, on: &[String]) -> String {
     let columns: Vec<String> = schema.fields().iter().map(|f| quoted(f.name())).collect();
     let matching: Vec<String> = on.iter().map(|k| format!("t.{0} = s.{0}", quoted(k))).collect();
@@ -42,17 +36,14 @@ fn merge_text(table: &str, source: &str, schema: &Schema, on: &[String]) -> Stri
     )
 }
 
-/// What goes with a commit.
 #[derive(Debug, Default)]
 pub struct Details {
     pub author: Option<String>,
     pub message: Option<String>,
-    /// A writer's id and a version it never repeats for different data: a commit with these applies once.
     pub idempotent: Option<(String, i64)>,
 }
 
 impl Details {
-    /// What a statement's commit is asked: who, what it says, and a writer's key.
     pub(crate) fn asked(self) -> (Option<String>, Option<String>, Option<(String, i64)>) {
         (person(self.author), self.message, self.idempotent)
     }
@@ -71,20 +62,16 @@ impl Details {
     }
 }
 
-/// What a write left. `commit` is the sequence of its commit, or of the one that had already applied the same
-/// idempotency key, when `applied` is false. Rows with nothing to commit have none.
 #[derive(Debug, Serialize)]
 pub struct Written {
     pub commit: Option<i64>,
     pub rows: u64,
     pub applied: bool,
-    /// Of `rows`, those new to the table and those that replaced one by its key.
     pub inserted: u64,
     pub updated: u64,
 }
 
 impl Written {
-    /// What a statement left, which has no commit when it changed no row.
     pub(crate) fn of_statement(outcome: Option<Outcome>, rows: u64) -> Self {
         match outcome {
             Some(outcome) => Self::of(outcome, rows),
@@ -127,8 +114,6 @@ impl Written {
     }
 }
 
-/// Whether a value of `from` can become one of `to`, losing nothing or failing. What is not known to be safe is refused:
-/// `double` to `bigint` would cut `1.5` to `1` with no error.
 fn allowed(from: &DataType, to: &DataType) -> bool {
     use DataType::*;
     fn fineness(unit: &TimeUnit) -> u8 {
@@ -142,7 +127,6 @@ fn allowed(from: &DataType, to: &DataType) -> bool {
     let int = |t: &DataType| t.is_integer();
     match (from, to) {
         (a, b) if a == b => true,
-        // A column with no value at all has no type of its own.
         (Null, _) => true,
         (Utf8View | LargeUtf8, Utf8) | (BinaryView | LargeBinary, Binary) => true,
         (List(a) | LargeList(a), List(b)) => allowed(a.data_type(), b.data_type()),
@@ -161,7 +145,6 @@ fn allowed(from: &DataType, to: &DataType) -> bool {
     }
 }
 
-/// How the columns of what is given become the table's: the same names in any order, and types that `allowed` says so.
 #[derive(Debug)]
 pub(crate) struct Adapter {
     schema: SchemaRef,
@@ -202,7 +185,6 @@ impl Adapter {
         })
     }
 
-    /// A batch in the table's representation. A value that does not fit fails, and does not become a null.
     pub(crate) fn adapt(&self, batch: &RecordBatch) -> Result<RecordBatch> {
         let strict = CastOptions {
             safe: false,
@@ -223,7 +205,6 @@ impl Adapter {
     }
 }
 
-/// Rows in the store, not yet committed, and where they go.
 struct Staged {
     on: Ref,
     table: Table,
@@ -232,7 +213,6 @@ struct Staged {
 }
 
 impl Lake {
-    /// Writes rows to a table's store. Rows that do not suit the table are refused before anything is written.
     async fn stage<S>(&self, path: &TablePath, given: &Schema, mut batches: S) -> Result<Staged>
     where
         S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
@@ -253,7 +233,6 @@ impl Lake {
         Ok(Staged { on, table, files, rows })
     }
 
-    /// Adds rows to a table in one commit. No rows commit nothing.
     pub async fn append<S>(&self, path: &TablePath, given: &Schema, batches: S, details: Details) -> Result<Written>
     where
         S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
@@ -266,8 +245,6 @@ impl Lake {
         Ok(Written::of(details.on(transaction).commit().await?, staged.rows))
     }
 
-    /// Replaces what a table holds with these rows, in one commit, so that no rows leave it empty. What it held stays
-    /// readable at its earlier points, for as long as a ref keeps them. It is refused if the table changes meanwhile.
     pub async fn overwrite<S>(&self, path: &TablePath, given: &Schema, batches: S, details: Details) -> Result<Written>
     where
         S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
@@ -278,10 +255,6 @@ impl Lake {
         Ok(Written::of(details.on(transaction).commit().await?, staged.rows))
     }
 
-    /// Replaces the rows of a table whose key is among these rows, and adds the others, in one commit. `on` is that key:
-    /// a table has none of its own. Its values must be there and be unique here, since two rows for one key would make
-    /// the outcome depend on their order, or, for a new key, leave it twice. All the rows are held in memory, for the join.
-    /// A table that changes meanwhile refuses it, since a row's absence is what it decides on.
     pub async fn upsert<S>(
         &self,
         session: &Session,
@@ -336,8 +309,6 @@ impl Lake {
         session.merge(&text, &path.on, details).await
     }
 
-    /// A table as it is now, on its ref, which Postgres says. A write takes it anew, so that it sees the table's schema
-    /// of that moment and not of when a program first named it.
     pub async fn table(&self, path: &TablePath) -> Result<(Ref, Table)> {
         let on = self.find_ref(&path.on).await?;
         let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
@@ -345,7 +316,6 @@ impl Lake {
         Ok((on, table))
     }
 
-    /// The version a writer's idempotency key reached on a ref, if any (CMT-5): where that writer goes on from.
     pub async fn key_version(&self, on: &str, app_id: &str) -> Result<Option<i64>> {
         Ok(self.find_ref(on).await?.key_version(app_id).await?)
     }

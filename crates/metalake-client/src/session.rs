@@ -1,7 +1,3 @@
-//! Statements on a lake. A read stops at its plan, which already names its files, so that it costs nothing until it is
-//! read and sees the lake as it was when prepared. Anything else runs at once, so that a write happens whether or not its
-//! answer is looked at.
-
 use std::sync::Arc;
 
 use datafusion::arrow::array::RecordBatch;
@@ -25,29 +21,19 @@ use metalake_datafusion::{MetaLake, MetaLakeOptions, Source, WrittenRow};
 use crate::write::{Details, TablePath, Written};
 use crate::{Error, Lake, Result};
 
-/// One statement of a text: the engine's, a pipeline's or a ref's verb, which are the client's, or one for another
-/// engine.
 #[derive(Debug)]
 pub enum Step {
     Statement(Statement),
     Pipeline(crate::pipeline::Verb),
-    /// A ref's verb (I5): `CREATE BRANCH`, `MERGE BRANCH`, `USE BRANCH`…
     Ref(crate::refs_sql::RefVerb),
-    /// A catalog's verb (I7): `CREATE CATALOG`, `DROP CATALOG`, `SHOW CATALOGS`.
     Catalog(crate::catalogs_sql::CatalogVerb),
-    /// `REGISTER TABLE`: files in place as a table's, on the session's branch.
     Register(crate::register_sql::RegisterVerb),
-    /// `ALTER TABLE … ADD | DROP | REPLACE PARTITION FIELD`: a table's partitioning evolved, as Iceberg's SQL writes it.
     Partition(crate::partition_sql::PartitionVerb),
-    /// `USING <engine> <statement>`: the statement is the engine's, sent to it as written.
     Using(crate::Using),
-    /// `USING <engine>` alone: runs nothing, and chooses the engine for the statements after it. A step of its own, so
-    /// that where the engine changes is seen with what follows.
     Choose(String),
 }
 
 impl Step {
-    /// The engine that runs it, when not the lake's own: what a face says beside its answer.
     pub fn engine(&self) -> Option<&str> {
         match self {
             Step::Statement(_)
@@ -62,15 +48,12 @@ impl Step {
     }
 }
 
-/// A step and the text it was written as, which is what a face shows for it: the piece of the text it came from, or,
-/// where the pieces and the statements do not match one to one, the statement as the parser writes it.
 #[derive(Debug)]
 pub struct SourcedStep {
     pub text: String,
     pub step: Step,
 }
 
-/// The client's own step a text says, if it says one: a pipeline's verb or a ref's, which DataFusion never sees.
 pub(crate) fn client_verb(text: &str) -> Result<Option<Step>> {
     if let Some(verb) = crate::pipeline::sql::verb_of(text)? {
         return Ok(Some(Step::Pipeline(verb)));
@@ -87,18 +70,13 @@ pub(crate) fn client_verb(text: &str) -> Result<Option<Step>> {
     Ok(crate::refs_sql::ref_verb_of(text)?.map(Step::Ref))
 }
 
-/// The engine over a lake, and a session of it.
 pub struct Session {
     engine: MetaLake,
     context: SessionContext,
-    /// For what is the client's own and not the engine's: a pipeline's verbs.
     lake: Lake,
-    /// The engines elsewhere this session sent statements to, kept for its life.
     remotes: crate::engine::Remotes,
 }
 
-/// Whether a plan only reads, and so can wait to be read. What is not known to be a read runs at once: running one early
-/// costs little, and a write that never ran is lost.
 fn is_read(plan: &LogicalPlan) -> bool {
     matches!(
         plan,
@@ -124,7 +102,6 @@ fn is_read(plan: &LogicalPlan) -> bool {
     )
 }
 
-/// A session of `engine` that reaches the scheduler at `url`, its router over this process and the cluster.
 #[cfg(feature = "distributed")]
 async fn distributed(engine: &MetaLake, url: &str) -> Result<SessionContext> {
     Ok(metalake_ballista::session(engine, url).await?)
@@ -137,16 +114,13 @@ async fn distributed(_: &MetaLake, url: &str) -> Result<SessionContext> {
     )))
 }
 
-/// A statement ready to read: a read at the point it was prepared, or what a statement that already ran answered.
 pub struct Prepared {
     plan: Arc<dyn ExecutionPlan>,
     task: Arc<TaskContext>,
-    /// A read, whose rows are the answer, or a statement that already ran, whose rows say what it did.
     read: bool,
 }
 
 impl Prepared {
-    /// Rows read once, as they come, without holding them: a step a follower gave. A second read is refused.
     pub fn from_stream(schema: SchemaRef, rows: crate::Changes) -> Result<Self> {
         let once = Arc::new(Once {
             schema: schema.clone(),
@@ -160,7 +134,6 @@ impl Prepared {
         })
     }
 
-    /// Rows already read, as what a statement that already ran answers: a step a follower took, read as a result is.
     pub fn from_batches(schema: SchemaRef, batches: Vec<RecordBatch>) -> Result<Self> {
         let plan = MemorySourceConfig::try_new_exec(&[batches], schema, None)?;
         Ok(Self {
@@ -174,14 +147,10 @@ impl Prepared {
         self.plan.schema()
     }
 
-    /// Whether its rows are a read's answer. Otherwise the statement already ran, and they say what it did: a write's
-    /// row, with its commit, or none.
     pub fn is_read(&self) -> bool {
         self.read
     }
 
-    /// Its rows, from the same files each time. A plan keeps the state of a run, so each read has a clean one. It must
-    /// be called on a runtime.
     pub fn read(&self) -> Result<SendableRecordBatchStream> {
         let plan = reset_plan_states(self.plan.clone())?;
         Ok(execute_stream(plan, self.task.clone())?)
@@ -191,7 +160,6 @@ impl Prepared {
 impl Session {
     pub async fn new(lake: &Lake) -> Result<Self> {
         let engine = MetaLake::new(lake.catalog.clone(), lake.storage()?).await?;
-        // With a scheduler, the session's router chooses where each statement runs; without, all run here.
         let context = match lake.scheduler() {
             Some(url) => distributed(&engine, &url).await?,
             None => engine.context()?,
@@ -204,25 +172,18 @@ impl Session {
         })
     }
 
-    /// Every name reads and writes on `name` (or `name@point`), from the next statement: no name says its ref (I7). The
-    /// session is on `main` until this is called.
     pub fn on_ref(&self, name: &str) {
         MetaLake::on_ref(&self.context, name);
     }
 
-    /// Has `information_schema` list what `on`, a ref at a point, saw then, before the session goes there. It only
-    /// lists: a point it cannot picture is refused by the first statement that reads there, as it was before, so a
-    /// failure here changes nothing.
     pub async fn picture_point(&self, on: &str) {
         let _ = self.engine.picture_point(on).await;
     }
 
-    /// The ref every name reads and writes on: `main`, unless [`on_ref`](Self::on_ref) said another.
     pub fn current_ref(&self) -> String {
         MetaLake::current_ref(&self.context)
     }
 
-    /// Refuses `what` in a session read at a point (`USE BRANCH … AS OF`): it would act on the branch as it is now.
     fn live(&self, what: &str) -> Result<()> {
         if self.current_ref() == self.current_ref_name() {
             return Ok(());
@@ -234,13 +195,11 @@ impl Session {
         )))
     }
 
-    /// The name of the ref the session is on, without the point `USE … AS OF` reads it at.
     fn current_ref_name(&self) -> String {
         let on = self.current_ref();
         metalake::path::split_point(&on).map_or(on.clone(), |(name, _)| name.to_string())
     }
 
-    /// The statements of a text, in order. A text with none is a wrong use.
     pub fn parse(text: &str) -> Result<Vec<Statement>> {
         let statements = DFParser::parse_sql(text)?;
         if statements.is_empty() {
@@ -249,8 +208,6 @@ impl Session {
         Ok(statements.into())
     }
 
-    /// A context of this session's engine on the ref `on`: this session's own when it is on it, else one apart, so that
-    /// a statement for a table opened on `on` reads and writes there whatever ref the session moved to (I7).
     fn context_on(&self, on: &str) -> Result<SessionContext> {
         if self.current_ref() == on {
             return Ok(self.context.clone());
@@ -260,12 +217,10 @@ impl Session {
         Ok(context)
     }
 
-    /// Prepares one statement, and runs it if it does more than read.
     pub async fn prepare(&self, statement: Statement) -> Result<Prepared> {
         self.prepare_in(&self.context.clone(), statement).await
     }
 
-    /// Prepares one statement of text on the ref `on`, whatever ref the session is on: a table's own reads.
     pub async fn prepare_on(&self, text: &str, on: &str) -> Result<Prepared> {
         let [statement] = <[Statement; 1]>::try_from(Self::parse(text)?)
             .map_err(|_| Error::failed("one statement is prepared on a ref"))?;
@@ -286,8 +241,6 @@ impl Session {
         Ok(Prepared { plan, task, read })
     }
 
-    /// Deletes the rows of a table that a filter matches, in one commit, on the table's ref. The filter is SQL, so what it
-    /// makes is looked at and not its text: one `delete`, of this table, and nothing else.
     pub async fn delete(&self, path: &TablePath, filter: &str, details: Details) -> Result<Written> {
         let text = format!("delete from {} where {filter}", path.quoted());
         let statements = Self::parse(&text).map_err(|e| Error::usage(format!("{filter}: {e}")))?;
@@ -304,10 +257,8 @@ impl Session {
         Ok(Written::of_statement(row.outcome, row.count))
     }
 
-    /// Runs what writes, with what its commit should say, and answers its row.
     async fn run_with(&self, frame: DataFrame, details: Details) -> Result<WrittenRow> {
         let task = frame.task_ctx();
-        // What it asks travels as options, to wherever it runs; what came of it comes back as the write's row.
         let (author, message, idempotent) = details.asked();
         let config = MetaLakeOptions::commit(task.session_config().clone(), author, message, idempotent);
         let task = Arc::new(task.with_session_config(config));
@@ -320,18 +271,15 @@ impl Session {
         Ok(WrittenRow::of(batch)?)
     }
 
-    /// Rows in memory that statements can read as long as what this answers lives.
     pub(crate) fn source(&self, schema: SchemaRef, batches: Vec<RecordBatch>) -> Result<Source> {
         Ok(self.engine.source(Arc::new(MemTable::try_new(schema, vec![batches])?)))
     }
 
-    /// Whether a query has a row.
     pub(crate) async fn has_rows(&self, text: &str) -> Result<bool> {
         let frame = self.context.sql(text).await?;
         Ok(frame.limit(0, Some(1))?.count().await? > 0)
     }
 
-    /// Runs one `merge into` on the ref `on`, and says how many rows it inserted and updated.
     pub(crate) async fn merge(&self, text: &str, on: &str, details: Details) -> Result<Written> {
         let [statement] =
             <[Statement; 1]>::try_from(Self::parse(text)?).map_err(|_| Error::failed("a merge is one statement"))?;
@@ -340,16 +288,10 @@ impl Session {
         Ok(Written::of_statement(row.outcome, row.count).merged(row.inserted, row.updated))
     }
 
-    /// The statements of a text, in order: the engine's; a pipeline's verbs (`CREATE PIPELINE …`, `SHOW PIPELINES`, …),
-    /// which are the client's; and `USING <engine> …`, another engine's. A text with none of the client's goes to the
-    /// engine whole, as written. A statement for another engine is not parsed: it is that engine's SQL.
     pub fn steps(text: &str) -> Result<Vec<Step>> {
         Ok(Self::sourced_steps(text)?.into_iter().map(|s| s.step).collect())
     }
 
-    /// The steps of a text, each with the text it was written as: its piece of the text, or, where a piece holds more
-    /// than one statement or the text is the lake's alone and does not split one to one, the statement as the parser
-    /// writes it. Each piece is placed where the text chose before it, in one pass.
     pub fn sourced_steps(text: &str) -> Result<Vec<SourcedStep>> {
         use crate::engine::Placed;
         let pieces = crate::pipeline::sql::pieces(text);
@@ -357,7 +299,6 @@ impl Session {
         let mut placed = Vec::with_capacity(pieces.len());
         for piece in &pieces {
             let place = crate::engine::place(piece, &mut chosen)?;
-            // On the lake's engine, a pipeline's verb or a ref's is the client's; anything else, DataFusion's.
             let verb = match &place {
                 Placed::Own(sql) => client_verb(sql)?,
                 _ => None,
@@ -365,7 +306,6 @@ impl Session {
             placed.push((piece.trim().to_string(), place, verb));
         }
         let written = |statement: &Statement| statement.to_string();
-        // A text that is the lake's alone, with none of the client's, goes to DataFusion whole, as written.
         let lakes_alone = placed.iter().all(|(piece, place, verb)| {
             matches!(place, Placed::Own(sql) if sql.trim() == piece.as_str()) && verb.is_none()
         });
@@ -410,7 +350,6 @@ impl Session {
         Ok(steps)
     }
 
-    /// Prepares one step, and runs it if it does more than read.
     pub async fn step(&self, step: Step) -> Result<Prepared> {
         match step {
             Step::Statement(statement) => self.prepare(statement).await,
@@ -427,20 +366,18 @@ impl Session {
                 }
                 let on = self.lake.find_ref(&self.current_ref()).await?;
                 let answer = crate::catalogs_sql::run(&on, verb).await;
-                // A picture of the listings that cannot be taken now does not fail what committed.
+                // a failed refresh must not fail a committed statement
                 let _ = self.engine.refresh().await;
                 answer
             }
             Step::Register(verb) => {
                 self.live("REGISTER TABLE")?;
                 let answer = crate::register_sql::run(&self.lake, verb, &self.current_ref_name()).await;
-                // A table new to the branch shows in `information_schema` at once; a picture of the listings that
-                // cannot be taken now does not fail what committed.
+                // a failed refresh must not fail a committed statement
                 let _ = self.engine.refresh().await;
                 answer
             }
             Step::Partition(verb) => {
-                // Folded as the session's `ALTER TABLE` folds its names.
                 let normalize = self
                     .context
                     .state()
@@ -459,15 +396,12 @@ impl Session {
             Step::Using(using) => {
                 crate::engine::run_using(&self.lake, &self.current_ref(), &using, &self.remotes).await
             }
-            // It ran nothing: an answer with no column, as a statement that leaves nothing to show.
             Step::Choose(_) => {
                 Prepared::from_batches(Arc::new(datafusion::arrow::datatypes::Schema::empty()), Vec::new())
             }
         }
     }
 
-    /// Runs a ref's verb with what the command line and Python run, and answers its rows (I5). Whatever changes the refs
-    /// takes a new picture of `information_schema`, which then shows them; `USE` moves the session, as `lake.on` does.
     async fn run_ref(&self, verb: crate::refs_sql::RefVerb) -> Result<Prepared> {
         use crate::refs_sql::{RefVerb, dropped_rows, log_rows, merge_rows, ref_rows, retain_rows};
         let lake = &self.lake;
@@ -522,7 +456,6 @@ impl Session {
                     };
                     return Err(Error::usage(format!("no {kind} {name}")));
                 }
-                // At a point, the ref is read as it was then: `name@point`, as the engine finds it.
                 match at {
                     Some(at) => {
                         let on = format!("{name}@{at}");
@@ -544,7 +477,6 @@ impl Session {
         }
     }
 
-    /// Prepares the statements of a text, each committed before the next, and answers the last.
     pub async fn run(&self, text: &str) -> Result<Prepared> {
         let mut last = None;
         for step in Self::steps(text)? {
@@ -553,14 +485,11 @@ impl Session {
         last.ok_or_else(|| Error::usage("no statement to run"))
     }
 
-    /// Takes a new picture of what `information_schema` shows, for what others changed. A table or a ref named in a
-    /// statement is found without it.
     pub async fn refresh(&self) -> Result<()> {
         Ok(self.engine.refresh().await?)
     }
 }
 
-/// Rows that can be read once, as they come: a step a follower gave, which counts once it is read to its end.
 struct Once {
     schema: SchemaRef,
     rows: std::sync::Mutex<Option<crate::Changes>>,

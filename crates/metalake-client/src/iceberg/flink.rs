@@ -1,23 +1,9 @@
-//! Flink's profile. Every jar the lake's catalog needs goes on the classpath Flink starts with: Iceberg's Flink runtime,
-//! on an object store the cloud's bundle, and Hadoop's client, whose classes the runtime needs. Flink loads
-//! `org.apache.hadoop` from there alone, and Iceberg makes its REST catalog by name with the JVM's own class loader, so
-//! no jar given to an environment that runs already, by `pipeline.jars` or `ADD JAR`, serves. PyFlink's gateway and
-//! Flink's scripts add `HADOOP_CLASSPATH` to the classpath they start with, which is how the jars get there. Then the
-//! lake as a REST catalog, with the header that asks the server for credentials on an object store. The jars are where
-//! [`super::jars`] fetches them: [`super::Iceberg::profile`] fetches them, the pure profile only names them. On HDFS, no
-//! bundle and no header: Hadoop's client reads it, with the cluster's configuration Flink takes from `HADOOP_CONF_DIR`
-//! and its own Kerberos identity.
-
 use super::jars;
 use super::profile::{Artifact, DELEGATION, Engine, FLINK, NO_QUOTA_PROJECT, Profile, Store, Target};
 use crate::{Error, Result};
 
-/// The property Flink's `CREATE CATALOG` names first, the kind of catalog.
 const TYPE: &str = "type";
-/// What Flink adds to the classpath it starts with, read as its JVM starts: PyFlink's gateway, the SQL client, a
-/// cluster's scripts.
 pub const HADOOP_CLASSPATH: &str = "HADOOP_CLASSPATH";
-/// The options PyFlink's gateway starts its JVM with, besides Flink's own: `env.java.opts.all` on a cluster.
 pub const JVM_ARGS: &str = "JVM_ARGS";
 
 pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
@@ -40,7 +26,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
         .startup
         .insert(HADOOP_CLASSPATH.into(), classpath.to_string_lossy().into_owned());
 
-    // On GCS, Flink writes with the vended token alone, billed to no project.
     if target.store == Store::Gcs {
         profile.startup.insert(JVM_ARGS.into(), NO_QUOTA_PROJECT.into());
     }
@@ -54,8 +39,7 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
     if let Some(warehouse) = target.asks() {
         profile.properties.insert("warehouse".into(), warehouse);
     }
-    // Iceberg's catalog keeps the tables it loaded, in Flink with no expiry by default: following a session, a table
-    // must be the session's ref's at each statement.
+    // Iceberg catalog caches tables with no expiry in Flink: re-resolve per statement
     if target.follows_a_session() {
         profile.properties.insert("cache-enabled".into(), "false".into());
     }
@@ -65,7 +49,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
     Ok(profile)
 }
 
-/// The catalog made under the profile's name, `type` first as Flink's documents write it.
 pub(super) fn statements(profile: &Profile) -> Vec<String> {
     let properties = profile
         .properties
@@ -78,7 +61,6 @@ pub(super) fn statements(profile: &Profile) -> Vec<String> {
     vec![format!("CREATE CATALOG {} WITH ({properties})", profile.name)]
 }
 
-/// As Flink's SQL client takes it: what it must start with, said first, then the statement ended.
 pub(super) fn render(profile: &Profile) -> String {
     let mut sql = String::new();
     if let Some(classpath) = profile.startup.get(HADOOP_CLASSPATH) {
@@ -97,7 +79,6 @@ pub(super) fn render(profile: &Profile) -> String {
     sql
 }
 
-/// A SQL string literal.
 fn literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
@@ -178,7 +159,6 @@ mod tests {
         );
     }
 
-    /// On GCS, PyFlink's JVM reads no quota project, which a vended token cannot be billed to.
     #[test]
     fn flink_profile_gcs_bills_no_project() {
         let gcs = profile(Engine::Flink, "lake", &target(Store::Gcs, "gs://bucket/lake")).unwrap();

@@ -1,8 +1,3 @@
-//! Trino's profile: a catalog file, since Trino is a server of its own that a deployment starts, and its catalog's name
-//! is the file's. The lake as an Iceberg REST catalog; on a local warehouse, Hadoop's file system, which reads it at
-//! its own path; on an object store, the credentials the server vends, with Trino's file system for that store.
-//! Vending is off on a local warehouse, where Trino refuses a `file` location with it on.
-
 use super::profile::{Engine, Profile, Store, Target};
 
 pub(super) fn profile(name: &str, target: &Target) -> Profile {
@@ -22,8 +17,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     }
     match target.store {
         Store::Local => set("fs.hadoop.enabled", "true"),
-        // Hadoop's file system with the cluster's configuration, which resolves a nameservice and its NameNodes, and
-        // Trino's own Kerberos identity: nothing vended.
         Store::Hdfs => {
             set("fs.hadoop.enabled", "true");
             if let Some(conf) = &target.hadoop_conf {
@@ -38,7 +31,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
         store => {
             set("iceberg.rest-catalog.vended-credentials-enabled", "true");
             set(native(store), "true");
-            // Trino's own S3 file system is told where the store is; the credentials it is vended say who reads it.
             if store == Store::S3 {
                 if let Some(region) = &target.region {
                     set("s3.region", region);
@@ -53,7 +45,6 @@ pub(super) fn profile(name: &str, target: &Target) -> Profile {
     profile
 }
 
-/// Trino's own file system for an object store.
 fn native(store: Store) -> &'static str {
     match store {
         Store::S3 => "fs.native-s3.enabled",
@@ -63,7 +54,6 @@ fn native(store: Store) -> &'static str {
     }
 }
 
-/// As `etc/catalog/<name>.properties` has it. On a local warehouse, a comment says where Trino must see it.
 pub(super) fn render(profile: &Profile) -> String {
     let target = &profile.target;
     let mut file = format!("# etc/catalog/{}.properties\n", profile.name);

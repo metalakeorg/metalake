@@ -1,8 +1,3 @@
-//! C14: a continuous pipeline through the client, as each face will drive it: created by name and query alone, kept
-//! up to date with its source through inserts and deletes, suspended with a checkpoint, resumed with what came
-//! meanwhile, and dropped. It runs Arroyo, so it needs its binary or Docker with its image: it runs where
-//! `METALAKE_PIPELINE_TEST` is set (the end-to-end workflow), and passes trivially elsewhere.
-
 use std::time::Duration;
 
 use datafusion::arrow::util::pretty::pretty_format_batches;
@@ -23,7 +18,6 @@ const WANT: &str = "select customer, count(*) as orders, sum(amount) as amount f
                     group by customer order by customer";
 const GOT: &str = "select customer, orders, amount from shop.totals order by customer";
 
-/// Until the totals the pipeline keeps are what the orders give.
 async fn settled(session: &Session, what: &str) {
     let want = sql(session, WANT).await;
     let mut got = String::new();
@@ -76,7 +70,6 @@ async fn c14_pipeline_lifecycle() {
     assert_eq!(created.writes.len(), 1);
     settled(&session, "snapshot").await;
 
-    // A name is taken once, and a table with commits is not written by a new pipeline unless emptied.
     let again = lake
         .create_pipeline("totals", query, PipelineOptions::default(), "main")
         .await
@@ -93,7 +86,6 @@ async fn c14_pipeline_lifecycle() {
     sql(&session, "delete from shop.orders where customer = 'cy'").await;
     settled(&session, "a customer gone").await;
 
-    // Suspended with a checkpoint; what comes meanwhile comes once it is resumed.
     let suspended = lake.suspend_pipeline("totals").await.unwrap();
     assert_eq!(suspended.state, PipelineState::Suspended);
     sql(&session, "insert into shop.orders values (7, 'ana', 1), (8, 'eve', 2)").await;

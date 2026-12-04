@@ -1,9 +1,3 @@
-//! A Flink SQL Gateway that answers as the tests say, on a port of its own: what it hears is kept to be asked.
-//!
-//! `select …` in a batch session answers `NOT_READY`, then `n` = 1, then 2, then `EOS`; in a streaming session, a page
-//! of a query that never ends. `fail` is refused with a Java trace; `busy` is answered 503 once; `slow` never answers its
-//! fetch. Anything else is answered `OK`. A session the test said is gone is answered as one the Gateway reaped.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -14,18 +8,13 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post};
 use serde_json::{Value, json};
 
-/// What the fake heard.
 #[derive(Debug, Default)]
 pub(super) struct Heard {
-    /// Each session opened, with its properties.
     pub opened: Vec<(String, Value)>,
-    /// Each statement, with its session.
     pub statements: Vec<(String, String)>,
     pub closed_operations: Vec<String>,
     pub closed_sessions: Vec<String>,
-    /// Sessions answered as the Gateway answers one it reaped.
     pub gone: HashSet<String>,
-    /// The `authorization` each call bore.
     pub tokens: Vec<Option<String>>,
     batch: HashMap<String, bool>,
     operations: HashMap<String, (String, String, u32)>,
@@ -181,7 +170,6 @@ async fn close_operation(State(fake): State<Fake>, Path((_, operation)): Path<(S
     (StatusCode::OK, json!({"status": "CLOSED"}).to_string())
 }
 
-/// The fake, served on a port of its own: its url.
 pub(super) async fn serve(fake: Fake) -> String {
     let app = Router::new()
         .route("/v3/sessions", post(open))

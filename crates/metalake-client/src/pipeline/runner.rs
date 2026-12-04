@@ -1,11 +1,3 @@
-//! How a pipeline runs: `arroyo run`, one process that plans the query and runs it, keeping its checkpoints in the
-//! pipeline's state, and restoring from them when it starts again with the same query. It runs as a process of this
-//! machine when Arroyo is installed (`METALAKE_ARROYO`, or `arroyo` on the path), and otherwise in a container of
-//! Arroyo's image, which is how it runs on Windows and macOS. Either way it stops with a final checkpoint.
-//!
-//! What it needs is a client's own environment: where the catalog is, its schema, and the storage's credentials, which
-//! reach it as variables and never as arguments.
-
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,45 +8,32 @@ use crate::hash::fnv;
 use crate::pipeline::record::{Handle, RunnerKind};
 use crate::{Error, Result};
 
-/// The binary of Arroyo to run a pipeline with.
 pub const ARROYO: &str = "METALAKE_ARROYO";
-/// The image of Arroyo to run a pipeline in, when there is no binary.
 pub const ARROYO_IMAGE: &str = "METALAKE_ARROYO_IMAGE";
 const DEFAULT_IMAGE: &str = "ghcr.io/describeloai/arroyo-metalake:acd3762c8a29a99f81529616e21edecc2bca83ad";
 
-/// How long a pipeline has to take its final checkpoint when it stops.
 const STOPPING: Duration = Duration::from_secs(90);
-/// The lines of its log a failed pipeline says.
 const TAIL: usize = 40;
 
-/// What starts a pipeline here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Runner {
     Process { binary: PathBuf },
     Docker { image: String },
 }
 
-/// What a pipeline is started with.
 pub struct Launch<'a> {
     pub name: &'a str,
     pub query: &'a str,
     pub parallelism: u32,
-    /// Its state's URL.
     pub state: &'a str,
-    /// Its variables: the catalog's, and the storage's.
     pub env: Vec<(String, String)>,
-    /// A directory of this machine for its query and its log.
     pub home: &'a Path,
-    /// The warehouse's directory, when it is one of this machine, which a container must see where it is.
     pub warehouse: Option<PathBuf>,
-    /// Whether the catalog is the lake's own Postgres, which only this machine reaches.
     pub own_postgres: bool,
-    /// Whether it signs in as a Google identity, to the catalog or to a store.
     pub google: bool,
 }
 
 impl Runner {
-    /// Arroyo's binary if there is one, and otherwise Docker.
     pub fn find() -> Result<Self> {
         if let Some(binary) = env::var_os(ARROYO) {
             return Ok(Self::Process { binary: binary.into() });
@@ -76,8 +55,6 @@ impl Runner {
     pub fn start(&self, launch: &Launch<'_>) -> Result<Handle> {
         fs::create_dir_all(launch.home)?;
         fs::write(launch.home.join(QUERY), launch.query)?;
-        // Its variables as it must be given them, where it sees its home: there, as a process; at `/pipeline`, in a
-        // container.
         let variables = |seen: &str| -> Result<Vec<(String, String)>> {
             launch
                 .env
@@ -104,7 +81,7 @@ impl Runner {
                     .stdin(Stdio::null())
                     .stdout(log.try_clone()?)
                     .stderr(log);
-                // Its own group, so that a terminal's Ctrl-C does not stop it with the command that started it.
+                // own process group: terminal Ctrl-C must not stop it
                 #[cfg(unix)]
                 std::os::unix::process::CommandExt::process_group(&mut command, 0);
                 let child = command
@@ -123,8 +100,7 @@ impl Runner {
                     .find(|(name, _)| name == metalake::environment::POSTGRES)
                     .map(|(_, value)| value.as_str())
                     .unwrap_or_default();
-                // A lake's own Postgres listens on a socket in the lake (Linux, macOS) or on the loopback (Windows): a
-                // container reaches the socket, mounted where it is, only where Docker shares a socket, on Linux.
+                // Docker reaches the Postgres socket only on Linux
                 let socket = match (launch.own_postgres, socket_of(postgres)) {
                     (false, _) => None,
                     (true, Some(socket)) if cfg!(target_os = "linux") => Some(socket),
@@ -141,7 +117,7 @@ impl Runner {
                 let mut command = Command::new("docker");
                 command.args(["run", "-d", "--name", &container]);
                 command.args(["--add-host", "host.docker.internal:host-gateway"]);
-                // As the user that starts it, so that what it writes in a local warehouse is that user's to drop.
+                // run as the caller so local warehouse files stay theirs
                 if let Some(user) = user() {
                     command.args(["--user", &user]);
                 }
@@ -152,8 +128,7 @@ impl Runner {
                 if let Some(warehouse) = &launch.warehouse {
                     command.arg("-v").arg(format!("{0}:{0}", warehouse.display()));
                 }
-                // By name only: the values stay in this process's environment, out of any listing of processes.
-                // A credential that is a file of this machine, seen read only where the variable naming it says.
+                // pass env by name only: values stay out of process listings
                 let mut variables = variables("/pipeline")?;
                 let gcloud = if launch.google {
                     metalake::credential::gcloud_default_file()
@@ -188,15 +163,13 @@ impl Runner {
 }
 
 impl Handle {
-    /// Whether it is on this machine, where it can be asked about and stopped.
     pub fn here(&self) -> bool {
         self.host == host()
     }
 
     pub fn alive(&self) -> bool {
         match self.kind {
-            // A process that ended is a zombie until its parent reaps it, which a long-lived parent, as a Python
-            // program, may never do: it still answers a signal, and is not running.
+            // an unreaped zombie still answers signals
             RunnerKind::Process => {
                 cfg!(unix)
                     && Command::new("ps")
@@ -214,7 +187,6 @@ impl Handle {
         }
     }
 
-    /// Stops it with a final checkpoint, and waits for it; past the time it has for one, it is killed.
     pub fn stop(&self) -> Result<()> {
         match self.kind {
             RunnerKind::Process => {
@@ -230,7 +202,6 @@ impl Handle {
             }
             RunnerKind::Docker => {
                 let output = docker(&["stop", "-t", &STOPPING.as_secs().to_string(), &self.id])?;
-                // A container already gone is stopped.
                 if !output.status.success() && self.alive() {
                     check(&output, "Docker could not stop the pipeline")?;
                 }
@@ -239,14 +210,12 @@ impl Handle {
         }
     }
 
-    /// What is left of it on this machine.
     pub fn remove(&self) {
         if self.kind == RunnerKind::Docker {
             let _ = docker(&["rm", "-f", &self.id]);
         }
     }
 
-    /// The last lines of its log.
     pub fn log(&self, home: &Path) -> String {
         let text = match self.kind {
             RunnerKind::Process => fs::read_to_string(home.join(LOG)).unwrap_or_default(),
@@ -265,12 +234,8 @@ impl Handle {
     }
 }
 
-/// How recent an error at the end of a pipeline's log is for it to be retrying still: longer than Arroyo's longest
-/// wait between two tries.
 const RETRYING: Duration = Duration::from_secs(60);
 
-/// Whether a pipeline that runs is retrying what fails: its log ends in an error of the last [`RETRYING`], as Arroyo
-/// writes one each time it tries again (`<RFC 3339 time> ERROR …`). One that got past it writes no more of them.
 pub fn retrying(log: &str, now: SystemTime) -> bool {
     let plain = without_escapes(log);
     let Some(last) = plain.lines().rev().find(|line| !line.trim().is_empty()) else {
@@ -284,7 +249,6 @@ pub fn retrying(log: &str, now: SystemTime) -> bool {
     now.saturating_sub(at) <= RETRYING.as_secs()
 }
 
-/// A log without the terminal's colours, `ESC [ … m`, which Arroyo writes to a container's.
 fn without_escapes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars();
@@ -302,7 +266,6 @@ fn without_escapes(text: &str) -> String {
     out
 }
 
-/// The Unix seconds of a UTC time as a log writes it, `2026-11-14T17:56:51.466700Z`.
 fn seconds_of(time: &str) -> Option<u64> {
     let time = time.strip_suffix('Z')?;
     let (date, clock) = time.split_once('T')?;
@@ -313,7 +276,7 @@ fn seconds_of(time: &str) -> Option<u64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 || second > 60 {
         return None;
     }
-    // Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's `days_from_civil`).
+    // Hinnant's days_from_civil
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -326,7 +289,6 @@ fn seconds_of(time: &str) -> Option<u64> {
 const QUERY: &str = "query.sql";
 const LOG: &str = "pipeline.log";
 
-/// `arroyo run`'s arguments for a pipeline.
 fn arguments(launch: &Launch<'_>, query: &str) -> Vec<String> {
     vec![
         "run".into(),
@@ -340,12 +302,10 @@ fn arguments(launch: &Launch<'_>, query: &str) -> Vec<String> {
     ]
 }
 
-/// A pipeline's container: by its name and its state, so that two lakes' pipelines of one name are two containers.
 pub fn container(name: &str, state: &str) -> String {
     format!("metalake-pipeline-{name}-{:08x}", fnv(state) as u32)
 }
 
-/// A pipeline's directory on this machine, for its query and its log.
 pub fn home(state: &str) -> Result<PathBuf> {
     let home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
@@ -356,8 +316,6 @@ pub fn home(state: &str) -> Result<PathBuf> {
         .join(format!("{:016x}", fnv(state))))
 }
 
-/// The variables that name a credential's file, which a container sees only mounted: Google's service account or
-/// user, and a web identity's or a workload identity's token.
 const CREDENTIAL_FILES: [&str; 5] = [
     "GOOGLE_APPLICATION_CREDENTIALS",
     "GOOGLE_SERVICE_ACCOUNT",
@@ -366,7 +324,6 @@ const CREDENTIAL_FILES: [&str; 5] = [
     "AZURE_FEDERATED_TOKEN_FILE",
 ];
 
-/// The variables that name a Google identity, which gcloud's default credentials then do not stand for.
 const GOOGLE_NAMED: [&str; 4] = [
     "GOOGLE_SERVICE_ACCOUNT_KEY",
     "GOOGLE_SERVICE_ACCOUNT",
@@ -374,10 +331,8 @@ const GOOGLE_NAMED: [&str; 4] = [
     "GOOGLE_APPLICATION_CREDENTIALS",
 ];
 
-/// Where a container sees the credentials mounted in it.
 const IDENTITY: &str = "/identity";
 
-/// A credential of this machine's that a container sees: the file, where it sees it, and the variable that names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Mount {
     file: PathBuf,
@@ -385,9 +340,6 @@ struct Mount {
     variable: &'static str,
 }
 
-/// What a container must see of this machine to sign in as its client does: each credential file a variable names,
-/// and, when nothing names a Google identity, gcloud's default credentials, `gcloud`, if the pipeline needs one. A
-/// credential the variables hold, or the machine's own identity (its metadata server, its role), needs nothing.
 fn identity(variables: &[(String, String)], gcloud: Option<PathBuf>) -> Vec<Mount> {
     let seen = |variable: &str| format!("{IDENTITY}/{}", variable.to_ascii_lowercase());
     let mut mounts: Vec<Mount> = CREDENTIAL_FILES
@@ -416,11 +368,8 @@ fn identity(variables: &[(String, String)], gcloud: Option<PathBuf>) -> Vec<Moun
     mounts
 }
 
-/// The file a pipeline's roots are copied to, in its home.
 const ROOTS: &str = "root.crt";
 
-/// The catalog's connection string as a pipeline is given it: roots that are a file of this machine, which a container
-/// does not see, copied into its home, and named where the pipeline sees that home, `seen`.
 fn rooted(postgres: &str, home: &Path, seen: &str) -> Result<String> {
     let invalid = |e: metalake_pg::Error| Error::usage(format!("the catalog's connection string: {e}"));
     let (rest, mut tls) = metalake_pg::tls::split(postgres).map_err(invalid)?;
@@ -433,7 +382,6 @@ fn rooted(postgres: &str, home: &Path, seen: &str) -> Result<String> {
     Ok(tls.written(&rest))
 }
 
-/// A variable as a container must see it: the machine's own Postgres is `host.docker.internal` from inside.
 fn in_container(name: &str, value: &str) -> String {
     if name != metalake::environment::POSTGRES {
         return value.to_string();
@@ -448,7 +396,6 @@ fn in_container(name: &str, value: &str) -> String {
     value
 }
 
-/// The directory of a Postgres socket a connection string names, `host=/path` or `host='/path'`, if it names one.
 fn socket_of(postgres: &str) -> Option<String> {
     let (_, rest) = postgres.split_once("host=")?;
     let host = match rest.strip_prefix('\'') {
@@ -469,7 +416,6 @@ fn socket_of(postgres: &str) -> Option<String> {
     host.starts_with('/').then_some(host)
 }
 
-/// A name of this machine.
 pub fn host() -> String {
     env::var("HOSTNAME")
         .or_else(|_| env::var("COMPUTERNAME"))
@@ -484,7 +430,6 @@ pub fn host() -> String {
         .unwrap_or_else(|| "localhost".to_string())
 }
 
-/// `uid:gid` of this process, on a system that has them.
 fn user() -> Option<String> {
     if !cfg!(unix) {
         return None;
@@ -578,7 +523,6 @@ mod tests {
             "host='h' user='u' sslmode='verify-full' sslrootcert='/home/me/p/root.crt'"
         );
 
-        // Nothing of this machine's to copy: given as it is.
         for kept in [
             "postgresql://u@h/db?sslmode=require",
             "postgresql://u@h/db?sslrootcert=system",
@@ -603,7 +547,6 @@ mod tests {
         };
         let key_named = key.to_string_lossy().into_owned();
 
-        // gcloud's default, when nothing names a Google identity.
         assert_eq!(
             identity(&vars(&[("METALAKE_SCHEMA", "metalake")]), Some(adc.clone())),
             [Mount {
@@ -612,7 +555,6 @@ mod tests {
                 variable: "GOOGLE_APPLICATION_CREDENTIALS",
             }]
         );
-        // A file a variable names, in its place: gcloud's default does not stand for it.
         assert_eq!(
             identity(
                 &vars(&[("GOOGLE_APPLICATION_CREDENTIALS", &key_named)]),
@@ -632,7 +574,6 @@ mod tests {
                 variable: "AZURE_FEDERATED_TOKEN_FILE",
             }]
         );
-        // A key the variables hold, a path that is no file here, or no default: nothing to mount.
         assert!(identity(&vars(&[("GOOGLE_SERVICE_ACCOUNT_KEY", "{}")]), Some(adc.clone())).is_empty());
         assert!(identity(&vars(&[("GOOGLE_SERVICE_ACCOUNT", "/nowhere/key.json")]), None).is_empty());
         assert!(identity(&vars(&[("AWS_ACCESS_KEY_ID", "AKIA")]), None).is_empty());
@@ -662,11 +603,9 @@ mod tests {
         let then = 1_794_679_011;
         assert!(retrying(&log, at(then + 5)));
         assert!(retrying(&log, at(then + 60)));
-        // An error long past, or one an info line followed: it got past it.
         assert!(!retrying(&log, at(then + 61)));
         let past = format!("{log}2026-11-14T17:56:52.000000Z  INFO arroyo: Pipeline running...\n");
         assert!(!retrying(&past, at(then + 5)));
-        // A log of nothing, or of lines with no time: no sign of it.
         assert!(!retrying("", at(then)));
         assert!(!retrying("ERROR something", at(then)));
     }

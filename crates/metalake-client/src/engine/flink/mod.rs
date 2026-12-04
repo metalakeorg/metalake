@@ -1,11 +1,3 @@
-//! A statement sent to Flink through its SQL Gateway (REST v3): a session opened, the statement submitted, its result
-//! fetched page by page (`NOT_READY`, `PAYLOAD`, `EOS`), the operation closed. Statements on a ref run in a Gateway
-//! session of that ref, which the lake's catalogs are created on under their own names, each asking the lake's Iceberg
-//! server for itself on that ref (`catalog@ref`): what `USING` sends reads the names MetaLake does, on the session's
-//! branch. A session the Gateway reaped (ten idle minutes) is opened again, its catalogs created again, and the
-//! statement sent once more; what `SET` had set on it is gone, and that is said. A query in streaming is refused once
-//! Flink says it is one: it would not end, and `USING` answers a statement's rows when it ended.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,18 +19,13 @@ mod wire;
 
 use wire::{Column, Fetched, Opened, ResultType, Row, Submitted};
 
-/// How long one fetch may wait: the Gateway holds a fetch until it has rows, so a quiet query is asked again then.
 const FETCH: Duration = Duration::from_secs(60);
-/// How many times a call the Gateway cannot answer now (503) is asked again, waiting longer each time.
 const AGAIN: u32 = 5;
 const FIRST: Duration = Duration::from_millis(100);
-/// The wait between asks of a result that is not ready, which the Gateway answers at once.
 const NOT_READY: Duration = Duration::from_millis(100);
 
-/// A catalog of the lake as Flink is given it: its name, and the `CREATE CATALOG` that makes it.
 pub(crate) type CatalogStatement = (String, String);
 
-/// A Flink the lake names, ready to be sent statements: clones share its sessions, closed when the last is dropped.
 #[derive(Debug, Clone)]
 pub struct Flink {
     inner: Arc<Inner>,
@@ -50,14 +37,10 @@ struct Inner {
     http: reqwest::Client,
     mode: Option<RuntimeMode>,
     lake_url: Option<String>,
-    /// The Gateway session of each ref statements ran on, by the ref's name.
     sessions: Mutex<HashMap<String, Held>>,
-    /// Held while a session is opened and its catalogs made, so that two statements at once open one session and
-    /// make each catalog once.
     making: tokio::sync::Mutex<()>,
 }
 
-/// A Gateway session, whether it runs streaming, and the lake's catalogs created on it, each by its statement.
 #[derive(Debug, Clone)]
 struct Held {
     handle: String,
@@ -65,7 +48,6 @@ struct Held {
     catalogs: HashMap<String, String>,
 }
 
-/// Why a statement was not run: the Gateway has no such session any more, or anything else.
 enum Failed {
     SessionGone,
     Error(Error),
@@ -78,8 +60,6 @@ impl From<Error> for Failed {
 }
 
 impl Flink {
-    /// The engine `config` names, its secret read from the environment now: a variable named and unset is said here,
-    /// before anything is sent.
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         let mut headers = HeaderMap::new();
         if let Some(variable) = &config.token_env {
@@ -106,18 +86,14 @@ impl Flink {
         })
     }
 
-    /// Where the engine reaches the lake's Iceberg server, when it names it.
     pub(crate) fn lake_url(&self) -> Option<&str> {
         self.inner.lake_url.as_deref()
     }
 
-    /// Runs one statement on `main`, no catalog of the lake created: Flink's own, as a check asks.
     pub async fn sql(&self, text: &str) -> Result<(SchemaRef, Vec<RecordBatch>)> {
         self.sql_on(crate::MAIN, &[], text).await
     }
 
-    /// Runs one statement in the Gateway session of the ref `on`, `catalogs` created on it first if they are not, and
-    /// answers its rows: in streaming, each row's kind first. A statement Flink refuses fails with Flink's own words.
     pub async fn sql_on(
         &self,
         on: &str,
@@ -155,8 +131,7 @@ impl Flink {
         let session = {
             let _making = self.inner.making.lock().await;
             let mut session = self.session(on).await?;
-            // A catalog is made once on a session; one whose statement changed since, as when the lake's server
-            // started again at another address, is made on a session opened anew.
+            // catalog is fixed per session; a changed one (e.g. server moved) needs a new session
             let changed = catalogs
                 .iter()
                 .any(|(catalog, made)| session.catalogs.get(catalog).is_some_and(|was| was != made));
@@ -173,7 +148,6 @@ impl Flink {
             session
         };
         let answered = self.execute(&session.handle, text, session.streaming).await?;
-        // A mode set in a `USING` block holds for what follows; in batch an INSERT answers once its job ended.
         if let Some(mode) = mode_set(text) {
             let sync = if mode == RuntimeMode::Batch { "true" } else { "false" };
             self.execute(&session.handle, &format!("SET 'table.dml-sync' = '{sync}'"), false)
@@ -183,7 +157,6 @@ impl Flink {
         Ok(answered)
     }
 
-    /// The session of `on`, opened if there is none.
     async fn session(&self, on: &str) -> std::result::Result<Held, Failed> {
         if let Some(held) = self.held(on) {
             return Ok(held);
@@ -231,21 +204,17 @@ impl Flink {
         }
     }
 
-    /// Forgets the session of `on`: one the Gateway closed already.
     fn forget(&self, on: &str) -> Option<Held> {
         let mut sessions = self.inner.sessions.lock().unwrap_or_else(|e| e.into_inner());
         sessions.remove(on)
     }
 
-    /// Forgets the session of `on` and closes it in the Gateway.
     pub(crate) fn close_session(&self, on: &str) {
         if let Some(held) = self.forget(on) {
             close(&self.inner.http, &self.inner.url, &held.handle);
         }
     }
 
-    /// Submits `text` in session `session`, fetches its result to its end, and closes the operation; dropped before,
-    /// the operation is closed all the same, which ends the job of a query.
     async fn execute(
         &self,
         session: &str,
@@ -272,7 +241,6 @@ impl Flink {
         while let Some(uri) = next.take() {
             let fetched: Fetched = match self.call(reqwest::Method::GET, &uri, None).await {
                 Ok(fetched) => fetched,
-                // A fetch the Gateway held past the client's wait: the same page is asked again.
                 Err(Failed::Error(e)) if e.retryable => {
                     next = Some(uri);
                     continue;
@@ -280,8 +248,7 @@ impl Flink {
                 Err(failed) => return Err(failed),
             };
             query |= fetched.is_query_result;
-            // A query in streaming does not end: its rows would never all be there to answer. Its operation is closed
-            // as this returns, which ends its job; rows answered as they come are a step of their own.
+            // streaming queries never end; closing the operation stops the job
             if query && streaming {
                 return Err(Error::usage(format!(
                     "flink at {}: a SELECT in streaming does not end, and USING answers a statement's rows once it                      ended: run it in batch, `SET 'execution.runtime-mode' = 'batch'` in the USING block or                      `mode = \"batch\"` in the engine's entry",
@@ -316,8 +283,6 @@ impl Flink {
         Ok(wire::arrow_of(&columns, &rows, streaming && query)?)
     }
 
-    /// One call to the Gateway, its JSON answer read as `T`: 503 asked again, waiting longer each time; 401 and 403
-    /// said as this side not let in; a session the Gateway does not have, said apart; anything else, Flink's cause.
     async fn call<T: serde::de::DeserializeOwned>(
         &self,
         method: reqwest::Method,
@@ -378,7 +343,6 @@ impl Flink {
     }
 }
 
-/// The mode a `SET 'execution.runtime-mode' = '…'` sets, if `text` is one.
 fn mode_set(text: &str) -> Option<RuntimeMode> {
     let words: String = uncommented(text)
         .chars()
@@ -390,7 +354,6 @@ fn mode_set(text: &str) -> Option<RuntimeMode> {
     RuntimeMode::parse(value).ok()
 }
 
-/// `text` without its SQL comments, `-- …` to the line's end and `/* … */`, outside quotes.
 fn uncommented(text: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -431,7 +394,6 @@ fn uncommented(text: &str) -> String {
     kept
 }
 
-/// Closes a Gateway session, in the background.
 fn close(http: &reqwest::Client, url: &str, session: &str) {
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
         return;
@@ -442,7 +404,6 @@ fn close(http: &reqwest::Client, url: &str, session: &str) {
     });
 }
 
-/// An operation running in the Gateway, closed if its result is not all taken: closing a query's ends its job.
 struct Running {
     http: reqwest::Client,
     url: String,
@@ -465,7 +426,6 @@ impl Drop for Running {
 }
 
 impl Drop for Inner {
-    /// Each session this side opened is closed.
     fn drop(&mut self) {
         let sessions = self.sessions.get_mut().map(std::mem::take).unwrap_or_default();
         for held in sessions.values() {

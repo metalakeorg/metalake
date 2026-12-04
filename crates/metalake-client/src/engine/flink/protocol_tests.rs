@@ -1,5 +1,3 @@
-//! Flink's client against a Gateway that answers as the tests say ([`super::fake`]).
-
 use std::time::Duration;
 
 use datafusion::arrow::array::{Array, Int64Array, RecordBatch};
@@ -44,7 +42,6 @@ fn catalog(name: &str) -> CatalogStatement {
     )
 }
 
-/// Waits a little for what the client sends in the background, as a close.
 async fn until(fake: &Fake, what: impl Fn(&super::fake::Heard) -> bool) {
     for _ in 0..50 {
         if what(&fake.heard.lock().unwrap()) {

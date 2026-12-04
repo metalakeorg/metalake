@@ -23,7 +23,6 @@ use super::{Pipeline, PipelineOptions, PipelineState};
 use crate::words::Words;
 use crate::{Error, Lake, Prepared, Result};
 
-/// A pipeline's verb, as a statement says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verb {
     Create {
@@ -41,8 +40,6 @@ pub enum Verb {
     },
 }
 
-/// The statements of a text, each as written, split at the `;` that end them: a `;` in a string or a comment is not
-/// one. A text the tokenizer cannot read is one piece, for DataFusion to say what is wrong with it.
 pub fn pieces(text: &str) -> Vec<String> {
     let Ok(tokens) = Tokenizer::new(&GenericDialect {}, text).tokenize() else {
         return vec![text.to_string()];
@@ -56,7 +53,6 @@ pub fn pieces(text: &str) -> Vec<String> {
         }
     }
     pieces.push(piece);
-    // A piece of whitespace and comments alone is no statement.
     pieces.retain(|piece| {
         Tokenizer::new(&GenericDialect {}, piece)
             .tokenize()
@@ -65,7 +61,6 @@ pub fn pieces(text: &str) -> Vec<String> {
     pieces
 }
 
-/// The pipeline verb a text says, if it says one: none for every other statement.
 pub fn verb_of(text: &str) -> Result<Option<Verb>> {
     let Some(mut words) = Words::of(text) else {
         return Ok(None);
@@ -116,7 +111,6 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
     Ok(Some(verb))
 }
 
-/// A pipeline's options, `(name = value, …)`.
 fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<()> {
     if words.next() != Some(Token::LParen) {
         return Err(Error::usage("WITH (parallelism = 2, empty_target = true)"));
@@ -162,8 +156,6 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
     }
 }
 
-/// Runs a verb, and answers what a statement answers: the pipelines it is about, as rows. A new pipeline is on `on`, the
-/// session's ref.
 pub async fn run(lake: &Lake, verb: Verb, on: &str) -> Result<Prepared> {
     let pipelines = match verb {
         Verb::Create { name, query, options } => vec![lake.create_pipeline(&name, &query, options, on).await?],
@@ -183,7 +175,6 @@ pub async fn run(lake: &Lake, verb: Verb, on: &str) -> Result<Prepared> {
     Prepared::from_batches(schema, vec![batch])
 }
 
-/// A state as a row says it.
 pub fn state_name(state: &PipelineState) -> String {
     match state {
         PipelineState::Running => "running".into(),
@@ -194,12 +185,10 @@ pub fn state_name(state: &PipelineState) -> String {
     }
 }
 
-/// Pipelines as rows: what `SHOW PIPELINES` and every other verb answer.
 pub fn rows(pipelines: &[Pipeline]) -> Result<(SchemaRef, RecordBatch)> {
     let schema = Arc::new(Schema::new(vec![
         Field::new("name", DataType::Utf8, false),
         Field::new("state", DataType::Utf8, false),
-        // The ref its tables are on, which their names do not say (I7).
         Field::new("ref", DataType::Utf8, false),
         Field::new("reads", DataType::Utf8, false),
         Field::new("writes", DataType::Utf8, false),

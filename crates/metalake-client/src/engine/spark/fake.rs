@@ -1,10 +1,3 @@
-//! A Spark Connect server that answers as the tests say, on a port of its own: what it hears is kept to be asked.
-//!
-//! A command is answered with its rows within; `select …` with the relation that runs it, which answers `n` = 1, 2;
-//! `select long …` answers 1 and ends its stream before `ResultComplete`, so that it is taken up again, which answers 3.
-//! `fail` is refused as Spark refuses a missing table; `changed`, the first time, as a server that restarted; `slow`
-//! never answers.
-
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
@@ -21,18 +14,13 @@ use super::proto::execute_plan_response::{ArrowBatch, ResponseType, ResultComple
 use super::proto::spark_connect_service_server::{SparkConnectService, SparkConnectServiceServer};
 use super::proto::*;
 
-/// What the fake heard.
 #[derive(Debug, Default)]
 pub(super) struct Heard {
-    /// Each statement sent as a command, with its session.
     pub statements: Vec<(String, String)>,
-    /// Each setting, with its session.
     pub settings: Vec<(String, String, String)>,
     pub interrupted: Vec<String>,
     pub released: Vec<String>,
-    /// Each reattach, with the last response it said it had.
     pub reattached: Vec<Option<String>>,
-    /// The `authorization` each call bore.
     pub tokens: Vec<Option<String>>,
     changed: bool,
 }
@@ -74,7 +62,6 @@ fn stream(answers: Vec<Result<ExecutePlanResponse, Status>>) -> Answers {
     Box::pin(futures_util::stream::iter(answers))
 }
 
-/// As Spark refuses a table it does not have: its message, and an `ErrorInfo` with its class and state.
 fn missing() -> Status {
     #[derive(Clone, PartialEq, Message)]
     struct RpcStatus {
@@ -296,7 +283,6 @@ impl SparkConnectService for Fake {
     }
 }
 
-/// The fake, served on a port of its own: its `sc://` url.
 pub(super) async fn serve(fake: Fake) -> String {
     let incoming = TcpIncoming::bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let port = incoming.local_addr().unwrap().port();

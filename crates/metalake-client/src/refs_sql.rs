@@ -29,7 +29,6 @@ use crate::refs::{RefInfo, RefKind};
 use crate::words::Words;
 use crate::{Error, Prepared, Result};
 
-/// A ref's verb, as a statement says it.
 #[derive(Debug)]
 pub enum RefVerb {
     Create {
@@ -45,7 +44,6 @@ pub enum RefVerb {
     },
     Merge(MergeRequest),
     Show(RefKind),
-    /// The commits of a ref, or of the one the session is on.
     Log {
         on: Option<String>,
         limit: i64,
@@ -53,7 +51,6 @@ pub enum RefVerb {
     Use {
         kind: RefKind,
         name: String,
-        /// `AS OF`: a commit sequence, or a time, the session reads the ref at (I7).
         at: Option<String>,
     },
     Retain {
@@ -64,7 +61,6 @@ pub enum RefVerb {
     Grace(Duration),
 }
 
-/// `AS OF 1234` (a commit sequence) or `AS OF '2026-11-04T10:00:00Z'` (a time), if the statement says one.
 fn as_of(words: &mut Words) -> Result<Option<String>> {
     if !words.take("AS") {
         return Ok(None);
@@ -78,7 +74,6 @@ fn as_of(words: &mut Words) -> Result<Option<String>> {
     }
 }
 
-/// How many commits `SHOW LOG` answers unless it says.
 const LOG: i64 = 20;
 
 fn kind_of(word: Option<&str>) -> Option<RefKind> {
@@ -96,8 +91,6 @@ fn kind_name(kind: RefKind) -> &'static str {
     }
 }
 
-/// The ref verb a text says, if it says one: none for every other statement. One that starts as a ref verb and goes on
-/// wrongly is refused, saying how it is written.
 pub fn ref_verb_of(text: &str) -> Result<Option<RefVerb>> {
     let Some(mut words) = Words::of(text) else {
         return Ok(None);
@@ -217,7 +210,6 @@ fn usage_retain(kind: RefKind) -> Error {
     Error::usage(format!("ALTER {} name RETAIN [n DAYS] [m SNAPSHOTS]", kind_name(kind)))
 }
 
-/// `MERGE BRANCH name [DRY RUN] [TABLES a, b] [SPLIT] [MESSAGE '…'] [AUTHOR '…']`, its clauses in any order.
 fn merge(words: &mut Words) -> Result<MergeRequest> {
     let mut request = MergeRequest {
         branch: words.name("a branch")?,
@@ -243,7 +235,6 @@ fn merge(words: &mut Words) -> Result<MergeRequest> {
     Ok(request)
 }
 
-/// The refs, as `metalake refs` prints them.
 pub(crate) fn ref_rows(refs: &[RefInfo]) -> Result<Prepared> {
     let schema = Arc::new(Schema::new(vec![
         Field::new("name", DataType::Utf8, false),
@@ -264,7 +255,6 @@ pub(crate) fn ref_rows(refs: &[RefInfo]) -> Result<Prepared> {
     batch(schema, columns)
 }
 
-/// A merge, as `metalake merge` prints it. The tables merged and rebased are joined by `, `.
 pub(crate) fn merge_rows(outcome: &MergeOutcome) -> Result<Prepared> {
     let schema = Arc::new(Schema::new(vec![
         Field::new("branch", DataType::Utf8, false),
@@ -283,7 +273,6 @@ pub(crate) fn merge_rows(outcome: &MergeOutcome) -> Result<Prepared> {
     batch(schema, columns)
 }
 
-/// A ref's commits, as `metalake log` prints them.
 pub(crate) fn log_rows(commits: &[CommitEntry]) -> Result<Prepared> {
     let schema = Arc::new(Schema::new(vec![
         Field::new("commit_seq", DataType::Int64, false),
@@ -306,7 +295,6 @@ pub(crate) fn log_rows(commits: &[CommitEntry]) -> Result<Prepared> {
     batch(schema, columns)
 }
 
-/// What a ref keeps, or the lake's grace, as `metalake retain` prints it.
 pub(crate) fn retain_rows(on: Option<&str>, retention: &Retention, grace: Option<Duration>) -> Result<Prepared> {
     let schema = Arc::new(Schema::new(vec![
         Field::new("ref", DataType::Utf8, true),
@@ -324,7 +312,6 @@ pub(crate) fn retain_rows(on: Option<&str>, retention: &Retention, grace: Option
     batch(schema, columns)
 }
 
-/// A dropped ref, as `metalake branch delete` prints it: none when `IF EXISTS` found none.
 pub(crate) fn dropped_rows(name: Option<&str>) -> Result<Prepared> {
     let schema = Arc::new(Schema::new(vec![Field::new("deleted", DataType::Utf8, false)]));
     let columns: Vec<ArrayRef> = vec![Arc::new(StringArray::from_iter_values(name))];

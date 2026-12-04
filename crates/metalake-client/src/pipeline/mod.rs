@@ -1,12 +1,3 @@
-//! Continuous pipelines: a query of standard SQL over the lake's names, `INSERT INTO t SELECT … FROM s`, kept running by
-//! Arroyo, which reads each commit of what it reads and commits what it writes. A client gives the name and the query;
-//! where the catalog is, the tables' connections and the pipeline's state are the lake's, found as every other face finds
-//! them.
-//!
-//! A pipeline is kept in the lake (its record and its checkpoints), and runs on the machine that started it. Suspended,
-//! it stops with a checkpoint; resumed, it goes on from it. A new pipeline starts from what its sources hold, so a table
-//! it writes must have no rows yet, or be emptied first with `empty_target`: what it holds is then what the query gives.
-
 mod record;
 mod runner;
 pub(crate) mod sql;
@@ -26,14 +17,11 @@ use crate::pipeline::record::{Desired, Handle, Record, Records, check_name};
 use crate::pipeline::runner::{Launch, Runner};
 use crate::{Details, Error, Lake, Result, Session, TablePath};
 
-/// How long a pipeline that just started has to show it runs.
 const SETTLING: Duration = Duration::from_secs(6);
 
-/// How a new pipeline runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PipelineOptions {
     pub parallelism: u32,
-    /// Empties the tables it writes first, when they have rows: what they hold is then what the query gives.
     pub empty_target: bool,
 }
 
@@ -46,29 +34,16 @@ impl Default for PipelineOptions {
     }
 }
 
-/// Where a pipeline is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PipelineState {
     Running,
-    /// Stopped with a checkpoint, to resume from it.
     Suspended,
-    /// Asked to run, and not running: why is in its log's last lines. Resuming starts it again from its checkpoint.
-    Failed {
-        log: String,
-    },
-    /// Running, and retrying what fails: why is in its log's last lines. It goes on once what fails works, as when a
-    /// credential it lacked is given; until then nothing flows.
-    Failing {
-        log: String,
-    },
-    /// Running on another machine, which alone can stop it.
-    Elsewhere {
-        host: String,
-    },
+    Failed { log: String },
+    Failing { log: String },
+    Elsewhere { host: String },
 }
 
 impl PipelineState {
-    /// What its log's last lines say, when it failed or is failing.
     pub fn log(&self) -> Option<&str> {
         match self {
             Self::Failed { log } | Self::Failing { log } => Some(log),
@@ -77,18 +52,15 @@ impl PipelineState {
     }
 }
 
-/// A pipeline, as it is now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pipeline {
     pub name: String,
     pub query: String,
     pub parallelism: u32,
     pub state: PipelineState,
-    /// The ref it reads and writes on, which its tables' names do not say (I7).
     pub on: String,
     pub reads: Vec<TablePath>,
     pub writes: Vec<TablePath>,
-    /// Each table it writes, with the last commit it holds.
     pub reached: Vec<(TablePath, Option<i64>)>,
     pub created_at: SystemTime,
 }
@@ -98,8 +70,6 @@ impl Lake {
         Ok(Records::new(self.storage()?, &self.warehouse()?))
     }
 
-    /// Starts a pipeline on the ref `on`, where every table it names is: its tables are checked, its name taken, and it
-    /// runs until suspended or dropped.
     pub async fn create_pipeline(
         &self,
         name: &str,
@@ -112,7 +82,6 @@ impl Lake {
             return Err(Error::usage("a pipeline runs with a parallelism of 1 or more"));
         }
         let records = self.records()?;
-        // Its name first: a taken one is the answer, whatever else the query says.
         if records.has(name).await? {
             return Err(Error::usage(format!("a pipeline {name} exists")));
         }
@@ -121,7 +90,6 @@ impl Lake {
             self.table(path).await?;
         }
         if !options.empty_target {
-            // By its rows: creating a table is already a commit.
             let session = Session::new(self).await?;
             session.on_ref(on);
             for path in &names.writes {
@@ -142,8 +110,7 @@ impl Lake {
             strings(&names.writes),
             on,
         );
-        // Locked before its record exists, so that no other caller changes it before it runs; one that failed to start
-        // leaves its name free, still under the lock.
+        // lock before the record exists; a failed start frees the name
         let started = records.locked(name, async {
             records.create(&record).await?;
             let starting = async {
@@ -170,8 +137,6 @@ impl Lake {
         self.settle(&records, record).await
     }
 
-    /// Starts its runner and keeps it in its record; a runner whose record could not be kept is stopped, since nothing
-    /// could find it to stop it after.
     async fn run(&self, records: &Records, record: &mut Record) -> Result<()> {
         let handle = self.launch(records, record)?;
         record.runner = Some(handle.clone());
@@ -184,14 +149,12 @@ impl Lake {
         Ok(())
     }
 
-    /// A pipeline, as it is now.
     pub async fn pipeline(&self, name: &str) -> Result<Pipeline> {
         let records = self.records()?;
         let record = records.get(name).await?;
         self.described(&records, record).await
     }
 
-    /// Every pipeline of the lake, by name.
     pub async fn pipelines(&self) -> Result<Vec<Pipeline>> {
         let records = self.records()?;
         let mut pipelines = Vec::new();
@@ -201,7 +164,6 @@ impl Lake {
         Ok(pipelines)
     }
 
-    /// Stops it with a checkpoint, to resume from it.
     pub async fn suspend_pipeline(&self, name: &str) -> Result<Pipeline> {
         let records = self.records()?;
         let record = records
@@ -219,8 +181,6 @@ impl Lake {
         self.described(&records, record).await
     }
 
-    /// Runs it again, from its last checkpoint: what its sources committed meanwhile comes then. Two callers take turns,
-    /// so one pipeline never has two runners.
     pub async fn resume_pipeline(&self, name: &str) -> Result<Pipeline> {
         let records = self.records()?;
         let (record, started) = records
@@ -245,10 +205,8 @@ impl Lake {
         }
     }
 
-    /// Stops it and forgets it: its record and its state. What it wrote stays in its tables.
     pub async fn drop_pipeline(&self, name: &str) -> Result<()> {
         let records = self.records()?;
-        // Its lock goes with the rest of it.
         records
             .locked(name, async {
                 let record = records.get(name).await?;
@@ -266,12 +224,11 @@ impl Lake {
         Ok(())
     }
 
-    /// Starts the pipeline's runner, with what it needs from this client.
     fn launch(&self, records: &Records, record: &Record) -> Result<Handle> {
         let state = records.state(&record.name);
         let home = runner::home(&state)?;
         let warehouse = self.warehouse()?;
-        // Arroyo takes a local state as a path, and a URL only for an object store.
+        // Arroyo takes a path for local state, a URL only for object stores
         let local = |url: &str| {
             Url::parse(url)
                 .ok()
@@ -284,7 +241,6 @@ impl Lake {
             query: &record.query,
             parallelism: record.parallelism,
             state: &state_dir,
-            // Its tables are on its ref, which their names do not say (I7).
             env: {
                 let mut env = self.pipeline_environment()?;
                 env.push((metalake::environment::REF.to_string(), record.on.clone()));
@@ -293,7 +249,6 @@ impl Lake {
             home: &home,
             warehouse: local(&warehouse),
             own_postgres: self.local().is_some(),
-            // Google's identity signs it in to the catalog, or to the store of its state or its tables.
             google: self.catalog_auth()? == metalake::Auth::GcpIam
                 || [state.as_str(), warehouse.as_str()]
                     .iter()
@@ -302,14 +257,11 @@ impl Lake {
         Runner::find()?.start(&launch)
     }
 
-    /// What a pipeline's process needs to find the lake as this client does: the catalog, its schema, the storage's
-    /// credentials.
     fn pipeline_environment(&self) -> Result<Vec<(String, String)>> {
         let mut variables = vec![
             (environment::POSTGRES.to_string(), self.catalog_postgres()?),
             (environment::SCHEMA.to_string(), self.schema().to_string()),
         ];
-        // How it signs in, as this client does: by a password unless the lake names a cloud's identity.
         let auth = self.catalog_auth()?;
         if auth != metalake::Auth::Password {
             variables.push((environment::POSTGRES_AUTH.to_string(), auth.name().to_string()));
@@ -318,7 +270,6 @@ impl Lake {
         Ok(variables)
     }
 
-    /// A pipeline that just started, once it showed it runs or that it does not.
     async fn settle(&self, records: &Records, record: Record) -> Result<Pipeline> {
         if let Some(handle) = &record.runner {
             let since = Instant::now();
@@ -379,7 +330,6 @@ impl Lake {
     }
 }
 
-/// A pipeline is stopped and started only on the machine it runs on.
 fn here(handle: &Handle, name: &str) -> Result<()> {
     if handle.here() {
         return Ok(());
@@ -390,7 +340,6 @@ fn here(handle: &Handle, name: &str) -> Result<()> {
     )))
 }
 
-/// Stops it, off the runtime's threads: a final checkpoint takes its time.
 async fn stopped(handle: Handle) -> Result<()> {
     if !handle.alive() {
         return Ok(());
