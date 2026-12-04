@@ -1,4 +1,4 @@
--- Types and schemas (§7), following Iceberg format version 3.
+-- Conformance · types, schemas (§7), per Iceberg v3
 
 select new_table('gs://lake/t', 1) as t \gset
 
@@ -73,7 +73,6 @@ select expect(field_type_change_allowed(:'t', 1, 'date', 'date'), 'no change');
 
 -- case: defaults follow Iceberg's rules
 -- rules: TYP-5
--- The table was created at 1; fields that begin at 1 were there from the start.
 create function default_errors(extra text) returns text[] language plpgsql as $$
 begin
   delete from field;
@@ -86,7 +85,6 @@ begin
   if extra is not null then execute extra; end if;
   return errors(1, 9);
 end $$;
--- The same, of a field 10 that a commit adds.
 create function added_errors(extra text) returns text[] language plpgsql as $$
 begin
   perform default_errors(extra);

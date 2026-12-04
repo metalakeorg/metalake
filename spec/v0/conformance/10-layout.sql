@@ -1,4 +1,4 @@
--- Catalog layout and identity (§2, §3).
+-- Conformance · layout, identity (§2, §3)
 
 -- case: the catalog holds exactly the tables of §4, with no tenant column
 -- rules: LAY-1

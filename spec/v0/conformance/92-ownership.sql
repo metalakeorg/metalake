@@ -1,4 +1,4 @@
--- Ownership (§13.4), and what it binds: collection (RET-4), a path once per table (CMT-9), the version (§18).
+-- Conformance · ownership (§13.4): RET-4, CMT-9, §18
 
 create function cm(tables jsonb, r int default 1, op text default 'append') returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', op, 'tables', tables));
@@ -6,11 +6,9 @@ $$;
 create function tj(t uuid, entry jsonb) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('table_id', t) || entry);
 $$;
--- A file at `path`: under the table's location, or anywhere else, as a Hive table's files are.
 create function fp(id bigint, path text) returns jsonb language sql as $$
   select jsonb_build_object('file_id', id, 'path', path, 'record_count', 10, 'file_size', 1000, 'footer_size', 100);
 $$;
--- A table at gs://lake/<name>, which owns that location alone.
 create function mk(name text) returns uuid language plpgsql as $$
 declare t uuid := gen_random_uuid();
 begin
@@ -61,7 +59,6 @@ select expect((select count(*) from owned_prefix where table_id = :'t') = 1, 'no
 select mk('t') as t \gset
 select adds(:'t', jsonb_build_array(fp(1, 'gs://hive/ventas/dt=1/a.parquet'), fp(2, 'gs://lake/t/b.parquet'),
   fp(3, 'gs://hive/ventas/dt=2/c.parquet')));
--- A compaction: the two old files go, into one under the table's location.
 select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fp(4, 'gs://lake/t/d.parquet') || '{"record_count": 20}'),
   'remove', '[1, 2]'::jsonb)), 1, 'replace');
 select set_retention(1, min_snapshots => 0);

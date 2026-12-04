@@ -1,4 +1,4 @@
--- Retention and collection (§13).
+-- Conformance · retention, collection (§13)
 
 create function cm(tables jsonb, r int default 1, op text default 'append') returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', op, 'tables', tables));
@@ -18,14 +18,12 @@ end $$;
 create function tj(t uuid, entry jsonb) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('table_id', t) || entry);
 $$;
--- Replaces file `old` by file `new` on ref r.
 create function swap(t uuid, old bigint, new bigint, r int default 1) returns bigint language sql as $$
   select cm(tj(t, jsonb_build_object('add', jsonb_build_array(fj(new)), 'remove', jsonb_build_array(old))), r);
 $$;
 create function files(r int, t uuid, s bigint default 9223372036854775806) returns bigint[] language sql as $$
   select coalesce(array_agg(file_id order by file_id), '{}') from visible_files(r, t, s);
 $$;
--- What retained reads return, table by table: at LATEST and at every snapshot each live ref keeps.
 create function image() returns table (ref_id int, seq bigint, table_id uuid, snapshot bigint, files text, fields text, dvs text)
 language sql as $$
   select rr.ref_id, rr.seq, t.table_id, snapshot_at(rr.ref_id, t.table_id, rr.seq),
@@ -83,13 +81,13 @@ select create_ref('b', 1) as b \gset
 select swap(:'t', 2, 3) as s3 \gset
 select swap(:'t', 3, 4) as s4 \gset
 select cm(tj(:'t', '{"fields": [{"field_id": 1, "position": 1, "name": "key", "type": "long", "required": true}]}'::jsonb));
--- b removes 10 and adds 20, then is merged; c is created, writes, and is deleted.
+-- b -10 +20, merged; c created, written, deleted
 select swap(:'t', 10, 20, :b);
 select merge(:b);
 select create_ref('c', 1) as c \gset
 select swap(:'t', 4, 5, :c);
 select delete_ref(:c);
--- main keeps its last two snapshots: the field change, which still has 10, and the merge.
+-- main keeps 2 snapshots: field change (still has 10) and merge
 select set_retention(1, min_snapshots => 2), set_retention(:b, min_snapshots => 0);
 create temp table before as select * from image();
 select expire() > 0 as collected \gset
@@ -116,11 +114,9 @@ select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(1), fj(2), fj(
                      'footer', repeat('cd', 10))))));
 select cm(tj(:'t', '{"dvs": [{"file_id": 1, "base_seq": null, "path": "gs://lake/t/dv.puffin", "content_offset": 4, "content_size": 40, "cardinality": 1},
                              {"file_id": 2, "base_seq": null, "path": "gs://lake/t/dv.puffin", "content_offset": 44, "content_size": 40, "cardinality": 1}]}'::jsonb), 1, 'delete');
--- b forks now, sees 3, and gets merged later: 3 then has two rows.
 select create_ref('b', 1) as b \gset
 select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(9)))), :b);
 select cm(tj(:'t', '{"remove": [1, 4]}'::jsonb), 1, 'delete');
--- After the merge b reads main at the merge, which no longer has 1 or 4.
 select merge(:b);
 select set_retention(1, min_snapshots => 0), set_retention(:b, min_snapshots => 0);
 select expire();
@@ -185,7 +181,7 @@ select expect(cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(3))))) 
 select mk('t') as t \gset
 select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(1))))) as s1 \gset
 select swap(:'t', 1, 2) as s2 \gset
--- A namespace created and dropped between two snapshots of main: commits of namespaces only write no snapshot.
+-- namespaces-only commits write no snapshot
 select commit('{"ref": 1, "author": "ana", "actor": "test", "operation": "update", "tables": [],
                 "namespaces": [{"namespace": ["n"], "create": true}]}') as n1 \gset
 select commit('{"ref": 1, "author": "ana", "actor": "test", "operation": "update", "tables": [],
@@ -225,7 +221,6 @@ set lock_timeout = '300ms';
 select expect_error('select path_lock(''gs://lake/t/7.parquet'', true)', '55P03', 'expiring waits for a commit adding the path');
 reset lock_timeout;
 select public.dblink_exec('expirer', 'commit');
--- Expiring itself: file 1 is collectable while a commit in flight adds a file under its path; expiring waits.
 select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(1)))));
 select cm(tj(:'t', '{"remove": [1]}'::jsonb), 1, 'delete');
 select set_retention(1, min_snapshots => 0);
@@ -272,7 +267,7 @@ select expect(sweep_done('{gs://lake/t/1.parquet}') = 0, 'and sweeping it again 
 select mk('t') as t \gset
 select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(1)))));
 select set_retention(1, min_snapshots => 1);
--- The catalog as 0.1 left it.
+-- catalog as 0.1 left it
 drop table deletion_queue;
 drop index data_file_closed, data_file_path;
 delete from meta where key = 'collect_grace';

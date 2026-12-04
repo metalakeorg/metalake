@@ -1,4 +1,4 @@
--- Partial merges (revision 0.1: §12.2 MRG-6 to MRG-8).
+-- Conformance · partial merges (rev 0.1: MRG-6..MRG-8)
 
 create function ct(r int, entries jsonb, spaces jsonb default '[]') returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'a', 'actor', 'a', 'operation', 'update',
@@ -19,7 +19,6 @@ create function file_of(t uuid, path text) returns jsonb language sql as $$
     'stat_field_ids', '[1]'::jsonb, 'lower', jsonb_build_array(encode(encode_long(0), 'hex')),
     'upper', jsonb_build_array(encode(encode_long(9), 'hex')), 'null_count', '[0]'::jsonb, 'nan_count', '[null]'::jsonb)));
 $$;
--- A vector on file f of t: inline, deleting rows lo .. hi, or in a Puffin file.
 create function dv_of(t uuid, f bigint, lo int, hi int, inline boolean, base bigint default null) returns jsonb language sql as $$
   select jsonb_build_object('table_id', t, 'dvs', jsonb_build_array(case when inline
     then jsonb_build_object('file_id', f, 'base_seq', base, 'cardinality', hi - lo + 1,
@@ -31,7 +30,6 @@ create function pval(r int, t uuid, k text) returns text language sql as $$
   select value from visible_properties(r, t, 9223372036854775806) where key = k;
 $$;
 
--- Two tables of main, db.t1 and db.t2, each with one file.
 select ct(1, jsonb_build_array(create_in('00000000-0000-0000-0000-0000000000f1', '["db"]', 't1'),
                                create_in('00000000-0000-0000-0000-0000000000f2', '["db"]', 't2')));
 select ct(1, jsonb_build_array(file_of('00000000-0000-0000-0000-0000000000f1', 'gs://lake/a'),
@@ -99,14 +97,12 @@ select ct(1, jsonb_build_array(prop(:'t2', 's', 'main')));
 select expect_error(format('select merge(%s, ''{"only": {"tables": ["%s"]}}'')', :b, :'t1'), '40001',
                     'a property of the rest changed on both sides');
 select expect(pval(1, :'t1', 's') is null, 'nothing merged');
--- A table of the rest whose name main gave meanwhile to another table.
 select create_ref('c', 1) as c \gset
 select ct(:c, jsonb_build_array(prop(:'t1', 'u', 'c')));
 select ct(:c, jsonb_build_array(create_in('00000000-0000-0000-0000-0000000000c1', '["db"]', 'x')));
 select ct(1, jsonb_build_array(create_in('00000000-0000-0000-0000-0000000000c2', '["db"]', 'x')));
 select expect_error(format('select merge(%s, ''{"only": {"tables": ["%s"]}}'')', :c, :'t1'), '40001',
                     'the rebased branch would have two tables named db.x');
--- Both sides add a field named c to t2, with different ids: the rebased t2 would have two.
 select create_ref('d', 1) as d \gset
 select ct(:d, jsonb_build_array(prop(:'t1', 'y', 'd')));
 select ct(:d, jsonb_build_array(jsonb_build_object('table_id', :'t2', 'fields', jsonb_build_array(jsonb_build_object(
@@ -115,7 +111,6 @@ select ct(1, jsonb_build_array(jsonb_build_object('table_id', :'t2', 'fields', j
   'field_id', next_id(:'t2', 'field'), 'new', true, 'position', 2, 'name', 'c', 'type', 'int')))));
 select expect_error(format('select merge(%s, ''{"only": {"tables": ["%s"]}}'')', :d, :'t1'), '40001',
                     'the rebased t2 would have two fields named c');
--- Both sides set one property of namespace db, which is not selected.
 select create_ref('e', 1) as e \gset
 select ct(:e, jsonb_build_array(prop(:'t1', 'z', 'e')), '[{"namespace": ["db"], "properties": {"k": "e"}}]');
 select ct(1, '[]', '[{"namespace": ["db"], "properties": {"k": "main"}}]');

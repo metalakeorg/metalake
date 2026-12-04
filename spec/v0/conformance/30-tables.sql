@@ -1,10 +1,9 @@
--- Versioned objects and tables (§5.4, §6). Rows are written directly, as in 20-visibility.
+-- Conformance · versioned objects, tables (§5.4, §6). Rows written directly.
 
 select new_table('gs://lake/t', 1) as t \gset
 -- case: a field version is visible from the lowest level of the chain, and a dropped version hides it
 -- rules: VIS-9
--- s1 main: 1 id, 2 v. s2 b forks main at 1. s3 b renames 2 to w. s4 main drops 1 and adds 3, after the fork.
--- s5 b changes its own rename: w to x. s6 b drops 2.
+-- s1 main: 1 id, 2 v · s2 b forks main@1 · s3 b 2→w · s4 main -1, +3 · s5 b w→x · s6 b -2
 select fld(1, 'id', 'long', 1, 1, e => 4), fld(2, 'v', 'string', 1, 1);
 select branch(2, 'b', 2, 1, 1);
 select fld(2, 'w', 'string', 2, 3, e => 5);
@@ -36,7 +35,7 @@ select expect_error(format('insert into cluster_key values (%L, ''{1}'', 1, 2)',
 
 -- case: a branch creates, renames and drops tables without touching its parent
 -- rules: TBL-1
--- s1 main creates db.t. s2 b forks main at 1. s3 b creates db.n and renames db.t to db.r. s4 b drops db.n.
+-- s1 main +db.t · s2 b forks main@1 · s3 b +db.n, db.t→db.r · s4 b -db.n
 select new_table('gs://lake/n', 3) as n \gset
 insert into table_name values (:'t', '{db}', 't', false, 1, 1);
 select branch(2, 'b', 2, 1, 1);
@@ -76,7 +75,6 @@ insert into partition_spec values (:'t', 0, '[]', 2, 3);
 select expect(errors(1, 3) = '{TBL-3}', 'spec 0 with two meanings');
 
 -- case: partition fields use known transforms on the source types Iceberg allows, and primitive sources outside
--- lists and maps
 -- rules: TBL-3
 select fld(1, 'id', 'long', 1, 1), fld(2, 'd', 'date', 1, 1), fld(3, 'ok', 'boolean', 1, 1), fld(4, 'g', 'geometry', 1, 1),
        fld(5, 'tags', 'list', 1, 1), fld(6, 'element', 'string', 1, 1, parent => 5), fld(7, 's', 'struct', 1, 1),

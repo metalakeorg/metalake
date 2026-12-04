@@ -1,10 +1,9 @@
--- Namespaces and the writer's version (revision 0.1: §6 NS-1 to NS-5, LAY-5, §18).
+-- Conformance · namespaces, writer version (rev 0.1: NS-1..NS-5, LAY-5, §18)
 
 create function ns_commit(r int, spaces jsonb, tables jsonb default '[]') returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'a', 'actor', 'a', 'operation', 'update',
                                    'namespaces', spaces, 'tables', tables));
 $$;
--- A table entry that creates table t named `name` in namespace ns.
 create function create_in(t uuid, ns jsonb, name text) returns jsonb language sql as $$
   select jsonb_build_object('table_id', t,
     'create', jsonb_build_object('namespace', ns, 'name', name, 'location', 'gs://lake/' || name),
@@ -84,18 +83,15 @@ select ns_commit(:b, '[{"namespace": ["br"], "create": true, "properties": {"k":
 select expect(spaces(1) = 'db shared' and spaces(:b) = 'br db shared', 'main does not see the branch''s namespace');
 select merge(:b);
 select expect(spaces(1) = 'br db shared' and props(1, '{br}') = '{"k": "b"}', 'the merge brings it and its property');
--- Both sides change one property: a conflict.
 select create_ref('c', 1) as c \gset
 select ns_commit(:c, '[{"namespace": ["shared"], "properties": {"k": "c"}}]');
 select ns_commit(1, '[{"namespace": ["shared"], "properties": {"k": "main"}}]');
 select expect_error(format('select merge(%s)', :c), '40001', 'a property changed on both sides');
--- The namespace itself differs: main creates q, the branch creates and drops it.
 select create_ref('q', 1) as q \gset
 select ns_commit(1, '[{"namespace": ["q"], "create": true}]');
 select ns_commit(:q, '[{"namespace": ["q"], "create": true}]');
 select ns_commit(:q, '[{"namespace": ["q"], "drop": true}]');
 select expect_error(format('select merge(%s)', :q), '40001', 'a namespace created on one side and dropped on the other');
--- The branch puts a table in a namespace its parent dropped: a conflict.
 select create_ref('d', 1) as d \gset
 select ns_commit(:d, '[]', jsonb_build_array(create_in('00000000-0000-0000-0000-0000000000d1', '["br"]', 't')));
 select ns_commit(1, '[{"namespace": ["br"], "drop": true}]');
@@ -119,7 +115,7 @@ select ns_commit(1, '[{"namespace": ["only"], "create": true}, {"namespace": ["o
 select ns_commit(1, '[]', jsonb_build_array(create_in('00000000-0000-0000-0000-0000000000e1', '["db"]', 'm')));
 select create_ref('b', 1) as b \gset
 select ns_commit(:b, '[]', jsonb_build_array(create_in('00000000-0000-0000-0000-0000000000e2', '["only", "here"]', 'x'))) as before \gset
--- The catalog as version 0 left it: no namespaces, no writer_version.
+-- catalog as version 0 left it
 delete from namespace_property; delete from namespace; delete from meta where key = 'writer_version';
 select migrate() as m \gset
 select expect((select value from meta where key = 'writer_version') = '4', 'writer_version 4');

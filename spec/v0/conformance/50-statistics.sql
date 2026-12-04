@@ -1,8 +1,7 @@
--- Statistics (§8). Sampled values are generated with a fixed seed, so every run checks the same values.
+-- Conformance · statistics (§8). Fixed seed: every run checks the same samples.
 
 select new_table('gs://lake/t', 1) as t \gset
 select setseed(0.42);
--- The encoded order of `vals` of type `t` is exactly the order of `native`, an SQL expression over `v`.
 create function expect_order(t text, native text, vals text[]) returns void language plpgsql as $$
 declare bad text;
 begin
@@ -23,7 +22,6 @@ create function random_string() returns text language sql volatile as $$
       else 65536 + floor(random() * 1048576)::int end), '')
     from generate_series(1, floor(random() * 20)::int);
 $$;
--- A data file of the only table with statistics, live unless `e` is given.
 create function sf(id bigint, ids int[], lows bytea[], ups bytea[], r int default 1, b bigint default 1)
 returns void language sql as $$
   insert into data_file (table_id, file_id, ref_id, begin_seq, path, spec_id, partition, record_count, file_size,
@@ -102,7 +100,7 @@ select expect_order('timestamp', 'v::timestamp', array['1970-01-01T00:00:00', '1
   array(select to_char(timestamp '1970-01-01' + (random() * 2e16 - 1e16) * interval '1 microsecond', 'YYYY-MM-DD"T"HH24:MI:SS.US') from generate_series(1, 300)));
 select expect_order('timestamptz', 'v::timestamptz', array['2017-11-16T17:10:34-08:00', '2017-11-17T01:10:33.999999+00:00', '2017-11-17T01:10:34+00:00'] ||
   array(select to_char(timestamptz '1970-01-01 00:00Z' + (random() * 2e16 - 1e16) * interval '1 microsecond', 'YYYY-MM-DD"T"HH24:MI:SS.US') || '+00:00' from generate_series(1, 300)));
--- Nanoseconds: the native order is the timestamp to the second, then the nine fractional digits.
+-- ns: second, then nine fractional digits
 select expect_order('timestamp_ns', $$(regexp_replace(v, '\.[0-9]+', '')::timestamp, substring(v from '\.([0-9]+)'))$$,
   array['1970-01-01T00:00:00.000000000', '1969-12-31T23:59:59.999999999', '1970-01-01T00:00:00.000000001'] ||
   array(select to_char(timestamp '1970-01-01' + floor(random() * 1.8e10 - 9e9) * interval '1 second', 'YYYY-MM-DD"T"HH24:MI:SS')
@@ -170,7 +168,7 @@ select expect_error($$select encode_bound('float', 'NaN')$$, '22023', 'a NaN flo
 select expect(encode_bound('int', '-5') = encode_bound('long', '-5'), 'int and long');
 select expect(encode_bound('float', '0.1') = encode_bound('double', (0.1::float4::float8)::text), 'float and double');
 select expect(encode_bound('decimal(9,2)', '-1.5') = encode_bound('decimal(20,2)', '-1.50'), 'decimal widened');
--- File 1 was written when the field was a date; file 2 after it became a timestamp.
+-- file 1 written as date, file 2 after promotion to timestamp
 select fld(1, 'at', 'timestamp', 1, 1);
 select sf(1, '{1}', array[encode_bound('date', '2026-01-01')], array[encode_bound('date', '2026-01-31')]);
 select sf(2, '{1}', array[encode_bound('timestamp', '2026-02-01T08:00:00')], array[encode_bound('timestamp', '2026-02-02T08:00:00')]);
@@ -202,8 +200,6 @@ select expect(truncate_upper('string', convert_to(repeat(U&'\+10FFFF', 17), 'UTF
 select expect(truncate_upper('binary', decode(repeat('ab', 15) || 'ffff00', 'hex')) = decode(repeat('ab', 14) || 'ac', 'hex'),
   'binary: trailing 0xff dropped, then incremented');
 select expect(truncate_upper('binary', decode(repeat('ff', 17), 'hex')) is null, 'binary: nothing to increment');
--- Property: the bounds hold for random strings, and a truncated upper bound for any string with the same first
--- 16 code points.
 select expect(bool_and(truncate_lower('string', convert_to(v, 'UTF8')) <= convert_to(v, 'UTF8')
               and (length(v) <= 16 or coalesce(truncate_upper('string', convert_to(v, 'UTF8')) >= convert_to(w, 'UTF8'), true))
               and length(convert_from(truncate_lower('string', convert_to(v, 'UTF8')), 'UTF8')) <= 16
@@ -220,7 +216,7 @@ select expect(substring(encode_point(1, 2, m => 4) from 17 for 8) = order_double
 select expect(encode_point(-180, -90) < encode_point(-179.5, 0) and encode_point(-179.5, 0) < encode_point(180, 90),
   'x orders first');
 select fld(1, 'shape', 'geography', 1, 1);
--- A box that crosses the antimeridian: x from 170 to -170.
+-- crosses the antimeridian
 select sf(1, '{1}', array[encode_point(170, -10)], array[encode_point(-170, 10)]);
 select expect(pruned(1, encode_point(175, 0), encode_point(175, 0)) = '{1}', 'never pruned');
 

@@ -1,16 +1,14 @@
--- Commits (§9). Concurrent cases open real sessions with dblink, each in this case's schema.
+-- Conformance · commits (§9). Concurrency via dblink sessions.
 
 create function cm(tables jsonb, extra jsonb default '{}', r int default 1) returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', 'append', 'tables', tables) || extra);
 $$;
--- A data file with statistics for field 1, a long: bounds lo and hi.
 create function fj(id bigint, lo bigint default 0, hi bigint default 9) returns jsonb language sql as $$
   select jsonb_build_object('file_id', id, 'path', 'gs://lake/t/' || id || '.parquet', 'record_count', 10,
     'file_size', 1000, 'footer_size', 100, 'stat_field_ids', '[1]'::jsonb,
     'lower', jsonb_build_array(encode(encode_bound('long', lo::text), 'hex')),
     'upper', jsonb_build_array(encode(encode_bound('long', hi::text), 'hex')), 'null_count', '[0]'::jsonb, 'nan_count', '[null]'::jsonb);
 $$;
--- Creates db.<name> with fields 1 id long (required) and 2 v string; returns its id.
 create function mk(name text, r int default 1) returns uuid language plpgsql as $$
 declare t uuid := gen_random_uuid();
 begin
@@ -90,7 +88,6 @@ select expect(snapshot_at(2, :'t', 9223372036854775806) = :s1, 'not main''s late
 select cm(jsonb_build_array(jsonb_build_object('table_id', :'t', 'add', jsonb_build_array(fj(3)))), '{}', 2) as b1 \gset
 select expect(snapshot_at(2, :'t', 9223372036854775806) = :b1 and snapshot_at(2, :'t', :b1 - 1) = :s1, 'b''s own, and before it');
 select expect((select snapshot_id from head where ref_id = 2 and table_id = :'t') = :b1, 'the head is the current snapshot');
--- A merge-like re-base: b's base closes at m and reopens on main at m, where main has a snapshot.
 select cm(jsonb_build_array(jsonb_build_object('table_id', :'t', 'add', jsonb_build_array(fj(4))))) as m \gset
 update ref_base set end_seq = :m where ref_id = 2;
 insert into ref_base values (2, :m, 9223372036854775807, 1, :m);
@@ -168,10 +165,9 @@ begin
   end loop;
 end $$;
 select conn('r' || g) from generate_series(1, 40) g;
--- Version 1 arrives on a fresh app_id; version 2 when version 1 is stored.
 select public.dblink_send_query('r' || g, format('call retry(%L, 1, 4)', :'t')) from generate_series(1, 40) g;
 select x from generate_series(1, 40) g, public.dblink_get_result('r' || g) as r(x text);
--- One more read per connection ends the first query before the next is sent.
+-- an extra read per connection ends the first query before the next
 select x from generate_series(1, 40) g, public.dblink_get_result('r' || g) as r(x text);
 select expect(bool_and(s = 1), 'the second round was sent') from (
   select public.dblink_send_query('r' || g, format('call retry(%L, 2, 4)', :'t')) as s from generate_series(1, 40) g) x;
@@ -210,7 +206,6 @@ select expect_error(format($$select cm('[{"table_id": "%s", "rename": {"namespac
 select cm(format('[{"table_id": "%s", "drop": true}]', :'u')::jsonb);
 select expect_error(format($$select cm('[{"table_id": "%s", "add": [%s]}]')$$, :'u', fj(3)), '40001', 'writing to a dropped table');
 do $$ begin perform conflict('x'); exception when others then perform expect(sqlerrm = 'metalake conflict: x', 'the message prefix'); end $$;
--- Eight sessions remove the same file at once: one wins.
 create table outcome (ok boolean);
 create procedure try_remove(t uuid) language plpgsql as $$
 begin
@@ -259,7 +254,7 @@ select expect_error(format($$select cm('[{"table_id": "%s", "add": [{"path": "p"
 select expect(cm(format('[{"table_id": "%s", "add": [%s]}]', :'t', fj(1))::jsonb) > 0, 'with them');
 select expect_error(format($$select cm('[{"table_id": "%s", "add": [{"path": "p", "spec_id": 3, "record_count": 1, "file_size": 1, "footer_size": 1, "stat_field_ids": [1], "lower": [null], "upper": [null], "null_count": [1], "nan_count": [null]}]}]')$$, :'t'),
   '22023', 'a spec the table does not have');
--- A file committed earlier is not checked again: one written directly with a partition of the wrong arity.
+-- earlier files are not rechecked: one written directly with wrong partition arity
 insert into data_file (table_id, file_id, ref_id, begin_seq, path, spec_id, partition, record_count, file_size,
                        footer_size, stat_field_ids, lower, upper, null_count, nan_count)
   values (:'t', 500, 1, 1, 'p', 0, '[7, 8]', 1, 1, 1, '{1}', '{null}', '{null}', '{0}', '{null}');
@@ -300,11 +295,9 @@ select expect((select bool_or(notify_name = 'metalake' and extra = current_schem
 -- case: a sequence becomes stable once every commit that could hold a lower commit_seq has finished
 -- rules: VIS-11
 select mk('t1') as t1, mk('t2') as t2 \gset
--- A commit on t1 draws its commit_seq and stays open.
 select conn('slow');
 select public.dblink_exec('slow', 'begin');
 select a from public.dblink('slow', format($$select cm('[{"table_id": "%s", "add": [%s]}]')$$, :'t1', fj(1))) as x(a bigint) \gset
--- A later commit on t2 finishes first.
 select cm(format('[{"table_id": "%s", "add": [%s]}]', :'t2', fj(2))::jsonb) as b \gset
 select expect(:b > :a, 'the later commit has the greater commit_seq');
 select seq as l, horizon as x from stable_point() \gset

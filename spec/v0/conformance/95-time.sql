@@ -1,4 +1,4 @@
--- Time and changes (§14).
+-- Conformance · time and changes (§14)
 
 create function cm(tables jsonb, r int default 1) returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', 'append', 'tables', tables));
@@ -59,7 +59,7 @@ select add(:'t2', 4) as b2 \gset
 select create_ref('b', 1) as b \gset
 select add(:'t1', 5, :b) as o1 \gset
 select merge(:b) as m \gset
--- The history, at fixed times: t2's b2 drew a later commit_seq than t1's a2 but committed earlier.
+-- fixed times: b2 on t2 drew a later seq than a2 on t1 but committed first
 update commit set committed_at = '2026-01-01 09:00Z' where commit_seq < :a1;
 update commit set committed_at = '2026-01-01 10:00Z' where commit_seq = :a1;
 update commit set committed_at = '2026-01-01 10:01Z' where commit_seq = :b1;
@@ -90,7 +90,6 @@ begin
     perform pg_sleep(0.03);
   end loop;
 end $$;
--- A commit on another table that draws its commit_seq early and commits late.
 create function slow(t uuid) returns bigint language plpgsql as $$
 declare s bigint := add(t, 999999);
 begin
@@ -139,7 +138,7 @@ select expect((select committed_at is not null from commit where commit_seq = (s
               and (select committed_at is null from commit where commit_seq = :b), 'the oldest first');
 select expect(fill_committed_at() > 0, 'then the rest');
 select expect(not exists (select 1 from commit where committed_at is null), 'all of them');
--- A commit whose transaction left no timestamp: one that rolled back stands for one Postgres has discarded.
+-- rolled back: stands for a timestamp Postgres discarded
 begin;
 select pg_current_xact_id() as dead \gset
 rollback;

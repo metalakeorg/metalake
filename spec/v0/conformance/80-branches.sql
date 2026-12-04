@@ -1,4 +1,4 @@
--- Branches and merges (§12).
+-- Conformance · branches, merges (§12)
 
 create function cm(tables jsonb, r int default 1, op text default 'append') returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', op, 'tables', tables));
@@ -20,7 +20,6 @@ begin
                 {"field_id": 2, "new": true, "position": 2, "name": "v", "type": "string"}]'::jsonb)), r);
   return t;
 end $$;
--- One table entry of a commit.
 create function tj(t uuid, entry jsonb) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('table_id', t) || entry);
 $$;
@@ -51,7 +50,6 @@ select expect(files(:b, :'t') = '{1}' and files(1, :'t') = '{1,2}', 'b sees main
 select create_ref('old', 1, 'branch', :s1 - 1) as old \gset
 select expect(files(:old, :'t') = '{}', 'a branch of an earlier sequence');
 select expect_error('select create_ref(''future'', 1, ''branch'', 999999)', '22023', 'a sequence not drawn yet');
--- A commit on main stays open: creating a branch waits for it.
 select conn('slow');
 select public.dblink_exec('slow', 'begin');
 select a from public.dblink('slow', format('select cm(%L::jsonb)', tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(3)))))) as x(a bigint) \gset
@@ -95,7 +93,6 @@ select mk('t') as t \gset
 select create_ref('b', 1) as b \gset
 select expect(merge(:b) is null and (select count(*) from commit where operation = 'merge') = 0, 'nothing to merge');
 select cm(tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(1)))), :b);
--- A commit on b stays open: the merge waits for it.
 select conn('slow');
 select public.dblink_exec('slow', 'begin');
 select a from public.dblink('slow', format('select cm(%L::jsonb, %s)', tj(:'t', jsonb_build_object('add', jsonb_build_array(fj(2)))), :b)) as x(a bigint) \gset
@@ -203,7 +200,7 @@ select merge(:b);
 select expect(files(1, :'t') = '{2,3}' and (select end_seq < 9223372036854775807 from data_file where file_id = 1 and ref_id = 1),
   'main owns 1, so its row closes');
 select expect(files(:c, :'t') = '{2,3}' and files(:b, :'t') = '{2,3}', 'both children now see main');
--- A key at two levels of the parent's chain: b renames v, c forks b, b renames it again, c renames it too.
+-- key at two chain levels: b renames v, c forks b, both rename again
 select cm(tj(:'t', '{"fields": [{"field_id": 2, "position": 2, "name": "w", "type": "string"}]}'::jsonb), :b);
 select create_ref('c2', :b) as c2 \gset
 select cm(tj(:'t', '{"fields": [{"field_id": 2, "position": 2, "name": "w2", "type": "string"}]}'::jsonb), :b);

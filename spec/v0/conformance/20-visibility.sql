@@ -1,4 +1,4 @@
--- Visibility (§5). The cases write rows directly: the rule is defined over rows, whichever operation wrote them.
+-- Conformance · visibility (§5). Rows written directly: rules are over rows.
 
 select new_table('gs://lake/t', 0) as t \gset
 create function f(id bigint, r int, b bigint, e bigint default 9223372036854775807) returns void language sql as $$
@@ -12,9 +12,8 @@ $$;
 
 -- case: three refs: what each sees, at the head and in the past
 -- rules: VIS-3, VIS-4, VIS-5, VIS-6
--- s1 main adds 1-5. s2 main replaces 5 by 6. s3 b1 forks main at 2. s4 b1 adds 101 and hides 1.
--- s5 b2 forks b1 at 4. s6 b2 adds 201 and hides 2, which it inherits from main through b1.
--- s7 main adds 7 and removes 3. s8 b1 adds 102 and hides 4, after b2 forked.
+-- s1 main +1-5 · s2 main 5→6 · s3 b1 forks main@2 · s4 b1 +101, hides 1 · s5 b2 forks b1@4
+-- s6 b2 +201, hides 2 (inherited) · s7 main +7, -3 · s8 b1 +102, hides 4 (after b2's fork)
 select f(g, 1, 1) from generate_series(1, 4) g;
 select f(5, 1, 1, 2), f(6, 1, 2);
 select branch(2, 'b1', 3, 1, 2);
@@ -48,7 +47,7 @@ select expect_files(3, :'t', 4, '{}', 'a ref read before its creation sees nothi
 -- rules: VIS-3
 select branch(2, 'b1', 3, 1, 2);
 select branch(3, 'b2', 5, 2, 4);
--- Corrupt on purpose: b1 re-based onto b2, with b2's base valid at the fork.
+-- corrupt on purpose: b1 rebased onto b2
 update ref_base set end_seq = 6 where ref_id = 2;
 insert into ref_base values (2, 6, 9223372036854775807, 3, 6);
 update ref_base set begin_seq = 1, fork_seq = 1 where ref_id = 3;
@@ -73,8 +72,7 @@ select expect((select count(*) = 2 from data_file where file_id = 2), 'file 2 ha
 
 -- case: a merge re-bases the branch, and reads of the branch before the merge do not change
 -- rules: VIS-2, VIS-7, VIS-8
--- s1 main adds 1, 2. s2 b forks main at 1. s3 b adds 3 and hides 1. s4 main adds 4.
--- s5 b merges into main: 3 moves to main, main closes 1, b's tombstone closes, b is re-based on main at 5.
+-- s1 main +1,2 · s2 b forks main@1 · s3 b +3, hides 1 · s4 main +4 · s5 b merges: rebased on main@5
 select f(1, 1, 1), f(2, 1, 1);
 select branch(2, 'b', 2, 1, 1);
 select f(3, 2, 3), tomb(1, 2, 3);
@@ -97,7 +95,7 @@ select expect_files(2, :'t', 5, '{2,3,4}', 'b after the merge: an empty child of
 
 -- case: a grandchild forked before a merge keeps reading through the old base
 -- rules: VIS-2, VIS-8
--- As above, plus s4b: c forks b at 3, before the merge at 5.
+-- as above, plus s4b: c forks b@3 before the merge
 select f(1, 1, 1), f(2, 1, 1);
 select branch(2, 'b', 2, 1, 1);
 select f(3, 2, 3), tomb(1, 2, 3);
@@ -113,7 +111,7 @@ select expect_files(3, :'t', 6, '{2,3}', 'c: b at 3, unaffected by the merge and
 
 -- case: a tombstone hides the file from its ref and the refs that inherit from it, and from no other
 -- rules: VIS-6
--- b1 and b3 fork main at 1; b1 hides main's 1 at 3; b2 forks b1 at 3.
+-- b1, b3 fork main@1 · b1 hides 1 at 3 · b2 forks b1@3
 select f(1, 1, 1);
 select branch(2, 'b1', 2, 1, 1);
 select branch(4, 'b3', 2, 1, 1);
@@ -135,9 +133,8 @@ select expect_files(2, :'t', 5, '{1}', 'b at 5, the tombstone is closed');
 
 -- case: one file's visibility and vector, read alone, agree with the whole set at every ref and sequence
 -- rules: VIS-6, DV-1
--- The refs of the first case, with vectors at two levels: main's of files 1 and 2 at s1, b1's of file 2 at s4,
--- and one of b1 for file 1, which b1 hides at the same commit. Main also owns file 9 and holds a tombstone of it at
--- the same level, a state VIS-7 forbids, so that only a lower level hides.
+-- refs of the first case plus vectors at two levels; main's file 9 also tombstoned at its own level
+-- (VIS-7 forbids it) so only a lower level hides
 create function dv(id bigint, r int, b bigint, n bigint) returns void language sql as $$
   insert into deletion_vector (table_id, file_id, path, content_offset, content_size, cardinality, ref_id, begin_seq)
   select table_id, id, 'gs://lake/t/dv-' || id || '-' || r || '.puffin', 4, 40, n, r, b from tbl;

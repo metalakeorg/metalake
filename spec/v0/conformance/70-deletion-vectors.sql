@@ -1,7 +1,6 @@
--- Deletion vectors, inline files and footers (§10, §11).
+-- Conformance · deletion vectors, inline files, footers (§10, §11)
 
--- Blobs written by an independent implementation (pyroaring 1.1.0 and zlib): an array container, a run container
--- written with the run cookie, positions above 2^32, run containers, the empty vector, and a bitset container.
+-- blobs from pyroaring 1.1.0 + zlib: array, run (run cookie), > 2^32, empty, bitset
 create table vectors (name text, blob bytea, positions bigint[]);
 insert into vectors values
     ('small', '\x00000026d1d339640100000000000000000000003a30000001000000000002001000000000000500ff0fca45c5e6'::bytea, array[0, 5, 4095]::bigint[]),
@@ -13,17 +12,14 @@ insert into vectors values
 create function cm(tables jsonb, extra jsonb default '{}', r int default 1) returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', 'append', 'tables', tables) || extra);
 $$;
--- A stored data file of `n` rows.
 create function fj(id bigint, n bigint default 10) returns jsonb language sql as $$
   select jsonb_build_object('file_id', id, 'path', 'gs://lake/t/' || id || '.parquet', 'record_count', n,
     'file_size', 1000, 'footer_size', 100);
 $$;
--- An inline data file of `n` rows, whose content is `bytes` bytes.
 create function ij(id bigint, n bigint default 10, bytes int default 100) returns jsonb language sql as $$
   select jsonb_build_object('file_id', id, 'inline', repeat('ab', bytes), 'record_count', n, 'file_size', bytes,
     'footer_size', 10);
 $$;
--- An inline vector of `positions` for file `id`, replacing the vector that began at `base`.
 create function dvj(id bigint, positions bigint[], base bigint default null) returns jsonb language sql as $$
   select jsonb_build_object('file_id', id, 'base_seq', base, 'cardinality', (select count(distinct p) from unnest(positions) p),
     'inline', encode(dv_encode(positions), 'hex'));

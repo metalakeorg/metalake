@@ -1,10 +1,10 @@
--- Partition values (§15), checked against the examples of the Iceberg v3 specification.
+-- Conformance · partition values (§15), against the Iceberg v3 spec examples
 
 create function cm(tables jsonb, r int default 1) returns bigint language sql as $$
   select commit(jsonb_build_object('ref', r, 'author', 'ana', 'actor', 'test', 'operation', 'append', 'tables', tables));
 $$;
 create function h(t text, v text) returns text language sql as $$ select encode(encode_bound(t, v), 'hex'); $$;
--- A table with 1 id long, 2 ts timestamp, 3 s string, partitioned by bucket[4](id), day(ts), truncate[2](s).
+-- 1 id long, 2 ts timestamp, 3 s string; bucket[4](id), day(ts), truncate[2](s)
 create function mk() returns uuid language plpgsql as $$
 declare t uuid := gen_random_uuid();
 begin
@@ -18,7 +18,6 @@ begin
                         {"source_ids": [3], "field_id": 1002, "name": "s_t", "transform": "truncate[2]"}]'::jsonb)));
   return t;
 end $$;
--- A file with partition `p` and bounds (lo, hi) for id, ts and s; `nulls` are the null counts.
 create function pf(id bigint, p jsonb, lo text[], hi text[], nulls bigint[] default '{0,0,0}') returns jsonb language sql as $$
   select jsonb_build_object('file_id', id, 'path', 'gs://lake/t/' || id || '.parquet', 'record_count', 10, 'file_size', 1,
     'footer_size', 1, 'partition', p, 'stat_field_ids', '[1, 2, 3]'::jsonb,
@@ -63,7 +62,7 @@ select expect(transform_value(t, tr, v) = want, format('%s %s %s -> %s, got %s',
   ('timestamptz', 'day', '2017-11-16T23:30:00-08:00', '17487'),
   ('timestamp_ns', 'hour', '1969-12-31T23:59:59.999999999', '-1'),
   ('long', 'void', '7', 'null'), ('long', 'identity', null, 'null'), ('long', 'identity', '7', '7')) x(t, tr, v, want);
--- The session's time zone does not matter: timestamps with a zone count in UTC.
+-- session time zone ignored: zoned timestamps count in UTC
 set timezone = 'America/Los_Angeles';
 select expect(transform_value('timestamptz', 'day', '2017-11-16T23:30:00-08:00') = '17487'
           and transform_value('timestamptz', 'hour', '1970-01-01T00:30:00+01:00') = '-1'

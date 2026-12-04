@@ -1,6 +1,6 @@
--- Assertions for the conformance cases. Not part of the reference.
+-- Conformance assertions; not part of the reference
 
--- Every case starts with namespace db on main (revision 0.1, NS-2), where the cases of version 0 put their tables.
+-- NS-2: every case starts with namespace db on main
 insert into namespace values ('{db}', false, 1, 0);
 
 create function expect(ok boolean, what text) returns void language plpgsql as $$
@@ -8,7 +8,6 @@ begin
   if ok is not true then raise exception 'expected: %', what; end if;
 end $$;
 
--- `statement` must fail with `state`.
 create function expect_error(statement text, state text, what text) returns void language plpgsql as $$
 begin
   execute statement;
@@ -19,7 +18,6 @@ exception when others then
   end if;
 end $$;
 
--- The files of t visible at (r, s) are exactly `expected`, each once.
 create function expect_files(r int, t uuid, s bigint, expected bigint[], what text) returns void language plpgsql as $$
 declare got bigint[] := (select coalesce(array_agg(file_id order by file_id), '{}') from visible_files(r, t, s));
 begin
@@ -28,14 +26,13 @@ begin
   end if;
 end $$;
 
--- Fixtures for cases that write rows directly. They act on the catalog's only table.
+-- fixtures for direct-row cases; act on the only table
 
 create function branch(r int, name text, b bigint, parent int, fork bigint) returns void language sql as $$
   insert into ref (ref_id, name, kind, created_seq) values (r, name, 'branch', b);
   insert into ref_base (ref_id, begin_seq, parent_ref_id, fork_seq) values (r, b, parent, fork);
 $$;
 
--- A field version of the only table, live unless `e` is given.
 create function fld(id int, name text, type text, r int, b bigint, parent int default null, pos int default null,
     req boolean default false, e bigint default 9223372036854775807, dropped boolean default false,
     init jsonb default null, wdef jsonb default null) returns void language sql as $$
