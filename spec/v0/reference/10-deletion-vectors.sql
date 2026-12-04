@@ -1,8 +1,6 @@
--- MetaLake v0 · reference behaviour · deletion vectors (§10).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · deletion vectors (§10). Correct, not fast.
 
--- Unsigned integers of `n` bytes at offset `o`, little-endian and big-endian, and the reverse.
+-- n-byte unsigned ints, LE and BE
 create function le_int(b bytea, o int, n int) returns bigint language sql immutable as $$
   select sum(get_byte(b, o + i)::bigint << (8 * i))::bigint from generate_series(0, n - 1) i;
 $$;
@@ -21,7 +19,7 @@ create function be_bytes(v bigint, n int) returns bytea language sql immutable a
     from generate_series(0, n - 1) i;
 $$;
 
--- CRC-32 (IEEE 802.3, reflected, polynomial 0xEDB88320), as zlib computes it.
+-- CRC-32 as zlib (reflected, 0xEDB88320)
 create function crc32(b bytea) returns bigint language plpgsql immutable as $$
 declare c bigint := 4294967295;
 begin
@@ -34,8 +32,7 @@ begin
   return c # 4294967295;
 end $$;
 
--- DV-2: a 32-bit Roaring bitmap in its standard serialization, starting at byte `start`: its values and its
--- length in bytes. Array, bitset and run containers, with either cookie.
+-- DV-2: Roaring32 standard serialization; array, bitset and run containers, either cookie
 create function roaring32(b bytea, start int, out vals bigint[], out size int) language plpgsql immutable as $$
 declare
   cookie bigint := le_int(b, start, 4);
@@ -89,7 +86,7 @@ begin
   size := o - start;
 end $$;
 
--- DV-2: the positions of a deletion-vector-v1 blob, after checking its length, magic and checksum.
+-- DV-2: checks length, magic, checksum
 create function dv_positions(blob bytea) returns setof bigint language plpgsql immutable as $$
 declare
   len bigint;
@@ -124,7 +121,7 @@ begin
   end if;
 end $$;
 
--- A 32-bit Roaring bitmap of sorted, distinct values, without run containers.
+-- Roaring32 from sorted distinct values, no run containers
 create function roaring32_encode(vals bigint[]) returns bytea language plpgsql immutable as $$
 declare
   keys bigint[] := array(select distinct v >> 16 from unnest(vals) v order by 1);
@@ -152,7 +149,7 @@ begin
   return head || offsets || body;
 end $$;
 
--- DV-2: the deletion-vector-v1 blob of a set of positions.
+-- DV-2
 create function dv_encode(positions bigint[]) returns bytea language plpgsql immutable as $$
 declare
   p bigint[] := array(select distinct x from unnest(positions) x order by 1);
@@ -172,7 +169,7 @@ begin
   return be_bytes(length(body), 4) || body || be_bytes(crc32(body), 4);
 end $$;
 
--- DV-1: the vectors that apply to the visible files of t at (r, s).
+-- DV-1
 create function visible_dvs(r int, t uuid, s bigint) returns setof deletion_vector language sql stable as $$
   select (v).* from (
     select distinct on (x.file_id) x as v
@@ -182,7 +179,7 @@ create function visible_dvs(r int, t uuid, s bigint) returns setof deletion_vect
    where (v).file_id in (select file_id from visible_files(r, t, s));
 $$;
 
--- DV-1 for one file: the vector of file `fid` of t at (r, s), if the file is visible and has one.
+-- DV-1, one file
 create function file_dv(r int, t uuid, s bigint, fid bigint) returns deletion_vector language sql stable as $$
   select x.*
     from chain(r, s) c join deletion_vector x
@@ -191,14 +188,13 @@ create function file_dv(r int, t uuid, s bigint, fid bigint) returns deletion_ve
    order by c.level limit 1;
 $$;
 
--- DV-5: the live rows of each visible file of t at (r, s).
+-- DV-5
 create function live_rows(r int, t uuid, s bigint) returns table (file_id bigint, rows bigint) language sql stable as $$
   select f.file_id, f.record_count - coalesce(d.cardinality, 0)
     from visible_files(r, t, s) f left join visible_dvs(r, t, s) d on d.file_id = f.file_id;
 $$;
 
--- Every rule of §10 that a vector of t breaks at (r, s), one line each; with `added`, only the vectors ref r set
--- at commit `added` (CMT-9).
+-- §10: one line per broken rule. CMT-9: with `added`, only that commit's vectors.
 create function dv_errors(r int, t uuid, s bigint, added bigint default null) returns setof text
 language plpgsql stable as $$
 declare

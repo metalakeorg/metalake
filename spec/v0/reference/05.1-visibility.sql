@@ -1,9 +1,6 @@
--- MetaLake v0 · reference behaviour · visibility of data files (§5.1–§5.3).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · data file visibility (§5.1–§5.3). Correct, not fast.
 
--- VIS-3: the chain of a read of r at s. `since` is the begin_seq of the ref_base row each level reads through,
--- 0 at a level without one (CMT-2).
+-- VIS-3. `since`: begin_seq of each level's ref_base row, 0 without one (CMT-2).
 create function chain(r int, s bigint) returns table (level int, ref_id int, seq bigint, since bigint)
 language plpgsql stable as $$
 declare
@@ -29,8 +26,7 @@ begin
   end loop;
 end $$;
 
--- VIS-4 to VIS-6: the files of t visible at (r, s). The tombstones that apply are computed once, with the lowest
--- level each applies at; a row at level i is hidden by a tombstone at a level below i.
+-- VIS-4..VIS-6: tombstones computed once at their lowest level; they hide rows above it
 create function visible_files(r int, t uuid, s bigint) returns setof data_file language sql stable as $$
   with c as (select * from chain(r, s)),
   hidden as (
@@ -45,8 +41,7 @@ create function visible_files(r int, t uuid, s bigint) returns setof data_file l
    where h.file_id is null;
 $$;
 
--- VIS-6 for one file: the row through which file `fid` of t is visible at (r, s), if it is. It reads only that
--- file's rows, so a commit's checks do not grow with the table (CMT-9).
+-- VIS-6, one file: reads only its rows, so commit checks do not grow with the table (CMT-9)
 create function visible_file(r int, t uuid, s bigint, fid bigint) returns data_file language sql stable as $$
   with c as (select * from chain(r, s))
   select f.*

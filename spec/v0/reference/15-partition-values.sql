@@ -1,8 +1,6 @@
--- MetaLake v0 · reference behaviour · partition values (§15).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · partition values (§15). Correct, not fast.
 
--- 32-bit unsigned arithmetic on bigint: a product modulo 2^32, without overflowing 64 bits, and a rotation.
+-- uint32 arithmetic on bigint, no 64-bit overflow
 create function mul32(a bigint, c bigint) returns bigint language sql immutable as $$
   select ((a * (c & 65535)) + (((a * (c >> 16)) & 65535) << 16)) & 4294967295;
 $$;
@@ -11,7 +9,7 @@ create function rotl32(x bigint, r int) returns bigint language sql immutable as
   select ((x << r) | (x >> (32 - r))) & 4294967295;
 $$;
 
--- PAR-1: the 32-bit Murmur3 hash, x86 variant, seed 0, as a signed integer.
+-- PAR-1: Murmur3 x86 32-bit, seed 0, signed
 create function murmur3_32(b bytea) returns int language plpgsql immutable as $$
 declare
   c1 constant bigint := 3432918353;
@@ -44,7 +42,7 @@ begin
   return case when h >= 2147483648 then h - 4294967296 else h end;
 end $$;
 
--- An integer in the fewest bytes of two's complement, big-endian.
+-- minimal two's complement, big-endian
 create function min_be_bytes(u numeric) returns bytea language plpgsql immutable as $$
 declare
   k int := 1;
@@ -62,7 +60,7 @@ begin
   return b;
 end $$;
 
--- PAR-1: the hash of a value of type t, given as encode_bound() takes it.
+-- PAR-1
 create function hash_value(t text, v text) returns int language plpgsql immutable as $$
 declare c text := canonical_type(t);
 begin
@@ -83,7 +81,6 @@ begin
   end);
 end $$;
 
--- The double whose IEEE 754 bits are `bits`.
 create function bits_to_double(bits bigint) returns float8 language plpgsql immutable as $$
 declare
   e int := (bits >> 52) & 2047;
@@ -100,14 +97,14 @@ begin
   return case when bits < 0 then -v else v end;
 end $$;
 
--- Microseconds from the epoch as an ISO 8601 timestamp, exactly: whole days, then the rest of the day.
+-- exact: whole days, then the rest
 create function micros_text(us bigint) returns text language sql immutable as $$
   select to_char((date '1970-01-01' + floor(us / 86400000000.0)::int)::timestamp
                  + (us - floor(us / 86400000000.0)::bigint * 86400000000) * interval '1 microsecond',
                  'YYYY-MM-DD"T"HH24:MI:SS.US');
 $$;
 
--- The value an encoded bound holds, as encode_bound() takes it (STA-5 in reverse).
+-- STA-5 inverse
 create function decode_bound(t text, b bytea) returns text language plpgsql immutable as $$
 declare
   c text := canonical_type(t);
@@ -134,7 +131,7 @@ begin
       x := 0;
       for i in 0 .. 15 loop x := x * 256 + get_byte(b, i); end loop;
       x := x - 2::numeric ^ 127;
-      -- Multiplying by 10^-S is exact; dividing by 10^S would round to numeric's division scale.
+      -- multiply by 10^-S: dividing would round to numeric's scale
       return round(x * 10::numeric ^ (-(regexp_match(c, ',([0-9]+)\)'))[1]::int),
                    (regexp_match(c, ',([0-9]+)\)'))[1]::int)::text;
     when 'string' then return convert_from(b, 'UTF8');
@@ -143,7 +140,7 @@ begin
   end case;
 end $$;
 
--- PAR-1: the partition value of a value `v` of type t under transform `tr`, as JSON.
+-- PAR-1
 create function transform_value(t text, tr text, v text) returns jsonb language plpgsql immutable as $$
 declare
   c text := canonical_type(t);
@@ -173,7 +170,7 @@ begin
       else perform invalid(format('truncate does not apply to %s', c));
     end case;
   end if;
-  -- year, month, day, hour: whole units from 1970-01-01T00:00 UTC, rounding down.
+  -- floor of whole units since 1970-01-01T00:00 UTC
   ts := case b
     when 'date' then v::date::timestamp
     when 'timestamp' then regexp_replace(v, '\.[0-9]+', '')::timestamp
@@ -181,7 +178,7 @@ begin
     when 'timestamptz' then regexp_replace(v, '\.[0-9]+', '')::timestamptz at time zone 'UTC'
     when 'timestamptz_ns' then regexp_replace(v, '\.[0-9]+', '')::timestamptz at time zone 'UTC'
   end;
-  -- The proleptic Gregorian year, which has a year 0, as Iceberg counts: Postgres has none, and calls 1 BC -1.
+  -- Iceberg counts a year 0; Postgres calls 1 BC -1
   y := extract(year from ts);
   y := case when y < 0 then y + 1 else y end;
   return to_jsonb(case tr
@@ -196,7 +193,6 @@ create function sign_bytes(a bytea, b bytea) returns int language sql immutable 
   select case when a < b then -1 when a > b then 1 else 0 end;
 $$;
 
--- Compares two partition values of transform `tr` over type t: -1, 0 or 1.
 create function compare_partition_values(t text, tr text, a jsonb, b jsonb) returns int language sql immutable as $$
   select case
     when tr in ('identity') or tr like 'truncate[%' then
@@ -204,8 +200,7 @@ create function compare_partition_values(t text, tr text, a jsonb, b jsonb) retu
     else sign((a #>> '{}')::numeric - (b #>> '{}')::numeric)::int end;
 $$;
 
--- PAR-3: every contradiction between the partition values of a checked file of t and its statistics; with
--- `added`, only the files ref r added at commit `added` (CMT-9).
+-- PAR-3. CMT-9: with `added`, only that commit's files.
 create function partition_errors(r int, t uuid, s bigint, added bigint default null) returns setof text
 language plpgsql stable as $$
 declare

@@ -1,8 +1,6 @@
--- MetaLake v0 · reference behaviour · tables, types and schemas (§6, §7).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · tables, types, schemas (§6, §7). Correct, not fast.
 
--- TYP-1: the canonical form of a type string, or null if it is not one.
+-- TYP-1
 create function canonical_type(t text) returns text language plpgsql immutable as $$
 declare m text[];
 begin
@@ -31,12 +29,11 @@ begin
   return null;
 end $$;
 
--- The type without its parameters: decimal, fixed, geometry, geography, or the type itself.
 create function base_type(t text) returns text language sql immutable as $$
   select regexp_replace(t, '[\[(].*$', '');
 $$;
 
--- TYP-3: whether a field's type may change from a to b. No change is allowed too.
+-- TYP-3: identity allowed
 create function type_change_allowed(a text, b text) returns boolean language sql immutable as $$
   with x (a, b) as (select canonical_type(a), canonical_type(b))
   select coalesce(case
@@ -48,7 +45,7 @@ create function type_change_allowed(a text, b text) returns boolean language sql
   end, false) from x;
 $$;
 
--- TYP-4: the same, for field f of table t, given every partition spec the table has had.
+-- TYP-4: against every spec the table has had
 create function field_type_change_allowed(t uuid, f int, a text, b text) returns boolean language sql stable as $$
   select type_change_allowed(a, b) and not (
     canonical_type(a) = 'date' and canonical_type(b) in ('timestamp', 'timestamp_ns') and exists (
@@ -57,7 +54,7 @@ create function field_type_change_allowed(t uuid, f int, a text, b text) returns
          and (pf ->> 'transform' = 'identity' or pf ->> 'transform' like 'bucket[%')));
 $$;
 
--- TBL-3: whether a transform is known and applies to a source type.
+-- TBL-3
 create function transform_applies(transform text, source_type text) returns boolean language sql immutable as $$
   with x (b) as (select base_type(canonical_type(source_type)))
   select coalesce(case
@@ -74,7 +71,7 @@ create function transform_applies(transform text, source_type text) returns bool
   end, false) from x;
 $$;
 
--- TYP-5: whether a default has the JSON single-value shape of its type.
+-- TYP-5
 create function default_shape_ok(t text, d jsonb) returns boolean language sql immutable as $$
   select d is null or case base_type(t)
     when 'boolean' then jsonb_typeof(d) = 'boolean'
@@ -90,7 +87,6 @@ create function default_shape_ok(t text, d jsonb) returns boolean language sql i
   end;
 $$;
 
--- The types of the ancestors of field f, nearest first.
 create function ancestor_types(fs field[], f int) returns text[] language plpgsql immutable as $$
 declare types text[] := '{}'; p int := (select x.parent_field_id from unnest(fs) x where x.field_id = f);
 begin
@@ -101,13 +97,13 @@ begin
   return types;
 end $$;
 
--- A field a partition, a sort order or a cluster key may use: visible, primitive, not inside a list or a map.
+-- visible, primitive, not inside a list or map
 create function usable_source(fs field[], f int) returns boolean language sql immutable as $$
   select exists (select 1 from unnest(fs) x where x.field_id = f and x.type not in ('struct', 'list', 'map'))
      and not ancestor_types(fs, f) && '{list,map}';
 $$;
 
--- TYP-6: the schema of t at (r, s) as an Iceberg JSON struct.
+-- TYP-6
 create function schema_json(r int, t uuid, s bigint) returns jsonb language plpgsql stable as $$
 begin
   return struct_json(array(select f from visible_fields(r, t, s) f), null);
@@ -145,10 +141,8 @@ begin
   end case;
 end $$;
 
--- Every rule of §6 and §7 that table t breaks at (r, s), one line each, prefixed by the rule id. Empty when the
--- table is valid.
--- TYP-5: the fields `added`, new to table t at (r, s), that a table that exists cannot take. It looks at the commit that
--- adds them, since what says that a field came later is its first version, which collection takes.
+-- §6, §7: one line per broken rule, prefixed by its id. TYP-5: judged at the adding commit
+-- (a field's first version is what collection takes).
 create function added_field_errors(r int, t uuid, s bigint, added int[]) returns setof text language sql stable as $$
   with fs as (select array(select f from visible_fields(r, t, s) f) as all_fields)
   select format('TYP-5: required field %s was added without defaults', f.field_id)

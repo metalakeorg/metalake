@@ -1,8 +1,6 @@
--- MetaLake v0 · reference behaviour · retention and collection (§13).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · retention and collection (§13). Correct, not fast.
 
--- RET-5: sets what ref r keeps, under the lock collections take in share mode.
+-- RET-5
 create function set_retention(r int, min_seq bigint default null, max_age interval default null,
     min_snapshots int default null) returns void language plpgsql as $$
 begin
@@ -12,8 +10,7 @@ begin
                                        min_snapshots = excluded.min_snapshots;
 end $$;
 
--- RET-1 (0.2): ref r's retention floor, the least of the criteria its retention sets; OPEN when they keep no
--- snapshot, 0 without a criterion.
+-- RET-1 (0.2): OPEN if no snapshot kept, 0 without criteria
 create function retention_floor(r int) returns bigint language sql stable as $$
   with snaps as (select distinct snapshot_id as s from snapshot where ref_id = r),
   pol as (select * from retention where ref_id = r)
@@ -28,19 +25,18 @@ create function retention_floor(r int) returns bigint language sql stable as $$
       from pol), 0);
 $$;
 
--- RET-1: the snapshots ref r keeps.
+-- RET-1
 create function kept_snapshots(r int) returns setof bigint language sql stable as $$
   select distinct snapshot_id from snapshot where ref_id = r and snapshot_id >= retention_floor(r);
 $$;
 
--- RET-2 (0.2): the retained reads, as ranges: every sequence of a live ref from its floor up.
+-- RET-2 (0.2)
 create function retained_ranges() returns table (ref_id int, lo bigint, hi bigint) language sql stable as $$
   select r.ref_id, least(retention_floor(r.ref_id), 9223372036854775806), 9223372036854775806::bigint
     from ref r where not r.deleted;
 $$;
 
--- RET-2: the reach points of the retained reads, as ranges: a read of a ref over [lo, hi] goes, through each
--- ref_base row valid somewhere in it, to the parent at that row's fork (VIS-3).
+-- RET-2, VIS-3
 create function reach_ranges() returns table (ref_id int, lo bigint, hi bigint) language sql stable as $$
   with recursive rr (ref_id, lo, hi) as (
     select * from retained_ranges()
@@ -51,13 +47,13 @@ create function reach_ranges() returns table (ref_id int, lo bigint, hi bigint) 
   select * from rr;
 $$;
 
--- The tables whose rows carry a ref and a validity range (RET-3).
+-- RET-3
 create function ranged_tables() returns setof text language sql immutable as $$
   values ('data_file'), ('tombstone'), ('deletion_vector'), ('ref_base'), ('table_name'), ('table_property'),
          ('field'), ('partition_spec'), ('sort_order'), ('cluster_key'), ('namespace'), ('namespace_property');
 $$;
 
--- RET-3: the collectable rows of a ranged table, as JSON: valid at no sequence of a reach range of their ref.
+-- RET-3
 create function collectable_rows(tab text) returns setof jsonb language plpgsql stable as $$
 begin
   return query execute format($q$
@@ -67,8 +63,7 @@ begin
     tab);
 end $$;
 
--- RET-3: the snapshots that retained reads use; the others are collectable. Over [lo, hi], a read uses the
--- snapshot in force at lo and every snapshot of the ref after it, up to hi.
+-- RET-3: snapshot in force at lo, and every later one up to hi
 create function needed_snapshots() returns table (table_id uuid, snapshot_id bigint) language sql stable as $$
   select distinct t.table_id, x.id
     from retained_ranges() rr, tbl t,
@@ -80,13 +75,12 @@ create function needed_snapshots() returns table (table_id uuid, snapshot_id big
    where x.id is not null;
 $$;
 
--- RET-5: the lock an expiring batch holds until it ends.
+-- RET-5
 create function lock_for_collection() returns void language sql as $$
   select null from (select 1 from ref for share) x;
 $$;
 
--- RET-4, RET-5: expires every collectable row, in one transaction, and queues the objects nothing refers to any
--- more. Returns how many rows it deleted.
+-- RET-4, RET-5: one transaction; returns rows deleted
 create function expire() returns bigint language plpgsql as $$
 declare
   tab text;
@@ -102,7 +96,6 @@ begin
   create temp table if not exists kept_snapshot (table_id uuid, snapshot_id bigint) on commit drop;
   truncate kept_snapshot;
   insert into kept_snapshot select * from needed_snapshots();
-  -- The objects the doomed rows refer to: data files that are not inline, and Puffin files.
   create temp table if not exists touched (path text, kind text) on commit drop;
   truncate touched;
   insert into touched
@@ -113,7 +106,7 @@ begin
   union
   select distinct d.row ->> 'path', 'puffin' from doomed d
    where d.tab = 'deletion_vector' and d.row ->> 'path' is not null;
-  -- RET-5: a path is never queued while a commit adds it.
+  -- RET-5
   perform path_lock(t.path, true) from touched t order by t.path;
 
   for tab in select * from ranged_tables() loop
@@ -143,8 +136,7 @@ begin
           or c.commit_seq < retention_floor(c.ref_id));
   get diagnostics k = row_count; n := n + k;
 
-  -- RET-4: the objects of the doomed rows that no remaining row refers to, and that a table of the catalog owns
-  -- (OWN-1): an object no table owns stays where it is.
+  -- RET-4, OWN-1
   insert into deletion_queue
   select t.path, t.kind, now() from touched t
    where not exists (select 1 from data_file d where d.path = t.path)
@@ -154,24 +146,24 @@ begin
   return n;
 end $$;
 
--- RET-9: the grace a queued object waits.
+-- RET-9
 create function collect_grace() returns interval language sql stable as $$
   select coalesce((select value::interval from meta where key = 'collect_grace'), interval '1 day');
 $$;
 
--- RET-9: up to `lim` queued objects whose grace has passed, oldest first, for a sweeper to delete.
+-- RET-9
 create function sweep_due(lim int default null) returns setof text language sql stable as $$
   select path from deletion_queue where expired_at < now() - collect_grace() order by expired_at, path limit lim;
 $$;
 
--- RET-9: forgets the objects a sweeper deleted; one whose grace has not passed stays. Returns how many it forgot.
+-- RET-9
 create function sweep_done(paths text[]) returns bigint language sql as $$
   with gone as (delete from deletion_queue q where q.path = any (paths) and q.expired_at < now() - collect_grace()
                 returning 1)
   select count(*) from gone;
 $$;
 
--- RET-7: the orphans at time `at`.
+-- RET-7
 create function orphans(at timestamptz default now()) returns setof text language sql stable as $$
   select i.path from intent i
    where i.expires_at < at
@@ -180,18 +172,18 @@ create function orphans(at timestamptz default now()) returns setof text languag
      and not exists (select 1 from deletion_queue q where q.path = i.path);
 $$;
 
--- OWN-1: whether `p` lies under `prefix`: the prefix ends at a `/` of the path, or is the whole path.
+-- OWN-1: prefix ends at a `/` or is the whole path
 create function under(prefix text, p text) returns boolean language sql immutable as $$
   select p = rtrim(prefix, '/') or starts_with(p, rtrim(prefix, '/') || '/');
 $$;
 
--- OWN-1: whether table `t` owns path `p`: under its location or under one of its owned prefixes.
+-- OWN-1
 create function owns(t uuid, p text) returns boolean language sql stable as $$
   select exists (select 1 from tbl where table_id = t and under(location, p))
       or exists (select 1 from owned_prefix o where o.table_id = t and under(o.prefix, p));
 $$;
 
--- OWN-2: the scheme and authority of a URL, `gs://bucket` of `gs://bucket/t/a.parquet`; null for none.
+-- OWN-2
 create function authority(url text) returns text language sql immutable as $$
   select substring(url from '^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*');
 $$;

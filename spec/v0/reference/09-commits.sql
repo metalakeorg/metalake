@@ -1,10 +1,6 @@
--- MetaLake v0 · reference behaviour · commits (§9).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · commits (§9). Correct, not fast.
 
--- RET-5 (0.2): expiring and a commit exclude each other on a path, so that a path is never queued while a commit
--- adds it: expiring holds it exclusively, a commit shared. The lock is the path's bucket, one of 1,024, so that a
--- batch holds a bounded number of locks.
+-- RET-5 (0.2): expiry exclusive, commit shared, per path bucket (1,024) to bound locks per batch
 create function path_bucket(path text) returns int language sql immutable as $$
   select hashtext(path) & 1023;
 $$;
@@ -18,7 +14,7 @@ begin
   end if;
 end $$;
 
--- CMT-2: the snapshot of t at (r, s), or NULL.
+-- CMT-2
 create function snapshot_at(r int, t uuid, s bigint) returns bigint language sql stable as $$
   select x.id from chain(r, s) c
     cross join lateral (select max(snapshot_id) as id from snapshot
@@ -27,7 +23,7 @@ create function snapshot_at(r int, t uuid, s bigint) returns bigint language sql
    order by c.level limit 1;
 $$;
 
--- CMT-10: a writer's intent to upload `path`.
+-- CMT-10
 create function register_intent(path text, t uuid, r int, ttl interval) returns void language sql as $$
   insert into intent values (path, t, r, now() + ttl);
 $$;
@@ -42,7 +38,6 @@ begin
   raise exception 'metalake invalid: %', what using errcode = '22023';
 end $$;
 
--- The bytea array of a JSON array of hex strings, NULL elements kept.
 create function hex_array(j jsonb) returns bytea[] language sql immutable as $$
   select coalesce(array_agg(decode(x, 'hex') order by n), '{}') from jsonb_array_elements_text(j) with ordinality e(x, n);
 $$;
@@ -51,9 +46,7 @@ create function bigint_array(j jsonb) returns bigint[] language sql immutable as
   select coalesce(array_agg(x::bigint order by n), '{}') from jsonb_array_elements_text(j) with ordinality e(x, n);
 $$;
 
--- The reference commit (§9). It is not an API or a wire protocol: the protocol is the text of §9, and an
--- implementation exposes whatever interface it chooses. `c` is one JSON object:
---
+-- §9 reference commit; not a wire protocol. `c`:
 --   {"ref": 1, "author": "...", "actor": "...", "operation": "append", "app_id": null, "app_version": null,
 --    "definition": null, "message": null,
 --    "tables": [{"table_id": "<uuid>", "expected_snapshot": null,
@@ -74,13 +67,9 @@ $$;
 --                "partition_spec": [<partition field>], "sort_order": [<sort field>], "cluster_key": [<field_id>],
 --                "own": ["<prefix>"]}],
 --    "namespaces": [{"namespace": ["db"], "create": true, "drop": true,
---                    "properties": {"key": "value or null to remove"}}]}
---
--- Every key but "ref", "author", "actor", "operation" and "tables" is optional; "namespaces" is revision 0.1, and
--- "own", the prefixes a table adopts (OWN-2), revision 0.5.
--- A commit MAY carry namespaces only, and then writes no snapshot. New field ids are drawn with
--- next_id() beforehand, except in a created table. Returns the commit_seq, or the stored one if an idempotent
--- commit was already applied.
+-- Required: ref, author, actor, operation, tables. namespaces: rev 0.1; own (OWN-2): rev 0.5.
+-- Namespaces-only commits write no snapshot. Field ids via next_id(), except in created tables.
+-- Returns commit_seq, or the stored one if already applied.
 create function commit(c jsonb) returns bigint language plpgsql as $$
 declare
   latest constant bigint := 9223372036854775806;
@@ -106,7 +95,7 @@ declare
   st text;
 begin
   perform writable();
-  -- CMT-5: idempotency.
+  -- CMT-5
   if app is not null then
     if ver is null or ver < 1 then
       perform invalid('app_version must be positive');
@@ -118,7 +107,7 @@ begin
     end if;
   end if;
 
-  -- CMT-4: the ref, then the heads of the existing tables, in table_id order.
+  -- CMT-4: ref, then heads by table_id
   if jsonb_array_length(spaces) > 0 or exists (select 1 from jsonb_array_elements(entries) y
               where y ? 'create' or y ? 'rename' or coalesce((y ->> 'drop')::boolean, false)) then
     select * into rf from ref where ref_id = r for update;
@@ -132,17 +121,17 @@ begin
     if not exists (select 1 from visible_table_names(r, latest) v where v.table_id = t) then
       perform conflict(format('table %s is not visible on ref %s', t, r));
     end if;
-    -- Only on a ref's first commit to the table: collection may have taken what it saw, and it has a head by then.
+    -- first commit on the ref only: collection may have taken what it saw
     if not exists (select 1 from head h where h.ref_id = r and h.table_id = t) then
       insert into head values (r, t, snapshot_at(r, t, latest)) on conflict do nothing;
     end if;
     perform 1 from head h where h.ref_id = r and h.table_id = t for update;
   end loop;
 
-  -- CMT-6 and CMT-7: requirements and conflicts, against the current state under the locks.
+  -- CMT-6, CMT-7: under the locks
   for e in select * from jsonb_array_elements(entries) loop
     t := (e ->> 'table_id')::uuid;
-    -- CMT-12: what the commit adds to the summary.
+    -- CMT-12
     if e ? 'summary' and (jsonb_typeof(e -> 'summary') <> 'object' or octet_length((e -> 'summary')::text) > 65536
                           or exists (select 1 from jsonb_each(e -> 'summary') y(k, v) where jsonb_typeof(v) <> 'string')) then
       perform invalid(format('the summary of table %s is not an object of strings of at most 65536 bytes', t));
@@ -170,7 +159,7 @@ begin
       end if;
     end loop;
     for x in select * from jsonb_array_elements(coalesce(e -> 'dvs', '[]')) loop
-      -- A vector may also delete rows of a file this commit adds.
+      -- a vector may target a file added in this commit
       continue when x ->> 'base_seq' is null and (x ->> 'file_id')::bigint in (
         select (y ->> 'file_id')::bigint from jsonb_array_elements(coalesce(e -> 'add', '[]')) y);
       if not file_visible(r, t, latest, (x ->> 'file_id')::bigint) then
@@ -208,7 +197,7 @@ begin
     end loop;
   end loop;
 
-  -- NS-1 to NS-3 (revision 0.1): the namespaces the commit changes, each once, against the current state.
+  -- NS-1..NS-3 (rev 0.1)
   if jsonb_array_length(spaces) <> (select count(distinct y -> 'namespace') from jsonb_array_elements(spaces) y) then
     perform invalid('NS-1: a commit names a namespace twice');
   end if;
@@ -229,12 +218,12 @@ begin
     end if;
   end loop;
 
-  -- CMT-3: the commit.
+  -- CMT-3
   seq := nextval('commit_seq_gen');
   insert into commit values (seq, r, pg_current_xact_id(), null, c ->> 'author', c ->> 'actor', c ->> 'operation',
                              app, ver, c ->> 'definition', c ->> 'message');
 
-  -- CMT-8: the namespaces first, so that tables of the same commit may go into them.
+  -- CMT-8: namespaces before tables
   for x in select * from jsonb_array_elements(spaces) loop
     ns := array(select jsonb_array_elements_text(x -> 'namespace'));
     if coalesce((x ->> 'create')::boolean, false) or coalesce((x ->> 'drop')::boolean, false) then
@@ -248,7 +237,7 @@ begin
     end loop;
   end loop;
 
-  -- CMT-8: the rows.
+  -- CMT-8
   for e in select * from jsonb_array_elements(entries) loop
     t := (e ->> 'table_id')::uuid;
     cur := (select h.snapshot_id from head h where h.ref_id = r and h.table_id = t);
@@ -318,7 +307,7 @@ begin
         decode(x ->> 'inline', 'hex'), r, seq);
     end loop;
 
-    -- CMT-11: a replace keeps the live rows.
+    -- CMT-11
     if c ->> 'operation' = 'replace' and removed_rows <>
        coalesce((select sum((y ->> 'record_count')::bigint) from jsonb_array_elements(e -> 'add') y), 0) then
       perform invalid(format('a replace removes %s live rows and adds %s', removed_rows,
@@ -339,7 +328,6 @@ begin
               x ->> 'type', coalesce((x ->> 'required')::boolean, false), x -> 'initial_default',
               x -> 'write_default', x ->> 'doc', false, r, seq);
     end loop;
-    -- JSON null defaults are SQL NULL.
     update field set initial_default = nullif(initial_default, 'null'), write_default = nullif(write_default, 'null')
      where table_id = t and ref_id = r and begin_seq = seq;
 
@@ -358,13 +346,12 @@ begin
        where table_id = t and key = x ->> 'k' and ref_id = r and end_seq = 9223372036854775807;
       insert into table_property values (t, x ->> 'k', x ->> 'v', jsonb_typeof(x -> 'v') = 'null', r, seq);
     end loop;
-    -- §18, 0.5: a name mapping (ENG-4) makes the catalog one whose files may be read by name, which readers of 0.4
-    -- must refuse rather than misread.
+    -- §18, 0.5: ENG-4 name mapping; 0.4 readers must refuse
     if jsonb_typeof(e -> 'properties' -> 'schema.name-mapping.default') = 'string' then
       update meta set value = '1' where key = 'format_version';
     end if;
 
-    -- OWN-2: prefixes the table adopts; nothing removes one.
+    -- OWN-2: add-only
     for x in select * from jsonb_array_elements(coalesce(e -> 'own', '[]')) loop
       if jsonb_typeof(x) <> 'string' or x #>> '{}' ~ '[?#]' or not exists (
            select 1 from tbl where table_id = t and authority(location) = authority(x #>> '{}')
@@ -376,8 +363,7 @@ begin
     end loop;
 
     if e ? 'partition_spec' and not e ? 'create' then
-      -- ID-5: a partition field id of a new spec was drawn from the table's counter, appears once, and names the source
-      -- and transform it names in every spec of the table.
+      -- ID-5
       for x in select * from jsonb_array_elements(e -> 'partition_spec') loop
         if (x ->> 'field_id')::int > (select last_partition_field_id from table_counter where table_id = t)
            or (select count(*) from jsonb_array_elements(e -> 'partition_spec') y where y -> 'field_id' = x -> 'field_id') > 1
@@ -399,14 +385,14 @@ begin
       insert into cluster_key values (t, array(select y::int from jsonb_array_elements_text(e -> 'cluster_key') y), r, seq);
     end if;
 
-    -- RET-5: the paths it adds, held against expiring before RET-8 looks at the queue.
+    -- RET-5: hold added paths before RET-8 reads the queue
     perform path_lock(z.path, false) from (
       select d.path from data_file d where d.table_id = t and d.ref_id = r and d.begin_seq = seq
       union select x.path from deletion_vector x
        where x.table_id = t and x.ref_id = r and x.begin_seq = seq and x.path is not null) z
      order by z.path;
 
-    -- CMT-9: the result is valid.
+    -- CMT-9
     problems := (select string_agg(p, '; ') from (
       select table_errors(r, t, latest) as p
       union all select added_field_errors(r, t, latest, array(
@@ -438,7 +424,7 @@ begin
       perform invalid(problems);
     end if;
 
-    -- CMT-1: the snapshot and the head.
+    -- CMT-1
     insert into snapshot values (t, seq, r, cur,
       case when e ? 'fields' or e ? 'drop_fields' or e ? 'create' then seq
            else (select s.schema_seq from snapshot s where s.table_id = t and s.snapshot_id = cur) end,
@@ -457,7 +443,7 @@ begin
     insert into head values (r, t, seq) on conflict (ref_id, table_id) do update set snapshot_id = seq;
   end loop;
 
-  -- NS-2 and NS-3: tables the commit created or renamed, and namespaces it changed, once everything is applied.
+  -- NS-2, NS-3: after everything is applied
   select z.state, z.problem into st, problems from namespace_errors(r, latest,
     array(select (y ->> 'table_id')::uuid from jsonb_array_elements(entries) y where y ? 'create' or y ? 'rename'),
     (select coalesce(jsonb_agg(y -> 'namespace'), '[]') from jsonb_array_elements(spaces) y)) z
@@ -466,7 +452,7 @@ begin
     if st = '40001' then perform conflict(problems); else perform invalid(problems); end if;
   end if;
 
-  -- CMT-10 and CMT-5: intents, idempotency, notification.
+  -- CMT-10, CMT-5
   delete from intent where path in (
     select y ->> 'path' from jsonb_array_elements(entries) e2, jsonb_array_elements(coalesce(e2 -> 'add', '[]')) y
     union

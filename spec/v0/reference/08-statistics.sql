@@ -1,8 +1,6 @@
--- MetaLake v0 · reference behaviour · statistics (§8).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · statistics (§8). Correct, not fast.
 
--- STA-5: a 64-bit or 32-bit integer, big-endian with the sign bit flipped.
+-- STA-5: big-endian, sign bit flipped
 create function encode_long(v bigint) returns bytea language sql immutable as $$
   select int8send(v # (-9223372036854775808)::bigint);
 $$;
@@ -19,13 +17,13 @@ create function decode_int32(b bytea) returns int language sql immutable as $$
   select ('x' || encode(b, 'hex'))::bit(32)::int # (-2147483648)::int;
 $$;
 
--- STA-5: a double in IEEE 754 totalOrder. NaN is accepted here only for the z placeholder of STA-9.
+-- STA-5: IEEE 754 totalOrder; NaN only as STA-9's z placeholder
 create function order_double(v float8) returns bytea language sql immutable as $$
   with x (b) as (select ('x' || encode(float8send(v), 'hex'))::bit(64)::bigint)
   select int8send(case when b >= 0 then b # (-9223372036854775808)::bigint else ~b end) from x;
 $$;
 
--- STA-6: NaN is never a bound.
+-- STA-6
 create function encode_double(v float8) returns bytea language plpgsql immutable as $$
 begin
   if v = 'NaN' then
@@ -34,7 +32,7 @@ begin
   return order_double(v);
 end $$;
 
--- STA-5: the unscaled value of a decimal of scale `scale`, as 16 bytes.
+-- STA-5: unscaled decimal, 16 bytes
 create function encode_decimal(v numeric, scale int) returns bytea language plpgsql immutable as $$
 declare
   u numeric := v * 10::numeric ^ scale;
@@ -51,8 +49,7 @@ begin
   return b;
 end $$;
 
--- Units from 1970-01-01 00:00:00 UTC, or from midnight for a time, of an ISO 8601 text with up to `digits`
--- fractional digits: 6 for microseconds, 9 for nanoseconds.
+-- units since epoch (or midnight for time); digits 6 = µs, 9 = ns
 create function epoch_units(v text, kind text, digits int) returns numeric language plpgsql immutable as $$
 declare
   frac text := coalesce(substring(v from '\.([0-9]+)'), '');
@@ -69,8 +66,7 @@ begin
   return secs * 10::numeric ^ digits + rpad(frac, digits, '0')::numeric;
 end $$;
 
--- STA-5: the encoded bound of value `v` of type `t`. `v` is text: numbers as Postgres reads them (`-0`,
--- `Infinity`), temporal values in ISO 8601, `fixed` and `binary` in hex, the rest as is.
+-- STA-5. v as text: numbers as Postgres reads them, temporals ISO 8601, fixed/binary hex.
 create function encode_bound(t text, v text) returns bytea language plpgsql immutable as $$
 declare c text := canonical_type(t);
 begin
@@ -94,7 +90,7 @@ begin
   end;
 end $$;
 
--- STA-8: a lower bound, truncated.
+-- STA-8
 create function truncate_lower(t text, b bytea) returns bytea language sql immutable as $$
   select case base_type(canonical_type(t))
     when 'string' then convert_to(left(convert_from(b, 'UTF8'), 16), 'UTF8')
@@ -102,7 +98,7 @@ create function truncate_lower(t text, b bytea) returns bytea language sql immut
     else b end;
 $$;
 
--- STA-8: an upper bound, truncated and incremented; NULL if nothing can be incremented.
+-- STA-8: NULL if nothing can be incremented
 create function truncate_upper(t text, b bytea) returns bytea language plpgsql immutable as $$
 declare
   s text;
@@ -136,7 +132,7 @@ begin
   return b;
 end $$;
 
--- STA-9: a corner of a geospatial bounding box.
+-- STA-9
 create function encode_point(x float8, y float8, z float8 default null, m float8 default null) returns bytea
 language sql immutable as $$
   select encode_double(x) || encode_double(y)
@@ -144,8 +140,7 @@ language sql immutable as $$
       || case when m is not null then encode_double(m) else '' end;
 $$;
 
--- STA-7: a stored bound as the encoding of the field's current type: a 4-byte bound of a timestamp field is a
--- date written before the promotion, in days.
+-- STA-7: 4-byte bound of a timestamp field is a pre-promotion date in days
 create function current_bound(t text, b bytea) returns bytea language sql immutable as $$
   select case
     when length(b) = 4 and base_type(t) in ('timestamp', 'timestamptz') then
@@ -155,9 +150,7 @@ create function current_bound(t text, b bytea) returns bytea language sql immuta
     else b end;
 $$;
 
--- STA-10: the visible files of t at (r, s) that may hold a value of field f in [lo, hi]. `lo` and `hi` are
--- encoded bounds of the field's current type; NULL leaves that end open. Geospatial and variant fields are not
--- pruned here.
+-- STA-10: lo/hi encoded in the current type, NULL = open. Geospatial and variant not pruned.
 create function prune(r int, t uuid, s bigint, f int, lo bytea, hi bytea) returns setof data_file
 language sql stable as $$
   with ft as (select type from visible_fields(r, t, s) where field_id = f)
@@ -169,15 +162,14 @@ language sql stable as $$
        from ft, array_position(v.stat_field_ids, f) i), false);
 $$;
 
--- The files file_errors checks: every visible file of t at (r, s), or with `added`, only the files ref r added
--- at commit `added` (CMT-9).
+-- CMT-9: with `added`, only that commit's files
 create function checked_files(r int, t uuid, s bigint, added bigint) returns setof data_file language sql stable as $$
   select * from visible_files(r, t, s) where added is null
   union all
   select * from data_file where added is not null and table_id = t and ref_id = r and begin_seq = added;
 $$;
 
--- Every rule of §8 that a checked file of t breaks at (r, s), one line each, prefixed by the rule id.
+-- §8: one line per broken rule, prefixed by its id
 create function file_errors(r int, t uuid, s bigint, added bigint default null) returns setof text
 language plpgsql stable as $$
 declare fs field[] := array(select f from visible_fields(r, t, s) f);

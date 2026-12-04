@@ -1,8 +1,6 @@
--- MetaLake v0 · reference behaviour · time and changes (§14).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · time and changes (§14). Correct, not fast.
 
--- TT-1: copies the commit timestamp into up to `lim` commits that lack it, oldest first. Returns how many it filled.
+-- TT-1
 create function fill_committed_at(lim int default null) returns bigint language plpgsql as $$
 declare n bigint;
 begin
@@ -13,8 +11,7 @@ begin
   return n;
 end $$;
 
--- TT-3: the sequence at which to read table t on ref r as of time `at`, or NULL if r did not exist then: a ref's
--- first ref_base row begins at its creation commit (BR-1), so before it no row is in force.
+-- TT-3. BR-1: no row in force before the ref's creation commit.
 create function as_of_time(r int, t uuid, at timestamptz) returns bigint language plpgsql stable as $$
 declare
   base ref_base;
@@ -29,15 +26,14 @@ begin
   own := (select max(s.snapshot_id) from snapshot s
            where s.table_id = t and s.ref_id = r and s.snapshot_id >= coalesce(base.begin_seq, 0)
              and committed_time(s.snapshot_id) <= at);
-  -- TT-3 (0.2): only a retained read: from the ref's floor up (RET-2).
+  -- TT-3 (0.2), RET-2
   if coalesce(own, base.begin_seq) < retention_floor(r) then
     perform invalid(format('TT-3: %s is older than what ref %s keeps', at, r));
   end if;
   return coalesce(own, base.begin_seq);
 end $$;
 
--- CHG-1: up to `lim` commits after the cursor (after_at, after_seq), in catalog order, committed more than one
--- second ago; given a table, only those that made a snapshot of it.
+-- CHG-1
 create function changes(after_at timestamptz, after_seq bigint, lim int default 1000, tab uuid default null)
 returns table (commit_seq bigint, ref_id int, committed_at timestamptz, operation text) language sql stable as $$
   select c.commit_seq, c.ref_id, x.at, c.operation
@@ -48,8 +44,7 @@ returns table (commit_seq bigint, ref_id int, committed_at timestamptz, operatio
    limit lim;
 $$;
 
--- CHG-2 (0.2): the changes of table t on ref r between the retained reads (r, a) and (r, b), a < b: files added,
--- files removed, and files of both whose deletion vector differs, with the vector at each, as JSON.
+-- CHG-2 (0.2)
 create function table_changes(r int, t uuid, a bigint, b bigint)
 returns table (change text, file_id bigint, path text, vector_before jsonb, vector_after jsonb)
 language plpgsql stable as $$
@@ -77,8 +72,7 @@ begin
      where d.before is distinct from d.after;
 end $$;
 
--- CHG-3 (0.2): the changes of commit s to table t on ref r, as CHG-2 states them between (r, s - 1) and (r, s), with
--- what opens each file, and the vector of a file added or removed at the read that sees it.
+-- CHG-3 (0.2): CHG-2 between (r, s - 1) and (r, s)
 create function commit_changes(r int, t uuid, s bigint)
 returns table (change text, file_id bigint, path text, spec_id int, partition jsonb, record_count bigint,
                file_size bigint, footer_size int, first_row_id bigint, content bytea, footer bytea,

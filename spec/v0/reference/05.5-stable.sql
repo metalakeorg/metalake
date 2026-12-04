@@ -1,17 +1,14 @@
--- MetaLake v0 · reference behaviour · stable sequences (§5.5).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · stable sequences (§5.5). Correct, not fast.
 
--- VIS-11: a candidate stable sequence and the transaction horizon it waits for.
+-- VIS-11
 create function stable_point(out seq bigint, out horizon xid8) language plpgsql volatile as $$
 begin
-  -- In this order: every commit that has drawn a sequence within L already has an id, so a new id is above them all.
-  -- pg_snapshot_xmax would not be: it is one past the latest id to complete, and a commit in flight can be at it.
+  -- order matters: ids drawn after L exceed every in-flight commit's; pg_snapshot_xmax may equal one
   seq := (select last_value from commit_seq_gen);
   horizon := pg_current_xact_id();
 end $$;
 
--- CHG-4: where a reader that follows a table starts: a time taken before the sequence, which is taken before the horizon.
+-- CHG-4: time before sequence before horizon
 create function stream_point(out at timestamptz, out seq bigint, out horizon xid8) language plpgsql volatile as $$
 begin
   at := clock_timestamp();

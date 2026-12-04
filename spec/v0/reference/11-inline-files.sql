@@ -1,14 +1,10 @@
--- MetaLake v0 · reference behaviour · inline files and footers (§11).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · inline files and footers (§11). Correct, not fast.
 
--- A table property at (r, s), as an integer, or `fallback` when absent.
 create function int_property(r int, t uuid, s bigint, k text, fallback bigint) returns bigint language sql stable as $$
   select coalesce((select value::bigint from visible_properties(r, t, s) where key = k), fallback);
 $$;
 
--- Every rule of §11 that a checked file of t breaks at (r, s), one line each; with `added`, only the files ref r
--- added at commit `added` (CMT-9).
+-- §11: one line per broken rule. CMT-9: with `added`, only that commit's files.
 create function inline_errors(r int, t uuid, s bigint, added bigint default null) returns setof text
 language sql stable as $$
   select format('INL-1: file %s has no path and no inline content, or both', f.file_id)
@@ -29,8 +25,7 @@ language sql stable as $$
    where f.footer_size > 0 and length(x.footer) <> f.footer_size;
 $$;
 
--- INL-2: whether t must be flushed on r: its live inline files exceed inline.flush-bytes in total, or the oldest
--- was committed more than inline.flush-age-seconds ago.
+-- INL-2: flush-bytes or flush-age-seconds exceeded
 create function inline_flush_due(r int, t uuid) returns boolean language sql stable as $$
   with latest (s) as (select 9223372036854775806::bigint),
   inline as (

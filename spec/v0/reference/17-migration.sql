@@ -1,12 +1,11 @@
--- MetaLake v0 · reference behaviour · migrating a catalog of an earlier revision (§18).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · migration from earlier revisions (§18). Correct, not fast.
 
--- One transaction, each revision in turn. From version 0 to 0.1: a commit `migrate` on main; on main, every
--- namespace, and every parent of one, in which a table exists on main; on each other live branch, those in which a
--- table exists only there. From 0.1 to 0.2: the objects of 04.6-collection.sql and collect_grace, no row changed.
--- From 0.2 to 0.3: writer_version alone. From 0.3 to 0.5: owned_prefix, empty, and writer_version 4; no row changes.
--- Returns the sequence of the commit of 0.1, or NULL if the catalog was already at 0.1 or later.
+-- one transaction, revision by revision:
+--   0 → 0.1: commit `migrate`; namespaces of existing tables on main and on each live branch
+--   0.1 → 0.2: 04.6-collection.sql objects, collect_grace
+--   0.2 → 0.3: writer_version
+--   0.3 → 0.5: owned_prefix (empty), writer_version 4
+-- Returns the 0.1 commit's seq, or NULL if already at 0.1+.
 
 create function migrate() returns bigint language plpgsql as $$
 declare
@@ -33,7 +32,7 @@ begin
        where not namespace_exists(r.ref_id, t.namespace[1:n], latest);
     end loop;
   end if;
-  -- 0.2: as 04.6-collection.sql.
+  -- 0.2
   create table if not exists deletion_queue (
     path text primary key,
     kind text not null check (kind in ('data', 'puffin')),
@@ -58,8 +57,7 @@ begin
   create index if not exists data_file_path on data_file (path);
   create index if not exists deletion_vector_path on deletion_vector (path) where path is not null;
   insert into meta values ('collect_grace', '1 day') on conflict (key) do nothing;
-  -- 0.3: no row changes (§18). 0.5: as 04.7-ownership.sql; every path a writer of MetaLake wrote is under its table's
-  -- location, and stays owned (OWN-1).
+  -- 0.3: no row changes. 0.5: existing paths stay owned under their location (OWN-1).
   create table if not exists owned_prefix (
     table_id uuid not null references tbl,
     prefix text not null,

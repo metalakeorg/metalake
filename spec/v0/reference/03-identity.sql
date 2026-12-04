@@ -1,14 +1,12 @@
--- MetaLake v0 · reference behaviour · identity (§3).
---
--- It defines the right answer, not the fast one.
+-- v0 reference · identity (§3). Correct, not fast.
 
--- ID-3: a new table identity and its counters.
+-- ID-3
 create function new_table(location text, created_seq bigint) returns uuid language sql as $$
   with t as (insert into tbl values (gen_random_uuid(), location, created_seq) returning table_id)
   insert into table_counter (table_id) select table_id from t returning table_id;
 $$;
 
--- ID-5: the next field, spec, partition field or sort order id of a table.
+-- ID-5
 create function next_id(t uuid, kind text) returns int language plpgsql as $$
 declare id int;
 begin

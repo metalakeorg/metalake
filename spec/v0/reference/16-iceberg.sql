@@ -1,21 +1,17 @@
--- MetaLake v0 · reference behaviour · the Iceberg projection (§16).
---
--- It defines the right answer, not the fast one. The Iceberg harness writes the Avro files and serves the REST
--- protocol; everything it serves is computed here.
+-- v0 reference · Iceberg projection (§16); the harness writes Avro and serves REST, all computed here. Correct, not fast.
 
 create function reverse_bytes(b bytea) returns bytea language sql immutable as $$
   select coalesce(string_agg(substring(b from i for 1), ''::bytea order by i desc), ''::bytea)
     from generate_series(1, length(b)) i;
 $$;
 
--- A signed little-endian integer of 4 or 8 bytes.
 create function le_signed(b bytea) returns bigint language sql immutable as $$
   select case length(b)
     when 4 then ('x' || encode(reverse_bytes(b), 'hex'))::bit(32)::int::bigint
     else ('x' || encode(reverse_bytes(b), 'hex'))::bit(64)::bigint end;
 $$;
 
--- The float whose IEEE 754 single-precision bits are `bits`, as a double (exact).
+-- exact
 create function single_to_double(bits bigint) returns float8 language plpgsql immutable as $$
 declare
   e int := (bits >> 23) & 255;
@@ -32,7 +28,7 @@ begin
   return case when (bits >> 31) & 1 = 1 then -v else v end;
 end $$;
 
--- ICE-3: a MetaLake bound in Iceberg's single-value serialization of the field's current type.
+-- ICE-3
 create function iceberg_bound(t text, b bytea) returns bytea language plpgsql immutable as $$
 declare
   c text := canonical_type(t);
@@ -58,7 +54,7 @@ begin
   end case;
 end $$;
 
--- ICE-6: an Iceberg single-value bound of type t, in MetaLake's encoding (STA-5).
+-- ICE-6, STA-5
 create function iceberg_bound_in(t text, b bytea) returns bytea language plpgsql immutable as $$
 declare c text := canonical_type(t);
 begin
@@ -80,17 +76,17 @@ begin
   end case;
 end $$;
 
--- ICE-5: where the projection materializes an inline file.
+-- ICE-5
 create function inline_path(t uuid, file_id bigint) returns text language sql stable as $$
   select location || '/metalake-inline/' || file_id || '.parquet' from tbl where table_id = t;
 $$;
 
--- The path a served file has: its own, or its materialized one (ICE-5).
+-- ICE-5
 create function served_path(t uuid, f data_file) returns text language sql stable as $$
   select coalesce(f.path, inline_path(t, f.file_id));
 $$;
 
--- ICE-2 and ICE-3: the files of snapshot s of t, one JSON object each, as the harness writes them to manifests.
+-- ICE-2, ICE-3
 create function iceberg_files(t uuid, s bigint) returns setof jsonb language sql stable as $$
   with snap as (select * from snapshot where table_id = t and snapshot_id = s),
   types as (select field_id, type from visible_fields((select ref_id from snap), t, s))
@@ -108,8 +104,7 @@ create function iceberg_files(t uuid, s bigint) returns setof jsonb language sql
     from snap, visible_files(snap.ref_id, t, s) f left join inline_file i on i.table_id = t and i.file_id = f.file_id;
 $$;
 
--- ICE-4: the deletion vectors of snapshot s of t, each as the position delete file the projection materializes:
--- its path, where to read the vector (inline, or a Puffin file's range), and its manifest fields.
+-- ICE-4
 create function iceberg_dvs(t uuid, s bigint) returns setof jsonb language sql stable as $$
   with snap as (select * from snapshot where table_id = t and snapshot_id = s)
   select jsonb_build_object(
@@ -123,12 +118,12 @@ create function iceberg_dvs(t uuid, s bigint) returns setof jsonb language sql s
     join visible_files((select ref_id from snapshot where table_id = t and snapshot_id = s), t, s) f on f.file_id = d.file_id;
 $$;
 
--- ICE-1: the table metadata of t, without the manifest-list paths, which the harness adds per snapshot.
+-- ICE-1: manifest-list paths added by the harness
 create function iceberg_metadata(t uuid) returns jsonb language sql stable as $$
   with recursive latest (s) as (select 9223372036854775806::bigint),
   snaps as (select * from snapshot where table_id = t),
   main_snap as (select snapshot_at(1, t, (select s from latest)) as id),
-  -- The history of the current snapshot: main's, each snapshot following the one before, so its ancestry.
+  -- main's ancestry
   history as (
     select x.snapshot_id, x.parent_snapshot_id from snaps x where x.snapshot_id = (select id from main_snap)
     union all
@@ -185,15 +180,12 @@ create function iceberg_metadata(t uuid) returns jsonb language sql stable as $$
     'metadata-log', '[]'::jsonb);
 $$;
 
--- The keys of a file's statistics maps, in field id order.
 create function stat_keys(a jsonb) returns setof text language sql immutable as $$
   select k from (select jsonb_object_keys(coalesce(a -> 'lower', '{}')) union select jsonb_object_keys(coalesce(a -> 'null_count', '{}'))) x(k)
    order by k::int;
 $$;
 
--- ICE-6: an Iceberg commit of new data files (`added`, objects with "path", "record_count", "file_size",
--- "footer_size", "partition", and "lower", "upper", "null_count", "nan_count" maps by field id with bounds in
--- Iceberg's hex serialization) and removed paths, on ref `ref_name`. Returns MetaLake's snapshot id.
+-- ICE-6: added files (bounds in Iceberg hex), removed paths. Returns MetaLake's snapshot id.
 create function iceberg_commit(t uuid, ref_name text, expected bigint, operation text, added jsonb, removed text[])
 returns bigint language plpgsql as $$
 declare
@@ -228,7 +220,7 @@ begin
                                    'tables', jsonb_build_array(entry)));
 end $$;
 
--- ICE-7 (revision 0.1): the namespaces under `parent` (an empty array for the top level) on ref r, as JSON arrays.
+-- ICE-7 (rev 0.1)
 create function iceberg_namespaces(r int, parent text[]) returns setof jsonb language sql stable as $$
   select to_jsonb(x.namespace) from visible_namespaces(r, 9223372036854775806) x
    where cardinality(x.namespace) = cardinality(parent) + 1
@@ -236,7 +228,7 @@ create function iceberg_namespaces(r int, parent text[]) returns setof jsonb lan
    order by x.namespace;
 $$;
 
--- ICE-7: a namespace and its properties, as loadNamespaceMetadata answers, or NULL if it does not exist.
+-- ICE-7
 create function iceberg_namespace(r int, ns text[]) returns jsonb language sql stable as $$
   select jsonb_build_object('namespace', to_jsonb(ns), 'properties', coalesce(
            (select jsonb_object_agg(p.key, p.value) from visible_namespace_properties(r, ns, 9223372036854775806) p),
