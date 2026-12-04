@@ -1,7 +1,6 @@
--- MetaLake v0 · protocol · branches and merges (ADR 0003 §2.4).
+-- v0 protocol · branches, merges (ADR 0003 §2.4)
 
--- BR-1, BR-2: a branch or a tag `name` of ref `parent`, seeing it at `at`, a snapshot the parent keeps (RET-6), or
--- by default at the last commit_seq drawn, read under the lock. Returns its ref_id.
+-- BR-1, BR-2, RET-6: default point is the last seq, read under the lock
 create function @schema@.create_ref(name text, parent int, kind text default 'branch', at bigint default null,
                                     author text default 'metalake') returns int language plpgsql
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -11,7 +10,7 @@ declare
   c bigint;
   id int := nextval('ref_id_gen');
 begin
-  -- BR-4: `@` separates a ref from a point in it, as `main@1234`.
+  -- BR-4
   if strpos(create_ref.name, '@') > 0 then
     perform refuse_invalid('BR-4', format('%s is not a valid ref name: @ separates a ref from a point, as in main@1234',
                                           create_ref.name));
@@ -28,7 +27,7 @@ begin
     end if;
     fork := at;
   end if;
-  -- VIS-11: an id before a sequence, which the advisory locks above do not give.
+  -- VIS-11: id before seq
   perform pg_current_xact_id();
   c := nextval('commit_seq_gen');
   insert into ref (ref_id, name, kind, created_seq) values (id, create_ref.name, create_ref.kind, c);
@@ -53,7 +52,7 @@ begin
   update ref set deleted = true where ref.ref_id = r;
 end $$;
 
--- The version of the vector of file fid of t at (r, s), visible or not: what a merge compares (MRG-5).
+-- MRG-5
 create function @schema@.vector_at(r int, t uuid, s bigint, fid bigint) returns deletion_vector language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
   select x.*
@@ -62,7 +61,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by c.level limit 1;
 $$;
 
--- MRG-5: whether a supplied vector holds both sides.
+-- MRG-5
 create function @schema@.vector_covers(v vector_set, a deletion_vector, b deletion_vector) returns boolean
 language sql immutable set search_path = @schema@, pg_catalog, pg_temp as $$
   select v.cardinality >= greatest(a.cardinality, b.cardinality)
@@ -71,7 +70,7 @@ language sql immutable set search_path = @schema@, pg_catalog, pg_temp as $$
             except select dv_positions(v.inline)));
 $$;
 
--- MRG-6 (revision 0.1): whether namespace ns lies under one of the namespaces of a selection (a JSON array of arrays).
+-- MRG-6 (rev 0.1)
 create function @schema@.under_any(ns text[], selection jsonb) returns boolean language sql immutable
 set search_path = @schema@, pg_catalog, pg_temp as $$
   select exists (select 1 from jsonb_array_elements(coalesce(selection, '[]')) j
@@ -79,8 +78,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
                     and ns[1:jsonb_array_length(j)] = array(select jsonb_array_elements_text(j)));
 $$;
 
--- MRG-3: whether a definition key of `tables` that branch b changed, its parent p changed too since the fork f, to
--- something else; one statement per versioned table.
+-- MRG-3: one statement per versioned table
 create function @schema@.version_conflict(p int, b int, f bigint, tables uuid[]) returns boolean language plpgsql
 set search_path = @schema@, pg_catalog, pg_temp as $$
 declare
@@ -113,8 +111,7 @@ begin
   return false;
 end $$;
 
--- MRG-3, MRG-8: whether a namespace or namespace property of branch b, among those the merge takes (`taken`) or
--- among the rest, changed on the parent p since the fork f to something else.
+-- MRG-3, MRG-8
 create function @schema@.namespace_conflict(p int, b int, f bigint, chosen jsonb, picked jsonb, selective boolean,
                                             taken boolean) returns boolean language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -136,11 +133,8 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
        and (n.namespace, n.value, n.dropped) is distinct from (x.namespace, x.value, x.dropped));
 $$;
 
--- MRG-1 to MRG-5: merges branch `branch` into its parent, by sets of rows: each step is one statement over every
--- table the branch changed, not one per row. `vectors` are the merged vectors of files whose vector both sides
--- changed, as in commit. Revision 0.1: `only_tables` and `only_namespaces` (a JSON array of arrays) select part of the branch,
--- whose rest is rebased onto the merge (MRG-6 to MRG-8); `split` allows commits that changed both sides of the
--- selection. Returns (NULL, false) when the branch has nothing to merge.
+-- MRG-1..MRG-5, set-based: one statement per step over all changed tables.
+-- rev 0.1: partial merge (MRG-6..MRG-8), rest rebased. (NULL, false) when nothing to merge.
 create function @schema@.merge(branch int, vectors vector_set[] default '{}', author text default 'metalake',
                                message text default null, only_tables uuid[] default null,
                                only_namespaces jsonb default null, split boolean default false)
@@ -171,7 +165,7 @@ declare
   merged deletion_vector[];
   cur bigint;
   problems text;
-  -- Revision 0.1: the selection (MRG-6), the rest (MRG-8) and the namespaces.
+  -- rev 0.1: MRG-6, MRG-8
   selective constant boolean := $5 is not null or $6 is not null;
   picked_spaces constant jsonb := coalesce($6, '[]');
   selected uuid[];
@@ -218,8 +212,7 @@ begin
   end if;
   named := array(select x.table_id from table_name x where x.ref_id = b and x.end_seq = open);
 
-  -- MRG-6: the selection, the namespaces it brings (those under a selected namespace, and those of the selected
-  -- tables and their parents), and the rest.
+  -- MRG-6
   if not selective then
     selected := tables;
     chosen := spaces;
@@ -244,7 +237,7 @@ begin
   end if;
   rest := array(select x from unnest(tables) x where not x = any (selected));
 
-  -- MRG-7: a commit of the branch since its base that changed both sides of the selection.
+  -- MRG-7
   if cardinality(rest) > 0 and not coalesce($7, false) then
     cur := (select s.snapshot_id from snapshot s where s.ref_id = b and s.snapshot_id > base.begin_seq
              group by s.snapshot_id
@@ -254,7 +247,7 @@ begin
       perform refuse_conflict('MRG-7', format('commit %s changed tables on both sides of the selection', cur));
     end if;
   end if;
-  -- The tables whose definition, or whose vectors, the merge brings: only those can become invalid (MRG-3).
+  -- MRG-3: only these can become invalid
   redefined := array(
     select x.table_id from field x where x.ref_id = b and x.end_seq = open
     union select x.table_id from table_name x where x.ref_id = b and x.end_seq = open
@@ -264,7 +257,7 @@ begin
     union select x.table_id from cluster_key x where x.ref_id = b and x.end_seq = open);
   revectored := array(select x.table_id from deletion_vector x where x.ref_id = b and x.end_seq = open);
 
-  -- MRG-1: the parent's heads of the tables the branch changed that it has, in table order.
+  -- MRG-1: table order
   foreach t in array tables loop
     if table_visible(p, t, latest) then
       insert into head values (p, t, snapshot_at(p, t, latest)) on conflict do nothing;
@@ -274,7 +267,7 @@ begin
     end if;
   end loop;
 
-  -- MRG-8: the rest, compared as if merged, against what the parent changed since the fork.
+  -- MRG-8
   if cardinality(rest) > 0 then
     if exists (select 1 from tombstone x where x.table_id = any (rest) and x.ref_id = b and x.end_seq = open
                   and not file_visible(p, x.table_id, latest, x.file_id)) then
@@ -300,12 +293,12 @@ begin
     perform refuse_conflict('MRG-8', 'a namespace of the rest changed on both sides');
   end if;
 
-  -- VIS-11: an id before a sequence, which the advisory locks above do not give.
+  -- VIS-11: id before seq
   perform pg_current_xact_id();
   m := nextval('commit_seq_gen');
   insert into commit values (m, p, pg_current_xact_id(), null, who, who, 'merge', null, null, null, $4);
 
-  -- MRG-2: files the branch removed, against the parent's state.
+  -- MRG-2
   if exists (select 1 from tombstone x where x.table_id = any (selected) and x.ref_id = b and x.end_seq = open
                 and not file_visible(p, x.table_id, latest, x.file_id)) then
     perform refuse_conflict('MRG-2', 'a file was removed on both sides');
@@ -332,7 +325,6 @@ begin
      and d.table_id = x.table_id and d.file_id = x.file_id and d.ref_id = p and d.end_seq = open;
   update tombstone x set end_seq = m where x.table_id = any (selected) and x.ref_id = b and x.end_seq = open;
 
-  -- Files the branch added move to the parent.
   with c as (update data_file x set end_seq = m where x.table_id = any (selected) and x.ref_id = b and x.end_seq = open
              returning x.*)
   select array_agg(c) into moved from c;
@@ -344,11 +336,10 @@ begin
          x.value_count
     from unnest(coalesce(moved, '{}')) x;
 
-  -- Versions of definitions (VIS-9): a key both sides changed to different versions conflicts (MRG-3).
+  -- VIS-9, MRG-3
   for vt in select * from (values ('table_name', '{table_id}'::text[]), ('table_property', '{table_id,key}'),
                                   ('field', '{table_id,field_id}'), ('partition_spec', '{table_id}'),
                                   ('sort_order', '{table_id}'), ('cluster_key', '{table_id}')) v(name, keys) loop
-    -- Nothing to compare or move where the branch has no live version.
     execute format('select exists (select 1 from %I x where x.table_id = any ($3) and x.ref_id = $1 and x.end_seq = $2)',
                    vt.name)
       into bad using b, open, selected;
@@ -383,8 +374,7 @@ begin
       using m, selected, b, open, p;
   end loop;
 
-  -- Vectors (DV-1, MRG-5): the branch's, unless both sides changed one; then the union of two inline vectors, or
-  -- the merged vector the caller supplies, holding both.
+  -- DV-1, MRG-5: inline union, or the caller's merged vector
   if exists (select 1 from deletion_vector x where x.table_id = any (selected) and x.ref_id = b and x.end_seq = open
                 and not file_visible(p, x.table_id, latest, x.file_id)) then
     perform refuse_conflict('MRG-5', 'the rows of a file were deleted on one side and the file removed on the other');
@@ -426,7 +416,7 @@ begin
   select x.table_id, x.file_id, x.path, x.content_offset, x.content_size, x.cardinality, x.inline, p, m
     from unnest(coalesce(merged, '{}')) x;
 
-  -- MRG-3: each table is valid; CMT-1: its snapshot and head.
+  -- MRG-3, CMT-1
   foreach t in array selected loop
     problems := (select string_agg(x, '; ') from (
       select table_errors(p, t, latest) as x where t = any (redefined)
@@ -454,7 +444,7 @@ begin
     insert into head values (p, t, m) on conflict (ref_id, table_id) do update set snapshot_id = m;
   end loop;
 
-  -- VIS-9, MRG-3 (revision 0.1): the chosen namespaces and the selected namespace properties, by exact path.
+  -- VIS-9, MRG-3 (rev 0.1)
   if namespace_conflict(p, b, f, chosen, picked_spaces, selective, true) then
     perform refuse_conflict('MRG-3', 'a namespace changed on both sides');
   end if;
@@ -475,7 +465,7 @@ begin
     perform refuse_conflict('NS-2', format('the merge breaks a namespace rule: %s', problems));
   end if;
 
-  -- TBL-1: only a name the merge brought can collide.
+  -- TBL-1
   if cardinality(named) > 0 and exists (select 1 from visible_table_names(p, latest) v
               where (v.namespace, v.name) in (select w.namespace, w.name from visible_table_names(p, latest) w
                                                where w.table_id = any (named) and w.table_id = any (selected))
@@ -483,12 +473,11 @@ begin
     perform refuse_conflict('MRG-3', 'the merge gives two tables one name');
   end if;
 
-  -- MRG-4: the branch becomes an empty child of the parent.
+  -- MRG-4
   update ref_base x set end_seq = m where x.ref_id = b and x.end_seq = open;
   insert into ref_base (ref_id, begin_seq, parent_ref_id, fork_seq) values (b, m, p, m);
 
-  -- MRG-8: the rest, rebased: the union of vectors both sides changed, written on the branch; a rebase snapshot per
-  -- table; and its validity on the branch.
+  -- MRG-8
   if cardinality(rest) > 0 then
     with mine as (select x.* from deletion_vector x where x.table_id = any (rest) and x.ref_id = b and x.end_seq = open),
     sides as (
@@ -560,7 +549,7 @@ begin
     end if;
   end if;
   update head h set snapshot_id = snapshot_at(b, h.table_id, latest) where h.ref_id = b;
-  -- RET-7, CMT-10: a Puffin file the merge took, by its intent. One it was handed and did not take keeps its intent.
+  -- RET-7, CMT-10: untaken Puffin files keep their intent
   if exists (select 1 from unnest(vecs) v join intent i on i.path = v.path where i.expires_at < now()) then
     perform refuse_invalid('RET-7', 'the intent of a merged vector expired');
   end if;
@@ -570,8 +559,7 @@ begin
   return row(m, true)::commit_result;
 end $$;
 
--- A merge tried without effect: everything a merge does, rolled back, and what it would have done. The commit
--- sequence it drew is not given back (CMT-3 allows gaps).
+-- dry run: rolled back; the drawn seq is not returned (CMT-3 allows gaps)
 create function @schema@.merge_report(branch int, vectors vector_set[] default '{}', only_tables uuid[] default null,
                                       only_namespaces jsonb default null, split boolean default false) returns jsonb
 language plpgsql set search_path = @schema@, pg_catalog, pg_temp as $$

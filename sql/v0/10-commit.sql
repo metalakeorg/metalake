@@ -1,11 +1,7 @@
--- MetaLake v0 · protocol · commit (§9 of the text; ADR 0003 §2.4, §2.5).
---
--- One call writes the data and definitions of one or several tables in one transaction. Data is set-based: no loop
--- runs over files. Definitions are rare and small, travel as JSON in the reference's shape, and keep the
--- reference's logic. The checks are those of the reference, except what only the data shows (PAR-3, the positions
--- inside a vector), which the writer is trusted with.
+-- v0 protocol · commit (§9; ADR 0003 §2.4, §2.5). Set-based data, no per-file loop; definitions as JSON.
+-- Writer is trusted with PAR-3 and in-vector positions.
 
--- The definition changes of one table, before the commit draws its sequence: what conflicts or is invalid.
+-- definition conflicts/errors, before the seq is drawn
 create function @schema@.check_definition(r int, t uuid, e jsonb) returns void language plpgsql
 set search_path = @schema@, pg_catalog, pg_temp as $$
 declare
@@ -51,7 +47,6 @@ begin
   end loop;
 end $$;
 
--- The definition changes of one table, written at seq.
 create function @schema@.apply_definition(r int, t uuid, seq bigint, e jsonb) returns void language plpgsql
 set search_path = @schema@, pg_catalog, pg_temp as $$
 declare
@@ -96,7 +91,6 @@ begin
             x ->> 'type', coalesce((x ->> 'required')::boolean, false), x -> 'initial_default',
             x -> 'write_default', x ->> 'doc', false, r, seq);
   end loop;
-  -- JSON null defaults are SQL NULL.
   update field set initial_default = nullif(initial_default, 'null'), write_default = nullif(write_default, 'null')
    where table_id = t and ref_id = r and begin_seq = seq;
 
@@ -113,20 +107,18 @@ begin
     update table_property set end_seq = seq where table_id = t and key = x ->> 'k' and ref_id = r and end_seq = open;
     insert into table_property values (t, x ->> 'k', x ->> 'v', jsonb_typeof(x -> 'v') = 'null', r, seq);
   end loop;
-  -- §18, 0.5: a name mapping (ENG-4) makes the catalog one whose files may be read by name, which readers of 0.4
-  -- refuse rather than misread.
+  -- §18, 0.5: ENG-4 name mapping; 0.4 readers must refuse
   if jsonb_typeof(e -> 'properties' -> 'schema.name-mapping.default') = 'string' then
     update meta set value = '1' where key = 'format_version';
   end if;
 
-  -- OWN-2: prefixes the table adopts, checked with the commit's files (commit_problem); nothing removes one.
+  -- OWN-2: add-only
   insert into owned_prefix
   select t, rtrim(y #>> '{}', '/'), seq from jsonb_array_elements(coalesce(e -> 'own', '[]')) y
   on conflict do nothing;
 
   if e ? 'partition_spec' and not e ? 'create' then
-    -- ID-5: a partition field id of a new spec was drawn from the table's counter, appears once, and names the source and
-    -- transform it names in every spec of the table.
+    -- ID-5
     for x in select * from jsonb_array_elements(e -> 'partition_spec') loop
       if (x ->> 'field_id')::int > (select last_partition_field_id from table_counter where table_id = t)
          or (select count(*) from jsonb_array_elements(e -> 'partition_spec') y where y -> 'field_id' = x -> 'field_id') > 1
@@ -149,10 +141,8 @@ begin
   end if;
 end $$;
 
--- The first rule a commit's own rows break, or NULL (CMT-9): only what the commit wrote is checked.
--- PAR-3: whether a file's partition value `pv`, of transform `tr` over a field of type `t`, contradicts the field's
--- statistics in the file: its bounds, current under STA-7, and its null count. The same branches, in the same order,
--- as the reference's partition_errors, whose functions it reuses for the transforms themselves.
+-- CMT-9: first rule the commit's own rows break, or NULL.
+-- PAR-3: same branches and order as the reference's partition_errors.
 create function @schema@.partition_contradicts(t text, tr text, pv jsonb, lo bytea, hi bytea, nulls bigint)
 returns boolean language sql immutable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -179,18 +169,16 @@ declare
   latest constant bigint := 9223372036854775806;
   problem text;
 begin
-  -- §6, §7: the definitions of the tables whose definition changed.
+  -- §6, §7
   select format('%s', e) into problem from unnest(defined) t, table_errors(r, t, latest) e limit 1;
   if problem is not null then return problem; end if;
 
-  -- The files with their ids, in order. Subscripting adds would walk the array from its start at each file, a
-  -- file_add being of variable length: two set-returning calls in the select list read both arrays once, in step.
+  -- two SRFs in the select list read both arrays once; subscripting would rescan variable-length file_add
   with a as (select unnest(adds) as f, unnest(ids) as fid),
-  -- Each table's cluster key, once.
   ck as (select t, k.field_ids from (select distinct (f).table_id as t from a) x,
                 lateral visible_cluster_key(r, x.t, latest) k)
   select p into problem from (
-    -- STA-2: distinct statistics fields, NaN counts only for float and double.
+    -- STA-2
     select format('STA-2: file %s repeats a statistics field', a.fid) as p from a
      where (select count(distinct i) from unnest((a.f).stat_field_ids) i) < cardinality((a.f).stat_field_ids)
     union all
@@ -199,7 +187,7 @@ begin
      where x.n is not null
        and coalesce((select base_type(y.type) from visible_fields(r, (a.f).table_id, latest) y
                       where y.field_id = x.field), '') not in ('float', 'double')
-    -- STA-4: the file's spec, with the arity of its partition, and its sort order exist.
+    -- STA-4
     union all
     select format('STA-4: file %s has partition %s for spec %s', a.fid, (a.f).partition, (a.f).spec_id) from a
      where not exists (select 1 from partition_spec p
@@ -210,8 +198,7 @@ begin
      where (a.f).sort_order_id <> 0
        and not exists (select 1 from sort_order o
                         where o.table_id = (a.f).table_id and o.sort_order_id = (a.f).sort_order_id)
-    -- PAR-3: no partition value that the statistics of its source field contradict; a field without statistics in
-    -- the file, or of transform void, is not checked.
+    -- PAR-3: skips fields without stats and void transforms
     union all
     select format('PAR-3: file %s has partition %s = %s, which its statistics contradict', a.fid, x.name, x.pv)
       from a
@@ -226,12 +213,12 @@ begin
      where x.tr <> 'void' and x.i is not null and x.t is not null
        and partition_contradicts(x.t, x.tr, x.pv, current_bound(x.t, (a.f).lower[x.i]),
                                  current_bound(x.t, (a.f).upper[x.i]), (a.f).null_count[x.i])
-    -- STA-3: bounds for every field of the cluster key.
+    -- STA-3
     union all
     select format('STA-3: file %s has no statistics for cluster key field %s', a.fid, k) from a
       join ck on ck.t = (a.f).table_id, unnest(ck.field_ids) k
      where not k = any (coalesce((a.f).stat_field_ids, '{}'))
-    -- INL-1: a path or inline bytes, of the declared size, under the table's limit.
+    -- INL-1
     union all
     select format('INL-1: file %s has no path and no inline content, or both', a.fid) from a
      where ((a.f).path is null) <> ((a.f).content is not null)
@@ -241,16 +228,16 @@ begin
      where (a.f).content is not null
        and ((a.f).file_size <> length((a.f).content)
             or length((a.f).content) > int_property(r, (a.f).table_id, latest, 'inline.max-bytes', 65536))
-    -- STA-1: an inline file knows its footer_size.
+    -- STA-1
     union all
     select format('STA-1: inline file %s has no footer_size', a.fid) from a
      where (a.f).content is not null and (a.f).footer_size = 0
-    -- FTR-1: a stored footer is the footer, of footer_size bytes unless that is not known.
+    -- FTR-1
     union all
     select format('FTR-1: the footer of file %s has %s bytes, not %s', a.fid, length((a.f).footer), (a.f).footer_size)
       from a
      where (a.f).footer is not null and (a.f).footer_size > 0 and length((a.f).footer) <> (a.f).footer_size
-    -- RET-7: no file whose intent expired.
+    -- RET-7
     union all
     select format('RET-7: the intent of %s expired at %s', i.path, i.expires_at) from a
       join intent i on i.path = (a.f).path
@@ -259,19 +246,17 @@ begin
     select format('RET-7: the intent of %s expired at %s', i.path, i.expires_at) from unnest(vecs) v
       join intent i on i.path = v.path
      where i.expires_at < now()
-    -- RET-8: no path in the deletion queue, files or Puffin files.
+    -- RET-8
     union all
     select format('RET-8: %s is queued for deletion', q.path) from a join deletion_queue q on q.path = (a.f).path
     union all
     select format('RET-8: %s is queued for deletion', q.path) from unnest(vecs) v join deletion_queue q on q.path = v.path
-    -- CMT-9: a path the table already sees on the ref, or twice in the commit. From each path to the few files of
-    -- the table that bear it (data_file_path), then whether the ref sees them (visible_file reads that file's rows
-    -- only): the check grows with the files added, not with the table.
+    -- CMT-9: via data_file_path, so cost scales with files added, not table size
     union all
     select format('CMT-9: %s is already file %s of the table', (a.f).path, d.file_id) from a
       join data_file d on d.path = (a.f).path and d.table_id = (a.f).table_id and d.file_id <> a.fid
      where file_visible(r, d.table_id, latest, d.file_id)
-    -- OWN-2: a prefix of a store the table holds files on, with no query or fragment.
+    -- OWN-2
     union all
     select format('OWN-2: %s is no prefix of a store the table holds files on', o.prefix) from owned_prefix o
      where o.adopted_seq = seq
@@ -283,7 +268,7 @@ begin
   ) z limit 1;
   if problem is not null then return problem; end if;
 
-  -- DV-2 and DV-4, on the vectors set now that apply: no more rows than the file has, no fewer than they replace.
+  -- DV-2, DV-4
   select p into problem from (
     select format('DV-2: the vector of file %s deletes more rows than it has', v.file_id) as p
       from unnest(vecs) v
@@ -320,7 +305,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
 declare
   latest constant bigint := 9223372036854775806;
   open constant bigint := 9223372036854775807;
-  -- The parameters, by position: their names are the API and match the columns they fill.
+  -- positional: names are the API
   r int := $1;
   op text := $2;
   adds file_add[] := coalesce($3, '{}');
@@ -348,13 +333,13 @@ declare
   t uuid;
   problem text;
 begin
-  -- LAY-5: a writer of revision 0.5 commits to writer_version 4 only.
+  -- LAY-5
   if coalesce((select m.value from meta m where m.key = 'writer_version'), '0') <> '4' then
     raise exception 'metalake unsupported: writer_version %',
       coalesce((select m.value from meta m where m.key = 'writer_version'), '0') using errcode = '0A000';
   end if;
 
-  -- CMT-5: idempotency.
+  -- CMT-5
   if app is not null then
     if ver is null or ver < 1 then
       perform refuse_invalid('CMT-5', 'app_version must be positive');
@@ -366,7 +351,7 @@ begin
     end if;
   end if;
 
-  -- CMT-12: what the commit adds to the summaries.
+  -- CMT-12
   if jsonb_typeof(notes) <> 'object' or exists (
        select 1 from jsonb_each(notes) n(k, s)
         where jsonb_typeof(s) <> 'object' or octet_length(s::text) > 65536
@@ -382,11 +367,9 @@ begin
   created := array(select k::uuid from jsonb_each(defs) d(k, e) where e ? 'create');
   defined := array(select k::uuid from jsonb_object_keys(defs) k);
 
-  -- CMT-4: the ref, shared; the names the commit gives, in their lock's order; then the heads of the existing tables,
-  -- in table_id order.
+  -- CMT-4: ref shared, then names, then heads by table_id
   perform lock_ref_shared(r);
-  -- NS-2, NS-3: the namespaces the commit changes, exclusively; those its new names and new namespaces live in,
-  -- shared; in one order, exclusive first where both.
+  -- NS-2, NS-3: exclusive before shared, one order
   perform lock_namespace(r, y.ns, y.exclusive)
      from (select z.ns, bool_or(z.exclusive) as exclusive from (
              select array(select jsonb_array_elements_text(e -> 'namespace')) as ns, true as exclusive
@@ -416,7 +399,7 @@ begin
     if not table_visible(r, t, latest) then
       perform refuse_conflict('CMT-7', format('table %s is not visible on ref %s', t, r));
     end if;
-    -- A ref's first commit to a table it inherits starts its head from what it sees.
+    -- first commit on an inherited table: head starts from what it sees
     perform 1 from head h where h.ref_id = r and h.table_id = t for update;
     if not found then
       insert into head values (r, t, snapshot_at(r, t, latest)) on conflict do nothing;
@@ -424,7 +407,7 @@ begin
     end if;
   end loop;
 
-  -- CMT-6, CMT-7, DV-4: requirements and conflicts, against the current state under the locks.
+  -- CMT-6, CMT-7, DV-4: under the locks
   foreach t in array defined loop
     perform check_definition(r, t, defs -> t::text);
   end loop;
@@ -449,7 +432,7 @@ begin
     perform refuse_invalid('CMT-11', 'a replace commit only removes and adds files');
   end if;
 
-  -- CMT-11: a replace keeps the live rows of every table it touches.
+  -- CMT-11
   if op = 'replace' then
     select format('table %s: removes %s live rows and adds %s', t, removed, added) into problem
       from (select t, coalesce((select sum((visible_file(r, t, latest, x.id)).record_count
@@ -464,7 +447,7 @@ begin
     end if;
   end if;
 
-  -- NS-1 to NS-3: the namespaces the commit changes, each once, against the current state under their locks.
+  -- NS-1..NS-3: under the locks
   if jsonb_array_length(spaces) <> (select count(distinct y -> 'namespace') from jsonb_array_elements(spaces) y) then
     perform refuse_invalid('NS-1', 'a commit names a namespace twice');
   end if;
@@ -485,13 +468,12 @@ begin
     end if;
   end loop;
 
-  -- CMT-3: the commit.
-  -- VIS-11: an id before a sequence, which the advisory locks above do not give.
+  -- CMT-3. VIS-11: id before seq
   perform pg_current_xact_id();
   seq := nextval('commit_seq_gen');
   insert into commit values (seq, r, pg_current_xact_id(), null, who, via, op, app, ver, $13, $12);
 
-  -- CMT-8: namespaces first, so that tables of the same commit may go into them.
+  -- CMT-8: namespaces before tables
   for sp in select * from jsonb_array_elements(spaces) loop
     ns := array(select jsonb_array_elements_text(sp -> 'namespace'));
     if coalesce((sp ->> 'create')::boolean, false) or coalesce((sp ->> 'drop')::boolean, false) then
@@ -506,7 +488,7 @@ begin
       from jsonb_each(coalesce(sp -> 'properties', '{}')) p(k, v);
   end loop;
 
-  -- CMT-8: the rows. Definitions first, so that the tables they create exist for their files.
+  -- CMT-8: definitions before files
   foreach t in array defined loop
     perform apply_definition(r, t, seq, defs -> t::text);
   end loop;
@@ -541,14 +523,13 @@ begin
          v.inline, r, seq
     from unnest(vecs) v;
 
-  -- CMT-9: what the commit wrote is valid.
-  -- RET-5: the paths it adds, held against expiring before RET-8 looks at the queue.
+  -- CMT-9. RET-5: hold added paths before RET-8 reads the queue
   perform pg_advisory_xact_lock_shared(hashtext(current_schema() || ' paths'), z.b)
      from (select distinct hashtext(y.path) & 1023 as b
              from (select (f).path from unnest(adds) f union select v.path from unnest(vecs) v) y
             where y.path is not null) z
     order by z.b;
-  -- TYP-5: the fields new to tables that exist.
+  -- TYP-5
   select format('%s', x) into problem
     from jsonb_each(defs) d(k, e),
          lateral added_field_errors(r, k::uuid, latest, array(
@@ -561,7 +542,7 @@ begin
   if problem is not null then
     perform refuse_invalid(split_part(problem, ':', 1), problem);
   end if;
-  -- NS-2, NS-3: the tables it created or renamed, and the namespaces it changed, once applied.
+  -- NS-2, NS-3
   if cardinality(created) > 0 or jsonb_array_length(spaces) > 0
      or exists (select 1 from jsonb_each(defs) d(k, e) where e ? 'rename') then
     select z.state, z.problem into st, problem from namespace_errors(r, latest,
@@ -577,13 +558,13 @@ begin
     end if;
   end if;
 
-  -- CMT-1: a snapshot per table, and its head.
+  -- CMT-1
   insert into snapshot
   select t, seq, r, h.snapshot_id,
          case when t = any (defined) and (defs -> t::text ? 'fields' or defs -> t::text ? 'drop_fields'
                                           or defs -> t::text ? 'create') then seq
               else ps.schema_seq end,
-         -- The defaults change only with the definition: otherwise they are the previous snapshot's.
+         -- defaults change only with the definition
          case when t = any (defined) or ps.snapshot_id is null then (select spec_id from default_spec(r, t, latest))
               else ps.spec_id end,
          case when t = any (defined) or ps.snapshot_id is null
@@ -604,7 +585,7 @@ begin
   insert into head select r, t, seq from unnest(tables) t
     on conflict (ref_id, table_id) do update set snapshot_id = excluded.snapshot_id;
 
-  -- CMT-10 and CMT-5: intents, idempotency, notification.
+  -- CMT-10, CMT-5
   delete from intent where path in (select (f).path from unnest(adds) f union select v.path from unnest(vecs) v);
   if app is not null then
     update idempotency x set version = ver, commit_seq = seq where x.ref_id = r and x.app_id = app;

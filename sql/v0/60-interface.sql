@@ -1,9 +1,4 @@
--- MetaLake v0 · protocol · metadata as SQL (ADR 0003 §2.8).
---
--- Stable views over the tables, for any Postgres client: every live ref at its latest state, the ref a column of
--- each. Within one protocol_version they change only by adding columns. The functions of the reference they rest on
--- resolve through a search_path, so the views reach them through functions that pin it: a client's search_path
--- does not matter.
+-- v0 protocol · metadata views (ADR 0003 §2.8). Add-only per protocol_version; search_path pinned via functions.
 
 create function @schema@.latest_namespaces()
 returns table (ref_id int, namespace text[], properties jsonb) language sql stable
@@ -65,9 +60,7 @@ create view @schema@.snapshots as
          as operation, @schema@.commit_time(s.snapshot_id) as committed_at, s.summary
     from @schema@.snapshot s join @schema@.ref r on r.ref_id = s.ref_id;
 
--- The snapshots of table $1 reached from each of the snapshots $2 that remain, back through the last $3 of each and those
--- committed within $4 milliseconds: a reader of a long history pays for what it reads. A commit's time is taken from its
--- row, as a call of commit_time per snapshot costs seventeen times the rest, and that call stays for what has no time (TT-1).
+-- inline committed_at: commit_time per snapshot costs 17x (TT-1)
 create function @schema@.ancestors(table_id uuid, heads bigint[], keep int, max_age_ms bigint default null)
 returns table (snapshot_id bigint, parent_snapshot_id bigint, ref text, schema_seq bigint, summary jsonb,
                committed_at timestamptz)
@@ -96,26 +89,21 @@ create view @schema@.history as
          c.operation, c.app_id, c.app_version, c.message
     from @schema@.commit c join @schema@.ref r on r.ref_id = c.ref_id;
 
--- The files a read of `table_id` on ref `ref` at `at` opens: plan, by name.
 create function @schema@.files(ref text, table_id uuid, at bigint default 9223372036854775806)
 returns setof @schema@.planned_file language sql stable as $$
   select f.* from @schema@.ref r, @schema@.plan(r.ref_id, $2, $3) f where r.name = $1 and not r.deleted;
 $$;
 
--- ID-3: writers draw ids before a commit, from outside the catalog's search_path. The reference's function finds its
--- tables through the caller's; the protocol pins it.
+-- ID-3: pinned search_path
 alter function @schema@.next_id(uuid, text) set search_path = @schema@, pg_catalog, pg_temp;
 
--- CMT-2: `snapshot_at` and `table_visible` are called from outside too, and reach the chain of a read through the
--- reference's `chain`, which finds `ref_base` the same way.
+-- CMT-2
 alter function @schema@.chain(int, bigint) set search_path = @schema@, pg_catalog, pg_temp;
--- VIS-11: so is `stable_point`, which reads the commit sequence.
+-- VIS-11
 alter function @schema@.stable_point() set search_path = @schema@, pg_catalog, pg_temp;
 alter function @schema@.stream_point() set search_path = @schema@, pg_catalog, pg_temp;
 
--- A table as a read sees it (TBL-1, VIS-9, §6, §7), for the core, which needs the definition at a ref and a
--- sequence and not only at LATEST: the tables visible at (ref_id, at), and one table's definition there, or null if
--- it is not visible. `specs` and `sort_orders` hold every one the table has had, since each file names its own.
+-- TBL-1, VIS-9, §6, §7: specs and sort_orders hold every version (files name their own)
 create function @schema@.tables_at(ref_id int, at bigint default 9223372036854775806)
 returns table (table_id uuid, namespace text[], name text) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -151,11 +139,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    where n.table_id = $2;
 $$;
 
--- VIS-11, CMT-4: the tables of each ref now, each with the sequence to read it at, in one statement. A table's own
--- commits land in sequence order, so no commit of it is in flight below its latest snapshot, and that sequence is stable
--- with nothing to wait for. One statement sees one state, so a commit that wrote several tables is in the sequence of
--- each or of none, and the reads agree as one point would. A branch does not read below its base, so a table it
--- inherits and has not touched is read at the start of the base, where it is the same.
+-- VIS-11, CMT-4: stable read seq per table in one statement
 create function @schema@.tables_latest(ref_ids int[])
 returns table (ref_id int, table_id uuid, namespace text[], name text, seq bigint) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -168,9 +152,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by r.id, x.namespace, x.name;
 $$;
 
--- TBL-1, VIS-9: the table that ref_id sees as `namespace.name` at `at`, or NULL: what visible_table_names holds of that
--- name. It reads the names, version by version, of the tables that ever had that one, through its index, so that
--- finding a table costs the same whatever the ref holds.
+-- TBL-1, VIS-9: via name index, cost independent of ref size
 create function @schema@.table_id_named(ref_id int, namespace text[], name text, at bigint) returns uuid
 language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -183,8 +165,6 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    where not s.dropped and s.namespace = $2 and s.name = $3;
 $$;
 
--- The table that ref_id sees as `namespace.name` at `at`, or at its latest, with the sequence to read it at: what
--- tables_latest, or tables_at at a sequence, answers of that name, at the cost of that table alone.
 create function @schema@.table_named(ref_id int, namespace text[], name text, at bigint default 9223372036854775806)
 returns table (table_id uuid, seq bigint) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -198,8 +178,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    where t is not null;
 $$;
 
--- The tables each of the commits `seqs` made a snapshot of, and on which ref: what a follower of the feed (CHG-1)
--- needs to know of a step of it, in one statement, through the index of snapshots by id.
+-- CHG-1
 create function @schema@.commit_tables(seqs bigint[])
 returns table (commit_seq bigint, ref_id int, table_id uuid) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -207,12 +186,9 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by s.snapshot_id, s.table_id;
 $$;
 
--- The protocol's index for the tables that ever had a property's value, which tables_with_property starts from.
 create index if not exists table_property_by_value on @schema@.table_property (key, value);
 
--- TBL-2, VIS-9: each live ref and table it sees whose property `key` is `value` at its latest: the visible version of
--- that property and of the table's name, of the tables that ever had that value, so that finding the tables marked
--- costs what they are, whatever the catalog holds. A branch sees what its base sees until it sets its own.
+-- TBL-2, VIS-9: via value index, cost proportional to matches
 create function @schema@.tables_with_property(key text, value text)
 returns table (ref_id int, table_id uuid) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -237,10 +213,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by r.ref_id, k.table_id;
 $$;
 
--- TT-3, TBL-1: the tables ref_id saw as of time `at`, each with the sequence to read it at (as_of_time) and its name
--- then: none that was dropped by then or created after. A commit that wrote several tables has one time, so it is in
--- each one's sequence or in none, and the reads agree as one point would. Every table that has been on the ref's
--- chain is a candidate; as_of_time refuses a time less than one second ago or older than the ref keeps.
+-- TT-3, TBL-1
 create function @schema@.tables_as_of(ref_id int, at timestamptz)
 returns table (table_id uuid, namespace text[], name text, seq bigint) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -257,8 +230,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by n.namespace, n.name;
 $$;
 
--- NS-1, NS-4: the namespaces visible at (ref_id, at), each with its properties there: a namespace with no table yet
--- too, as at LATEST (latest_namespaces).
+-- NS-1, NS-4
 create function @schema@.namespaces_at(ref_id int, at bigint default 9223372036854775806)
 returns table (namespace text[], properties jsonb) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -269,8 +241,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by n.namespace;
 $$;
 
--- TT-3, NS-1: the namespaces ref_id saw as of time `at`, each read at its own sequence (namespace_as_of_time), with
--- its properties then: none that was dropped by then or created after.
+-- TT-3, NS-1
 create function @schema@.namespaces_as_of(ref_id int, at timestamptz)
 returns table (namespace text[], properties jsonb) language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
@@ -284,7 +255,7 @@ set search_path = @schema@, pg_catalog, pg_temp as $$
    order by k.namespace;
 $$;
 
--- OWN-1, RET-7b: the prefixes a table owns besides its location, for a collector that lists them.
+-- OWN-1, RET-7b
 create function @schema@.owned_prefixes(table_id uuid) returns setof text language sql stable
 set search_path = @schema@, pg_catalog, pg_temp as $$
   select o.prefix from owned_prefix o where o.table_id = $1 order by o.prefix;

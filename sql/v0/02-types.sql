@@ -1,6 +1,6 @@
--- MetaLake v0 · protocol · the records its calls carry (ADR 0003 §2.3).
+-- v0 protocol · call records (ADR 0003 §2.3)
 
--- A file a commit adds: a data_file row and, for an inline file, its bytes; a footer is optional (FTR-1).
+-- added file; inline bytes optional, footer optional (FTR-1)
 create type @schema@.file_add as (
   table_id uuid,
   file_id bigint,
@@ -21,12 +21,11 @@ create type @schema@.file_add as (
   content bytea,
   footer bytea);
 
--- A file a commit removes.
 create type @schema@.file_ref as (
   table_id uuid,
   file_id bigint);
 
--- The deletion vector a commit sets on a file, replacing the one that began at base_seq (DV-4).
+-- DV-4: replaces the vector from base_seq
 create type @schema@.vector_set as (
   table_id uuid,
   file_id bigint,
@@ -37,18 +36,17 @@ create type @schema@.vector_set as (
   cardinality bigint,
   inline bytea);
 
--- The snapshot a table must be at for the commit to apply (CMT-6).
+-- CMT-6
 create type @schema@.table_expect as (
   table_id uuid,
   snapshot_id bigint);
 
--- What a commit returns: its sequence, and whether it applied now or had already (CMT-5).
+-- CMT-5: seq and whether already applied
 create type @schema@.commit_result as (
   commit_seq bigint,
   applied boolean);
 
--- A file a read opens (plan): where it is, what it holds, its inline bytes or stored footer, and the vector that
--- applies to it, if any (DV-1).
+-- DV-1: a planned file with its vector
 create type @schema@.planned_file as (
   file_id bigint,
   path text,
@@ -68,8 +66,7 @@ create type @schema@.planned_file as (
   vector_inline bytea,
   begin_seq bigint);
 
--- A file as a list of files gives it (listed_files): what a read needs of it, and what a manifest does and a read does
--- not, its statistics and the sequence that added it.
+-- listed_files row: plan fields plus statistics and begin_seq
 create type @schema@.listed_file as (
   file_id bigint,
   begin_seq bigint,
