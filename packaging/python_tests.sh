@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The Python API's tests against a wheel, installed where nothing else is. `bare` has no pyarrow or arro3, `current` has
-# today's libraries, and `oldest` the oldest that pyproject.toml promises.
+# Python API tests against an isolated wheel. bare: no pyarrow/arro3; current; oldest (pyproject's floor).
 #
 #   bash packaging/python_tests.sh dist/metalake-*.whl bare
 set -euo pipefail
@@ -26,6 +25,6 @@ if [ "$2" = current ]; then
   "$bin/python" -m mypy.stubtest metalake --ignore-missing-stub --mypy-config-file "$tests/../pyproject.toml"
   "$bin/python" -m mypy --config-file "$tests/../pyproject.toml" "$tests/typing_check.py"
 fi
-# A test that hangs says where every thread is and ends the run, rather than wait for the limit of the job in silence.
+# a hung test dumps every thread and ends the run
 "$bin/python" -m pytest "$tests" -q --tb=short -p no:cacheprovider \
   -o faulthandler_timeout=180 -o faulthandler_exit_on_timeout=true

@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# MetaLake · where the protocol's commit and merge spend their time. Runs like g1.sh (staged by g1-stage.sh), with
-# pg_stat_statements tracking the statements inside the protocol's functions. Times on a laptop are only relative.
+# Where commit and merge spend time, via pg_stat_statements. Staged like g1.sh; laptop times are relative only.
 #
 #   DUR=10 TABLES=1000 bash p1.sh
-#
-# Prints the statements by total time: first under commits of data alone, then under agents that branch, commit
-# and merge, one after another.
 set -euo pipefail
 export LC_ALL=C
 D=$(cd "$(dirname "$0")" && pwd)

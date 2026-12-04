@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What a person does with a wheel, on a machine that has nothing else: a new environment, an empty home, no Docker.
+# A wheel on a bare machine: fresh env, empty home, no Docker.
 #
 #   bash packaging/e2e.sh dist/metalake-*.whl
 #   bash packaging/e2e.sh metalake==0.1.0 --index-url https://test.pypi.org/simple/

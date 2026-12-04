@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# A continuous pipeline from the command line, as a person drives one: created with `metalake pipeline create`,
-# suspended in SQL, resumed, listed and dropped, Arroyo in a container of its image (the client's own runner). The
-# totals it keeps must come to what the orders give after each change. Needs Docker, and `metalake` built for this
-# machine: on Linux, as the end-to-end workflow runs it.
+# E2E: pipeline lifecycle from the CLI (create, suspend, resume, list, drop) with Arroyo in Docker. Linux build.
 #
 #   METALAKE=target/release/metalake bash crates/metalake-arroyo/e2e/cli.sh
 set -euo pipefail

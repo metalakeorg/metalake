@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# The MetaLake v0 Iceberg harness (§16): the projection checked with PyIceberg.
+# v0 Iceberg harness (§16): the projection checked with PyIceberg; prints each check and ICE coverage.
 #
 #   spec/v0/conformance/iceberg/run.sh
-#
-# Builds the harness image once (the pinned Postgres of the SQL suite plus a pinned PyIceberg), then runs harness.py
-# inside it against a fresh catalog. It prints one line per check and the coverage of the ICE rules.
 set -euo pipefail
 IMAGE=metalake-iceberg-harness:v0
 here=$(cd "$(dirname "$0")" && pwd)

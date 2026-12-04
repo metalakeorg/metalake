@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Stages G1 in a flat directory, as the bench runner mounts it: the bench, spec/v0/schema as s-*, the reference files
-# the protocol reuses as u-NN-* in their order, and sql/v0 as p-*.
+# Stages G1 flat: bench, spec/v0/schema as s-*, reused reference files as u-NN-* (in order), sql/v0 as p-*.
 #
 #   bash bench/g1-stage.sh <dir>
 set -euo pipefail

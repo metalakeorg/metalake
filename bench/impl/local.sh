@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Preliminary study of the implementation: a local run, for correctness only (timings on a laptop do not count).
+# ADR 0003 §8 bench, local run for correctness only (laptop timings do not count).
 #
 #   bash bench/impl/local.sh [files] [tables] [seconds]
-#
-# Starts postgres:17 in Docker, loads spec/v0, proto.sql and setup.sql, and runs the client built by
-# `cargo build --release` in bench/impl.
 set -euo pipefail
 export LC_ALL=C MSYS_NO_PATHCONV=1
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# MetaLake · preliminary study 1.2: what merging costs, o1 only. A table of N files on main, branches with diffs of
-# 1,000, 10,000 and 100,000 new files and as many tombstones, and 1,000 changes on main after forking.
-# Runs inside the postgres:17 image, as the postgres user.
+# Study 1.2: merge cost, o1. N files on main; branch diffs of 1k/10k/100k files and tombstones; 1k changes on main.
+# postgres:17 image, as postgres.
 #
 #   N=1000000 bash merge_bench.sh
 #
-# Environment: N (files on main, default 1000000), SB (shared_buffers, default 6GB), ECS (effective_cache_size,
-# default 18GB), PGDATA (default /tmp/pg).
+# Environment: N (default 1000000), SB (6GB), ECS (18GB), PGDATA (/tmp/pg).
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
 N=${N:-1000000}
@@ -23,7 +21,6 @@ q -f "$D/schema.sql" -f "$D/merge.sql"
 r "seed" "$(ms q -c "select seed($N, $((N / 100)), 1, 1000, 1000, 1000, false)")" "build_indexes $(ms q -c "call build_indexes()" -c "vacuum analyze")"
 S=$(q -c "select last_value from seq")
 r "live" "main=$(q -c "select count(*) from visible(1, 1, $S)")" "branch=$(q -c "select count(*) from visible(2, 1, $S)")"
-# Bigger branches, off main: k new files and k tombstones over the live set.
 for k in 10000 100000; do
   b=$(q -c "select branch('d$k', 1)")
   q -c "select op_add(1, $b, array(select 60000000000 + $k * 10 + g from generate_series(1, $k) g)::bigint[])" >/dev/null
@@ -37,7 +34,7 @@ for b in $(q -c "select id from ref where id > 1 order by id"); do
   ok=$(q -c "select count(*) from visible($b, 1, (select last_value from seq))")
   r "merge" "branch=$b diff=$d" "conflicts=$c" "merge=$f" "live in main after merging=$(q -c "select count(*) from visible(1, 1, (select last_value from seq))") (branch=$ok)"
 done
-# And one that conflicts: detect without applying.
+# conflicting: detect without applying
 b=$(q -c "select branch('clash', 1)")
 q -c "select op_remove(1, $b, array[1]::bigint[])" -c "select op_remove(1, 1, array[1]::bigint[])" >/dev/null
 r "clash" "conflicts=$(ms q -c "select count(*) from conflicts($b)")" "merge_branch returns $(q -c "select merge_branch($b)")"

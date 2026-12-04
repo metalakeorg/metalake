@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# MetaLake preliminary study 2.8: many catalogs in one Postgres. Runs inside the postgres:17 image as `postgres`.
+# Study 2.8: many catalogs in one Postgres (postgres:17 image, as postgres).
 #
 #   CATALOGS=1000 DBS=20 bash tenancy_bench.sh
 #
-# Schema per catalog: CATALOGS schemas in one database, each with the full MetaLake schema (schema.sql + merge.sql):
-# how long one catalog takes to create, what an empty catalog weighs, how many catalog objects Postgres carries, and
-# whether planning a read in catalog #N is slower than in a database with a single catalog.
-# Database per catalog: DBS databases with the same schema, for the per-database cost.
+# Schema per catalog (create time, empty size, object count, planning at #N) vs database per catalog.
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
 CATALOGS=${CATALOGS:-1000}; DBS=${DBS:-20}
@@ -30,7 +27,6 @@ s1=$(q -c "select pg_database_size(current_database())")
 c1=$(q -c "select count(*) from pg_class")
 r "schema per catalog" "$CATALOGS catalogs in $ms ms ($(( ms / CATALOGS )) ms each)" \
   "empty catalog $(( (s1 - s0) / CATALOGS / 1024 )) KiB" "pg_class +$(( c1 - c0 )) ($(( (c1 - c0) / CATALOGS )) per catalog)"
-# The same read in catalog #CATALOGS/2 (among many) and in a fresh database with one catalog.
 MID=$((CATALOGS / 2))
 seed="select seed(20000, 200, 1, 200, 200, 200, false); call build_indexes(); analyze;"
 q -c "set search_path = c$MID, public; $seed" >/dev/null
@@ -42,7 +38,7 @@ EOF
 echo "select count(*) from visible(1, 1, (select last_value from seq));" > /tmp/read_solo.sql
 lat() { pgbench -n -c1 -j1 -T 5 -f "$1" "${@:2}" 2>&1 | awk -F' = ' '/latency average/ {print $2}'; }
 r "read 20000-file table" "catalog #$MID of $CATALOGS: $(lat /tmp/read_mid.sql postgres)" "alone in its database: $(lat /tmp/read_solo.sql solo)"
-# Database per catalog.
+# database per catalog
 a=$(date +%s%N); t0=0
 for i in $(seq 1 "$DBS"); do
   q -c "create database d$i" && q -d "d$i" -c "create extension btree_gist" && printf '%s\n' "$DDL" | q -d "d$i" >/dev/null 2>&1

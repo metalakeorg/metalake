@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# The MetaLake v0 conformance runner.
+# v0 conformance runner. Each case runs in a fresh schema with schema/ and reference/; then rule coverage is checked.
 #
 #   spec/v0/run.sh             every case, in a pinned postgres:17
 #   spec/v0/run.sh visibility  only the case files whose name contains the filter
-#
-# Each case runs in a fresh schema holding schema/ and reference/, each in file-name order. A case passes when it runs without error.
-# The runner then checks rule coverage: every rule id of metalake-v0.md must be named by a passing case, and every
-# rule a case names must exist in the text.
 set -euo pipefail
 shopt -s nullglob
 IMAGE=${IMAGE:-postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1}
@@ -23,7 +19,7 @@ initdb -A trust >/dev/null
 pg_ctl -w -l /tmp/pg.log -o "-k /tmp -c listen_addresses='' -c track_commit_timestamp=on -c fsync=off" start >/dev/null
 psql -X -q -c "create extension dblink" >/dev/null
 
-# Split every case file at its `-- case:` lines. What precedes the first case is a fixture shared by all of them.
+# split at `-- case:`; the preamble is a shared fixture
 cases=/tmp/cases; mkdir -p "$cases"
 for f in "$here"/conformance/[0-9]*.sql; do
   case "$(basename "$f")" in *"${1:-}"*) ;; *) continue ;; esac
@@ -56,7 +52,7 @@ SQL
   fi
 done
 
-# ENG rules bind engines, not the catalog, ICE rules are checked by the Iceberg harness, and REST rules by the server: not here.
+# ENG: engines; ICE: Iceberg harness; REST: server. Not checked here.
 text=$(grep -o '\*\*[A-Z]\+-[0-9]\+\.\*\*' "$here/../metalake-v0.md" | tr -d '*.' | grep -v '^ENG-\|^ICE-\|^REST-' | sort -u || true)
 named=$(tr ' ' '\n' <<<"$covered" | grep . | sort -u || true)
 uncovered=$(comm -23 <(printf '%s\n' "$text" | grep .) <(printf '%s\n' "$named" | grep .) || true)

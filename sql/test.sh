@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The protocol's tests: starts the pinned postgres:17 of the specification's runner in Docker, then runs the harness
-# against it. Arguments go to `cargo test`; CRATE picks the crate whose tests run (the harness by default).
+# Protocol tests against a pinned postgres:17 in Docker. Arguments go to cargo test; CRATE picks the crate.
 #
 #   bash sql/test.sh                 every test
 #   bash sql/test.sh --test r0_skeleton
@@ -10,8 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 image=${IMAGE:-postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1}
 name=metalake-protocol-pg; port=${PORT:-55433}
 docker rm -f "$name" >/dev/null 2>&1 || true
-# On Windows, WSL relays every port Docker publishes on 127.0.0.1 and ::1, and a connection to localhost can reach
-# the relay instead of Docker and hang: connect through the machine's own address, where only Docker listens.
+# Windows: WSL relays localhost and can hang; use the machine's own address
 host=localhost
 if command -v powershell >/dev/null 2>&1; then
   host=$(powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 |
@@ -24,10 +22,8 @@ docker run -d --name "$name" -p "$port:5432" -e POSTGRES_HOST_AUTH_METHOD=trust 
 trap 'docker rm -f "$name" >/dev/null' EXIT
 until docker exec "$name" pg_isready -q -U postgres 2>/dev/null; do sleep 1; done; sleep 2
 if [ -n "${TLS:-}" ]; then
-  # TLS=1 also serves TLS, by a server certificate for metalake-test.invalid that a CA of this run signs; another CA
-  # signs nothing. The role tls_only may connect only over TLS; by_password only by its password, which has none until
-  # a test sets one. METALAKE_TEST_TLS names the directory of ca.pem and other-ca.pem.
-  # On Windows the paths are written as the system's, so that no argument is rewritten as one, `/CN=…` included.
+  # TLS=1: server cert for metalake-test.invalid signed by a run CA; roles tls_only, by_password.
+  # METALAKE_TEST_TLS names the CA directory. Windows paths in system form.
   export MSYS_NO_PATHCONV=1
   tls=$(mktemp -d); if command -v cygpath >/dev/null 2>&1; then tls=$(cygpath -m "$tls"); fi; trap 'docker rm -f "$name" >/dev/null; rm -rf "$tls"' EXIT
   for ca in ca other-ca; do

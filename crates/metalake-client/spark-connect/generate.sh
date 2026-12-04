@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Writes src/engine/spark/proto/spark.connect.rs from the protos in proto/, Spark 3.5.9's
-# (connector/connect/common/src/main/protobuf at tag v3.5.9). Needs only Docker: protoc and Rust run in a container.
-# Run from anywhere; check in what it writes.
+# Generates spark.connect.rs from Spark 3.5.9's protos (tag v3.5.9). Docker only; commit the output.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 client="$(cd "$here/.." && (pwd -W 2>/dev/null || pwd))"

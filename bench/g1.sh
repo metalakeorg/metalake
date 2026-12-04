@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# MetaLake · revision 0.1, G1 (ADR 0002 §21.4): what the exclusive lock on a ref costs the commits of that ref.
-# Runs inside the postgres:17 image, as the postgres user, with the protocol of a catalog staged next to it:
-# `s-*.sql` (spec/v0/schema), `u-*.sql` (the reference files the protocol reuses, in order) and `p-*.sql` (sql/v0).
+# G1, rev 0.1 (ADR 0002 §21.4): cost of the exclusive ref lock to that ref's commits.
+# postgres:17 image, as postgres, with s-*, u-*, p-* staged by g1-stage.sh.
 #
-#   DUR=3 TABLES=50 bash g1.sh                 # locally, for correctness only
+#   DUR=3 TABLES=50 bash g1.sh                 # locally, correctness only
 #
-# Commits of data go to TABLES tables of main from CLIENTS clients, unthrottled, for DUR seconds, in five phases:
-# alone; with agents that branch main, commit on the branch and merge it back; with tables created and dropped on
-# main; with branches created and deleted; with all three. Each side load runs at RATE per second from 2 clients.
-# Each result is one `result<TAB>...` line: commits/s and latency p50, p99 and max of the commits of data, and the
-# rate and p99 of each side load.
+# Phases: alone; + branch/commit/merge agents; + table create/drop; + branch create/delete; all three.
+# Side loads at RATE/s from 2 clients. Output: commits/s, p50/p99/max, and each side load's rate and p99.
 set -euo pipefail
 export LC_ALL=C
 D=$(cd "$(dirname "$0")" && pwd)

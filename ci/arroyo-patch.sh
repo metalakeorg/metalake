@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Checks that metalake-arroyo patches crates.io as Arroyo does at the rev it depends on: a dependency's patches don't
-# reach the crate that depends on it, so the crate copies them, and a rev bump that leaves them behind fails here.
+# metalake-arroyo must copy Arroyo's crates.io patches (they don't propagate); fails if a rev bump leaves them behind.
 set -euo pipefail
 manifest="$(dirname "$0")/../crates/metalake-arroyo/Cargo.toml"
 rev=$(sed -n 's/^arroyo-operator = { git = "https:\/\/github.com\/describeloai\/arroyo", rev = "\([0-9a-f]*\)" }$/\1/p' "$manifest")

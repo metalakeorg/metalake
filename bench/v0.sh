@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# MetaLake · spec v0 S12: the measurement gate. Runs inside the postgres:17 image, as the postgres user, with the
-# reference DDL and behaviour of `spec/v0/` copied next to it as `s-*.sql` (schema) and `r-*.sql` (reference).
+# Spec v0 S12 measurement gate (ADR 0001 §13.18). postgres:17 image, as postgres, with spec/v0 staged as s-*, r-*.
 #
 #   N=20000 bash v0.sh                        # locally, at small scale
 #
-# Measures the v0 catalog against the targets of ADR 0001 §13.18:
-#   - the format: pruned planning at N files on main and on a branch DEPTH levels deep, with the index the v0 DDL
-#     recommends (`data_file_bound`), each answer checked against the reference `prune()`;
-#   - commits and merges, each through the reference (`commit()`, `merge()`) and through the statements the format
-#     requires (`v0_commit_lean.sql`, `v0_merge_lean.sql`), whose results the reference then checks.
-# Each result is one `result<TAB>...` line.
+# Pruned planning (checked against prune()); commits and merges via reference and lean statements (checked by it).
 #
 # Environment:
 #   N        files on main of the large table (default 10000000)    DEPTH   chained branches (default 5)
@@ -98,7 +92,7 @@ begin
 end $$;
 SQL
 
-# ── seed: the large table, N files on main, then DEPTH chained branches, then changes on main after the forks ──────
+# seed
 q -c "select bench_table(0)" >/dev/null
 seed() {
   q -v n="$N" -v depth="$DEPTH" -v k="$K" <<'SQL'
@@ -163,7 +157,7 @@ unset PGOPTIONS
 r "size" "$(q -c "select 'data_file=' || pg_size_pretty(pg_table_size('data_file')) || ' ' || string_agg(i || '=' || pg_size_pretty(pg_relation_size(i::regclass)), ' ' order by i) from unnest(array['data_file_pkey', 'data_file_live', 'data_file_ref', 'data_file_bound']) i")"
 r "rows" "$(q -c "select 'files=' || count(*) || ' tombstones=' || (select count(*) from tombstone) from data_file")"
 
-# ── the format: pruned planning, checked against prune() ──────────────────────────────────────────────────────────
+# format: pruned planning vs prune()
 B=$(q -c "select ref_id from ref where name = 'b$DEPTH'")
 LO=$((N / 4 * 10))
 failures=0
@@ -182,7 +176,7 @@ for ref in 1 "$B"; do
 done
 r "correctness" "failures=$failures"
 
-# ── commits: the reference commit(), and the statements the format requires of an append (v0_commit_lean.sql) ───
+# commits: reference vs lean
 r "create $TABLES tables" "$(ms q -c "select bench_table(n) from generate_series(1, $TABLES) n")"
 snaps() { q -c "select count(*) from snapshot"; }
 commits() { # <label> <script> <first table> <last table> <clients>
@@ -200,9 +194,7 @@ for kind in $KINDS; do
   commits "$kind, 4 files, $TABLES tables" $script 1 "$TABLES" 8
   [ "$GATE" = 1 ] || commits "$kind, 4 files, the $N-file table" $script 0 0 1
 done
-# What the lean commits wrote is a valid catalog: the reference finds nothing wrong with any table, nor with the
-# files of the last 500 commits to the large table, and every table's snapshots form one chain that ends at its
-# head.
+# lean commits leave a valid catalog: reference checks, single snapshot chain per table
 r "lean commits checked" "$(q -c "select 'errors=' || (select count(*) from generate_series(1, $TABLES) n,
     lateral (select table_errors(1, bench_id(n), 9223372036854775806) union all
              select file_errors(1, bench_id(n), 9223372036854775806)) e)
@@ -213,7 +205,7 @@ r "lean commits checked" "$(q -c "select 'errors=' || (select count(*) from gene
   || ' heads_behind=' || (select count(*) from head h where h.snapshot_id <> (select max(snapshot_id) from snapshot x
        where x.table_id = h.table_id and x.ref_id = h.ref_id))")"
 
-# ── branches and merges: the reference merge(), and set-based statements (v0_merge_lean.sql) checked against it ───
+# merges: reference vs lean
 q -f "$D/v0_merge_lean.sql"
 r "create branch" "$(ms q -c "select create_ref('fork', 1)")"
 A=$((TABLES + 1))

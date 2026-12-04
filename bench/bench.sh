@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# MetaLake · preliminary study 1.1 and 1.3: the benchmark. Runs inside the postgres:17 image, as the postgres user.
+# Study 1.1 + 1.3 bench (postgres:17 image, as postgres): seeds, checks the three options agree,
+# measures planning (1.1) and concurrent commits (1.3). Output: `result<TAB>...` lines.
 #
-#   N=1000000 DEPTH=5 bash bench.sh          # locally, at small scale: N=20000
-#
-# Starts its own Postgres in $PGDATA, seeds, checks that the three options see the same thing, measures planning
-# (1.1) and concurrent commits (1.3). Each result is one `result<TAB>...` line.
+#   N=1000000 DEPTH=5 bash bench.sh          # locally: N=20000
 #
 # Environment:
 #   N        files on main (default 1000000)            COMMITS  commits on main (default N/100)
@@ -36,7 +34,7 @@ r "size" "$(q -c "select string_agg(t || '=' || pg_size_pretty(pg_total_relation
 r "rows" "$(q -c "select 'o1=' || (select count(*) from o1_file) || ' o2=' || (select count(*) from o2_change) || ' o3=' || (select count(*) from o3_file)")"
 S=$(q -c "select last_value from seq")
 
-# ── correctness: the three options see the same thing in each ref, and what they must see ──────────────────────────
+# correctness: the three options agree
 failures=0
 for b in $(seq 1 $((DEPTH + 1))); do
   a1=$(q -v b=$b -v s=$S -f "$D/read_o1_full.sql"); a2=$(q -v b=$b -v s=$S -f "$D/read_o2_full.sql")
@@ -57,7 +55,7 @@ while IFS='|' read -r name id lo hi; do
 done < <(q -c "select m.name, m.file, f.min_k, f.max_k from marker m join o1_file f on f.tbl = 1 and f.id = m.file")
 r "correctness" "failures=$failures"
 
-# ── 1.1 · planning: the latency of reading each ref, full and pruned (0.1 % of the keys) ────────────────────────────
+# 1.1 planning, full and pruned (0.1 % of keys)
 LO=$((N / 4 * 10)); HI=$((LO + N / 100))
 lat() { pgbench -n -c1 -j1 -T "$DUR" -f "$1" "${@:2}" 2>&1 | awk -F' = ' '/latency average/ {print $2}'; }
 for b in 1 2 $(( (DEPTH + 2) / 2 )) $((DEPTH + 1)); do
@@ -69,12 +67,12 @@ for b in 1 2 $(( (DEPTH + 2) / 2 )) $((DEPTH + 1)); do
   done
 done
 
-# ── 1.1 · fork: a new branch off main ────────────────────────────────────────────────────────────────────────────────
+# 1.1 fork
 t1=$(ms q -c "insert into ref values (900, 'new1', 1, $S)")
 t3=$(ms q -c "insert into ref values (901, 'new3', 1, $S); insert into o3_file select tbl, 901, id, begin_seq, 9223372036854775807, row_count, min_k, max_k, path from o3_file where tbl = 1 and ref = 1 and begin_seq <= $S and end_seq > $S")
 r "fork" "o1/o2=$t1" "o3=$t3"
 
-# ── 1.3 · concurrent commits of 4 files ─────────────────────────────────────────────────────────────────────────────
+# 1.3 concurrent 4-file commits
 commits() { # <mode> <tables> <clients>
   local before; before=$(q -c "select last_value from seq")
   local out; out=$(pgbench -n -c "$3" -j "$(( $3 < 4 ? $3 : 4 ))" -T "$DUR" -D tables="$2" --max-tries=1 -f "$D/commit_$1.sql" 2>&1)
@@ -87,7 +85,7 @@ for c in $CLIENTS; do commits lock 1 "$c"; done
 for c in $CLIENTS; do commits lock 1000 "$c"; done
 for c in $CLIENTS; do commits global 1000 "$c"; done
 
-# ── 1.3 · a real conflict: two deletes of the same file ─────────────────────────────────────────────────────────────
+# 1.3 real conflict: two deletes of one file
 out=$(pgbench -n -c 8 -j 4 -t 50 -D pool=50 --max-tries=1 --failures-detailed -f "$D/commit_delete.sql" 2>&1 || true)
 r "delete" "8 clients x 50 over 50 files" "$(grep -E 'actually processed|failed|serialization' <<<"$out" | tr '\n' ' ')"
 r "end"
