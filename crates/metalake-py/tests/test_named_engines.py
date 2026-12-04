@@ -33,7 +33,6 @@ def test_named_listed_found_and_forgotten(lake, directory):
     assert added.auth == "token from $TRINO_TOKEN"
     assert added.catalog == "lake"
 
-    # `init(directory / "lake")` writes the file in `directory`, its own Postgres in `lake`.
     written = (directory / "metalake.toml").read_text()
     assert "[engines.trino_prod]" in written
     assert 'token_env = "TRINO_TOKEN"' in written

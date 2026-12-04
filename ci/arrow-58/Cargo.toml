@@ -1,4 +1,4 @@
-# The core as Arroyo builds it: with the oldest Arrow and parquet it accepts, the ones Arroyo pins.
+# the core with Arroyo's Arrow and parquet pins
 [package]
 name = "arrow-58"
 version = "0.0.0"

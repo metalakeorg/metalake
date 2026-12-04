@@ -1,5 +1,4 @@
-# One platform's wheel: built, then tested on its own platform in three groups at once. Called by `wheels` once per
-# platform, so that each platform's tests wait for its own build alone.
+# one platform's wheel: build, then three test groups on that platform
 name: wheel
 
 on:
@@ -31,20 +30,17 @@ jobs:
     timeout-minutes: 60
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
-      # What compiled before comes from a bucket in Cloudflare's R2, which charges nothing for reads: only what changed
-      # since a build that saw it compiles again. The Actions cache's 10 GB the other jobs fill. Without the bucket's key
-      # (a fork, a call that passes no secrets), the build compiles all, as it did.
+      # sccache on Cloudflare R2 (free reads); forks without the key compile everything
       RUSTC_WRAPPER: ${{ secrets.R2_ACCESS_KEY_ID != '' && 'sccache' || '' }}
       SCCACHE_BUCKET: metalake-sccache
       SCCACHE_ENDPOINT: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       SCCACHE_REGION: auto
       SCCACHE_S3_USE_SSL: "true"
-      # The last crate, the extension, compiles and links for minutes: a server idle that long would stop, and its stats
-      # with it.
+      # the extension links for minutes: keep the sccache server alive
       SCCACHE_IDLE_TIMEOUT: "0"
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      # maturin's Linux container sees only the variables it allows, `SCCACHE_*` among them: the key reaches it so.
+      # maturin's container passes only allowed vars, SCCACHE_* included
       SCCACHE_R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       SCCACHE_R2_SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
     steps:
@@ -54,7 +50,7 @@ jobs:
           python-version: "3.12"
       - name: Prepare Postgres
         run: python packaging/postgres.py ${{ inputs.target }}
-      # Must not be above the manylinux tag, which only the command itself is checked against.
+      # must not exceed the manylinux tag (only the command is checked against it)
       - name: The oldest C library Postgres needs
         if: runner.os == 'Linux' && contains(inputs.target, 'linux')
         run: |
@@ -64,14 +60,14 @@ jobs:
         with:
           name: ui-dist
           path: crates/metalake-ui/web/dist
-      # A wheel without it would serve only the page that says how to build it. Its third-party licenses go with it.
+      # without it the wheel serves only the build hint; ships third-party licenses
       - name: The UI's frontend is there to embed, and its licenses in the package
         shell: bash
         run: |
           test -f crates/metalake-ui/web/dist/index.html
           mkdir -p crates/metalake-py/python/metalake/licenses
           cp crates/metalake-ui/web/dist/licenses.txt crates/metalake-py/python/metalake/licenses/ui.txt
-      # Windows's C, compiled and linked on Linux: clang-cl, lld-link and llvm-lib.
+      # Windows C cross-compiled: clang-cl, lld-link, llvm-lib
       - name: LLVM, for Windows's wheel
         if: runner.os == 'Linux' && contains(inputs.target, 'windows')
         run: sudo apt-get install -y --no-install-recommends clang lld llvm
@@ -107,8 +103,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `install`: what a person would, the API with no pyarrow, and a lake's own Postgres. `current` and `oldest`:
-        # the API with today's libraries, and with the oldest Python and libraries it promises.
         group: [install, current, oldest]
     steps:
       - uses: actions/checkout@v4
@@ -144,5 +138,5 @@ jobs:
         if: matrix.group == 'install'
         run: cargo test -p metalake-local
         env:
-          # What was prepared above: the release listing is rate limited on a runner's shared address.
+          # release listing is rate limited on shared runner IPs
           METALAKE_POSTGRES_BIN: ${{ github.workspace }}/crates/metalake-py/python/metalake/postgres/bin

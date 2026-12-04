@@ -5,7 +5,6 @@ import pytest
 
 import metalake
 
-# The answers are read as Arrow: a `metalake` installed with no extra skips this.
 pyarrow = pytest.importorskip("pyarrow")
 
 

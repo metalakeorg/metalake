@@ -21,14 +21,13 @@ dynamic = ["version"]
 polars = ["polars>=1.22"]
 pyarrow = ["pyarrow>=15"]
 pandas = ["pandas", "pyarrow>=15"]
-# Engines connected to the lake by `lake.iceberg`.
 pyiceberg = ["pyiceberg[pyarrow]>=0.12"]
-# DuckDB answers `USING duckdb` as Arrow, which pyarrow is.
+# USING duckdb answers as Arrow
 duckdb = ["duckdb>=1.5", "pyarrow>=15"]
-# Within the minor version the Iceberg runtime that MetaLake names was built for.
+# same minor as MetaLake's Iceberg runtime
 spark = ["pyspark>=3.5,<3.6"]
 flink = ["apache-flink>=1.20,<1.21"]
-# The UI's Notebook (ADR 0008): JupyterLab and the kernel, at versions that carry the 2026 security fixes.
+# ADR 0008 Notebook; versions with the 2026 security fixes
 notebook = ["jupyterlab>=4.6,<5", "jupyter-server>=2.21", "ipykernel>=6.29"]
 
 [project.scripts]
@@ -42,7 +41,7 @@ module-name = "metalake._metalake"
 python-source = "python"
 include = [
   { path = "python/metalake/postgres/**/*", format = "wheel" },
-  # The licenses of the third-party code the UI's frontend bundles, which wheels.yml copies from its build.
+  # frontend third-party licenses, copied by wheels.yml
   { path = "python/metalake/licenses/**/*", format = "wheel" },
 ]
 

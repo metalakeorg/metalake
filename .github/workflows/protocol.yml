@@ -1,6 +1,4 @@
-# What needs a Postgres in Docker: the specification's suites, the protocol, the core and the Iceberg REST server. The
-# suites run as five jobs at once, each with its own Postgres and its own cache of what Rust compiled, so that the
-# workflow takes as long as its longest group, not the sum of them.
+# Postgres-backed suites: spec, protocol, core, Iceberg REST. Five parallel groups, each with its own cache.
 name: protocol
 
 on:
@@ -60,8 +58,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      # Each group keeps what it compiled, the dependencies above all, keyed by the lock: unchanged, they are not
-      # compiled again.
+      # per-group compile cache keyed by the lock
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.name }}

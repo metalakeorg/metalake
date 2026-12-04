@@ -11,11 +11,9 @@ publish.workspace = true
 [dependencies]
 async-trait = "0.1"
 log = "0.4"
-# Every store, as the executor and the scheduler are run alone, configured by their environment.
 metalake = { workspace = true, features = ["s3", "gcs", "azure", "hdfs"] }
 metalake-datafusion = { path = "../metalake-datafusion", features = ["proto"] }
-# Ballista 55 is on DataFusion 55 and Arrow 59, as the adapter is. Its scheduler and executor without their binaries,
-# REST API or allocator: this crate wires them; the binaries come with a real cluster.
+# Ballista 55 = DataFusion 55, Arrow 59; library only, no binaries/REST/allocator
 ballista = { version = "55.0.0", default-features = false }
 ballista-core = { version = "55.0.0", default-features = false }
 ballista-executor = { version = "55.0.0", default-features = false, features = ["arrow-ipc-optimizations"] }
@@ -23,7 +21,6 @@ ballista-scheduler = { version = "55.0.0", default-features = false }
 datafusion = { version = "55.2", default-features = false, features = ["parquet", "sql"] }
 datafusion-proto = { version = "55.2", default-features = false, features = ["parquet"] }
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
-# The binaries' log, as Ballista's, set by RUST_LOG.
 env_logger = "0.11"
 
 [dev-dependencies]

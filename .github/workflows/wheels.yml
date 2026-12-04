@@ -1,4 +1,3 @@
-# Builds the wheel of each platform, installs it where nothing else is, and runs what a person would.
 name: wheels
 
 on:
@@ -15,8 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The UI's frontend, built once for every wheel: `metalake-ui` embeds it when the wheel's binary compiles (ADR 0007
-  # §5.3).
+  # frontend built once for every wheel (ADR 0007 §5.3)
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -35,8 +33,6 @@ jobs:
           cache-dependency-path: crates/metalake-ui/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # The Notebook's ref selector (ADR 0008 §6), built into `dist/labextension/` after the UI's build: the binary
-      # embeds it with the UI's files, and gives it to each run of JupyterLab.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -53,9 +49,7 @@ jobs:
           path: crates/metalake-ui/web/dist
           if-no-files-found: error
 
-  # Each platform's wheel, built and then tested, apart from the others: a platform's tests start once its own wheel is
-  # built, not once the slowest is. Built where it builds fastest: macOS's Intel wheel on the ARM runner, Windows's on
-  # Linux with the Windows SDK that maturin fetches (cargo-xwin). Tested on its own platform.
+  # per-platform build then test, so tests wait only on their own wheel. macOS Intel on ARM; Windows via cargo-xwin.
   windows:
     needs: frontend
     uses: ./.github/workflows/wheel.yml

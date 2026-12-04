@@ -105,7 +105,6 @@ def project(cur, ref, s, snap):
     rows = live(cur, ref, s)
     blocks = {}
     for f in rows:
-        # main's files, by id range; each branch's files (high ids), in their own blocks.
         blocks.setdefault(f[0] // PER_MANIFEST, []).append(f)
     new = 0
     manifests = []
@@ -152,7 +151,7 @@ with psycopg.connect(DSN) as con, con.cursor() as cur:
     r("total", f"{(time.time() - t0) * 1000:.0f} ms", f"{len(written)} distinct manifests",
       f"{bytes_written / 1024 / 1024:.1f} MiB of manifests")
 
-    # ── PyIceberg: read the projection and plan each ref ─────────────────────────────────────────────────────────
+    # PyIceberg: read the projection, plan each ref
     table = StaticTable.from_metadata(metadata_path)
     failures = 0
     for name, (snap, paths) in expected.items():
@@ -163,7 +162,6 @@ with psycopg.connect(DSN) as con, con.cursor() as cur:
         failures += not ok
         r("pyiceberg", f"ref={name}", "same" if ok else f"DIFFERENT ({len(seen)} vs {len(paths)})",
           f"plan_files {ms:.0f} ms")
-    # Pruned: the same key window as in Postgres.
     n = cur.execute("select count(*) from o1_file where tbl = 1").fetchone()[0]
     lo, hi = n // 4 * 10, n // 4 * 10 + n // 100
     for ref, name, snap in refs:
@@ -181,7 +179,7 @@ with psycopg.connect(DSN) as con, con.cursor() as cur:
           f"plan_files {ms:.0f} ms")
     r("correctness", f"failures={failures}")
 
-    # ── Re-project after a small commit on main (4 new files and 1 removed): what gets rewritten ─────────────────
+    # re-project after a small commit: what gets rewritten
     con.commit()
     new_id = cur.execute("select coalesce(max(id), 0) + 1 from o1_file where tbl = 1 and id < 40000000000").fetchone()[0]
     removed = cur.execute("select min(id) from o1_file where tbl = 1 and ref = 1 and id in (select visible(1, 1, %s))", (s,)).fetchone()[0]

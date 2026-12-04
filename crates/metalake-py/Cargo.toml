@@ -13,7 +13,6 @@ name = "_metalake"
 crate-type = ["cdylib"]
 
 [features]
-# Sessions that reach a Ballista scheduler, when a lake names one.
 distributed = ["metalake-client/distributed"]
 
 [dependencies]

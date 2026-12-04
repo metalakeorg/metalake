@@ -1,6 +1,4 @@
-# Apache Iceberg's REST Compatibility Kit against the Iceberg REST server: the catalog tests Iceberg's own clients hold a
-# catalog to. The run is held to ci/rck/expected.txt, the failures the specification declares, each with its rule: a
-# failure not declared fails it, and so does a declared one that passes. Views are not served, so their tests do not run.
+# Iceberg REST Compatibility Kit; held to ci/rck/expected.txt (declared failures, each with its rule)
 name: iceberg-rck
 
 on:
@@ -43,8 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # The release build of the server and the command line, shared with e2e's, which builds the command line the same
-      # way: main's runs keep it, and pull requests read it.
+      # release build shared with e2e: main keeps it, PRs read it
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release-cli
@@ -86,7 +83,7 @@ jobs:
             --reports-dir reports --details summary --disable-banner || true
       - name: Held to the failures declared
         if: always()
-        # Named, the shell runs with pipefail: the gate's exit code is not lost to tee.
+        # named so the shell runs with pipefail: tee keeps the gate's exit code
         shell: bash
         run: python3 ci/rck/summary.py ci/rck/reports ci/rck/expected.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

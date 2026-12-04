@@ -181,7 +181,6 @@ def retry(uri):
     stale = resend()
     stale_unchanged = head() == moved
 
-    # An unseen id on an old base: a refusal, which leaves no key, so that it refuses again.
     other = json.loads(sent[-1][1])
     other["updates"][0]["snapshot"]["snapshot-id"] += 1
     other["updates"][1]["snapshot-id"] += 1

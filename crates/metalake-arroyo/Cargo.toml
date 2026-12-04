@@ -7,8 +7,7 @@ license = "Apache-2.0"
 repository = "https://github.com/metalakeorg/metalake"
 publish = false
 
-# A workspace of its own: Arroyo's crates need Arrow 58.4 and Arroyo's forks of parquet, DataFusion and sqlparser,
-# while MetaLake's workspace resolves the core to Arrow 59 for metalake-datafusion. Its lock holds Arrow at 58.4.
+# own workspace: Arroyo needs Arrow 58.4 and its forks; the main workspace resolves Arrow 59
 [workspace]
 
 [dependencies]
@@ -42,8 +41,7 @@ tracing = "0.1"
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
-# Arroyo's, verbatim from its Cargo.toml at the rev above: a dependency's patches don't reach the crate that depends on
-# it. `ci/arroyo-patch.sh` checks that they're the same.
+# Arroyo's patches verbatim (they don't propagate); ci/arroyo-patch.sh checks them
 [patch.crates-io]
 typify = { git = 'https://github.com/ArroyoSystems/typify.git', branch = 'arroyo' }
 parquet = { git = "https://github.com/ArroyoSystems/arrow-rs", branch = "58.4.0/arroyo" }

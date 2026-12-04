@@ -18,12 +18,9 @@ from pathlib import Path
 VERSION = "17.11.1"
 RELEASES = "https://github.com/theseus-rs/postgresql-binaries/releases/download"
 OUT = Path(__file__).parent.parent / "crates/metalake-py/python/metalake/postgres"
-# The tools a lake runs. Everything else in `bin` is not, apart from what they link.
 TOOLS = ("postgres", "initdb", "pg_ctl")
-# Nothing a running server opens.
 DROPPED = ("include", "lib/pgxs", "lib/pkgconfig", "lib/cmake", "lib/bitcode")
-# Static libraries and debug symbols; the JIT, which a lake turns off and which is most of the size where it is built;
-# and an embedded Python, for functions written in it.
+# drop static libs, debug symbols, the JIT (off in a lake, most of the size) and embedded Python
 DROPPED_FILES = ("*.a", "*.lib", "*.pdb", "libLLVM*", "llvmjit*", "plpython*", "python*", "Python", "libpython*")
 
 

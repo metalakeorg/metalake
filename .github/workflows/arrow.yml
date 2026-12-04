@@ -1,4 +1,4 @@
-# The core with the oldest Arrow it accepts (`>=58.4, <60`), the one Arroyo pins, so that the range stays true.
+# core with the oldest Arrow it accepts (>=58.4, as Arroyo pins), so the range stays true
 name: arrow
 
 on:
@@ -20,8 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # Cargo takes the highest version a range allows, 59, and keeps it beside the 58 pinned here: a consumer locks the
-      # range down, as Arroyo has to.
+      # cargo picks 59 within the range; a consumer must lock it down, as Arroyo does
       - name: The core with Arrow 58
         working-directory: ci/arrow-58
         run: |

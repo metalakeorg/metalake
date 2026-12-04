@@ -30,7 +30,7 @@ def test_profile(lake):
     assert profile.uri == lake.iceberg.uri
     assert profile.statements[-1].startswith("ATTACH '' AS prod")
     assert f"ENDPOINT '{profile.uri}'" in str(profile)
-    # The lake's token, which DuckDB bears in place of no authorization (REST-11).
+    # REST-11
     assert "AUTHORIZATION_TYPE" not in str(profile)
     assert str(profile).endswith(f"TOKEN '{profile.properties['TOKEN']}');")
     assert len(profile.properties["TOKEN"]) == 64
@@ -68,12 +68,10 @@ def test_duckdb_reads_and_writes(lake):
     connection.execute("insert into lake.default.t values (10)")
     assert lake.log(limit=1)[0].seq > before, "a commit of the lake"
 
-    # A connection of one's own, the lake attached under another name.
     own = duckdb.connect()
     assert lake.iceberg.duckdb(own, name="other") is own
     assert own.sql("select max(k) from other.default.t").fetchall()[0][0] == 10
 
-    # Another of the lake's catalogs, attached as another name: its schemas are DuckDB's (I7).
     lake.sql("create schema ventas.eu; create table ventas.eu.p (k bigint); insert into ventas.eu.p values (5)")
     lake.iceberg.duckdb(own, name="v", catalog="ventas")
     assert own.sql("select k from v.eu.p").fetchall() == [(5,)]
@@ -95,7 +93,6 @@ def test_spark_reads_and_merges(lake, spark_session):
         "when not matched then insert *"
     )
     assert lake.log(limit=1)[0].seq > before, "a commit of the lake"
-    # Counted by MetaLake, through no library of Arrow's: the engine's environment may have none.
     assert sum(batch.num_rows for batch in lake.sql("select k from t where k = 20")) == 1
 
 
@@ -109,7 +106,6 @@ def test_spark_adopts_session(lake, spark_session):
 
 def test_spark_without_iceberg_refused(directory, lake):
     pytest.importorskip("pyspark")
-    # Another process: a JVM of its own, started without Iceberg.
     script = textwrap.dedent(
         f"""
         import metalake
@@ -129,7 +125,7 @@ def test_spark_without_iceberg_refused(directory, lake):
     assert "refused" in said.stdout, said.stderr[-2000:]
 
 
-# `default` is a word of Flink's SQL: a namespace of that name is quoted there.
+# `default` is a Flink keyword: quoted
 def flink_rows(environment, query):
     with environment.execute_sql(query).collect() as rows:
         return [tuple(row) for row in rows]
@@ -138,7 +134,6 @@ def flink_rows(environment, query):
 @pytest.fixture(scope="module")
 def flink_environment(lake):
     pytest.importorskip("pyflink")
-    # The first: PyFlink's JVM starts here, with Hadoop's client on its classpath.
     return lake.iceberg.flink()
 
 
@@ -155,14 +150,12 @@ def test_flink_adopts_environment(lake, flink_environment):
     environment = TableEnvironment.create(EnvironmentSettings.in_batch_mode())
     assert lake.iceberg.flink(environment, name="other") is environment
     assert flink_rows(environment, "select count(*) from other.`default`.t")[0][0] >= 3
-    # Again, under a third name.
     assert lake.iceberg.flink(environment, name="third") is environment
     assert flink_rows(environment, "select count(*) from third.`default`.t")[0][0] >= 3
 
 
 def test_flink_without_jars_refused(directory, lake):
     pytest.importorskip("pyflink")
-    # Another process: a JVM of its own, started before the lake was asked for, without the lake's jars.
     script = textwrap.dedent(
         f"""
         import os

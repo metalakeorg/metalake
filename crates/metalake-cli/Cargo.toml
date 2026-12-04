@@ -17,7 +17,6 @@ name = "metalake"
 path = "src/main.rs"
 
 [features]
-# Sessions that reach a Ballista scheduler, when a lake names one.
 distributed = ["metalake-client/distributed"]
 
 [dependencies]

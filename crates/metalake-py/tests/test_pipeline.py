@@ -54,11 +54,9 @@ def test_none_yet(lake):
     with pytest.raises(metalake.UsageError, match="no pipeline"):
         lake.pipeline("totals")
     shown = lake.sql("show pipelines")
-    # A pipeline's tables say no ref: its `ref` does (I7).
     assert shown.columns[:5] == ["name", "state", "ref", "reads", "writes"]
     assert sum(batch.num_rows for batch in shown) == 0
     lake.sql("drop pipeline if exists totals")
-    # A batch takes a pipeline's verbs among other statements, in order, and answers the last.
     assert lake.sql("select 1; show pipelines").columns[:2] == ["name", "state"]
     assert lake.sql("show pipelines; select 1 as one").columns == ["one"]
     with pytest.raises(metalake.UsageError, match="no pipeline"):

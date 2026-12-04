@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
-# The frontend's source and its tooling are not the crate's: only what `pnpm build` writes is.
+# only pnpm build output is packaged
 include = ["src/**", "web/dist/**", "build.rs", "Cargo.toml"]
 
 [lib]
@@ -16,32 +16,24 @@ path = "src/lib.rs"
 
 [features]
 default = ["lake"]
-# The API over a lake, through metalake-client, which links the whole of MetaLake. Without it the router, the guard and
-# the frontend compile in seconds, over a backend a test or an example gives (`api::Detached`).
+# links all of MetaLake; without it the UI compiles in seconds (api::Detached)
 lake = ["dep:metalake-client", "dep:datafusion"]
 
 [dependencies]
 metalake-client = { path = "../metalake-client", optional = true }
-# Over a lake, a statement's rows are written as Arrow IPC, with the Arrow DataFusion answers them in.
 datafusion = { version = "55.2", default-features = false, optional = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
 futures-util.workspace = true
-# A run's rows, Arrow IPC within a line of JSON.
 base64 = "0.22"
-# JupyterLab proxied on the UI's origin: a connection of its own per request, and a websocket's upgrade tunneled.
 hyper = { version = "1", default-features = false, features = ["client", "http1"] }
 hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 serde.workspace = true
 serde_json.workspace = true
-# The API's OpenAPI spec, from the handlers and the types they answer, which the frontend's types are generated from.
 utoipa = "6"
-# `debug-embed`: a debug build embeds as a release one does, so that both serve the same files; `mime-guess`: each
-# file's type; `include-exclude`: the `.gitkeep` that keeps `web/dist/` is not served.
+# debug-embed: debug serves the same files as release; include-exclude: skip web/dist/.gitkeep
 rust-embed = { version = "8.9", features = ["debug-embed", "mime-guess", "include-exclude"] }
 tokio = { workspace = true, features = ["net", "process", "sync", "time"] }
-# The run's token, from the system's source of randomness.
 getrandom = "0.3"
-# Opens the redirect file in the user's default browser, on Windows, macOS and Linux.
 webbrowser = "1.2"
 
 [dev-dependencies]

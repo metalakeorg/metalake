@@ -20,7 +20,7 @@ class MetaLakeError(Exception):
         self.done: list[_Done] = []
 
     def __reduce__(self):
-        # Across processes, as `multiprocessing` sends it. What `maintain` had done stays behind.
+        # picklable across processes; maintain's work stays done
         return (type(self), (self.args[0], self.rule, self.code, self.retryable))
 
 

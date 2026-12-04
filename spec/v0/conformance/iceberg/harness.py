@@ -59,7 +59,7 @@ def local(uri):
     return uri.removeprefix("file://")
 
 
-# ── the catalog ───────────────────────────────────────────────────────────────────────────────────────────────────
+# catalog
 
 def setup(cur):
     cur.execute("create extension if not exists dblink")
@@ -68,7 +68,7 @@ def setup(cur):
     cur.execute("set search_path = cat")
     for f in sorted((SPEC / "v0" / "schema").glob("*.sql")) + sorted((SPEC / "v0" / "reference").glob("*.sql")):
         cur.execute(f.read_text())
-    # Revision 0.1 (NS-2): the tables of the harness live in namespace db.
+    # NS-2
     cur.execute("insert into namespace values ('{db}', false, 1, 0)")
 
 
@@ -164,7 +164,7 @@ def scenario(cur):
     return t
 
 
-# ── the projection ───────────────────────────────────────────────────────────────────────────────────────────────
+# projection
 
 class DeleteManifestWriterV2(ManifestWriterV2):
     """PyIceberg 0.12 writes v2 data manifests only; a delete manifest differs in its declared content."""
@@ -182,7 +182,7 @@ def py_value(typ, v):
     if v is None:
         return None
     if isinstance(typ, DateType):
-        # PyIceberg types the result of day() as a date; both are days from 1970-01-01.
+        # PyIceberg types day() as a date; both are days since epoch
         return v if isinstance(v, int) else (date.fromisoformat(v) - date(1970, 1, 1)).days
     if isinstance(typ, (IntegerType, LongType)):
         return int(v)
@@ -252,7 +252,7 @@ def project(cur, t, tag="v"):
                                 snapshot_id=sid if r["status"] == "ADDED" else r["data_sequence_number"],
                                 sequence_number=r["data_sequence_number"], file_sequence_number=r["data_sequence_number"],
                                 data_file=df))
-                    # Entries are built first: an error inside the writer's block would be masked by its empty-file check.
+                    # build entries first: the writer's empty-file check would mask errors
                     with writer as w:
                         for e in entries:
                             w.add_entry(e)
@@ -267,7 +267,7 @@ def project(cur, t, tag="v"):
     return md, path
 
 
-# ── outbound checks ──────────────────────────────────────────────────────────────────────────────────────────────
+# outbound checks
 
 def visible(cur, ref, t, s):
     return {r[0] for r in cur.execute("select served_path(%s, f) from visible_files(%s, %s, %s) f", (t, ref, t, s))}
@@ -361,7 +361,7 @@ def outbound(cur, t):
     dels = [e.data_file for mf in read_manifest_list(io.new_input(next(s["manifest-list"] for s in md["snapshots"] if s["snapshot-id"] == b)))
             if mf.content == ManifestContent.DELETES for e in mf.fetch_manifest_entry(io)]
     want = {(r[0]["path"], r[0]["referenced_data_file"], r[0]["cardinality"]) for r in cur.execute("select iceberg_dvs(%s, %s)", (t, b))}
-    # PyIceberg 0.12 does not read referenced_data_file back: the data file is checked in the delete file itself.
+    # PyIceberg 0.12 does not read referenced_data_file back: checked in the delete file
     got = {(d.file_path, set(pq.read_table(local(d.file_path))["file_path"].to_pylist()).pop(), d.record_count) for d in dels}
     check(["ICE-4"], got == want and len(want) == 2 and all(d.content == DataFileContent.POSITION_DELETES for d in dels),
           "b's two vectors, one inline and one in a Puffin file, are position delete files of their data files")
@@ -373,7 +373,7 @@ def outbound(cur, t):
           "the inline file is served at its materialized path, with its exact bytes, and read")
 
 
-# ── inbound: a REST catalog in front of the reference ───────────────────────────────────────────────────────────
+# inbound: REST catalog in front of the reference
 
 class Rest:
     rejected = 0

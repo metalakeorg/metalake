@@ -218,7 +218,6 @@ def spark_recovery(uri):
 
     inserts = lambda table, first: [session.sql(f"insert into lake.flow.{table} values ({k})") for k in range(first, first + 30)]
 
-    # A batch repeated after thirty commits of another writer: its summary is thirty ancestors back.
     source, checkpoint = f"{root}/source", f"{root}/appended"
     add(source, "d", [4])
     appended()
@@ -227,7 +226,6 @@ def spark_recovery(uri):
     appended()
     said["behind_others"] = keys("select count(*) from lake.flow.s where k = 4")
 
-    # A reader stopped for thirty commits goes on from where it was.
     session.sql("create table lake.flow.copied (k bigint)")
     copied = lambda: run(session.readStream.table("lake.flow.s"), "append", f"{root}/copied", "lake.flow.copied")
     copied()
@@ -236,7 +234,6 @@ def spark_recovery(uri):
     said["read_on"] = keys("select count(*) from lake.flow.copied")
     said["source"] = keys("select count(*) from lake.flow.s")
 
-    # A reader behind what has expired fails, and loses nothing silently.
     session.sql(
         "create table lake.flow.short (k bigint) tblproperties ("
         "'history.expire.max-snapshot-age-ms' = '1', 'history.expire.min-snapshots-to-keep' = '3')"
@@ -420,7 +417,6 @@ def flink_recovery(uri):
         "restored": newest.rsplit("-", 1)[1],
         "committed": current_summary().get("flink.max-committed-checkpoint-id"),
     }
-    # Thirty commits of another writer: the job finds its checkpoint that far back.
     for k in range(1, 31):
         batch.execute_sql(f"insert into lake.flow.s values (-{k})").wait()
     streaming(newest).execute_sql(insert).wait()
@@ -453,6 +449,6 @@ def flink_incremental(uri):
 if __name__ == "__main__":
     said = "\n" + json.dumps({"duckdb": duckdb, "duckdb_insert": duckdb_insert, "spark": spark, "spark_insert": spark_insert, "spark_lifecycle": spark_lifecycle, "spark_evolve": spark_evolve, "spark_schema": spark_schema, "spark_recovery": spark_recovery, "trino": trino_lifecycle, "flink": flink_lifecycle, "flink_recovery": flink_recovery, "spark_stream": spark_stream, "flink_incremental": flink_incremental}[sys.argv[1]](sys.argv[2]))
     print(said, flush=True)
-    # A JVM an engine left behind may fail the interpreter's exit, after the answer is out.
+    # a leftover JVM may fail interpreter exit after the answer is out
     sys.stderr.flush()
     os._exit(0)

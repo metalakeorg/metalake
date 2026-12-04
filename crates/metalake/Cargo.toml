@@ -10,11 +10,10 @@ publish.workspace = true
 
 [features]
 default = []
-# Each cloud's store, and the token its managed Postgres takes for the client's identity (`credential`).
 s3 = ["object_store/aws", "dep:hmac", "dep:sha2"]
 gcs = ["object_store/gcp", "dep:reqwest", "dep:ring", "dep:base64"]
 azure = ["object_store/azure", "dep:reqwest"]
-# HDFS and ViewFS (`hdfs://`, `viewfs://`), configured by Hadoop's own files and the process's Kerberos ticket.
+# configured by Hadoop's files and the process's Kerberos ticket
 hdfs = ["dep:hdfs-native-object-store"]
 
 [dependencies]

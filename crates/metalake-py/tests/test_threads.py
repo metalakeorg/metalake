@@ -87,7 +87,7 @@ def test_concurrent_appends_applied(lake):
 
 
 def test_deletes_at_pool_limit(lake):
-    # Each would hold a connection and wait for a second, if reading what to delete kept one.
+    # would deadlock if reading the delete set held a connection
     for round in range(6):
         name = f"deleted_{round}"
         lake.sql(f"create table {name} (k bigint)")

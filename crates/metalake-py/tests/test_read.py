@@ -68,7 +68,7 @@ def test_stream_failure_in_iteration(lake):
 
 
 def test_stream_failure_in_polars(lake):
-    # An old Polars panics on it, which is no `Exception`; `to_polars` gives back ours whatever the version.
+    # old Polars panics (not an Exception); to_polars rethrows ours
     with pytest.raises(BaseException, match="(?i)divide"):
         pl.DataFrame(lake.sql("select 1 / (k - k) from t"))
 
@@ -97,8 +97,7 @@ def test_interrupt_iteration(lake):
 
 
 def test_interrupt_polars(lake, interrupt_polars):
-    # Polars says it in its own words, which depend on its version, and Polars 1 panics on a stream that fails:
-    # `to_polars` is what gives the interrupt back.
+    # Polars wording varies by version and 1.x panics on a failing stream
     start = time.perf_counter()
     with interrupt_polars(), pytest.raises(BaseException) as raised:
         pl.DataFrame(lake.sql(LONG))

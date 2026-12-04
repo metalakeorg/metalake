@@ -27,7 +27,6 @@ def test_on_commit_one_commit_for_all(lake):
     assert lake.log(limit=1)[0].seq == commit
     assert lake.iceberg.on_commit(["default.a"]) is None, "nothing changed"
     status = lake.iceberg.status()
-    # Named whole, `catalog.schema.table` (I7), whatever name they were set by.
     assert [t.table for t in status] == ["default.default.a", "default.default.b"]
     assert all(t.written is None and t.behind > 0 for t in status), status
 

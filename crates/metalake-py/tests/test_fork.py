@@ -13,7 +13,6 @@ needs_fork = pytest.mark.skipif(not hasattr(os, "fork"), reason="this system has
 not_on_macos = pytest.mark.skipif(sys.platform == "darwin", reason="macOS refuses a forked child")
 LIMIT = 60
 
-# What a child inherits. A fork copies these, which is the point.
 LAKE = None
 TABLE = None
 RESULT = None

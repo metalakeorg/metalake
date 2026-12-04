@@ -106,7 +106,6 @@ def test_create_branch_invalid_name_or_start(lake):
 
 def test_on_ref_names_without_ref(lake):
     """`lake.on`: every name reads and writes on it, as no name says its ref (I7); a table says its ref by `ref`."""
-    # The module's lake is shared: `main` holds what the tests before this one wrote.
     main = keys(lake, "t")
     lake.branch("worked")
     assert lake.ref == "main"
@@ -117,12 +116,9 @@ def test_on_ref_names_without_ref(lake):
     lake.sql("insert into t values (8)")
     assert keys(lake, "t") == sorted([*main, 7, 8])
     assert (lake.table("t").name, lake.table("t").ref) == ("default.default.t", "worked")
-    # `main.default.t` is the catalog `main` now, not the ref: there is none.
     with pytest.raises(metalake.MetaLakeError):
         keys(lake, "main.default.t")
     assert lake.log()[0].seq > lake.log("main")[0].seq
-    # `table_changes` names its table on the session's ref too: the engine does not follow a branch's changes yet, and
-    # says so of `worked`, the session's, rather than reading `main`'s.
     with pytest.raises(metalake.MetaLakeError, match="following worked"):
         lake.sql("select k from table_changes('t', 0)")
     lake.on("main")

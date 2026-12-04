@@ -1,7 +1,4 @@
-# The end-to-end test of MetaLake in Arroyo (crates/metalake-arroyo/e2e): Arroyo from our fork, a Postgres for the
-# catalog, and a pipeline of standard SQL over the lake's names, through inserts, deletes and a restart. Arroyo is
-# not built here: the fork's `metalake` workflow publishes its image once per commit, after its planner test passes,
-# and this pulls it. MetaLake's command line is built on the runner, with a cache, so a run takes minutes.
+# E2E: MetaLake in Arroyo (fork image), standard SQL pipeline through inserts, deletes and a restart
 name: e2e
 
 on:
@@ -31,16 +28,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # rck's release build, which main's runs keep: this workflow runs on pull requests alone, which only read a cache
-      # of main's.
+      # PRs only read main's cache: reuse main's release build
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release-cli
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: MetaLake's command line
         run: cargo build --release --locked -p metalake-cli
-      # Arroyo's image pinned by the fork's commit (feat/metalake-cloud-identity): the hook that finds the lake's names, and
-      # the connector that signs in as a cloud's identity.
+      # Arroyo image pinned to the fork's commit (feat/metalake-cloud-identity)
       - name: The end-to-end test
         env:
           ARROYO_IMAGE: ${{ inputs.arroyo_image || 'ghcr.io/describeloai/arroyo-metalake:acd3762c8a29a99f81529616e21edecc2bca83ad' }}
@@ -48,13 +43,11 @@ jobs:
         run: |
           docker pull "$ARROYO_IMAGE"
           bash crates/metalake-arroyo/e2e/run.sh
-      # The same pipeline, as the client creates, suspends, resumes and drops it, Arroyo in a container of its image.
       - name: A pipeline through the client
         env:
           METALAKE_ARROYO_IMAGE: ${{ inputs.arroyo_image || 'ghcr.io/describeloai/arroyo-metalake:acd3762c8a29a99f81529616e21edecc2bca83ad' }}
           METALAKE_PIPELINE_TEST: '1'
         run: CRATE=metalake-client bash sql/test.sh --test c14_pipeline -- --nocapture
-      # And from the command line, in its verbs and in SQL's.
       - name: A pipeline from the command line
         env:
           METALAKE_ARROYO_IMAGE: ${{ inputs.arroyo_image || 'ghcr.io/describeloai/arroyo-metalake:acd3762c8a29a99f81529616e21edecc2bca83ad' }}

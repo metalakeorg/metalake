@@ -64,7 +64,6 @@ def test_conflict_error_rule(lake):
 
 
 def test_unknown_outcome_error(tmp_path):
-    # A connection lost in a commit cannot be arranged here. The pool closed under a commit takes the same way out.
     pyarrow = pytest.importorskip("pyarrow")
     lake = metalake.init(tmp_path / "lake")
     try:

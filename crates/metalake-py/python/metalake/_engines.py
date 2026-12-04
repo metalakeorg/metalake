@@ -56,7 +56,7 @@ def spark(profile, session):
             builder = builder.config(key, value)
         return builder.getOrCreate()
     _iceberg_in(session, profile)
-    # Spark loads a catalog the first time it is named, from the session's configuration then.
+    # Spark loads a catalog from the session config the first time it is named
     for key, value in profile.properties.items():
         session.conf.set(key, value)
     return session
@@ -66,7 +66,7 @@ def _iceberg_in(session, profile):
     """A running session takes a catalog, but not Iceberg's classes, which are fixed as it starts."""
     jvm = getattr(session, "_jvm", None)
     if jvm is None:
-        # Spark Connect: the classpath is the server's, not ours to see.
+        # Spark Connect: classpath is the server's
         return
     try:
         jvm.org.apache.spark.util.Utils.classForName("org.apache.iceberg.spark.SparkCatalog", True, False)
@@ -96,7 +96,6 @@ def flink(profile, environment, streaming):
     return environment
 
 
-# What the lake's catalog needs on the classpath Flink started with: Iceberg's REST catalog, and Hadoop's client.
 FLINK_CLASSES = ("org.apache.iceberg.rest.RESTCatalog", "org.apache.hadoop.conf.Configuration")
 
 
@@ -113,7 +112,7 @@ def _classpath_for(profile):
     wanted = profile.startup[HADOOP_CLASSPATH]
     if wanted not in held:
         os.environ[HADOOP_CLASSPATH] = os.pathsep.join(part for part in (held, wanted) if part)
-    # The options its JVM starts with: on GCS, no file to read a quota project from, as the profile says.
+    # GCS: no quota-project file
     options = profile.startup.get("JVM_ARGS")
     held = os.environ.get("JVM_ARGS", "")
     if options and options not in held:
@@ -143,8 +142,7 @@ def _same_version(engine, installed, profile, runtime):
         raise UsageError(f"{engine} {installed} is installed; the lake's Iceberg runtime is for {engine} {built}")
 
 
-# `USING duckdb …`, in the process `metalake._worker` runs: a connection per lake, made as `lake.iceberg.duckdb()`
-# makes one and kept for the statements after it. One statement at a time on it, as DuckDB's connection is one.
+# one DuckDB connection per lake in the worker, one statement at a time
 _local: dict[tuple[str, ...], Any] = {}
 _local_lock = threading.Lock()
 
@@ -161,7 +159,6 @@ def run_local(engine, setup, sql):
         if connection is None:
             connection = duckdb(SimpleNamespace(statements=setup), duckdb_module.connect())
             _local[key] = connection
-        # `sql` runs a statement that answers no rows, as a CREATE or an INSERT, at once, and answers None for it.
         relation = connection.sql(sql)
         if relation is None:
             return pyarrow.table({})

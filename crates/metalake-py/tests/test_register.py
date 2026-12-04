@@ -30,7 +30,6 @@ def test_register_in_sql_then_again_in_python(directory):
     source = directory / "hive" / "ventas"
     hive_file(source / "dt=2024-01-02" / "part-0.parquet", [1, 2])
     hive_file(source / "dt=2024-01-03" / "part-0.parquet", [3])
-    # The store is the machine's files: a path in it is the URL's after `file://`.
     path = source.as_uri()[len("file://") :]
 
     created = rows(lake.sql(f"REGISTER TABLE tienda.ventas FROM '{path}'"))[0]

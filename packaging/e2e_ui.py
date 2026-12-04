@@ -38,7 +38,6 @@ ui = subprocess.Popen(
     env={**os.environ, "METALAKE_UI_TOKEN": TOKEN},
 )
 try:
-    # Its first line is the URL, the token in its fragment, once it listens.
     url = ui.stdout.readline().strip()
     assert url.startswith("http://127.0.0.1:") and url.endswith(f"/#token={TOKEN}"), url
     base = url.split("#", 1)[0]
@@ -56,7 +55,7 @@ try:
     status, licenses = get(base + "licenses.txt")
     assert status == 200 and b"Name: react" in licenses and b"License: MIT" in licenses, licenses[:400]
 finally:
-    # A signal reaches a process only where signals exist; elsewhere it is ended, which leaves nothing: it writes no file.
+    # no signals here: terminate (it writes no file)
     if sys.platform == "win32":
         ui.terminate()
     else:

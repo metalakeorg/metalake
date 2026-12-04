@@ -75,7 +75,6 @@ def test_close_preserves_server(directory):
 
 
 def test_close_releases_connections(directory):
-    # More than a server takes: kept open, these would run it out.
     kept = []
     for _ in range(150):
         with metalake.connect(directory) as lake:

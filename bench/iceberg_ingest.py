@@ -94,7 +94,6 @@ def project(cur):
         "partition-specs": [{"spec-id": 0, "fields": []}], "default-spec-id": 0, "last-partition-id": 999,
         "sort-orders": [{"order-id": 0, "fields": []}], "default-sort-order-id": 0, "properties": {},
         "current-snapshot-id": s,
-        # The head plus the ancestors already projected: a client that rebases after a 409 looks its base up here.
         "snapshots": [{"snapshot-id": i, "sequence-number": i, "timestamp-ms": int(time.time() * 1000),
                        "manifest-list": lp, "summary": {"operation": "append"}, "schema-id": 0,
                        **({"parent-snapshot-id": pa_} if pa_ else {})}
@@ -200,7 +199,6 @@ def check(step):
 rows0 = check("start")
 stale = catalog.load_table("default.t")
 
-# 1 · append: a real Parquet written by PyIceberg, committed through updateTable.
 t = catalog.load_table("default.t")
 t.append(pa.table({"id": pa.array(range(9_000_000, 9_001_000), pa.int64()), "k": pa.array([7] * 1000, pa.int64())}))
 rows = check("append 1000 rows")
@@ -210,8 +208,7 @@ failures += not ok
 r("append statistics", f"row_count={new[0][1] if new else None} min={new[0][2] if new else None} max={new[0][3] if new else None}",
   "from the manifest bounds" if ok else "WRONG")
 
-# 2 · a stale writer (loaded before the append): its first attempt gets 409; PyIceberg then rebases the append
-#     onto the new head and retries, which is correct for a blind append. Both files must end up live.
+# 2 · stale writer: 409, then PyIceberg rebases the blind append; both files live
 rejected_before = len(rejected)
 try:
     stale.append(pa.table({"id": pa.array([5_000_000], pa.int64()), "k": pa.array([1], pa.int64())}))
@@ -223,7 +220,7 @@ both = any(x[2] == 9_000_000 for x in rows) and any(x[2] == 5_000_000 for x in r
 failures += not both
 r("stale append result", "both appends live" if both else "an append is MISSING")
 
-# 3 · delete: every row of the appended file matches, so PyIceberg drops the whole file (DELETED entry).
+# 3 · delete matching every row: PyIceberg drops the whole file
 catalog.load_table("default.t").delete(delete_filter=GreaterThanOrEqual("id", 9_000_000))
 rows = check("delete id >= 9000000")
 gone = not any(x[2] == 9_000_000 for x in rows)

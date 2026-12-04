@@ -5,7 +5,7 @@ import signal
 import sys
 from pathlib import Path
 
-# Postgres travels inside the package, so it is found however the package was installed.
+# bundled Postgres, found however the package was installed
 _POSTGRES = Path(__file__).parent / "postgres" / "bin"
 if _POSTGRES.is_dir():
     os.environ.setdefault("METALAKE_POSTGRES_BIN", str(_POSTGRES))
@@ -77,10 +77,9 @@ __all__ = [
 
 def _main():
     """The `metalake` command."""
-    # Python would only note an interrupt, and nothing looks at that note while Rust runs the command.
+    # Python only flags an interrupt; nothing checks it while Rust runs
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    # The Python this command runs in, where `metalake ui` looks for JupyterLab and starts its Notebook (ADR 0008 §4);
-    # one given already, another environment's with the user's own packages, is kept.
+    # ADR 0008 §4: metalake ui finds JupyterLab here; an explicit one is kept
     if sys.executable:
         os.environ.setdefault("METALAKE_PYTHON", sys.executable)
     sys.exit(_cli(["metalake", *sys.argv[1:]]))

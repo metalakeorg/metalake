@@ -34,14 +34,12 @@ def one(result):
 def test_a_statement_runs_on_duckdb_over_the_lakes_tables(lake):
     assert one(lake.sql("using duckdb select version() as v"))["v"].startswith("v")
     assert one(lake.sql("using duckdb select count(*) as n, sum(k) as s from demo.t")) == {"n": 3, "s": 6}
-    # Without USING, the lake's own engine, as before.
     assert "DataFusion" in one(lake.sql("select version() as v"))["v"]
 
 
 def test_using_alone_chooses_the_engine_until_another(lake):
     assert one(lake.sql("using duckdb; select 1 as a; select version() as v"))["v"].startswith("v")
     assert "DataFusion" in one(lake.sql("using duckdb; select 1 as a; using metalake; select version() as v"))["v"]
-    # The choice is the run's alone: the next starts on the lake's own engine.
     assert "DataFusion" in one(lake.sql("select version() as v"))["v"]
 
 
@@ -86,7 +84,7 @@ def test_a_missing_duckdb_says_what_to_install(lake, worker):
         lake.sql("using duckdb select 1")
 
 
-# A worker that ends as one does on an instruction its processor lacks: by that code on Windows, that signal elsewhere.
+# SIGILL-like exit: that code on Windows, that signal elsewhere
 ILLEGAL_INSTRUCTION = """import os, signal, sys
 sys.stdin.readline()
 if os.name == "nt":

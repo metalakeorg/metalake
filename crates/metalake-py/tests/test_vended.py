@@ -75,7 +75,6 @@ def test_vended_narrowed_to_table(lake):
 
 def test_vended_refused_without_token(lake):
     catalog_module = pytest.importorskip("pyiceberg.catalog")
-    # The lake's server, reached with no token: asking for credentials, as PyIceberg does, is refused.
     catalog = catalog_module.load_catalog("bare", type="rest", uri=lake.iceberg.uri)
     with pytest.raises(Exception, match="token"):
         catalog.load_table("default.t")
@@ -126,7 +125,6 @@ def test_trino_inserts_vended(tmp_path, lake):
     catalog.mkdir()
     (catalog / "lake.properties").write_text(str(lake.iceberg.profile("trino")))
     catalog.chmod(0o755)
-    # No key of its own: the catalog file alone, as `metalake iceberg connect trino` prints it.
     subprocess.run(
         ["docker", "run", "-d", "--rm", "--name", "metalake-trino", "--network", "host", "-v",
          f"{catalog}:/etc/trino/catalog", "trinodb/trino:484"],

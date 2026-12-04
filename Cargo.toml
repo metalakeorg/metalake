@@ -24,7 +24,7 @@ arrow-array = ">=58.4, <60"
 arrow-select = ">=58.4, <60"
 parquet = { version = ">=58.4, <60", default-features = false, features = ["arrow", "async", "zstd"] }
 object_store = "0.13"
-# HDFS and ViewFS behind `object_store`, in Rust: no JVM, Kerberos loaded at run time. Its `object_store` is ours.
+# HDFS/ViewFS in Rust: no JVM, Kerberos loaded at runtime. Our object_store fork.
 hdfs-native-object-store = { version = "0.18.2", default-features = false, features = ["object-store-0-13"] }
 bytes = "1"
 url = "2"
@@ -43,8 +43,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 strip = true
 lto = "thin"
 
-# Disk: full debuginfo made target/ reach 70-80 GB per build (2026-11).
-# Line tables keep backtraces usable; dependencies carry no debuginfo.
+# target/ reached 70-80 GB with full debuginfo (2026-11): line tables only, none for dependencies
 [profile.dev]
 debug = "line-tables-only"
 

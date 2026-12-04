@@ -1,5 +1,4 @@
-# MetaLake's connector for Arroyo (crates/metalake-arroyo), built as Arroyo builds: its toolchain, protoc for its
-# protobufs, Python for its UDFs, its patched crates and a lock that holds Arrow at its 58.4.
+# metalake-arroyo built as Arroyo builds: its toolchain, protoc, Python UDFs, patches, Arrow 58.4 lock
 name: arroyo
 
 on:
@@ -33,7 +32,7 @@ jobs:
           sudo mv /tmp/protoc/bin/protoc /usr/local/bin
       - name: The toolchain of rust-toolchain.toml
         run: rustup toolchain install
-      # A workspace of its own, with Arroyo's crates: its build is kept by its own lock.
+      # own workspace and lock
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates/metalake-arroyo -> target

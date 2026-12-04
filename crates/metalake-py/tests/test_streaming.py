@@ -12,7 +12,7 @@ import metalake
 
 pl = pytest.importorskip("polars")
 
-# A commit reaches a follower once it is a second old (CHG-1).
+# CHG-1: followers see commits a second old
 SETTLE = 1.2
 
 
@@ -87,7 +87,6 @@ def test_follow_goes_on_after_position(table):
     step, rows = arrived(follower)
     assert rows == [("insert", 3, later)]
 
-    # A reader that kept a position goes on after it, with nothing before it.
     again = append(table, [4])
     resumed = table.follow(after=step.position)
     assert arrived(resumed)[1] == [("insert", 4, again)]
@@ -124,7 +123,6 @@ def test_follow_interrupted_keeps_position(table):
     changes(next(follower).rows)
     kept = follower.position
 
-    # Ctrl-C while it waits for a commit that does not come ends the wait, and the reader is where it was.
     timer = threading.Timer(0.3, _thread.interrupt_main)
     timer.start()
     with pytest.raises(KeyboardInterrupt):
@@ -146,7 +144,6 @@ def test_writer_with_key_goes_on(lake, table):
             writer.write(batch([v]), version=v)
     assert lake.key_version("producer") == 3
 
-    # A producer that comes back asks where it was; what it gives again of before is skipped.
     with table.writer(app_id="producer", commit_every=3600) as writer:
         assert writer.version == 3
         assert writer.write(batch([3]), version=3) == []
@@ -182,7 +179,6 @@ def test_writer_reader_batch_by_batch(table):
     schema = pa.schema([("k", pa.int64()), ("s", pa.string())])
     batches = [pa.record_batch([[k], [str(k)]], schema=schema) for k in (1, 2, 3)]
     reader = pa.RecordBatchReader.from_batches(schema, batches)
-    # Each batch reaches the writer as it is read, and each commit it made is said.
     committed = table.writer(max_bytes=1).write(reader)
     assert [w.rows for w in committed] == [1, 1, 1]
 
@@ -221,11 +217,9 @@ def test_follow_step_read_once_counts_when_read(table):
     assert follower.position is None, "a step counts once its rows are read"
     assert sorted(pl.DataFrame(first.rows)["k"]) == [1]
     assert follower.position == first.position
-    # Polars says it in its own error, with ours inside; an older one, as a panic.
     with pytest.raises(BaseException, match="read once"):
         pl.DataFrame(first.rows)
 
-    # A step left unread is given again.
     later = append(table, [2])
     for _ in range(40):
         unread = next(follower)

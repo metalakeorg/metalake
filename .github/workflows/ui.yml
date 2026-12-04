@@ -1,6 +1,4 @@
-# The UI (ADR 0007): the frontend, checked and built with the Node and pnpm it pins; `metalake-ui`, the crate that embeds
-# it, linted and tested without the frontend and with the one just built, on Linux and Windows; and `metalake ui`, the
-# binary built from this checkout, stopped by a signal and driven by a browser.
+# UI (ADR 0007): frontend check/build, metalake-ui on Linux and Windows, and the binary end to end
 name: ui
 
 on:
@@ -27,7 +25,7 @@ jobs:
         working-directory: crates/metalake-ui/web
     steps:
       - uses: actions/checkout@v4
-      # The version `packageManager` pins, checked against its hash.
+      # pnpm version pinned by packageManager, hash-checked
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: crates/metalake-ui/web/package.json
@@ -40,7 +38,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Biome
         run: pnpm check
-      # The API's types are the spec's, which a test of the crate compares with the router's.
+      # API types must match the spec, which a crate test compares with the router
       - name: Types generated from the API's spec
         run: pnpm types && git diff --exit-code src/schema.d.ts
       - name: Types
@@ -49,8 +47,7 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
-      # The Notebook's ref selector (ADR 0008 §6): a JupyterLab extension, built by JupyterLab's builder into
-      # `dist/labextension/`, after the UI's build that empties `dist/`. The crate embeds it apart from the UI's files.
+      # ADR 0008 §6 labextension, built after the UI build empties dist/
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -99,7 +96,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # The Notebook's JupyterLab (ADR 0008), started for real by the crate's tests: the extra's versions.
       - name: A Python with JupyterLab
         shell: bash
         run: |
@@ -110,14 +106,12 @@ jobs:
       - name: Format
         if: runner.os == 'Linux'
         run: cargo fmt -p metalake-ui --check
-      # With the API over a lake, which links the whole of MetaLake, and without; the crate's own code alone.
       - name: Lints
         if: runner.os == 'Linux'
         run: |
           cargo clippy --locked -p metalake-ui --no-deps --all-targets -- -D warnings
           cargo clippy --locked -p metalake-ui --no-deps --no-default-features --all-targets -- -D warnings
-      # The router, the guard and the frontend need no lake: tested without one, so that Windows builds no DataFusion.
-      # A checkout has no frontend built: the crate compiles and serves the page that says how to build it.
+      # no lake needed: Windows builds no DataFusion; without a built frontend the crate serves a build hint
       - name: Tests, the frontend not built
         run: cargo test --locked -p metalake-ui --no-default-features
       - uses: actions/download-artifact@v4
@@ -127,14 +121,12 @@ jobs:
       - name: Tests, the frontend embedded
         run: cargo test --locked -p metalake-ui --no-default-features
 
-  # The binary a user runs, built with the frontend embedded, on a lake in the specification's Postgres: its life as a
-  # process, its API on the lake, then a browser against it.
   e2e:
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Line tables are enough for a backtrace, and keep the link of the whole of MetaLake light.
+      # line tables: enough for backtraces, keeps the link light
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       DATABASE_URL: host=localhost port=55433 user=postgres dbname=postgres
     steps:
@@ -168,7 +160,6 @@ jobs:
           mkdir "$RUNNER_TEMP/lake"
           (cd "$RUNNER_TEMP/lake" && "$GITHUB_WORKSPACE/target/debug/metalake" init "$DATABASE_URL" data --schema ui)
           echo "METALAKE=$GITHUB_WORKSPACE/target/debug/metalake --lake $RUNNER_TEMP/lake" >> "$GITHUB_ENV"
-      # The Notebook's kernel imports metalake: this branch's, built in the debug profile into the same Python.
       - name: metalake in the Notebook's Python
         run: |
           "$RUNNER_TEMP/jupyter/bin/python" -m pip install --quiet "maturin>=1.9,<2"
@@ -197,7 +188,6 @@ jobs:
           if $METALAKE ui --no-browser --port 4174 2> taken.err; then echo "a taken port served" && exit 1; fi
           grep -q "port 4174 is taken" taken.err
           kill -INT "$first" && wait "$first"
-      # What every wheel's e2e.sh checks of the `metalake` it installs, here of the one built from this branch.
       - name: "`metalake ui` as a wheel's is checked: the application, its API, its licenses"
         working-directory: ${{ runner.temp }}/lake
         run: python3 "$GITHUB_WORKSPACE/packaging/e2e_ui.py" "$GITHUB_WORKSPACE/target/debug/metalake"
@@ -216,8 +206,6 @@ jobs:
           pnpm exec playwright install --with-deps chromium
       - name: Playwright against `metalake ui`
         working-directory: crates/metalake-ui/web
-        # The Python with JupyterLab and metalake made above: the Notebook starts it in the page, and a cell of its
-        # kernel reads the lake. (The page without it is Vitest's.)
         run: METALAKE_E2E_JUPYTER=1 METALAKE_PYTHON="$METALAKE_TEST_JUPYTER_PYTHON" METALAKE_UI_COMMAND="$METALAKE ui --no-browser" pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -1,8 +1,6 @@
-# Engines that take long to set up, against the Iceberg REST server: Trino in its image, and Flink with Iceberg's runtime.
-# Apart from `protocol`, so that a change of the server is held to them without the suites of the protocol.
+# slow-to-start engines (Trino, Flink) against the Iceberg REST server; apart from `protocol`
 name: engines
 
-# The server is built on the core, its SDK and the protocol's SQL: a change of any of them is held to the engines too.
 on:
   push:
     branches: [main]
@@ -60,10 +58,8 @@ jobs:
         run: python -m pip install --quiet trino==0.340.0 apache-flink==1.20.3
       - name: Trino
         run: docker pull --quiet trinodb/trino:484
-      # A Spark Connect server, 3.5 with Iceberg's runtime, which `c20_engines` starts: its jars resolved by Ivy, kept.
       - name: Spark
         run: docker pull --quiet spark:3.5.9-scala2.12-java17-ubuntu
-      # A Flink cluster and its SQL Gateway, which `c20_engines` starts with the jars below in its `lib`.
       - name: Flink
         run: docker pull --quiet flink:1.20.3-scala_2.12-java17
       - uses: actions/cache@v4
@@ -79,11 +75,8 @@ jobs:
           curl -fsSLO "$maven/hadoop/hadoop-client-runtime/$HADOOP/hadoop-client-runtime-$HADOOP.jar"
       - name: The engines
         run: CRATE=metalake-iceberg bash sql/test.sh --test c12_engines
-      # The lake's refs through the server (I6): `protocol` runs every server test on main, this one on pull requests.
       - name: Refs through the server
         run: CRATE=metalake-iceberg bash sql/test.sh --test c21_refs
-      # A ref's verbs in SQL (I5): `protocol` runs the client's and the command line's tests on main, these on pull
-      # requests.
       - name: Ref verbs in SQL
         run: |
           cargo test -p metalake-client --lib -- words:: refs_sql:: engine::using:: pipeline::sql::
@@ -94,8 +87,7 @@ jobs:
           export METALAKE_TEST_FLINK_LIB="$(python -c 'import os, pyflink; print(os.path.dirname(pyflink.__file__))')/lib"
           CRATE=metalake-cli bash sql/test.sh --test c20_engines
 
-  # The extension, built once, in its debug profile, with Rust's cache: the Python jobs below install its wheel rather
-  # than each building it again in release, which took them twelve minutes of their thirteen.
+  # build the extension once (debug, cached): per-job release builds took 12 of 13 minutes
   extension:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -120,15 +112,14 @@ jobs:
           name: extension
           path: dist/*.whl
 
-  # The Python faces that hand back a JVM engine connected to the lake, each in an environment of its own: PySpark and
-  # PyFlink pin libraries apart.
+  # separate envs: PySpark and PyFlink pin conflicting libraries
   python-engines:
     name: python ${{ matrix.engine }}
     needs: extension
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # A native crash, during the run or at the interpreter's exit, prints the stack of each thread.
+      # native crash dumps every thread's stack
       PYTHONFAULTHANDLER: "1"
     strategy:
       fail-fast: false
@@ -153,13 +144,11 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_engines.py" -k ${{ matrix.engine }} -q --tb=short -p no:cacheprovider -rs
-      # `USING duckdb`, run in this process by the call a notebook makes.
       - name: USING the engine from SQL
         if: matrix.engine == 'duckdb'
         run: |
           cd "$RUNNER_TEMP"
           python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_using.py" -q --tb=short -p no:cacheprovider -rs
-      # The engines `lake.iceberg` connects follow the ref `lake` is on, as a notebook's selector sets it (I6).
       - name: Engines on the session's ref
         if: matrix.engine == 'duckdb'
         run: |
@@ -167,9 +156,7 @@ jobs:
           cd "$RUNNER_TEMP"
           python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_iceberg_refs.py" "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_sql_refs.py" "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_on_point.py" -q --tb=short -p no:cacheprovider -rs
 
-  # Credentials vended for a table's files on S3 (REST-11), on MinIO, whose token service answers AssumeRole with a
-  # session policy: PyIceberg, Spark and Trino, connected by the lake's profiles with no key of their own, read and write
-  # with what the lake's server mints. MinIO's own images are no longer published; Chainguard's is built from its source.
+  # REST-11 on MinIO: AssumeRole with a session policy; clients use only vended credentials
   vended-s3:
     needs: extension
     runs-on: ubuntu-latest
@@ -214,8 +201,7 @@ jobs:
           cd "$RUNNER_TEMP"
           python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_vended.py" -q --tb=short -p no:cacheprovider -rs
 
-  # Credentials vended for a table's files on Azure (REST-11), against Floci-az, which checks a service SAS's signature
-  # with its account's key: a SAS for a table's directory reads it and not another's, and writes it only for a writer.
+  # REST-11 on Floci-az: SAS scoped per table directory, write only for writers
   vended-azure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -242,8 +228,7 @@ jobs:
           AZURE_STORAGE_TOKEN: unchecked
         run: cargo test -p metalake-iceberg --test c19_azure_sas rest11_azure_user_delegation_sas_narrowed -- --nocapture
 
-  # Credentials vended for a table's files on GCS (REST-11), against Floci-gcp, which gives a service account a token for
-  # its JWT, downscopes it through its STS, and holds a downscoped token to its boundary.
+  # REST-11 on Floci-gcp: STS-downscoped tokens held to their boundary
   vended-gcs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
