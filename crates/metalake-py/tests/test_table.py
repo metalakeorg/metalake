@@ -1,5 +1,3 @@
-"""A table by its name, as a statement names it."""
-
 import pytest
 
 import metalake
@@ -25,7 +23,6 @@ def lake(directory):
 
 
 def test_table_path_parse(lake):
-    """`[[catalog.]schema.]table`, on the ref `lake` is on: no name says its ref (I7)."""
     assert lake.table("t").name == "default.default.t"
     assert lake.table("ventas.pedidos").name == "default.ventas.pedidos"
     assert lake.table("default.ventas.pedidos").name == "default.ventas.pedidos"

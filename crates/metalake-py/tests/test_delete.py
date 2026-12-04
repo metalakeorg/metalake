@@ -1,5 +1,3 @@
-"""Deleting by a filter, through the engine, with what a commit says."""
-
 import re
 import threading
 

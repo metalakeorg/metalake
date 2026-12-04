@@ -1,11 +1,6 @@
-"""MetaLake · preliminary study 2.3: the commit payload comes from the footer of the Parquet file the writer just wrote.
-
-The writer already has the footer in memory when it closes the file (ArrowWriter/ParquetSink): rows, statistics per
-row group and column, and its size. From there, without re-reading anything, comes everything the commit registers:
-rows, bytes, the footer size, and min/max/nulls per column aggregated from the row groups (shape e3).
-
-  python commit_payload.py
-"""
+# Study 2.3: commit payload from the Parquet footer already in memory (no re-read).
+#
+#   python commit_payload.py
 
 import io
 import json

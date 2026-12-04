@@ -1,5 +1,3 @@
-"""The core's tasks, run once."""
-
 import pytest
 
 import metalake

@@ -1,7 +1,3 @@
-"""`USING duckdb` from Python's `lake.sql`: a statement, or the statements after a `USING` alone, run on DuckDB in a
-process of its own, as `lake.iceberg.duckdb()` connects it, the lake attached through its Iceberg server; `USING
-metalake` back on the lake's own engine. What DuckDB refuses is said in its words; a missing DuckDB says what to install."""
-
 import sys
 
 import pytest
@@ -27,7 +23,6 @@ def lake(directory):
 
 
 def one(result):
-    """The first row of a result, by column."""
     return result.to_arrow().to_pylist()[0]
 
 
@@ -54,7 +49,6 @@ def test_an_engine_that_does_not_run_here_is_refused(lake):
 
 
 def test_an_engine_the_lakes_file_names_is_sent_the_statement(lake):
-    """Named, an engine elsewhere is sent what `USING` gives it: here a Trino that is not there, which says so."""
     lake.add_engine("trino_test", url="http://127.0.0.1:1", user="ana")
     try:
         with pytest.raises(metalake.MetaLakeError, match="trino at http://127.0.0.1:1"):
@@ -67,8 +61,6 @@ def test_an_engine_the_lakes_file_names_is_sent_the_statement(lake):
 
 @pytest.fixture
 def worker(tmp_path, monkeypatch):
-    """A worker of one's own for `USING duckdb`: a module by its name and source, which the worker's Python finds. A
-    worker of another module than the running one's is started in its place."""
 
     def worker(name, source):
         (tmp_path / f"{name}.py").write_text(source)
@@ -94,8 +86,7 @@ os.kill(os.getpid(), signal.SIGILL)
 
 
 def test_an_engine_that_fails_as_native_code_fails_ends_its_process_not_this_one(lake, worker, monkeypatch):
-    """DuckDB runs in a process of its own: one that dies as native code dies fails its statement, saying how it
-    ended, and the next `USING duckdb` starts another."""
+    # a native crash ends DuckDB's process, not this one
     worker("dies", ILLEGAL_INSTRUCTION)
     with pytest.raises(metalake.MetaLakeError, match=r"duckdb stopped: illegal instruction .*starts it again"):
         lake.sql("using duckdb select 1")
@@ -105,7 +96,6 @@ def test_an_engine_that_fails_as_native_code_fails_ends_its_process_not_this_one
 
 @pytest.fixture
 def on_a_branch(lake):
-    """`lake` on branch `ventas`, where `demo.t` has a row more and `demo.only_there` is: back on `main` after."""
     if "ventas" not in [r.name for r in lake.refs()]:
         lake.branch("ventas")
         lake.sql(
@@ -118,7 +108,6 @@ def on_a_branch(lake):
 
 
 def test_using_runs_on_the_ref_the_session_is_on(on_a_branch):
-    """As the selector of Query or of a notebook sets it (I6): DuckDB reads and writes that ref, with no ref named."""
     lake = on_a_branch
     lake.on("main")
     main_rows = one(lake.sql("select count(*) as n from demo.t"))["n"]
@@ -145,7 +134,6 @@ def test_using_on_a_tag_reads_it_and_writes_nothing(lake):
 
 
 def test_an_engine_the_lakes_file_names_is_refused_on_another_ref(on_a_branch):
-    """Its catalog is connected where whoever runs it chose: MetaLake does not move it, and says how to."""
     lake = on_a_branch
     lake.add_engine("trino_test", url="http://127.0.0.1:1", user="ana")
     try:

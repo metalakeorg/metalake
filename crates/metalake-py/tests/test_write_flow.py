@@ -1,5 +1,3 @@
-"""Every way of writing, one after the other, as a program does, and an interrupt through the engine."""
-
 import _thread
 import threading
 import time

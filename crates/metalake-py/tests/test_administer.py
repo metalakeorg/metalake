@@ -1,5 +1,3 @@
-"""What whoever administers a lake does, with no `Lake` to do it on."""
-
 import os
 import uuid
 

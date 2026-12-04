@@ -1,6 +1,3 @@
-"""Registering files in place from Python: `lake.register` and `REGISTER TABLE` in `lake.sql`, a path in the lake's
-store, the partition found in the directories, and again with no source."""
-
 import pytest
 
 import metalake

@@ -1,5 +1,3 @@
-"""Replacing what a table holds."""
-
 import pytest
 
 import metalake

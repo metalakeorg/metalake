@@ -1,8 +1,3 @@
-"""The engines `lake.iceberg` connects follow the ref `lake` is on (I6): `lake.on`, which a notebook's selector calls,
-moves them as it moves `lake.sql`, at their next statement, with no new connection. Given `ref=`, one stays on it. A
-table already loaded is a snapshot: written after a move, its commit conflicts, and a client that tries again lands it
-on the ref the session is on now, never on the one it was loaded from."""
-
 import pytest
 
 import metalake
@@ -73,8 +68,6 @@ def test_one_pyiceberg_catalog_follows_lake_on(lake):
 
 
 def test_a_table_loaded_before_a_move_never_lands_on_the_ref_it_was_loaded_from(lake):
-    """Its commit conflicts on the ref the session is on now; PyIceberg, as Iceberg's clients do, then loads the table
-    again, through the same session, and applies the append there: never on the ref the table was loaded from."""
     pytest.importorskip("pyiceberg")
     pa = pytest.importorskip("pyarrow")
     lake.on("ventas_ana")
@@ -90,7 +83,7 @@ def test_a_table_loaded_before_a_move_never_lands_on_the_ref_it_was_loaded_from(
 
 
 def test_the_profile_names_the_catalog_and_the_ref(lake):
-    """The warehouse is `catalog@ref` (I7); `default` on `main` asks for none."""
+    # I7: warehouse is catalog@ref
     lake.on("ventas_ana")
     assert lake.iceberg.properties("pyiceberg")["warehouse"] == "default@ventas_ana"
     assert any("ATTACH 'default@ventas_ana'" in s for s in lake.iceberg.profile("duckdb").statements)

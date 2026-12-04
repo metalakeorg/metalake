@@ -1,6 +1,3 @@
-"""A ref's verbs in `lake.sql` (I5): the session's, as in Query and `metalake sql`. `USE BRANCH` moves `lake` as
-`lake.on` does: `lake.ref`, what a bare name means, and the engines `lake.iceberg` connected (I6)."""
-
 import pytest
 
 import metalake
@@ -70,7 +67,6 @@ def test_use_in_lake_sql_moves_the_engines_lake_iceberg_connected(lake):
 
 
 def test_catalogs_from_lake_sql(lake):
-    """A lake's catalogs (I7), the level above a schema, on the ref the session is on."""
     assert rows(lake.sql("create catalog ventas")) == [{"name": "ventas"}]
     lake.sql("create schema ventas.eu; create table ventas.eu.t (k bigint); insert into ventas.eu.t values (1)")
     assert {r["name"] for r in rows(lake.sql("show catalogs"))} >= {"default", "ventas"}

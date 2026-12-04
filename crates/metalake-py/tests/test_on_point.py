@@ -1,6 +1,3 @@
-"""`lake.on` at a point (I7): `"main@1234"` reads every table as of that commit, as `USE BRANCH main AS OF 1234` does,
-and takes no write. A point that is none, or a ref that is not there, is refused, and `lake` stays where it was."""
-
 import pytest
 
 import metalake
@@ -107,7 +104,7 @@ def test_a_point_past_the_last_commit_lists_the_commits_made_up_to_it_since(lake
 
 
 def test_a_ref_named_with_at_is_refused(lake):
-    """`@` separates a ref from a point (BR-4): a branch named `main@N` would take a session that reads `main` at N."""
+    # BR-4
     mark = lake.log("main", limit=1)[0].seq
     for create in (lake.branch, lake.tag):
         with pytest.raises(metalake.UsageError, match="is not a valid ref name"):

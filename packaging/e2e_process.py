@@ -1,5 +1,3 @@
-"""What a shell and a program expect of the `metalake` command, on a lake made in the current directory."""
-
 import shutil
 import signal
 import subprocess

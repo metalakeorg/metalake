@@ -1,4 +1,4 @@
-"""One `Lake` shared by the threads of a program. A hang is the failure to fear, so every wait has a limit."""
+# shared Lake across threads: a hang is the failure, so every wait has a limit
 
 import threading
 import time
@@ -28,7 +28,6 @@ def lake(directory):
 
 
 def together(*calls):
-    """Runs each call in a thread of its own, from one moment, and answers what each answered."""
     answers = [None] * len(calls)
     failures = []
     start = threading.Barrier(len(calls))

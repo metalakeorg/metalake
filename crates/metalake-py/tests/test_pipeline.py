@@ -1,6 +1,3 @@
-"""A continuous pipeline from Python: what is refused before anything runs, in the methods and in SQL. A pipeline that
-runs needs Arroyo; that is the end-to-end workflow's, through the client every face shares."""
-
 import pytest
 
 import metalake

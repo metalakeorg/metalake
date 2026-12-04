@@ -1,8 +1,4 @@
-"""Credentials vended for a table's files on S3 (REST-11): an engine with no key of its own (PyIceberg, Spark, Trino, each
-connected by the lake's profile) reads and writes a lake on an
-object store with the credential its server mints, which expires and opens that table's files alone. Needs a store with
-a token service, as MinIO is, named by METALAKE_TEST_S3_ENDPOINT and METALAKE_TEST_S3_BUCKET, the server's own
-credential in AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, and AWS_ENDPOINT, AWS_ALLOW_HTTP, AWS_REGION for it."""
+# REST-11
 
 import os
 
@@ -32,7 +28,6 @@ def lake(directory):
 
 
 def vended(table):
-    """What the table's FileIO was given, as PyIceberg applies a load's storage-credentials."""
     return table.io.properties
 
 
@@ -81,7 +76,6 @@ def test_vended_refused_without_token(lake):
 
 
 def without_keys():
-    """This process's environment with no AWS key: an engine started in it has only what it is vended."""
     return {k: v for k, v in os.environ.items() if k not in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")}
 
 

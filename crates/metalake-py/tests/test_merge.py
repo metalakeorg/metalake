@@ -1,5 +1,3 @@
-"""Merging a branch into its parent. Postgres decides, and a refusal changes nothing."""
-
 import re
 
 import pytest
@@ -31,7 +29,6 @@ def lake(directory):
 
 @pytest.fixture
 def case(lake, request):
-    """A table with a row, and a branch of its own."""
     name = re.sub(r"\W", "_", request.node.name)[:44].lower()
     lake.sql(f"create table {name} (k bigint); insert into {name} values (1)")
     lake.branch(f"{name}_dev")

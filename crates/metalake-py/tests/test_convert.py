@@ -1,5 +1,3 @@
-"""A result as the DataFrame of each library, and what is raised when that goes wrong."""
-
 import _thread
 import datetime
 import decimal

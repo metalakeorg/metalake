@@ -1,8 +1,4 @@
-"""Engines connected to the lake, each from its profile: `lake.iceberg.pyiceberg()` and the others call these.
-
-Each engine is a library of its own, imported only when it is asked for: MetaLake installs none. What is handed back is
-the engine's own object, so what one knows of each keeps working.
-"""
+# Engines from a lake's profile, imported lazily (MetaLake installs none); returns the engine's own object.
 
 import threading
 from types import SimpleNamespace
@@ -16,7 +12,6 @@ HADOOP_CLASSPATH = "HADOOP_CLASSPATH"
 
 
 def _engine(module, method, extra):
-    """The engine's module, or an error that says what to install."""
     import importlib
 
     try:
@@ -28,13 +23,11 @@ def _engine(module, method, extra):
 
 
 def pyiceberg(profile):
-    """A PyIceberg catalog of the lake, by the profile's name."""
     catalog = _engine("pyiceberg.catalog", "pyiceberg", "pyiceberg")
     return catalog.load_catalog(profile.name, **profile.properties)
 
 
 def duckdb(profile, connection):
-    """`connection`, or a new DuckDB connection, with the lake attached."""
     if connection is None:
         connection = _engine("duckdb", "duckdb", "duckdb").connect()
     for statement in profile.statements:
@@ -43,7 +36,6 @@ def duckdb(profile, connection):
 
 
 def spark(profile, session):
-    """`session`, else the active SparkSession, else a local one started with Iceberg: connected to the lake."""
     pyspark = _engine("pyspark", "spark", "spark")
     _same_version("Spark", pyspark.__version__, profile, "iceberg-spark-runtime-")
     from pyspark.sql import SparkSession
@@ -63,7 +55,7 @@ def spark(profile, session):
 
 
 def _iceberg_in(session, profile):
-    """A running session takes a catalog, but not Iceberg's classes, which are fixed as it starts."""
+    # a running session takes a catalog but not Iceberg's classes (fixed at start)
     jvm = getattr(session, "_jvm", None)
     if jvm is None:
         # Spark Connect: classpath is the server's
@@ -81,7 +73,6 @@ def _iceberg_in(session, profile):
 
 
 def flink(profile, environment, streaming):
-    """`environment`, or a new TableEnvironment, batch unless `streaming`, with the lake's catalog."""
     table = _engine("pyflink.table", "flink", "flink")
     import pyflink.version
 
@@ -100,8 +91,7 @@ FLINK_CLASSES = ("org.apache.iceberg.rest.RESTCatalog", "org.apache.hadoop.conf.
 
 
 def _classpath_for(profile):
-    """The lake's jars on the classpath PyFlink's JVM starts with, if it has not started: Flink loads Hadoop's classes,
-    and Iceberg its catalog, from there alone, whatever jars it is given later."""
+    # Flink loads Hadoop and Iceberg classes only from the startup classpath
     import os
 
     from pyflink import java_gateway
@@ -120,7 +110,6 @@ def _classpath_for(profile):
 
 
 def _classpath_in(profile):
-    """A Flink that started without the lake's jars cannot take them: it is refused, with what it needs at start."""
     from pyflink.java_gateway import get_gateway
 
     jvm = get_gateway().jvm
@@ -135,7 +124,7 @@ def _classpath_in(profile):
 
 
 def _same_version(engine, installed, profile, runtime):
-    """The engine's minor version is the one the Iceberg runtime the profile names was built for."""
+    # minor version must match the Iceberg runtime's
     named = next(artifact for artifact in profile.artifacts if runtime in artifact)
     built = named.split(runtime)[1].split("_")[0].split(":")[0]
     if not installed.startswith(built + "."):
@@ -148,7 +137,6 @@ _local_lock = threading.Lock()
 
 
 def run_local(engine, setup, sql):
-    """One statement on a local engine, connected by `setup` the first time: its rows, as Arrow."""
     if engine != "duckdb":
         raise UsageError(f"USING {engine}: the engines that run here are duckdb")
     duckdb_module = _using("duckdb")
@@ -166,7 +154,6 @@ def run_local(engine, setup, sql):
 
 
 def _arrow_of(relation):
-    """A DuckDB relation's rows as Arrow: by Arrow's own stream interface, else by the name the installed DuckDB gives."""
     if hasattr(relation, "__arrow_c_stream__"):
         return relation
     for name in ("to_arrow_table", "fetch_arrow_table", "arrow"):
@@ -176,7 +163,6 @@ def _arrow_of(relation):
 
 
 def _using(module):
-    """A module `USING duckdb` needs, or an error that says what to install, in the Python this runs in."""
     import importlib
     import sys
 

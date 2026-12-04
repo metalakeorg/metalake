@@ -1,5 +1,3 @@
-"""When Iceberg clients find each table's metadata written: on load, as every table has, or on commit."""
-
 import urllib.request
 
 import pytest

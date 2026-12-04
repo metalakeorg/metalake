@@ -1,17 +1,6 @@
-"""MetaLake preliminary study 2.7: Iceberg writers committing into MetaLake.
-
-A minimal Iceberg REST catalog (only what PyIceberg needs: config, loadTable, updateTable) in front of the o1
-schema. `loadTable` serves the table as an Iceberg projection built from Postgres (one manifest, one snapshot per
-head). `updateTable` (the commit) takes the client's `requirements` and `updates`, reads only the manifests the
-client added in its new snapshot, and turns their ADDED / DELETED entries into rows in ONE transaction under the
-head lock: `assert-ref-snapshot-id` becomes the head check (409 CommitFailedException on mismatch), added files
-become `o1_file` rows (statistics from the manifest's lower/upper bounds), deleted files close their validity.
-
-Then a real PyIceberg client appends, tries a stale append, and deletes; after every step the files Postgres sees
-must be exactly the files PyIceberg plans.
-
-  python iceberg_ingest.py <dsn>
-"""
+# Study 2.7: PyIceberg writers through a minimal REST catalog over o1; Postgres and PyIceberg must agree.
+#
+#   python iceberg_ingest.py <dsn>
 
 import hashlib
 import json
@@ -67,7 +56,6 @@ def visible_paths(cur):
 
 
 def project(cur):
-    """The Iceberg projection of main: one manifest with every visible file, one snapshot (the head)."""
     s, rows = visible_paths(cur)
     key = hashlib.sha256("|".join(x[0] for x in rows).encode()).hexdigest()[:16]
     mpath = f"{LOCATION}/metadata/m-{key}.avro"
@@ -107,7 +95,7 @@ def project(cur):
 
 
 def commit(cur, body):
-    """updateTable → one transaction under the head lock. Returns (status, response)."""
+    # one transaction under the head lock
     a = time.time()
     expected = next((q["snapshot-id"] for q in body.get("requirements", [])
                      if q["type"] == "assert-ref-snapshot-id" and q["ref"] == "main"), None)

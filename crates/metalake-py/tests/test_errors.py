@@ -1,5 +1,3 @@
-"""The contract of failure: one exception for one exit code, and what each says."""
-
 import inspect
 import pickle
 

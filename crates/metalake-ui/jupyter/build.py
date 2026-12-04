@@ -1,5 +1,4 @@
-"""Builds the extension against the installed JupyterLab's own core metadata, read from its package rather than
-fetched: the builder otherwise asks npm, then GitHub, which limits how often a runner may ask."""
+# builds against the installed JupyterLab's metadata: fetching it hits npm/GitHub rate limits
 
 import os
 import sys

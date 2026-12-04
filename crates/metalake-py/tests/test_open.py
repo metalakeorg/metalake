@@ -1,5 +1,3 @@
-"""Opening a lake, as a program does."""
-
 import os
 import uuid
 
@@ -10,7 +8,6 @@ import metalake
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
-    """A lake of its own, made once, as `metalake.init("./lake")` makes it: the file here, the lake in `lake`."""
     directory = tmp_path_factory.mktemp("made")
     here = os.getcwd()
     os.chdir(directory)

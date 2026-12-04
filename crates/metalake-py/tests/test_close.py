@@ -1,5 +1,3 @@
-"""Closing a `Lake`, and how a result shows itself."""
-
 import pytest
 
 import metalake

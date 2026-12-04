@@ -1,4 +1,4 @@
-"""Read by mypy and never run: what `stubtest` cannot see, as a compiled function does not say what it returns."""
+# read by mypy, never run: covers what stubtest cannot see
 
 from typing import assert_type
 

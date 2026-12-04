@@ -1,10 +1,7 @@
-"""What a person gets from `metalake ui` once MetaLake is installed, run in a lake's directory: the application, not the
-page that says how to build it; its API, to the run's token alone, saying what the lake is; and the licenses of what the
-frontend bundles. Then it stops (ADR 0007, milestones 5 and 6).
-
-    python packaging/e2e_ui.py                        # the `metalake` on PATH, as a wheel installed it
-    python packaging/e2e_ui.py target/debug/metalake  # a binary built from the checkout
-"""
+# `metalake ui` after install (ADR 0007 milestones 5, 6): app, token-guarded API, bundled licenses.
+#
+#     python packaging/e2e_ui.py                        # the `metalake` on PATH
+#     python packaging/e2e_ui.py target/debug/metalake  # a checkout build
 
 import json
 import os

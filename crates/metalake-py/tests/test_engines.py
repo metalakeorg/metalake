@@ -1,6 +1,3 @@
-"""Engines connected to the lake by `lake.iceberg`: each reads a table of the lake, and a write through it is a commit of
-the lake. Each engine is skipped where it is not installed: MetaLake installs none."""
-
 import subprocess
 import sys
 import textwrap

@@ -1,4 +1,4 @@
-"""Reading through Arrow, on a lake of its own. With METALAKE_TEST_BARE set, nothing here may need pyarrow or arro3."""
+# METALAKE_TEST_BARE: nothing here may need pyarrow or arro3
 
 import _thread
 import importlib.util
@@ -81,7 +81,6 @@ def test_invalid_statement_raises_immediately(lake):
 
 
 def interrupted(read):
-    """How long `read` takes to end when an interrupt comes after a second."""
     timer = threading.Timer(1, _thread.interrupt_main)
     timer.start()
     start = time.perf_counter()

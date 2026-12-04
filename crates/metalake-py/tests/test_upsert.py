@@ -1,5 +1,3 @@
-"""One row per key: replacing those a table has and adding the others."""
-
 import re
 import threading
 

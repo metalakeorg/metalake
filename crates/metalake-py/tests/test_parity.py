@@ -1,8 +1,4 @@
-"""The two faces offer the same: every verb of the command line, and every option of one, exists in Python.
-
-This is read from the command itself, so a verb or a flag added there and forgotten here fails by its name. That they do
-the same is `metalake-client`'s to hold. Python's own verbs, `append` and the others, have no command, on purpose.
-"""
+# CLI and Python offer the same verbs and options, read from the command itself
 
 import inspect
 import re

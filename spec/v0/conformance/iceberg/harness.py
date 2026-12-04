@@ -1,9 +1,5 @@
-"""MetaLake v0 · the Iceberg harness (§16).
-
-Builds a catalog with the reference, projects its tables to Iceberg (metadata, manifest lists and manifests, all
-computed by the reference's iceberg_* functions; this file only writes them as Avro), serves them through a minimal
-Iceberg REST catalog, and checks every ICE rule with PyIceberg. Run by run.sh, inside the harness image.
-"""
+# v0 Iceberg harness (§16): reference-computed projection written as Avro, served over minimal REST,
+# every ICE rule checked with PyIceberg. Run by run.sh in the harness image.
 
 import json
 import re
@@ -83,7 +79,6 @@ def commit(cur, tables, ref=1, op="append"):
 
 
 def rows_of(i):
-    """The ten rows of data file i: ids i*100 + 11k, one date, labels s<i>a to s<i>j, x from -1.5i to 2.25i."""
     return {"id": [i * 100 + 11 * k for k in range(10)], "d": [date(2026, 1, i)] * 10,
             "s": [f"s{i}{chr(97 + k)}" for k in range(10)], "x": [-1.5 * i + k * (3.75 * i / 9) for k in range(10)]}
 
@@ -101,7 +96,6 @@ def parquet_bytes(i):
 
 
 def data_file_json(cur, i, spec_id=0, partition=None, inline=False):
-    """Data file i, written for real, with exact statistics on id (long), d (date), s (string), x (double)."""
     content = parquet_bytes(i)
     r = rows_of(i)
     bounds = [("long", min(r["id"]), max(r["id"])), ("date", r["d"][0], r["d"][0]),
@@ -121,7 +115,6 @@ def data_file_json(cur, i, spec_id=0, partition=None, inline=False):
 
 
 def puffin(blob):
-    """A Puffin file holding one deletion-vector-v1 blob at offset 4."""
     footer = json.dumps({"blobs": [{"type": "deletion-vector-v1", "fields": [], "snapshot-id": -1, "sequence-number": -1,
                                     "offset": 4, "length": len(blob)}]}).encode()
     return b"PFA1" + blob + b"PFA1" + footer + struct.pack("<i", len(footer)) + b"\x00\x00\x00\x00" + b"PFA1"
@@ -131,8 +124,6 @@ DELETED = {2: [1, 3], 4: [0, 9]}  # the positions the scenario's vectors delete,
 
 
 def scenario(cur):
-    """main with removals, a schema change, a second spec, an inline file and a Puffin vector; a branch with an inline
-    vector, a tag, a merge."""
     t = sql(cur, "select gen_random_uuid()::text")
     commit(cur, [{"table_id": t, "create": {"namespace": ["db"], "name": "t", "location": "file:///tmp/wh/t"},
                   "fields": [{"field_id": 1, "new": True, "position": 1, "name": "id", "type": "long", "required": True},
@@ -167,7 +158,7 @@ def scenario(cur):
 # projection
 
 class DeleteManifestWriterV2(ManifestWriterV2):
-    """PyIceberg 0.12 writes v2 data manifests only; a delete manifest differs in its declared content."""
+    # PyIceberg 0.12 writes v2 data manifests only; delete manifests differ in declared content
 
     def content(self):
         return ManifestContent.DELETES
@@ -178,7 +169,6 @@ class DeleteManifestWriterV2(ManifestWriterV2):
 
 
 def py_value(typ, v):
-    """A partition value from its JSON single-value form to what PyIceberg writes."""
     if v is None:
         return None
     if isinstance(typ, DateType):
@@ -192,7 +182,7 @@ def py_value(typ, v):
 
 
 def materialize_deletes(cur, r):
-    """ICE-4: the position delete file of a vector, from its positions, read inline or from its Puffin file."""
+    # ICE-4
     blob = bytes.fromhex(r["inline"]) if r["inline"] else \
         Path(local(r["puffin"])).read_bytes()[r["content_offset"]:r["content_offset"] + r["content_size"]]
     positions = sql(cur, "select array(select dv_positions(%s) order by 1)", blob)
@@ -274,7 +264,6 @@ def visible(cur, ref, t, s):
 
 
 def live_ids(cur, ref, t, s):
-    """The ids a reader must see at (ref, s): every visible file's rows, without the positions its vector deletes."""
     ids = set()
     for fid, vec in cur.execute(
             "select f.file_id, d.file_id is not null from visible_files(%s, %s, %s) f"
@@ -435,8 +424,7 @@ class Rest:
 
 
 class Namespaces:
-    """ICE-7: the namespace endpoints of the REST catalog, over the reference's iceberg_namespaces, iceberg_namespace
-    and commit, on main."""
+    # ICE-7
 
     def __init__(self):
         self.con = psycopg.connect(DSN)
@@ -452,7 +440,6 @@ class Namespaces:
         return row[0] if row else None
 
     def commit(self, spaces):
-        """The SQLSTATE of the commit's refusal, or None."""
         c = {"ref": 1, "author": "rest", "actor": "rest", "operation": "update", "namespaces": spaces, "tables": []}
         try:
             with self.con.cursor() as cur:
@@ -591,7 +578,7 @@ def inbound(cur):
 
 
 def namespaces(catalog):
-    """ICE-7, through PyIceberg's namespace calls against the minimal server."""
+    # ICE-7
     catalog.create_namespace("ns7", {"comment": "seven"})
     catalog.create_namespace(("ns7", "child"))
     check(["ICE-7"], set(catalog.list_namespaces()) == {("db",), ("ns7",)}

@@ -1,6 +1,3 @@
-"""Engines other than PyIceberg against the server: what `c12_engines` holds them to, printed as JSON. The rows of `main`, of
-branch `b`, and of the filter that prunes, from table `db.wide`."""
-
 import glob
 import json
 import os
@@ -26,7 +23,7 @@ def duckdb(uri):
 
 
 def duckdb_insert(uri):
-    """An insert, which DuckDB commits with the requirements on the definition it planned against (REST-12)."""
+    # REST-12
     import duckdb
 
     connection = duckdb.connect()
@@ -70,7 +67,6 @@ def spark_insert(uri):
 
 
 def spark_lifecycle(uri):
-    """Everything a client changes, from a catalog with no namespace of this name."""
     session = spark_session(uri)
     keys = lambda query: [row[0] for row in session.sql(query).collect()]
     session.sql("create namespace lake.flow")
@@ -99,8 +95,6 @@ def spark_lifecycle(uri):
 
 
 def spark_evolve(uri):
-    """A table partitioned by months(ts) evolved to days(ts) by Iceberg's SQL: the files written before keep spec 0, the
-    next take spec 1, and all read as one table."""
     session = spark_session(uri)
     keys = lambda query: [row[0] for row in session.sql(query).collect()]
     session.sql("create table lake.db.e (k bigint, ts timestamp) using iceberg partitioned by (months(ts))")
@@ -116,8 +110,6 @@ def spark_evolve(uri):
 
 
 def spark_schema(uri):
-    """A table's columns evolved by Spark's ALTER TABLE: added, renamed, widened and dropped, the rows written before
-    reading on under each schema."""
     session = spark_session(uri)
     session.sql("create table lake.db.s (k bigint, v int) using iceberg")
     session.sql("insert into lake.db.s values (1, 10)")
@@ -137,7 +129,6 @@ def spark_schema(uri):
 
 
 def trino_container(uri):
-    """Trino in its image, on the host's network and paths, with one catalog: the server under test."""
     catalog = tempfile.mkdtemp()
     with open(os.path.join(catalog, "lake.properties"), "w") as properties:
         properties.write(
@@ -155,8 +146,7 @@ def trino_container(uri):
 
 
 def spark_recovery(uri):
-    """A batch run again after its commit, as when the driver dies before it records that commit. Spark then finds the
-    batch in the summary of the snapshot that holds it."""
+    # driver died before recording the commit: Spark finds the batch in the snapshot summary
     from pyspark.sql.functions import count
 
     session = spark_session(uri)
@@ -253,7 +243,6 @@ def spark_recovery(uri):
 
 
 def spark_stream(uri):
-    """A stream read from the first snapshot: it takes what a merge added, and every snapshot of a batch."""
     session = spark_session(uri)
     root = tempfile.mkdtemp()
 
@@ -358,8 +347,7 @@ def flink_lifecycle(uri):
 
 
 def flink_recovery(uri):
-    """A job cancelled just after the commit of a checkpoint and restored from that checkpoint, whose state still holds
-    what it committed. Flink then finds the checkpoint in the summary of the snapshot that holds it."""
+    # restored checkpoint holds what it committed: Flink finds it in the snapshot summary
     from pyflink.common import Configuration
     from pyflink.table import EnvironmentSettings, TableEnvironment
 
@@ -427,7 +415,6 @@ def flink_recovery(uri):
 
 
 def flink_incremental(uri):
-    """What Flink reads between the first write and the last, which it takes from `append` snapshots alone."""
     from pyflink.table import EnvironmentSettings, TableEnvironment
 
     environment = TableEnvironment.create(EnvironmentSettings.in_batch_mode())

@@ -1,6 +1,3 @@
-"""A table's changes and a stream into it, from Python: a range of commits as a result, a follower that goes on after
-the position a reader kept, and a writer that commits on its cadence and, with a key, takes each version once."""
-
 import _thread
 import datetime
 import threading
@@ -38,19 +35,16 @@ def table(lake, request):
 
 
 def append(table, keys):
-    """Appends the keys, and answers the commit."""
     rows = pl.DataFrame({"k": keys, "s": [str(k) for k in keys]})
     return table.append(rows).commit
 
 
 def changes(result):
-    """Each row: (change, key, commit), sorted."""
     frame = pl.DataFrame(result)
     return sorted(zip(frame["_change_type"], frame["k"], frame["_commit_seq"]))
 
 
 def arrived(follower):
-    """The next step with rows, and its rows: a commit comes once it is a second old (CHG-1)."""
     for _ in range(40):
         step = next(follower)
         rows = changes(step.rows)

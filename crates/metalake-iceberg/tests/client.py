@@ -1,5 +1,3 @@
-"""A real client against the server: what `c12_client` and `c12_read` hold it to, printed as JSON."""
-
 import json
 import sys
 import urllib.request
@@ -19,7 +17,7 @@ from pyiceberg.types import LongType, NestedField, StringType
 
 
 class LocalIO(PyArrowFileIO):
-    """A local URL as a path, which on Windows PyArrow's own parsing does not survive."""
+    # Windows: PyArrow's URL parsing breaks local paths
 
     @staticmethod
     def parse_location(location, properties=None):
@@ -73,8 +71,6 @@ def rows(uri):
 
 
 def as_of(uri):
-    """The table as of each time its snapshot-log names, and of the millisecond before: the snapshot an engine resolves
-    the time to, as Iceberg says to, and its rows."""
     table = connect(uri).load_table("db.plain")
     said = []
     for entry in table.metadata.snapshot_log:
@@ -145,7 +141,7 @@ def rows_of(table, keys):
 
 
 def retry(uri):
-    """PyIceberg rebases by itself on a 409, under the snapshot id it proposed."""
+    # PyIceberg rebases on 409 under the proposed snapshot id
     catalog = connect(uri)
     session, post = catalog._session, catalog._session.post
     sent = []
@@ -198,7 +194,6 @@ def retry(uri):
 
 
 def lifecycle(uri):
-    """Everything a client changes, from an empty catalog."""
     catalog = connect(uri)
     said = {}
     keys = lambda table: sorted(row["k"] for row in table.scan().to_arrow().to_pylist())

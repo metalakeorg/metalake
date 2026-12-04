@@ -1,5 +1,3 @@
-"""The life of a ref. A branch or a tag covers the whole lake and copies nothing."""
-
 import pytest
 
 import metalake
@@ -12,7 +10,6 @@ def keys(lake, table):
 
 
 def listed(lake):
-    """The catalogs the session's ref holds: the lake's, not its refs (I7)."""
     query = "select table_catalog from information_schema.tables"
     return set(pl.DataFrame(lake.sql(query))["table_catalog"].to_list())
 
@@ -66,7 +63,6 @@ def test_tag_raises(lake, on_ref):
 
 
 def test_new_ref_in_information_schema(lake, on_ref):
-    """A new ref holds the lake's catalogs at once; it is not one of them (I7)."""
     lake.branch("shown")
     assert "shown" not in listed(lake)
     with on_ref(lake, "shown"):
@@ -105,7 +101,6 @@ def test_create_branch_invalid_name_or_start(lake):
 
 
 def test_on_ref_names_without_ref(lake):
-    """`lake.on`: every name reads and writes on it, as no name says its ref (I7); a table says its ref by `ref`."""
     main = keys(lake, "t")
     lake.branch("worked")
     assert lake.ref == "main"

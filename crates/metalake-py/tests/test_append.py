@@ -1,5 +1,3 @@
-"""Rows into a table from anything that speaks Arrow, in whatever representation it has them."""
-
 import _thread
 import datetime
 import decimal

@@ -1,5 +1,3 @@
-"""What a lake says of itself."""
-
 import pytest
 
 import metalake

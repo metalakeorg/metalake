@@ -76,7 +76,6 @@ __all__ = [
 
 
 def _main():
-    """The `metalake` command."""
     # Python only flags an interrupt; nothing checks it while Rust runs
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     # ADR 0008 §4: metalake ui finds JupyterLab here; an explicit one is kept

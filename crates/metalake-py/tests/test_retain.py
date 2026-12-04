@@ -1,5 +1,3 @@
-"""What a lake keeps: a policy declared once, which `maintain` acts on."""
-
 import datetime
 
 import pytest

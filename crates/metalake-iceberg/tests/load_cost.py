@@ -1,5 +1,3 @@
-"""What a client takes to load `db.long`, as `z5_window_cost` asks: the milliseconds of each load and the bytes of the last."""
-
 import json
 import sys
 import time

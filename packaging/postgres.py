@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Prepares the Postgres a wheel carries: fetches one target's binaries, checks them, and keeps what a lake runs on.
-
-    python packaging/postgres.py x86_64-pc-windows-msvc
-
-The result goes inside the Python package, which `crates/metalake-py/pyproject.toml` includes in the wheel, and where
-`import metalake` finds it from its own path, however the package was installed.
-"""
+# Prepares the Postgres a wheel carries: fetch, check, keep what a lake runs.
+#
+#     python packaging/postgres.py x86_64-pc-windows-msvc
 
 import hashlib
 import shutil

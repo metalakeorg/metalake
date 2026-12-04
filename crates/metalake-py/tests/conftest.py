@@ -1,5 +1,3 @@
-"""What several test files share."""
-
 import _thread
 import contextlib
 import os
@@ -11,8 +9,6 @@ import pytest
 
 @pytest.fixture
 def on_ref():
-    """`with on_ref(lake, "dev"):` reads and writes on `dev` (at `at`, a commit sequence), then `lake` is back on
-    `main`: no name says its ref (I7), the session does."""
 
     @contextlib.contextmanager
     def on(lake, ref, at=None):
@@ -30,11 +26,8 @@ def on_ref():
 
 @pytest.fixture
 def interrupt_polars():
-    """Interrupts, after a second, what Polars reads in the `with` it opens.
-
-    Polars 1 holds the GIL as it reads, and a thread of Python needs it, so a timer might never run and the read might
-    never end. What comes from outside, as from a terminal, needs no GIL. Windows has no such signal for one process.
-    """
+    # Polars 1 holds the GIL while reading, so a Python timer may never fire: interrupt from outside.
+    # Not on Windows (no per-process signal).
     polars = pytest.importorskip("polars")
     holds_the_gil = int(polars.__version__.split(".")[0]) < 2
     if holds_the_gil and os.name == "nt":

@@ -1,6 +1,3 @@
-"""Engines a lake names in its metalake.toml, from Python: named with nothing running, listed, found by name, forgotten;
-what could never be asked refused before it is written; a secret never written, only its variable."""
-
 import pytest
 
 import metalake
@@ -20,7 +17,6 @@ def lake(directory):
 
 @pytest.fixture(autouse=True)
 def no_engine_named(lake):
-    """Each test starts with no engine named, whatever the last one left."""
     for engine in lake.engines():
         lake.remove_engine(engine.name)
 

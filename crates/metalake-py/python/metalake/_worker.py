@@ -1,13 +1,5 @@
-"""The process a local engine runs in for `USING duckdb`: started by `metalake` with `python -m metalake._worker`, it
-runs each statement it is sent with `_engines.run_local`, the call a notebook makes, and answers its rows as Arrow.
-
-An engine's library is native code: if it fails as native code fails (an instruction this processor lacks, a bad
-pointer), only this process ends, and the one that started it says so and starts another.
-
-Each request is one line of JSON on stdin, `{"engine", "setup", "sql"}`; each answer, one line of JSON on stdout,
-`{"ok": true}` followed by the rows as an Arrow IPC stream, or `{"error": "missing" | "failed", "message"}`. The
-worker ends when its stdin closes, as when the process that started it ends.
-"""
+# USING duckdb worker (`python -m metalake._worker`): a native crash ends only this process.
+# One JSON request per stdin line; answer {"ok": true} + Arrow IPC, or {"error", "message"}. Ends on stdin EOF.
 
 import json
 import os
@@ -15,7 +7,7 @@ import sys
 
 
 def _channel():
-    """The stdout the answers go to, alone: what the engine prints (DuckDB's progress bar) goes to stderr instead."""
+    # answers alone on stdout; engine output (DuckDB progress) goes to stderr
     channel = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     sys.stdout = sys.stderr
@@ -23,7 +15,7 @@ def _channel():
 
 
 def _rows(rows):
-    """The rows as Arrow, all of them read before any is sent, so that a failure while reading is said as one."""
+    # read all before sending, so a read failure is one error
     import pyarrow
 
     reader = pyarrow.RecordBatchReader.from_stream(rows)

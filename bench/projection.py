@@ -1,15 +1,6 @@
-"""MetaLake · preliminary study 1.6: project a MetaLake table to Iceberg v2, and check it with PyIceberg.
-
-From the Postgres rows (o1: validity range per ref with inheritance) it writes what an Iceberg client that reads files
-needs (level c of the projection): a `metadata.json` with the schema, the head snapshots of each ref and their `refs`;
-one manifest list per snapshot; and the manifests. Manifests are named by their content (the ids of their files):
-what a branch inherits untouched reuses the manifests of `main`, and only what changes is written.
-
-Then PyIceberg reads that `metadata.json` without a catalog (StaticTable) and plans each ref, full and pruned: its
-files must be exactly the ones Postgres sees (`visible()`).
-
-  python projection.py <dsn> <output> [files-per-manifest]
-"""
+# Study 1.6: Iceberg v2 projection (content-named manifests, reused across refs), checked with PyIceberg.
+#
+#   python projection.py <dsn> <output> [files-per-manifest]
 
 import hashlib
 import json
@@ -64,7 +55,6 @@ bytes_written = 0
 
 
 def manifest(rows, snap):
-    """The manifest of a block of files, written once per content."""
     global bytes_written
     key = hashlib.sha256(",".join(str(f[0]) for f in rows).encode()).hexdigest()[:20]
     if key in written:
@@ -101,7 +91,6 @@ def manifest(rows, snap):
 
 
 def project(cur, ref, s, snap):
-    """The manifest list of snapshot `snap`, head of `ref`: the live files in blocks of PER_MANIFEST by id."""
     rows = live(cur, ref, s)
     blocks = {}
     for f in rows:

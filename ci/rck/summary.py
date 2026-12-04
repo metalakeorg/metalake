@@ -1,6 +1,4 @@
-"""What the REST Compatibility Kit's run said, from its JUnit reports, held to the failures MetaLake declares
-(expected.txt): how many tests passed, failed and were skipped, as Markdown for the job's summary, and an exit code that
-gates the run. It fails on a failure not declared, on a declared failure that passed, and on a run with no tests."""
+# RCK JUnit summary held to expected.txt: fails on undeclared failures, declared passes, or no tests.
 
 import glob
 import os
@@ -17,7 +15,6 @@ def outcome(case):
 
 
 def outcomes(reports):
-    """Each test of the kit's class, by its name as JUnit reports it, and how it ended."""
     found = {}
     for path in glob.glob(f"{reports}/*.xml"):
         for case in ET.parse(path).getroot().iter("testcase"):
@@ -26,7 +23,6 @@ def outcomes(reports):
 
 
 def declared(path):
-    """The tests MetaLake fails on purpose, each with its rule."""
     rules = {}
     with open(path, encoding="utf-8") as listed:
         for line in listed:
@@ -37,7 +33,6 @@ def declared(path):
 
 
 def held(found, rules):
-    """What breaks the declaration: failures not declared, and declared failures that did not fail."""
     undeclared = sorted(t for t, o in found.items() if o == "failed" and t not in rules)
     stale = sorted(t for t in rules if found.get(t) != "failed")
     return undeclared, stale

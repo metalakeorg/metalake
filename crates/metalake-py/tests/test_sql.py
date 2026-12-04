@@ -1,5 +1,3 @@
-"""What `sql` means: a read waits and stays where it was, anything else has happened."""
-
 import _thread
 import threading
 
@@ -130,7 +128,6 @@ def test_external_table_resolved_by_name(lake, directory):
 
 
 def test_names_on_the_session_ref(lake, table, directory):
-    """No name says its ref (I7): `USE BRANCH` does, for the statements after it."""
     metalake._cli(["metalake", "--lake", str(directory), "branch", "create", f"{table}_dev"])
     lake.sql(f"use branch {table}_dev; insert into {table} values (2)")
     assert rows(lake.sql(f"select k from {table}")) == [(1,), (2,)]

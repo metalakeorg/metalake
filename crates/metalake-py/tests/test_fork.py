@@ -1,4 +1,4 @@
-"""A process copied by `fork`: failing here would be hanging, so every wait has a limit."""
+# fork: a failure is a hang, so every wait has a limit
 
 import multiprocessing
 import os
@@ -36,7 +36,6 @@ def lake(directory):
 
 
 def in_children(function, *calls):
-    """Runs `function` with each of `calls` in a process of its own, and answers what each said."""
     with multiprocessing.get_context("fork").Pool(len(calls)) as pool:
         running = [pool.apply_async(function, call) for call in calls]
         return [each.get(timeout=LIMIT) for each in running]
