@@ -1,5 +1,3 @@
-//! `metalake init`: a new lake, with the namespace a session's unqualified tables go in, which answers as `status`.
-
 use std::path::Path;
 
 use crate::args::Init;

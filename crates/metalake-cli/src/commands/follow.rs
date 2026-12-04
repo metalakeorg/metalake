@@ -1,7 +1,3 @@
-//! `metalake follow`: a table's changes as they come, printed step after step until Ctrl-C, which says the position to
-//! go on after. A position file is read at the start and written after each step is printed, whole or not at all, so a
-//! follower stopped anywhere goes on with the first commit it had not printed.
-
 use std::io::{self, IsTerminal, Stdout, Write};
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
@@ -31,14 +27,12 @@ pub async fn run(args: &Follow, lake: &Lake, format: Option<Format>) -> Result<(
     };
     let mut follower = lake.follow(&path, start).await?;
 
-    // A stream is read by a program in JSON lines, which take new columns as they come; a person reads tables.
     let format = format.unwrap_or(if io::stdout().is_terminal() {
         Format::Table
     } else {
         Format::Json
     });
     let out = Out::new(Some(format));
-    // Straight to stdout, with no buffer of its own: a step is out once stdout is flushed, before its position is kept.
     let mut csv: Option<(SchemaRef, csv::Writer<Stdout>)> = None;
     loop {
         let step = tokio::select! {
@@ -77,7 +71,6 @@ pub async fn run(args: &Follow, lake: &Lake, format: Option<Format>) -> Result<(
     Ok(())
 }
 
-/// The position a file holds, if it is there.
 fn kept(file: &Path) -> Result<Option<i64>, Error> {
     match std::fs::read_to_string(file) {
         Ok(text) => text
@@ -90,7 +83,6 @@ fn kept(file: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
-/// Writes the position whole: beside the file, then in its place.
 fn keep(file: &Path, position: i64) -> Result<(), Error> {
     let beside = file.with_extension("partial");
     std::fs::write(&beside, format!("{position}\n"))?;

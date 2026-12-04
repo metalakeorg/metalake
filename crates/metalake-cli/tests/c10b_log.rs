@@ -1,5 +1,3 @@
-//! C10b (ADR 0003 §7): what happened on a ref, and the sequence that joins it to reading the past.
-
 mod common;
 
 use std::path::Path;
@@ -14,7 +12,6 @@ fn log(dir: &Path, args: &[&str]) -> Vec<Value> {
     lines.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
-/// The count after `on`, a USE: a name says no ref (I7).
 fn count(dir: &Path, on: &str) -> String {
     let counted = sql_on(dir, on, "select count(*) as n from db.t", "csv");
     counted.lines().nth(1).unwrap().to_string()
@@ -40,7 +37,6 @@ fn log_order() {
     assert_eq!(run(&dir, &["log", "--limit", "-1"]).status.code(), Some(2));
     assert_eq!(run(&dir, &["log", "nothing"]).status.code(), Some(1));
 
-    // For a person, under the same columns.
     let text = ok(&dir, &["log", "--format", "csv"]);
     assert!(
         text.starts_with("commit_seq,committed_at,author,operation,message\n"),
@@ -78,7 +74,6 @@ fn log_merge_author_and_branch_commits() {
     assert_eq!(merge["author"], "ana");
     assert_eq!(merge["message"], "add a row");
 
-    // The environment names the author when the flag does not.
     ok(&dir, &["branch", "create", "next"]);
     sql(&dir, "use branch next; insert into db.t values (4, 'd', 3.5)", "csv");
     let output = common::metalake(&dir)
@@ -102,7 +97,6 @@ fn log_table_filter() {
     let of_t = log(&dir, &["--table", "db.t"]);
     assert_eq!(of_t.len(), 3, "{of_t:?}");
 
-    // `plain` is now a name, `default.default.plain` (I7): an empty part is what is malformed.
     assert_eq!(run(&dir, &["log", "--table", "db..u"]).status.code(), Some(2));
     assert_eq!(run(&dir, &["log", "--table", "plain"]).status.code(), Some(1));
     assert_eq!(run(&dir, &["log", "--table", "db.none"]).status.code(), Some(1));

@@ -1,5 +1,3 @@
-//! The contract of stdout: it holds what was asked for and nothing else, in the format asked for.
-
 use std::fmt::Display;
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::sync::Arc;
@@ -89,7 +87,6 @@ impl Out {
                 let mut writer = csv::WriterBuilder::new()
                     .with_header(true)
                     .build(BufWriter::new(io::stdout()));
-                // The header, which a writer prints with its first batch, for a result with none.
                 ignoring_a_gone_reader(writer.write(&RecordBatch::new_empty(schema)))?;
                 each(stream, writer, csv::Writer::write).await
             }

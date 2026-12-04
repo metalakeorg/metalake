@@ -1,5 +1,3 @@
-//! C10c (ADR 0003 §7): operating a lake through the binary: upgrading its catalog and keeping it healthy.
-
 mod common;
 
 use std::fs;
@@ -9,8 +7,6 @@ use std::process::Command;
 use common::{lake, ok, run, sql, sql_on, text};
 use serde_json::Value;
 
-/// A statement in the catalog's Postgres, past the protocol, as an older or newer catalog would have it. The tests'
-/// Postgres is in the container `sql/test.sh` starts, and the command line may not depend on the driver.
 fn postgres(statement: &str) {
     let output = Command::new("docker")
         .args([
@@ -66,8 +62,6 @@ fn outdated_catalog_refused() {
     assert_eq!(rows(&dir), "k\n1\n");
 }
 
-/// A catalog of protocol 1 has a `create_ref` from before BR-4, which a writer may call past the client: the client
-/// refuses the catalog until it is migrated, and migrating installs the `create_ref` that refuses a name with `@`.
 #[test]
 fn protocol_one_catalog_refused() {
     let (dir, schema) = lake();
@@ -109,7 +103,6 @@ fn newer_catalog_refused() {
         "update {schema}.meta set value = '99' where key = 'protocol_version'"
     ));
 
-    // `migrate` cannot help here, and the message must not send anyone to it.
     let refused = run(&dir, &["status"]);
     assert_eq!(refused.status.code(), Some(1));
     let message = text(&refused.stderr);
@@ -122,14 +115,12 @@ fn newer_catalog_refused() {
     assert_eq!(refused.status.code(), Some(1));
     assert!(text(&refused.stderr).contains("newer"), "{}", text(&refused.stderr));
 
-    // It touched nothing.
     postgres(&format!(
         "update {schema}.meta set value = '2' where key = 'protocol_version'"
     ));
     assert_eq!(rows(&dir), "k\n1\n");
 }
 
-/// A lake whose table `db.t` holds two Parquet files of 100,000 rows each.
 fn split() -> PathBuf {
     let (dir, _) = lake();
     sql(&dir, "create schema db; create table db.t (k bigint)", "csv");
@@ -144,7 +135,6 @@ fn split() -> PathBuf {
     dir
 }
 
-/// How many Parquet files the warehouse holds.
 fn parquet(dir: &Path) -> usize {
     fn under(dir: &Path) -> usize {
         fs::read_dir(dir)
@@ -160,7 +150,6 @@ fn parquet(dir: &Path) -> usize {
     under(&dir.join("data"))
 }
 
-/// The count on `on`, a branch or a tag the session uses: a name says no ref (I7).
 fn count(dir: &Path, on: &str) -> String {
     let kind = if on == "q3" { "tag" } else { "branch" };
     sql_on(
@@ -190,7 +179,6 @@ fn maintain_without_retention() {
     assert_eq!(done[3]["result"], 0, "every file was written here, with its footer");
     assert!(done[2]["result"].is_i64(), "a compaction's commit: {:?}", done[2]);
 
-    // The rewrite added a file, and every read of the past still needs the old ones.
     assert_eq!(count(&dir, "main"), ALL);
     assert_eq!(parquet(&dir), 3);
 }
@@ -204,7 +192,6 @@ fn maintain_removes_unreferenced_files() {
     assert_eq!(count(&dir, "main"), ALL);
     assert_eq!(parquet(&dir), 1, "one run compacts, expires and sweeps");
 
-    // There is nothing left to do.
     let again = maintain(&dir, &[]);
     assert!(again[2]["result"].is_null(), "{:?}", again[2]);
     assert_eq!(parquet(&dir), 1);
@@ -222,7 +209,6 @@ fn tag_retains_files() {
     assert_eq!(count(&dir, "main"), "n,m\n100000,100000\n");
     assert_eq!(count(&dir, "q3"), ALL, "the tag reads what main no longer keeps");
 
-    // Without the tag, nothing holds them.
     ok(&dir, &["tag", "delete", "q3", "--yes"]);
     maintain(&dir, &[]);
     assert_eq!(parquet(&dir), 1);
@@ -242,7 +228,6 @@ fn maintain_ref_and_table_filter() {
     assert!(done[0]["result"].is_i64());
     assert_eq!(count(&dir, "dev"), ALL);
 
-    // A run over everything goes over branches, and a tag takes no commits.
     let every: Vec<Value> = maintain(&dir, &["compact"]).iter().map(|d| d["ref"].clone()).collect();
     assert_eq!(every, ["main", "dev"]);
 

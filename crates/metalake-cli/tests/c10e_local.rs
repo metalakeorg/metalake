@@ -1,6 +1,3 @@
-//! C10e (ADR 0003 §7): a lake with a Postgres of its own, through the binary, with no other Postgres anywhere. Run by
-//! `cargo test -p metalake-cli --test c10e_local`.
-
 mod common;
 
 use std::fs;
@@ -10,7 +7,6 @@ use std::time::Instant;
 use common::{directory, ok, run, sql, text};
 use serde_json::Value;
 
-/// A directory holding a new lake in `./lake`, whose server ends with the test.
 struct Lake(PathBuf);
 
 impl Lake {
@@ -106,7 +102,6 @@ fn local_lake_lifecycle() {
     assert!(ok(dir, &["stop", "--format", "csv"]).contains("lake"));
     ok(dir, &["stop"]);
 
-    // A pipe read to its end, as `$(metalake ...)` does, while the server starts behind it and stays.
     let began = Instant::now();
     assert_eq!(sql(dir, "select k from t", "csv"), "k\n7\n");
     println!("select, server down: {:?}", began.elapsed());
@@ -147,7 +142,6 @@ fn concurrent_commands_share_server() {
     );
 }
 
-/// `path` as a `file:` URL.
 fn file_url(path: &Path) -> String {
     let path = path.to_string_lossy().replace('\\', "/");
     format!("file:///{}", path.trim_start_matches('/'))
@@ -167,7 +161,6 @@ fn init_validates_warehouse() {
     assert_eq!(again.status.code(), Some(1));
     assert!(ok(&lake.0, &["status"]).contains(&url), "the first still stands");
 
-    // A store that cannot be written is said at once, with no cluster and no file left.
     let bad = directory();
     let blocked = bad.join("blocked");
     fs::write(&blocked, "a file where a directory goes").unwrap();
@@ -180,7 +173,6 @@ fn init_validates_warehouse() {
     );
     assert!(!bad.join("metalake.toml").exists() && !bad.join("lake").exists());
 
-    // A cluster already there leaves no file pointing at it.
     let other = directory();
     fs::create_dir_all(other.join("lake/postgres")).unwrap();
     fs::write(other.join("lake/postgres/x"), "").unwrap();

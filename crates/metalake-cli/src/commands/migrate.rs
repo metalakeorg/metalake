@@ -1,6 +1,3 @@
-//! `metalake migrate`: brings the catalog to this binary's protocol, once per upgrade, by whoever administers the lake.
-//! A command never does it by itself: it holds every ref, and one person's upgrade is not everyone's.
-
 use std::fmt;
 use std::path::Path;
 
@@ -12,7 +9,6 @@ use metalake_client::{Error, Status};
 
 #[derive(Debug, Serialize)]
 struct Migrated {
-    /// The sequence of a migration of the format's rows, if there was one.
     format_migration: Option<i64>,
     #[serde(flatten)]
     status: Status,

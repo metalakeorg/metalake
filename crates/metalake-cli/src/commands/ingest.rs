@@ -1,14 +1,3 @@
-//! `metalake ingest`: rows from stdin into a table as they come, through a producer's writer, which commits on its
-//! cadence. Lines are read by the table's columns: one JSON object per line, or CSV under a header, and given to the
-//! writer a batch at a time, a full one or, each `commit_every`, what came since, so that a quiet input holds no row
-//! back.
-//!
-//! With a key, a row's version is its line's number, or the value of a version column, which never goes back: a version
-//! that does is refused, not lost. What the key already passed is skipped row by row, so that a run given the same input
-//! again goes on after it. By a column, the rows of the highest version seen are held until a higher one comes or the
-//! input ends, since more of them may follow: the writer only ever has whole versions, and a commit never splits one.
-//! Ctrl-C and the end of the input commit what it holds.
-
 use std::io::{self, BufRead, Cursor};
 use std::sync::Arc;
 use std::thread;
@@ -24,11 +13,8 @@ use tokio::sync::mpsc;
 
 use crate::args::{Ingest, Input};
 
-/// What the reader of stdin hands over.
 enum Read {
-    /// A CSV's first line.
     Header(String),
-    /// A line, numbered from 1.
     Line(u64, String),
 }
 
@@ -48,7 +34,6 @@ pub async fn run(args: &Ingest, lake: Arc<Lake>) -> Result<(), Error> {
     };
     let writer = lake.writer(&path, options).await?;
     let mut ingestion = Ingestion {
-        // What the key reached is in the table: rows at or below it are skipped.
         reached: writer.version(),
         writer,
         args,
@@ -86,7 +71,6 @@ pub async fn run(args: &Ingest, lake: Arc<Lake>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Where an ingestion is: the lines read and not yet given, and, by a version column, the rows of the highest version.
 struct Ingestion<'a> {
     writer: Writer,
     args: &'a Ingest,
@@ -94,7 +78,6 @@ struct Ingestion<'a> {
     header: Option<SchemaRef>,
     reached: Option<i64>,
     lines: Vec<(u64, String)>,
-    /// The highest version seen in the input, to refuse one that goes back.
     highest: Option<i64>,
     held: Option<RecordBatch>,
 }
@@ -113,12 +96,10 @@ impl Ingestion<'_> {
         Ok(())
     }
 
-    /// Gives the writer the lines read so far, as one batch; at the `end`, what it held back too.
     async fn give(&mut self, end: bool) -> Result<(), Error> {
         let lines = std::mem::take(&mut self.lines);
         let keyed = self.args.app_id.is_some();
         let Some(column) = self.args.version_column.clone().filter(|_| keyed) else {
-            // By line: what the key passed is dropped before it is read, and a batch's version is its last line's.
             let reached = self.reached.filter(|_| keyed);
             let lines: Vec<(u64, String)> = lines
                 .into_iter()
@@ -144,7 +125,7 @@ impl Ingestion<'_> {
         let Some(top) = versions.iter().flatten().max() else {
             return Ok(());
         };
-        // The highest version may have more rows to come, unless the input ended: it waits for the next.
+        // last version may be partial unless input ended
         let whole: BooleanArray = versions.iter().map(|v| Some(end || v < Some(top))).collect();
         let waiting: BooleanArray = versions.iter().map(|v| Some(!end && v == Some(top))).collect();
         let given = filter_record_batch(&rows, &whole)?;
@@ -170,7 +151,6 @@ impl Ingestion<'_> {
         }
     }
 
-    /// The rows past what the key reached, after checking, row by row, that their versions never go back.
     fn past_reached(&mut self, batch: RecordBatch, column: &str) -> Result<Option<RecordBatch>, Error> {
         let versions = versions(&batch, column)?;
         for version in versions.iter().flatten() {
@@ -188,7 +168,6 @@ impl Ingestion<'_> {
     }
 }
 
-/// A batch's versions, by its version column, which every row has.
 fn versions(batch: &RecordBatch, column: &str) -> Result<Int64Array, Error> {
     let values = batch
         .column_by_name(column)
@@ -205,7 +184,6 @@ fn versions(batch: &RecordBatch, column: &str) -> Result<Int64Array, Error> {
     Ok(values)
 }
 
-/// Reads stdin's lines one by one, on a thread of its own, since stdin blocks. Empty lines count, and are left out.
 fn read_stdin(input: Input, sender: mpsc::Sender<io::Result<Read>>) {
     let stdin = io::stdin().lock();
     let mut header = input == Input::Csv;
@@ -228,7 +206,6 @@ fn read_stdin(input: Input, sender: mpsc::Sender<io::Result<Read>>) {
     }
 }
 
-/// The columns a CSV's header names, in its order, each with the table's type.
 fn header_schema(line: &str, columns: &SchemaRef) -> Result<SchemaRef, Error> {
     let fields = line
         .split(',')

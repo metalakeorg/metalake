@@ -1,7 +1,3 @@
-//! C10i: a table's changes and a stream into it, from the command line. `changes` prints a range of commits; `follow`
-//! prints them as they come, in JSON lines to a program, keeps its position in a file and goes on after it; `ingest`
-//! writes lines from stdin, and with a key a run given the same input again writes no row twice.
-
 mod common;
 
 use std::io::Write;
@@ -13,7 +9,6 @@ use std::time::{Duration, Instant};
 use common::{metalake, ok, run, sql, table, text};
 use serde_json::Value;
 
-/// The commit sequences of `main`, the latest last.
 fn commits(dir: &Path) -> Vec<i64> {
     let log = ok(dir, &["log", "--format", "json", "--limit", "100"]);
     let mut seqs: Vec<i64> = log
@@ -29,12 +24,10 @@ fn commits(dir: &Path) -> Vec<i64> {
     seqs
 }
 
-/// A commit reaches a follower once it is a second old (CHG-1).
 fn settle() {
     thread::sleep(Duration::from_millis(1200));
 }
 
-/// Each JSON line's `(change, key)`, sorted.
 fn changes(json: &str) -> Vec<(String, i64)> {
     let mut rows: Vec<(String, i64)> = json
         .lines()
@@ -95,7 +88,6 @@ fn changes_prints_range() {
     assert!(!backwards.status.success(), "{}", text(&backwards.stdout));
 }
 
-/// Starts `metalake follow`, reading its stdout as it comes.
 fn follow(dir: &Path, args: &[&str]) -> Child {
     metalake(dir)
         .arg("follow")
@@ -106,7 +98,6 @@ fn follow(dir: &Path, args: &[&str]) -> Child {
         .unwrap()
 }
 
-/// Lets a follower run for a while, then stops it, for what it printed.
 fn stopped(mut child: Child, after: Duration) -> (String, String) {
     let end = Instant::now() + after;
     while Instant::now() < end && child.try_wait().unwrap().is_none() {
@@ -123,7 +114,6 @@ fn follow_keeps_position_file() {
     let file = dir.join("t.position");
     let file_arg = file.to_string_lossy().to_string();
 
-    // What the table holds, in JSON lines to a pipe, and the position written after it.
     let (printed, _) = stopped(
         follow(&dir, &["db.t", "--position-file", &file_arg, "--interval", "100ms"]),
         Duration::from_secs(3),
@@ -134,7 +124,6 @@ fn follow_keeps_position_file() {
     );
     let kept: i64 = std::fs::read_to_string(&file).unwrap().trim().parse().unwrap();
 
-    // Started again with the file, it prints only what came after.
     sql(&dir, "insert into db.t values (3, 'c', 2.5)", "csv");
     let (printed, _) = stopped(
         follow(&dir, &["db.t", "--position-file", &file_arg, "--interval", "100ms"]),
@@ -158,7 +147,6 @@ fn follow_refusals() {
     }
 }
 
-/// `metalake ingest` with `input` on its stdin, for its output.
 fn ingest(dir: &Path, args: &[&str], input: &str) -> std::process::Output {
     let mut child = metalake(dir)
         .arg("ingest")
@@ -186,7 +174,6 @@ fn ingest_json_with_key_once() {
     assert!(first.status.success(), "{}", text(&first.stderr));
     assert_eq!(keys(&dir), [1, 2, 10, 11, 12]);
 
-    // The same input again, in other batches: the key says where the last run left it, and no row comes twice.
     let again = ingest(
         &dir,
         &["db.t", "--app-id", "load", "--batch-lines", "3"],
@@ -222,7 +209,6 @@ fn ingest_upsert_by_key() {
     assert_eq!(rows.lines().skip(1).collect::<Vec<_>>(), ["1,one", "2,", "3,"]);
 }
 
-/// `metalake ingest` fed line by line, with a pause after each line that has one, for its output.
 fn ingest_slowly(dir: &Path, args: &[&str], lines: &[(&str, Duration)]) -> std::process::Output {
     let mut child = metalake(dir)
         .arg("ingest")
@@ -257,7 +243,6 @@ fn ingest_quiet_input_commits_what_came() {
     let mut stdin = child.stdin.take().unwrap();
     stdin.write_all(b"{\"k\": 30}\n").unwrap();
     stdin.flush().unwrap();
-    // One line, far from a full batch, and nothing after it: it is committed while the input stays open.
     thread::sleep(Duration::from_secs(2));
     assert_eq!(keys(&dir), [1, 2, 30]);
     drop(stdin);
@@ -345,7 +330,6 @@ fn follow_csv_position_after_printed() {
         ),
         Duration::from_secs(3),
     );
-    // Killed with no chance to flush: what the file says was printed is in what was printed.
     let kept: i64 = std::fs::read_to_string(&file).unwrap().trim().parse().unwrap();
     let header: Vec<&str> = printed.lines().next().expect("a header").split(',').collect();
     let seq = header.iter().position(|c| *c == "_commit_seq").unwrap();

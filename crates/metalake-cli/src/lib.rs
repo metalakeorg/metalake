@@ -1,9 +1,3 @@
-//! MetaLake's command line (ADR 0003 §4): a client like any adapter. It turns arguments into calls and results into
-//! text, and decides nothing. The Python package runs the same [`main`].
-//!
-//! stdout holds what was asked for, and stderr everything else. The process ends with 0, or with the code of an
-//! [`Exit`]: 1 a failure, 2 a wrong use, 3 a conflict that left nothing changed, 4 a write whose fate is unknown.
-
 mod args;
 mod commands;
 mod failure;
@@ -20,7 +14,6 @@ pub use failure::Exit;
 use args::{Cli, IcebergVerb, Verb};
 use out::Out;
 
-/// Runs a command line, its first argument being the program's name, and answers the code to exit with.
 pub fn main<I, T>(args: I) -> i32
 where
     I: IntoIterator<Item = T>,
@@ -67,7 +60,6 @@ async fn run(cli: Cli) -> Result<(), Error> {
         Verb::Stop => commands::stop::run(dir, &out).await,
         Verb::Ui(ui) => commands::ui::run(ui, Lake::open(dir).await?).await,
         Verb::Log(log) => commands::log::run(log, &Lake::open(dir).await?, &out).await,
-        // Stopping a server reaches no catalog, as stopping the lake's Postgres does not.
         Verb::Iceberg {
             verb: IcebergVerb::Stop,
         } => commands::iceberg::stop(dir, &out).await,
@@ -76,7 +68,6 @@ async fn run(cli: Cli) -> Result<(), Error> {
         Verb::Follow(follow) => commands::follow::run(follow, &Lake::open(dir).await?, cli.format).await,
         Verb::Ingest(ingest) => commands::ingest::run(ingest, Arc::new(Lake::open(dir).await?)).await,
         Verb::Pipeline { verb } => commands::pipeline::run(verb, &Lake::open(dir).await?, &out).await,
-        // Engines are named in the lake's file: no catalog is reached.
         Verb::Engine { verb } => commands::engine::run(verb, dir, &out).await,
     }
 }

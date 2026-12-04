@@ -1,6 +1,3 @@
-//! C10h: `metalake iceberg`, through the binary: setting tables on-commit and back on-load on a ref, and where their
-//! Iceberg metadata stands.
-
 mod common;
 
 use common::{lake, ok, run, sql, text};

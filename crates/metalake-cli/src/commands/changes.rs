@@ -1,5 +1,3 @@
-//! `metalake changes`: the rows a range of a table's commits inserted and deleted, printed as a statement's are.
-
 use datafusion::error::DataFusionError;
 use datafusion::physical_plan::stream::RecordBatchStreamAdapter;
 use futures_util::TryStreamExt;

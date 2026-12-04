@@ -1,5 +1,3 @@
-//! `metalake status`: what the lake is.
-
 use metalake_client::{Error, Lake};
 
 use crate::out::Out;

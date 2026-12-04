@@ -1,5 +1,3 @@
-//! A face translates and decides nothing: reaching a lake and what a verb does live in `metalake-client`, once.
-
 use std::fs;
 use std::path::Path;
 

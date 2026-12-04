@@ -1,6 +1,3 @@
-//! C10k: a lake's Iceberg server as the client ensures it, through the real binary: started detached, reused, one for
-//! callers at once, replaced when it died or runs another version, outliving the process that started it, and stopped.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -12,14 +9,12 @@ use std::time::{Duration, Instant};
 use common::lake;
 use metalake_client::{Lake, Runtime, server};
 
-/// The variable by which this test binary, run again, ensures a lake's server and exits.
 const ENSURE_IN: &str = "METALAKE_TEST_ENSURE_IN";
 
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Runtime::new().unwrap()
 }
 
-/// The lake in `dir`, with this crate's binary as how the client runs MetaLake.
 fn open(dir: &Path) -> Lake {
     server::set_launcher(vec![env!("CARGO_BIN_EXE_metalake").into()]);
     runtime().block_on(Lake::open(Some(dir))).unwrap()
@@ -66,7 +61,6 @@ fn until(what: &str, done: impl Fn() -> bool) {
     }
 }
 
-/// The runtime file of the lake in `dir`, as the client keeps it.
 fn file_of(dir: &Path) -> PathBuf {
     let runtime = ensure(dir);
     let files: Vec<PathBuf> = std::fs::read_dir(server::directory().unwrap())
@@ -87,7 +81,6 @@ fn ensure_reuses_server() {
     assert!(answers(&first));
     assert_eq!(ensure(&dir), first, "the one that runs");
     assert!(stop(&dir));
-    // Stopped once it finished what it was doing, which it says by removing its file last.
     assert!(
         !file.exists(),
         "stop returns once the server has removed its runtime file"
@@ -99,7 +92,6 @@ fn ensure_reuses_server() {
 #[test]
 fn stop_during_start() {
     let (dir, _) = lake();
-    // A server was started once, so its lock is there; then one starts while another stops.
     ensure(&dir);
     assert!(stop(&dir));
     let (started, stopped) = std::thread::scope(|scope| {
@@ -116,7 +108,6 @@ fn stop_during_start() {
 fn stop_external_lake_keeps_server() {
     let (dir, _) = lake();
     let running = ensure(&dir);
-    // The lake's Postgres is not its own: `metalake stop` is refused, and stops nothing.
     let output = common::metalake(&dir).arg("stop").output().unwrap();
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("no Postgres of its own"));
@@ -144,7 +135,6 @@ fn ensure_replaces_dead_server() {
     let second = ensure(&dir);
     assert_ne!(second.pid, first.pid);
     assert!(answers(&second));
-    // The lake's token outlives a server, as what an engine was given must; each start is its own.
     assert_eq!(second.token, first.token, "the lake's token, the same");
     assert_ne!(second.start, first.start);
     if server::PORTS.contains(&first.port) {
@@ -175,7 +165,6 @@ fn ensure_replaces_other_version() {
 #[test]
 fn server_outlives_starter() {
     let (dir, _) = lake();
-    // This binary again, which ensures the lake's server and exits.
     let started = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "ensure_and_exit", "--ignored", "--nocapture"])
         .env(ENSURE_IN, &dir)
@@ -192,7 +181,6 @@ fn server_outlives_starter() {
     assert!(stop(&dir));
 }
 
-/// Run by `server_outlives_starter` alone, in a process of its own.
 #[test]
 #[ignore]
 fn ensure_and_exit() {

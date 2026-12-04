@@ -1,5 +1,3 @@
-//! `metalake maintain`: runs the core's tasks once, for whatever schedules it.
-
 use metalake_client::{Error, Lake, MaintainRequest};
 
 use crate::args::{Maintain, Task};
@@ -22,7 +20,6 @@ impl From<Task> for metalake_client::Task {
     }
 }
 
-/// Prints what was done even when a task failed.
 pub async fn run(args: &Maintain, lake: &Lake, out: &Out) -> Result<(), Error> {
     let run = lake
         .maintain(&MaintainRequest {

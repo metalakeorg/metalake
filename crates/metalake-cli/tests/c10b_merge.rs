@@ -1,5 +1,3 @@
-//! C10b (ADR 0003 §7): merging a branch into its parent, and what a refusal looks like to a program.
-
 mod common;
 
 use std::path::{Path, PathBuf};
@@ -14,13 +12,11 @@ fn answer(dir: &Path, args: &[&str]) -> Value {
     serde_json::from_str(&ok(dir, &args)).unwrap()
 }
 
-/// The keys of `table` on the branch `on`: a name says no ref (I7).
 fn rows(dir: &Path, on: &str, table: &str) -> String {
     let select = format!("select k from {table} order by k");
     sql_on(dir, &format!("use branch {on}"), &select, "csv")
 }
 
-/// Every file under `dir`.
 fn files(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -38,7 +34,6 @@ fn merge_branch() {
     ok(&dir, &["branch", "create", "dev"]);
     sql(&dir, "use branch dev; insert into db.t values (3, 'c', 2.5)", "csv");
 
-    // A check changes nothing, and says what would happen.
     let check = answer(&dir, &["merge", "dev", "--check"]);
     assert_eq!(check["outcome"], "would merge");
     assert_eq!(check["merged"][0], "default.db.t");
@@ -50,11 +45,9 @@ fn merge_branch() {
     assert!(merged["commit"].is_i64());
     assert_eq!(rows(&dir, "main", "db.t"), "k\n1\n2\n3\n");
 
-    // Merging again has nothing to do, and that is not a failure.
     assert_eq!(answer(&dir, &["merge", "dev"])["outcome"], "nothing");
     assert_eq!(answer(&dir, &["merge", "dev", "--check"])["outcome"], "nothing");
 
-    // A tag is no branch.
     ok(&dir, &["tag", "create", "q3"]);
     assert_eq!(run(&dir, &["merge", "q3"]).status.code(), Some(1));
 }
@@ -153,7 +146,6 @@ fn merge_selected_table() {
     assert_eq!(rows(&dir, "main", "db.u"), "k\n1\n");
     assert_eq!(rows(&dir, "dev", "db.u"), "k\n1\n2\n");
 
-    // `plain` is now a name, `default.default.plain` (I7): an empty part is what is malformed.
     assert_eq!(run(&dir, &["merge", "dev", "--table", "db..t"]).status.code(), Some(2));
     assert_eq!(run(&dir, &["merge", "dev", "--table", "plain"]).status.code(), Some(1));
     assert_eq!(
@@ -170,7 +162,6 @@ fn mrg7_cross_table_commit_requires_split() {
     ok(&dir, &["branch", "create", "sub", "--from", "dev"]);
     sql(&dir, "use branch sub; insert into db.t values (3, 'c', 2.5)", "csv");
     sql(&dir, "use branch sub; insert into db.u values (2)", "csv");
-    // Merging `sub` writes one commit of `dev` that crosses both tables.
     ok(&dir, &["merge", "sub"]);
 
     let refused = run(&dir, &["merge", "dev", "--table", "db.t", "--format", "json"]);

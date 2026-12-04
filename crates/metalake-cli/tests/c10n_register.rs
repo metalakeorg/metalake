@@ -1,7 +1,3 @@
-//! C10n: `metalake register` through the binary. A Hive table's directory in the lake's warehouse, written with no
-//! field ids and `dt` only in its directories, becomes a table: checked first, then registered, read back with SQL;
-//! a run again adds only what is new; a file that is not Parquet makes the run fail, having committed nothing.
-
 mod common;
 
 use std::fs;
@@ -14,7 +10,6 @@ use datafusion::arrow::datatypes::{DataType, Field, Schema};
 use datafusion::parquet::arrow::ArrowWriter;
 use serde_json::Value;
 
-/// A Parquet file as Hive writes one, at `path`.
 fn hive_file(path: &Path, keys: &[i64]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let schema = Arc::new(Schema::new(vec![Field::new("k", DataType::Int64, true)]));
@@ -91,13 +86,11 @@ fn c10n_register_a_hive_directory() {
     );
 }
 
-/// The same verb in SQL, as a user writes it: a path in the store, no partition said, and again with no source.
 #[test]
 fn c10n_register_in_sql() {
     let (dir, _) = lake();
     let status: Value = serde_json::from_str(&ok(&dir, &["status", "--format", "json"])).unwrap();
     let warehouse = status["warehouse"].as_str().unwrap().trim_end_matches('/').to_string();
-    // The store is the machine's files, `file://`: a path in it is what follows.
     let source = format!("{}/hive/pedidos", warehouse.trim_start_matches("file://"));
     let local = dir.join("data").join("hive").join("pedidos");
     hive_file(&local.join("dt=2024-01-02").join("part-0.parquet"), &[1, 2]);
@@ -119,7 +112,6 @@ fn c10n_register_in_sql() {
         "k,dt\n1,2024-01-02\n2,2024-01-02\n3,2024-01-03\n"
     );
 
-    // Again, from the command line with no source: what is new, from where it was registered.
     hive_file(&local.join("dt=2024-01-04").join("part-0.parquet"), &[4]);
     let again = report(&dir, &["--as", "db.pedidos"]);
     assert_eq!(
@@ -127,7 +119,6 @@ fn c10n_register_in_sql() {
         (Some(1), Some(2)),
         "{again}"
     );
-    // And in SQL with nothing new: nothing to commit.
     let none = sql(&dir, "register table db.pedidos", "json");
     let none: Value = serde_json::from_str(none.lines().next().unwrap()).unwrap();
     assert_eq!(
@@ -138,8 +129,6 @@ fn c10n_register_in_sql() {
     assert_eq!(sql(&dir, "select count(*) as n from db.pedidos", "csv"), "n\n4\n");
 }
 
-/// A Hive database's directory as a schema, in SQL and through `register-schema`: a row per table, its partition
-/// found; checked, nothing committed.
 #[test]
 fn c10n_register_a_schema() {
     let (dir, _) = lake();

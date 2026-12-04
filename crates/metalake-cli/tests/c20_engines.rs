@@ -1,7 +1,3 @@
-//! `metalake engine` (the engines a lake's faces send statements to): named, listed and forgotten in the lake's file,
-//! reaching nothing, so that an engine is named before or after it, or the lake's Iceberg server, runs. Run by
-//! `CRATE=metalake-cli bash sql/test.sh --test c20_engines`.
-
 mod common;
 
 use std::fs;
@@ -9,7 +5,6 @@ use std::fs;
 use common::{directory, ok, run, text};
 use serde_json::Value;
 
-/// A lake's file whose catalog is nowhere: what reaches no catalog still works on it.
 fn unreachable_lake() -> std::path::PathBuf {
     let dir = directory();
     fs::write(
@@ -50,7 +45,6 @@ fn an_engine_is_named_listed_and_forgotten_with_nothing_running() {
     assert!(file.contains("[engines.trino_prod]"), "{file}");
     assert!(file.contains("token_env = \"TRINO_TOKEN\""), "{file}");
 
-    // Below the lake's directory, as every command finds the lake.
     let below = dir.join("notebooks");
     fs::create_dir_all(&below).unwrap();
     let listed = ok(&below, &["engine", "list", "--format", "json"]);
@@ -110,10 +104,6 @@ fn what_could_never_be_asked_is_refused_before_it_is_written() {
     assert!(!file.contains("engines"), "{file}");
 }
 
-/// A Trino the lake names, end to end as a person sets it up: the lake's server run with `iceberg serve`, its profile
-/// for that server written by `iceberg connect --uri` and given to Trino, the engine named, and `engine check` holding
-/// on both links once Trino runs; a catalog Trino does not have fails the second link alone. Needs Docker and Trino's
-/// image, as the `engines` workflow has: `METALAKE_TEST_ENGINES=trino`.
 #[test]
 fn a_trino_named_and_checked_end_to_end() {
     use std::io::{BufRead, BufReader};
@@ -136,7 +126,6 @@ fn a_trino_named_and_checked_end_to_end() {
         .unwrap();
     let address = line.trim().strip_prefix("listening on ").expect(&line).to_string();
 
-    // No token here: the profile reads the lake, as `connect` says apart on stderr.
     let connected = run(
         &dir,
         &["iceberg", "connect", "trino", "--uri", &format!("http://{address}")],
@@ -204,7 +193,6 @@ fn a_trino_named_and_checked_end_to_end() {
             "{links:?}"
         );
 
-        // A statement sent to it by `USING`, as Query and `lake.sql` send one: Trino reads the lake's table.
         let counted = ok(
             &dir,
             &[
@@ -252,11 +240,6 @@ fn a_trino_named_and_checked_end_to_end() {
     }
 }
 
-/// A Spark the lake names, end to end: the lake's server run with `iceberg serve`, a Spark Connect 3.5 server with
-/// Iceberg's runtime on its classpath and nothing of the lake's, and the engine named with where Spark reaches the
-/// lake's server. `engine check` holds on both links; `USING` reads the lake's table by the name MetaLake gives it,
-/// writes it, and on a branch writes the branch alone. Needs Docker and Spark's image, as the `engines` workflow has:
-/// `METALAKE_TEST_ENGINES=spark_connect` (`spark` alone is PySpark's, in `c12_engines`).
 #[test]
 fn a_spark_named_and_checked_end_to_end() {
     use std::io::{BufRead, BufReader};
@@ -267,7 +250,6 @@ fn a_spark_named_and_checked_end_to_end() {
     if !wanted.split(',').any(|e| e == "spark_connect") {
         return;
     }
-    // The token the lake's server is started with, which Spark bears to write.
     let token = "spark-end-to-end";
     let with_token = |dir: &std::path::Path, args: &[&str]| {
         common::metalake(dir)
@@ -385,11 +367,8 @@ fn a_spark_named_and_checked_end_to_end() {
         };
         let count = "using spark_test select count(*) as n from default.db.t";
 
-        // Read by the name MetaLake gives it, the catalog first.
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 2);
 
-        // Written by Spark, read by MetaLake.
-        // Spark's INSERT answers no rows.
         let inserted = with_token(
             &dir,
             &["sql", "using spark_test insert into default.db.t values (3, 'c', 2.5)"],
@@ -406,7 +385,6 @@ fn a_spark_named_and_checked_end_to_end() {
             3
         );
 
-        // On a branch, Spark writes the branch alone.
         let on_dev = format!(
             "create branch dev; use branch dev; \
              using spark_test insert into default.db.t values (4, 'd', 3.5); {count}"
@@ -424,12 +402,6 @@ fn a_spark_named_and_checked_end_to_end() {
     }
 }
 
-/// A Flink the lake names, end to end: the lake's server run with `iceberg serve`, a Flink 1.20 cluster and its SQL
-/// Gateway with Iceberg's and Hadoop's jars in its `lib` and nothing of the lake's, and the engine named in batch with
-/// where Flink reaches the lake's server. `engine check` holds on both links; `USING` reads the lake's table by the
-/// name MetaLake gives it, writes it, and on a branch writes the branch alone; a query in streaming is refused. Needs
-/// Docker, Flink's image and the jars in `METALAKE_TEST_FLINK_LIB`, as the `engines` workflow has:
-/// `METALAKE_TEST_ENGINES=flink_gateway` (`flink` alone is PyFlink's, in `c12_engines`).
 #[test]
 fn a_flink_named_and_checked_end_to_end() {
     use std::io::{BufRead, BufReader};
@@ -555,13 +527,10 @@ fn a_flink_named_and_checked_end_to_end() {
             let stdout = text(&output.stdout);
             serde_json::from_str(stdout.lines().last().expect(&stdout)).unwrap()
         };
-        // `default` is a word Flink's SQL keeps: quoted.
         let count = "using flink_test select count(*) as n from `default`.db.t";
 
-        // Read by the name MetaLake gives it, the catalog first.
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 2);
 
-        // Written by Flink, in batch once its job ended, read by MetaLake.
         let inserted = with_token(
             &dir,
             &[
@@ -575,7 +544,6 @@ fn a_flink_named_and_checked_end_to_end() {
             3
         );
 
-        // On a branch, Flink writes the branch alone.
         let on_dev = format!(
             "create branch dev; use branch dev; \
              using flink_test insert into `default`.db.t values (cast(4 as bigint), 'd', cast(3.5 as double)); {count}"
@@ -583,7 +551,6 @@ fn a_flink_named_and_checked_end_to_end() {
         assert_eq!(last(&["sql", &on_dev, "--format", "json"])["n"], 4);
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 3, "main is as it was");
 
-        // A query in streaming does not end: refused, saying so.
         let streaming = with_token(
             &dir,
             &[

@@ -1,6 +1,3 @@
-//! C10a (ADR 0003 §7): the command line, as a person or an agent runs it: the real binary, with its stdout, its stderr
-//! and its exit code. Run by `CRATE=metalake-cli bash sql/test.sh`.
-
 mod common;
 
 use std::fs;
@@ -17,7 +14,6 @@ fn status_from_subdirectory() {
     let below = dir.join("a/b");
     fs::create_dir_all(&below).unwrap();
 
-    // The file holds where the catalog is, and nothing of what the catalog holds.
     let file = fs::read_to_string(dir.join("metalake.toml")).unwrap();
     assert!(
         file.contains("postgres") && file.contains(&schema) && !file.contains("warehouse"),
@@ -35,7 +31,6 @@ fn status_from_subdirectory() {
     );
     assert!(dir.join("data").is_dir());
 
-    // In text, for a person, and through a directory named.
     let elsewhere = directory();
     let lines = ok(&elsewhere, &["status", "--lake", dir.to_str().unwrap()]);
     assert!(lines.contains(&format!("schema     {schema}")), "{lines}");
@@ -81,7 +76,6 @@ fn init_existing_lake_refused() {
     assert_eq!(fs::read(dir.join("metalake.toml")).unwrap(), before);
     assert!(ok(&dir, &["status"]).contains(&schema));
 
-    // A schema that is taken leaves no file behind.
     let other = directory();
     let output = run(&other, &["init", &url(), "data", "--schema", &schema]);
     assert_eq!(output.status.code(), Some(1));
@@ -105,7 +99,6 @@ fn failure_stderr_and_exit_code() {
     assert!(none.stdout.is_empty());
     assert!(text(&none.stderr).contains("metalake init"));
 
-    // For a program, one object.
     let none = run(&empty, &["status", "--format", "json"]);
     assert_eq!(none.status.code(), Some(1));
     assert!(none.stdout.is_empty());
@@ -114,7 +107,6 @@ fn failure_stderr_and_exit_code() {
     assert_eq!(failure["retryable"], false);
     assert!(failure["message"].as_str().unwrap().contains("metalake init"));
 
-    // The catalog's own refusal, which names a schema that is not there.
     let missing = metalake(&empty)
         .env("METALAKE_POSTGRES", url())
         .env("METALAKE_SCHEMA", "no_such_lake")
@@ -141,13 +133,10 @@ fn sql_output_formats() {
     let table = sql(&dir, select, "table");
     assert!(table.contains("| k | s | f"), "{table}");
 
-    // In a pipe, what a program reads.
     assert!(ok(&dir, &["sql", select]).starts_with("k,s,f\n"));
-    // A result with no rows keeps its header.
     assert_eq!(sql(&dir, "select k from db.t where k = 9", "csv"), "k\n");
 }
 
-/// Every file under `dir`.
 fn files(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -174,7 +163,6 @@ fn local_warehouse_round_trip() {
         "{written:?}"
     );
     assert_eq!(sql(&dir, "select count(*) as n from db.t", "csv"), "n\n200002\n");
-    // A write answers its row: the count, and what came of its commit.
     let deleted = sql(&dir, "delete from db.t where k > 10", "csv");
     let row = deleted
         .strip_prefix("count,commit,applied,inserted,updated\n199990,")
@@ -248,7 +236,6 @@ fn unsupported_table_options_refused() {
     assert!(run(&dir, &["sql", "select * from db.a"]).status.code() == Some(1));
     sql(&dir, "create table if not exists db.t (other int)", "csv");
     assert!(sql(&dir, "select * from db.t limit 0", "csv").starts_with("k,s,f"));
-    // A table by a query's columns, with its rows.
     sql(&dir, "create table db.c as select 1 as k", "csv");
     assert_eq!(sql(&dir, "select k from db.c", "csv"), "k\n1\n");
 }
@@ -266,7 +253,6 @@ fn time_travel_by_use_as_of() {
     let dir = table();
     sql(&dir, "insert into db.t values (3, 'c', 2.5)", "csv");
     assert_eq!(sql(&dir, "select count(*) as n from db.t", "csv"), "n\n3\n");
-    // The past is the session's, `USE BRANCH main AS OF`: no name says a ref (I7).
     let at = |seq: i64| {
         let select = format!("use branch main as of {seq}; select count(*) as n from db.t");
         let output = run(&dir, &["sql", &select]);

@@ -1,6 +1,3 @@
-//! `metalake pipeline`: a continuous pipeline's verbs, each the client's call, answered as the rows `SHOW PIPELINES`
-//! gives.
-
 use metalake_client::{Error, Lake, Pipeline, PipelineOptions, Prepared, pipeline_rows};
 
 use crate::args::PipelineVerb;

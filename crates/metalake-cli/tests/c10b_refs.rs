@@ -1,5 +1,3 @@
-//! C10b (ADR 0003 §7): the life of a ref, through the binary. Run by `CRATE=metalake-cli bash sql/test.sh`.
-
 mod common;
 
 use std::path::Path;
@@ -7,7 +5,6 @@ use std::path::Path;
 use common::{ok, run, sql, sql_on, table, text};
 use serde_json::Value;
 
-/// The rows `args` prints, in `json`.
 fn objects(dir: &Path, args: &[&str]) -> Vec<Value> {
     let mut args = args.to_vec();
     args.extend(["--format", "json"]);
@@ -15,7 +12,6 @@ fn objects(dir: &Path, args: &[&str]) -> Vec<Value> {
     lines.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
-/// The count on `on`, a branch or the tag `q3`, which the session uses: a name says no ref (I7).
 fn count(dir: &Path, on: &str) -> String {
     let kind = if on == "q3" { "tag" } else { "branch" };
     let counted = sql_on(
@@ -40,7 +36,6 @@ fn branch_isolation() {
     assert_eq!(count(&dir, "dev"), "3");
     assert_eq!(count(&dir, "main"), "2");
 
-    // From another branch, which has what that one has.
     assert_eq!(
         objects(&dir, &["branch", "create", "sub", "--from", "dev"])[0]["parent"],
         "dev"
@@ -85,7 +80,6 @@ fn ref_from_sequence() {
     assert_eq!(refused.status.code(), Some(1));
     assert!(text(&refused.stderr).contains("RET-6"), "{}", text(&refused.stderr));
 
-    // The latest one before the tag holds the two rows.
     let started = (1..mark).rev().find(|seq| {
         let from = format!("main@{seq}");
         run(&dir, &["branch", "create", "old", "--from", &from])
@@ -95,7 +89,6 @@ fn ref_from_sequence() {
     assert!(started.is_some());
     assert_eq!(count(&dir, "old"), "2");
 
-    // A time has no one sequence, and a name that is nothing is nothing.
     let time = run(&dir, &["branch", "create", "x", "--from", "main@2026-01-01"]);
     assert_eq!(time.status.code(), Some(2));
     assert!(text(&time.stderr).contains("metalake log"), "{}", text(&time.stderr));
@@ -113,7 +106,6 @@ fn ref_delete_requires_confirmation() {
     assert!(text(&unconfirmed.stderr).contains("--yes"));
     assert_eq!(objects(&dir, &["branch", "list"]).len(), 2);
 
-    // A verb of one kind does not reach the other.
     assert_eq!(run(&dir, &["tag", "delete", "dev", "--yes"]).status.code(), Some(1));
     assert_eq!(objects(&dir, &["branch", "list"]).len(), 2);
 
@@ -134,7 +126,6 @@ fn ref_delete_requires_confirmation() {
 #[test]
 fn ref_list_output_formats() {
     let dir = table();
-    // An empty list keeps its header.
     assert_eq!(
         ok(&dir, &["tag", "list", "--format", "csv"]),
         "name,kind,parent,fork_seq,created_seq,protected\n"
@@ -144,13 +135,10 @@ fn ref_list_output_formats() {
     let table = ok(&dir, &["branch", "list", "--format", "table"]);
     assert!(table.contains("| name") && table.contains("| main"), "{table}");
 
-    // In `json` a value keeps its type.
     let main = &objects(&dir, &["branch", "list"])[0];
     assert!(main["created_seq"].is_i64() && main["protected"].is_boolean() && main["parent"].is_null());
 }
 
-/// A ref's life from `metalake sql` (I5): the verbs are the session's, as Python's and Query's are. A `USE` holds for
-/// the rest of its text; the next invocation starts on `main`, as every `metalake sql` does.
 #[test]
 fn ref_verbs_in_sql() {
     let dir = table();

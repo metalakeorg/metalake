@@ -1,6 +1,3 @@
-//! `metalake register`: the Parquet files under a prefix of the lake's store as a table's, in place. Its report is
-//! printed whatever happened; refused files make it fail, having committed nothing.
-
 use metalake_client::{Error, Lake, RegisterRequest, RegisterSchemaRequest};
 
 use crate::args::{Register, RegisterSchema};
@@ -32,8 +29,6 @@ pub async fn run(args: &Register, lake: &Lake, out: &Out) -> Result<(), Error> {
     }
 }
 
-/// `metalake register-schema`: each prefix under one a table of a schema. Its report is printed whatever happened; a
-/// table refused or failing makes it fail, the others registered.
 pub async fn schema(args: &RegisterSchema, lake: &Lake, out: &Out) -> Result<(), Error> {
     let report = lake
         .register_schema(&RegisterSchemaRequest {

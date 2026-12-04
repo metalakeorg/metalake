@@ -1,6 +1,3 @@
-//! `metalake engine`: the engines named in the lake's file, answered as the rows `engine list` gives. Nothing is reached
-//! but the file.
-
 use std::path::Path;
 
 use metalake_client::{EngineConfig, EngineKind, Engines, Error, LakeFile, Prepared, engine_rows};

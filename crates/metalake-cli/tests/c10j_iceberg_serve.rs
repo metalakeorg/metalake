@@ -1,7 +1,3 @@
-//! C10j: `metalake iceberg serve`, the lake's Iceberg REST server run by the command line. On a free port it says where
-//! it listens, in its first line and in its runtime file; it answers Iceberg's routes; a request bearing its token stops
-//! it, and one without does not; and it removes its runtime file as it stops.
-
 mod common;
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -12,7 +8,6 @@ use std::time::{Duration, Instant};
 use common::{lake, metalake};
 use metalake_client::{Runtime, SHUTDOWN_TOKEN, VERSION};
 
-/// The status code of one request.
 fn status(port: u16, request: &str) -> u16 {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
@@ -44,7 +39,6 @@ fn serve_runtime_file_and_shutdown() {
         .spawn()
         .unwrap();
 
-    // Its first line says where it listens, and its file says the same, once it does.
     let mut first = String::new();
     BufReader::new(server.stdout.take().unwrap())
         .read_line(&mut first)
@@ -119,7 +113,6 @@ fn runtime_file_requires_token() {
 #[test]
 fn stop_without_server() {
     let (dir, _) = lake();
-    // A home of its own: stopping none leaves nothing there.
     let home = dir.join("home");
     std::fs::create_dir_all(&home).unwrap();
     let output = metalake(&dir)

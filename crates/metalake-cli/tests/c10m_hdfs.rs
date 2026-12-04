@@ -1,16 +1,3 @@
-//! C10m: a lake whose warehouse is on HDFS lives its whole cycle through the binary.
-//! - It is made, and its table written in files on HDFS, then read.
-//! - Deleted from, by vectors.
-//! - Branched, written on the branch apart from main, and merged.
-//! - Kept to its last snapshot and maintained: compacted, expired and swept, leaving fewer files on HDFS and the same
-//!   rows.
-//! - `strays` lists the table's directory as the catalog spells its paths, and takes nothing.
-//! - The lake's Iceberg REST server loads its table: the metadata it writes lies on HDFS, and a client that asks for
-//!   credentials is given none, since none are vended for HDFS.
-//!
-//! Run against the HDFS that `METALAKE_TEST_HDFS` names, whose NameNode runs in the container `namenode` (as
-//! `.github/workflows/hdfs.yml` starts it); skipped without it.
-
 mod common;
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -22,7 +9,6 @@ use common::{directory, metalake, ok, sql, sql_on, text, unique, url};
 use metalake_client::{Runtime, SHUTDOWN_TOKEN};
 use serde_json::Value;
 
-/// A new lake on HDFS, and its warehouse; none without one.
 fn hdfs_lake() -> Option<(PathBuf, String)> {
     let Ok(namenode) = std::env::var("METALAKE_TEST_HDFS") else {
         eprintln!("skipped: no HDFS named by METALAKE_TEST_HDFS");
@@ -34,7 +20,6 @@ fn hdfs_lake() -> Option<(PathBuf, String)> {
     Some((dir, warehouse))
 }
 
-/// Whether an object is on HDFS, as the NameNode says.
 fn on_hdfs(url: &str) -> bool {
     Command::new("docker")
         .args(["exec", "namenode", "hdfs", "dfs", "-test", "-e", url])
@@ -43,7 +28,6 @@ fn on_hdfs(url: &str) -> bool {
         .success()
 }
 
-/// One request, for its status and body.
 fn request(port: u16, request: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
@@ -57,7 +41,6 @@ fn request(port: u16, request: &str) -> (u16, String) {
     (status, body)
 }
 
-/// How many Parquet files lie under `location` on HDFS, as the NameNode lists them.
 fn parquet(location: &str) -> usize {
     let output = Command::new("docker")
         .args(["exec", "namenode", "hdfs", "dfs", "-ls", "-R", location])
@@ -91,18 +74,15 @@ fn c10m_hdfs_lake_cycle() {
     let status: Value = serde_json::from_str(&ok(&dir, &["status", "--format", "json"])).unwrap();
     assert_eq!(status["warehouse"], warehouse.as_str(), "{status}");
 
-    // Written in files on HDFS, too large for the catalog, and read back.
     sql(&dir, "create schema db; create table db.t (k bigint)", "csv");
     insert(&dir, 1);
     insert(&dir, 100_001);
     assert_eq!(parquet(&warehouse), 2);
     assert_eq!(count(&dir, "use branch main"), "n\n200000\n");
 
-    // A delete marks rows by vectors and rewrites no file.
     sql(&dir, "delete from db.t where k > 150000", "csv");
     assert_eq!(count(&dir, "use branch main"), "n\n150000\n");
 
-    // A branch writes apart from main, and its merge brings what it wrote.
     ok(&dir, &["branch", "create", "dev"]);
     sql_on(
         &dir,
@@ -117,7 +97,6 @@ fn c10m_hdfs_lake_cycle() {
     let before = parquet(&warehouse);
     assert!(before >= 3, "{before} files");
 
-    // Kept to its last snapshot, with no grace: compacted, expired, swept from HDFS.
     ok(&dir, &["branch", "delete", "dev", "--yes"]);
     ok(&dir, &["retain", "main", "--min-snapshots", "1"]);
     ok(&dir, &["retain", "--grace", "0s"]);
@@ -131,8 +110,6 @@ fn c10m_hdfs_lake_cycle() {
     let after = parquet(&warehouse);
     assert!(after < before, "maintenance left {after} of {before} files");
 
-    // `strays` lists the table's directory: every path the catalog holds is spelled as HDFS lists it, and nothing
-    // young enough to be a write in progress is taken.
     let strays = maintain(&dir, &["strays", "--table", "db.t"]);
     assert_eq!(strays[0]["result"], 0, "{strays:?}");
     assert_eq!(parquet(&warehouse), after);
@@ -160,7 +137,6 @@ fn c10m_hdfs_iceberg_load() {
         .unwrap();
     let port = Runtime::read(&file).expect("a runtime file once it listens").port;
 
-    // A client that asks for credentials, as Spark and Trino do on an object store: on HDFS it is given none.
     let (status, body) = request(
         port,
         "GET /v1/namespaces/db/tables/t HTTP/1.1\r\nHost: x\r\nX-Iceberg-Access-Delegation: vended-credentials\r\n\

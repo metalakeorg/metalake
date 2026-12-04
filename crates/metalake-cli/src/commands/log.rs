@@ -1,5 +1,3 @@
-//! `metalake log`: what happened on a ref. A sequence here is what `"main@1234"` reads and `--from main@1234` starts from.
-
 use serde_json::{Value, json};
 
 use crate::args::Log;

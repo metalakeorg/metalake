@@ -1,5 +1,3 @@
-//! The grammar, and nothing else: no verb here reads a file or opens a connection.
-
 use std::path::PathBuf;
 use std::time::Duration;
 

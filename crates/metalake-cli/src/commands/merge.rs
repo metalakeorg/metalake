@@ -1,5 +1,3 @@
-//! `metalake merge`: merges a branch into its parent, or says what that would do.
-
 use metalake_client::{Error, Lake, MergeRequest};
 
 use crate::args::Merge;

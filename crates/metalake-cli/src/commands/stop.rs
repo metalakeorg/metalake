@@ -1,6 +1,3 @@
-//! `metalake stop`: ends a lake's own Postgres, which otherwise stays up. A live server keeps its files open, and on
-//! Windows that stops the lake being moved or deleted.
-
 use std::path::Path;
 
 use serde_json::json;

@@ -1,6 +1,3 @@
-//! `metalake iceberg`: when Iceberg clients find each table's metadata written (REST-9). Every table is served to them
-//! and written when one loads it; a table set `on-commit` on a ref is written by the Iceberg service after each commit.
-
 use std::path::Path;
 
 use serde_json::json;
@@ -29,9 +26,6 @@ pub async fn run(verb: &IcebergVerb, lake: &Lake, out: &Out) -> Result<(), Error
     out.records(&["ref", "metadata", "tables", "commit"], &[done]).await
 }
 
-/// The lake's Iceberg REST server, until Ctrl-C, the signal a service manager stops a process with, or, given a token,
-/// a request to `POST /metalake/shutdown` that bears it. With a runtime file, it says there where it listens once it
-/// does, and removes it as it stops.
 async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
     let mut state = State::connect_with(&lake.catalog_postgres()?, lake.schema(), lake.catalog_auth()?).await?;
     if args.materialize == Switch::On {
@@ -57,13 +51,11 @@ async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
             pid,
             version: VERSION.to_string(),
             token,
-            // Which start of it this is, as the client that started it says.
             start: std::env::var(server::START).unwrap_or_default(),
             auth: lake.catalog_auth()?.name().to_string(),
         };
         runtime.write(path)?;
     }
-    // Once its file says so: a caller that reads this line finds the file.
     println!("listening on {address}");
     let served = metalake_iceberg::serve_with(listener, state, super::signal::stopped(), token.as_deref()).await;
     if let Some(path) = &args.runtime_file {
@@ -72,8 +64,6 @@ async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
     Ok(served?)
 }
 
-/// An engine's profile for the lake, printed; where the server runs, said apart, so that the profile alone is what a
-/// redirection writes.
 async fn connect(args: &IcebergConnect, lake: &Lake, out: &Out) -> Result<(), Error> {
     let iceberg = lake.iceberg();
     let profile = match &args.uri {
@@ -100,7 +90,6 @@ async fn connect(args: &IcebergConnect, lake: &Lake, out: &Out) -> Result<(), Er
     out.value(&profile)
 }
 
-/// Stops the lake's server on this machine, if one runs.
 pub async fn stop(dir: Option<&Path>, out: &Out) -> Result<(), Error> {
     let stopped = Lake::stop_server(dir)?;
     out.records(&["stopped"], &[json!({"stopped": stopped})]).await

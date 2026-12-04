@@ -1,8 +1,3 @@
-//! C19: `metalake ui` on a lake (ADR 0007). It opens the lake as every verb does and serves at the lake's own port, the
-//! same each run; its API says what the lake is, its refs and a ref's tables, to the run's token alone, and its events
-//! say the lake changed: at once for a commit, which notifies, and within the interval for a ref deleted, which does
-//! not. A lake that cannot be opened is said as every verb says it, before anything listens.
-
 mod common;
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -18,7 +13,6 @@ use metalake_client::server::UI_PORTS;
 
 const TOKEN: &str = "c19c19c19c19c19c19c19c19c19c19c19c19c19c";
 
-/// `metalake ui --no-browser` on the lake in `dir`, and the port its URL names, once it listens.
 fn started(dir: &Path) -> (Child, u16) {
     let mut ui = metalake(dir)
         .args(["ui", "--no-browser"])
@@ -40,7 +34,6 @@ fn started(dir: &Path) -> (Child, u16) {
     (ui, port)
 }
 
-/// One `GET`, with or without the token: its status and its body.
 fn get(port: u16, path: &str, token: Option<&str>) -> (u16, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     let bearer = token
@@ -78,7 +71,6 @@ fn status_of_lake_at_own_port() {
     ui.kill().unwrap();
     ui.wait().unwrap();
 
-    // The same lake, the same port: what the browser stored by origin is the lake's again.
     let (mut again, same) = started(&dir);
     assert_eq!(same, port);
     again.kill().unwrap();
@@ -131,7 +123,6 @@ fn refs_and_tables_of_branch() {
         let mut names: Vec<String> = tables
             .iter()
             .map(|t| {
-                // Its namespace whole: the catalog, then the schema (I7).
                 let namespace: Vec<&str> = t["namespace"]
                     .as_array()
                     .unwrap()
@@ -151,7 +142,6 @@ fn refs_and_tables_of_branch() {
     ui.wait().unwrap();
 }
 
-/// The events of a run, read as they come over one connection.
 struct Events(BufReader<TcpStream>);
 
 impl Events {
@@ -164,7 +154,6 @@ impl Events {
         Self(BufReader::new(stream))
     }
 
-    /// The next event's data, as JSON, within `within`.
     fn next(&mut self, within: Duration) -> Option<serde_json::Value> {
         let start = Instant::now();
         let mut line = String::new();
@@ -191,7 +180,6 @@ fn events_say_lake_changed() {
     let mut events = Events::open(port);
     let first = events.next(Duration::from_secs(10)).expect("the mark now");
 
-    // A commit notifies: its mark comes before the interval of 5 s would have read it.
     let committed = Instant::now();
     sql(&dir, "create table t (k bigint);", "csv");
     let after = events.next(Duration::from_secs(10)).expect("the commit's mark");
@@ -202,8 +190,6 @@ fn events_say_lake_changed() {
         committed.elapsed()
     );
 
-    // A ref made, then deleted, which notifies nothing: the interval reads it, though another lake of the same
-    // Postgres notifies the channel all the while, more often than the interval.
     ok(&dir, &["branch", "create", "gone"]);
     let made = events.next(Duration::from_secs(10)).expect("the new ref's mark");
     let (other, _) = lake();
@@ -230,7 +216,6 @@ fn events_say_lake_changed() {
     ui.wait().unwrap();
 }
 
-/// One `POST /api/v1/sql` from the UI's own origin: its status, its headers and its body.
 fn run(port: u16, body: &str) -> (u16, String, Vec<u8>) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     let request = format!(
@@ -254,7 +239,6 @@ fn sql_on_branch_writes_and_reads() {
     ok(&dir, &["branch", "create", "dev"]);
     let (mut ui, port) = started(&dir);
 
-    // Names that say no ref are the branch's: the table is made and filled on `dev`.
     let made =
         r#"{"sql":"create table default.t (k bigint); insert into default.t values (3), (1), (2)","branch":"dev"}"#;
     let (code, _, body) = run(port, made);
@@ -282,14 +266,12 @@ fn sql_on_branch_writes_and_reads() {
     }
     assert_eq!(values, [1, 2]);
 
-    // All of it, within the limit, is not truncated.
     let (_, head, _) = run(port, r#"{"sql":"select k from default.t","branch":"dev"}"#);
     assert!(
         head.contains("metalake-rows: 3") && head.contains("metalake-truncated: false"),
         "{head}"
     );
 
-    // `main` has no such table: said as the command line says it.
     let (code, _, body) = run(port, r#"{"sql":"select k from default.t"}"#);
     assert!(code >= 400, "{code}");
     let fault: serde_json::Value = serde_json::from_slice(&body).unwrap();
@@ -298,8 +280,6 @@ fn sql_on_branch_writes_and_reads() {
     ui.wait().unwrap();
 }
 
-/// The Catalog views' reads (ADR 0007): a ref with its schemas and what they hold, its commits, a schema with its
-/// tables, a table with its columns and size, and its snapshots; and a tag, the lake as it was when tagged.
 #[test]
 fn catalog_details_of_ref_schema_and_table() {
     let (dir, _) = lake();
@@ -356,7 +336,6 @@ fn catalog_details_of_ref_schema_and_table() {
     let snapshots = read("/api/v1/refs/main/tables/default%1Fshop/customers/snapshots");
     assert!(snapshots.as_array().unwrap().len() >= 2, "{snapshots}");
 
-    // The tag: the lake as it was when tagged, two rows.
     let then = read("/api/v1/refs/then");
     assert_eq!(
         (then["kind"].as_str(), then["size"]["rows"].as_i64()),
@@ -364,14 +343,12 @@ fn catalog_details_of_ref_schema_and_table() {
     );
     assert_eq!(read("/api/v1/refs/then/tables/default%1Fshop/customers")["rows"], 2);
 
-    // What does not exist is said, not answered empty.
     let (code, _) = get(port, "/api/v1/refs/main/schemas/nowhere", Some(TOKEN));
     assert!(code >= 400, "{code}");
     ui.kill().unwrap();
     ui.wait().unwrap();
 }
 
-/// The port a run of the UI's JupyterLab serves at, from the runtime file it writes in the run's own directory.
 fn jupyter_port(ui: u32) -> Option<u16> {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     let runs = std::path::PathBuf::from(home).join(".metalake").join("ui");
@@ -391,9 +368,6 @@ fn jupyter_port(ui: u32) -> Option<u16> {
     None
 }
 
-/// The Notebook's JupyterLab (ADR 0008, N2): started on the page's ask, its notebooks beside the lake's file, and ended
-/// when `metalake ui` is killed, which asks it nothing. Where `METALAKE_TEST_JUPYTER_PYTHON` names a Python with
-/// JupyterLab, as CI does.
 #[test]
 fn notebook_ends_with_ui() {
     let Some(python) = std::env::var_os("METALAKE_TEST_JUPYTER_PYTHON") else {
@@ -433,7 +407,6 @@ fn notebook_ends_with_ui() {
     }
 }
 
-/// A `POST` with no body from the UI's own origin: its status and its body.
 fn post(port: u16, path: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     let request = format!(

@@ -1,6 +1,3 @@
-//! How a verb that serves until stopped learns it is: `metalake iceberg serve` and `metalake ui`.
-
-/// Ctrl-C, or, where there is one, the signal a service manager stops a process with.
 pub async fn stopped() {
     #[cfg(unix)]
     {

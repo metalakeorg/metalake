@@ -1,20 +1,14 @@
-//! C10l: `metalake iceberg connect`, an engine's profile for the lake, in the engine's own form: printed alone on stdout
-//! so that a redirection writes it, naming the lake's server, which it starts on the lake's own port and reuses; as a
-//! record in `json`; under the catalog's name asked for. Flink's, which fetches its jars, is connected in CI's engines.
-
 mod common;
 
 use common::{lake, metalake, text};
 use metalake_client::server::PORTS;
 
-/// What `connect` prints, and what it says apart.
 fn connect(dir: &std::path::Path, args: &[&str]) -> (String, String) {
     let output = metalake(dir).args(["iceberg", "connect"]).args(args).output().unwrap();
     assert!(output.status.success(), "{args:?}: {}", text(&output.stderr));
     (text(&output.stdout), text(&output.stderr))
 }
 
-/// The server's URI, as `connect` says it apart.
 fn uri(said: &str) -> String {
     let start = said.find("http://").expect(said);
     said[start..].split(':').take(3).collect::<Vec<_>>().join(":")
@@ -101,8 +95,6 @@ fn connect_refuses_bad_names() {
     assert!(text(&bad.stderr).contains("catalog's name"), "{}", text(&bad.stderr));
 }
 
-/// For a server elsewhere (`--uri`): the profile names it and starts nothing here, bearing the token that server was
-/// started with when this side has it, and saying the engine only reads when it does not.
 #[test]
 fn connect_profile_for_a_server_elsewhere() {
     let (dir, _) = lake();

@@ -1,6 +1,3 @@
-//! `metalake retain`: what a lake keeps, a policy declared once, which `maintain` then acts on. With none, a ref keeps
-//! every snapshot (RET-1), and nothing is ever taken away.
-
 use metalake_client::Retention;
 use serde_json::json;
 
