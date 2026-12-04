@@ -1,12 +1,5 @@
-//! Preliminary study of the implementation (ADR 0003 §8), against a v0 catalog loaded with `proto.sql` and
-//! `setup.sql`:
-//!
-//! - 8.1: how a batch of files enters the protocol: parallel arrays, JSON, or binary `COPY` and a call;
-//! - 8.2: one call against the same statements sent one by one and pipelined, alone and under concurrency;
-//! - 8.3: a planned file list streamed into Arrow batches.
-//!
-//! Usage: `metalake-previo <conninfo> <files in table 0> <small tables> <seconds per run>`. Each result is one
-//! `result<TAB>...` line.
+//! ADR 0003 §8 preliminary bench: 8.1 batch ingest, 8.2 call vs pipeline, 8.3 plan to Arrow.
+//! Usage: metalake-previo <conninfo> <files> <tables> <secs>
 
 use std::time::{Duration, Instant};
 
@@ -24,7 +17,7 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 const LATEST: i64 = 9223372036854775806;
 const BATCH: usize = 8192;
 
-/// The bound encoding of a `long` (STA-5).
+// STA-5
 fn encode_long(v: i64) -> Vec<u8> {
     ((v as u64) ^ (1 << 63)).to_be_bytes().to_vec()
 }
@@ -33,7 +26,6 @@ fn table(n: u32) -> Uuid {
     Uuid::parse_str(&format!("00000000-0000-0000-0000-{n:012}")).unwrap()
 }
 
-/// The files of one commit, as the core would hold them after reading their footers.
 struct Files {
     paths: Vec<String>,
     record_counts: Vec<i64>,
@@ -90,7 +82,6 @@ impl Shape {
     }
 }
 
-/// A connection with every statement of the study prepared.
 struct Conn {
     client: Client,
     arrays: Statement,
@@ -189,7 +180,7 @@ impl Conn {
                 c.batch_execute("commit").await?;
             }
             Shape::Pipelined => {
-                // tokio-postgres pipelines requests issued together on one connection, in the order they are polled.
+                // tokio-postgres pipelines requests polled together
                 let by_table: [&(dyn ToSql + Sync); 1] = [&t];
                 let files: [&(dyn ToSql + Sync); 7] =
                     [&t, &f.paths, &f.record_counts, &f.sizes, &f.footers, &f.lowers, &f.uppers];
@@ -227,7 +218,7 @@ fn percentiles(mut samples: Vec<Duration>) -> String {
     format!("mean={} p50={} p99={}", micros(mean), micros(at(0.5)), micros(at(0.99)))
 }
 
-/// 8.1 and 8.2 · the latency of one client committing `files` files to table 1, `n` times.
+// 8.1, 8.2
 async fn latency(conn: &Conn, shape: Shape, files: usize, n: usize, seed: &mut u64) -> Result<(), Error> {
     let mut samples = Vec::with_capacity(n);
     for _ in 0..n {
@@ -241,7 +232,7 @@ async fn latency(conn: &Conn, shape: Shape, files: usize, n: usize, seed: &mut u
     Ok(())
 }
 
-/// 8.2 · commits/s of `clients` connections, each committing 4 files to a table among the first `tables`.
+// 8.2
 async fn throughput(conninfo: &str, shape: Shape, clients: usize, tables: u32, secs: u64) -> Result<(), Error> {
     let deadline = Instant::now() + Duration::from_secs(secs);
     let mut tasks = Vec::new();
@@ -272,7 +263,7 @@ async fn throughput(conninfo: &str, shape: Shape, clients: usize, tables: u32, s
     Ok(())
 }
 
-/// 8.3 · a planned file list of table 0 on main, streamed into Arrow batches of `BATCH` rows.
+// 8.3
 async fn scan(client: &Client, label: &str, sql: &Statement, params: &[&(dyn ToSql + Sync)]) -> Result<(), Error> {
     let start = Instant::now();
     let rows = client.query_raw(sql, params.iter().copied()).await?;
@@ -283,7 +274,7 @@ async fn scan(client: &Client, label: &str, sql: &Statement, params: &[&(dyn ToS
         let (mut lowers, mut uppers) = (BinaryBuilder::new(), BinaryBuilder::new());
         let mut n = 0;
         while n < BATCH {
-            // A finished RowStream answers a further poll with an error: stop at its end.
+            // polling a finished RowStream errors
             let Some(row) = rows.next().await else {
                 ended = true;
                 break;
@@ -342,7 +333,7 @@ const PLAN: &str = "with recursive c (level, ref_id, seq) as (
 async fn main() -> Result<(), Error> {
     let outcome = run().await;
     if outcome.is_err() {
-        // Let a failed connection task report its error before the runtime stops.
+        // let the connection task report its error first
         tokio::time::sleep(Duration::from_millis(300)).await;
     }
     outcome

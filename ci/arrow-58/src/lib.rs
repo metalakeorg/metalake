@@ -1,4 +1,4 @@
-//! It builds only if the core's Arrow types are this crate's, those of Arrow 58.
+//! Compiles only if the core uses Arrow 58 types.
 
 use arrow_schema::SchemaRef;
 
