@@ -32,6 +32,7 @@ export function adopt(at: Place = place()): string | null {
     try {
       at.storage?.setItem(KEY, given);
     } catch {
+      // storage refused: kept in the page only
     }
     at.history.replaceState(at.history.state, "", at.location.pathname + at.location.search);
     remembered = given;
@@ -40,6 +41,7 @@ export function adopt(at: Place = place()): string | null {
   try {
     remembered = at.storage?.getItem(KEY) ?? remembered;
   } catch {
+    // storage refused: nothing kept
   }
   return remembered;
 }
