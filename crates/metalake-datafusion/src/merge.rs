@@ -1,11 +1,3 @@
-//! `merge into`: a join of the table and a source, whose rows each take the first clause they meet, in one commit. The
-//! join is DataFusion's, planned by the session, so it picks the join it would for any query; the table comes in through
-//! DataFusion's reader, with each row's file and position, and what a clause does is a `delete`, an `update` or an
-//! `insert`, as those statements do it.
-//!
-//! An update or a delete conflicts by file, as those statements do. An insert decides by a row's absence, which touches
-//! no file, so a merge that inserts is refused if the table changed at all: two merges adding one key would both go in.
-
 use std::fmt;
 use std::sync::Arc;
 
@@ -40,10 +32,8 @@ use crate::details;
 use crate::sink::{mark, session};
 use crate::table::{MetaTable, no_input};
 
-/// The column that tells a row that came from the source.
 const FROM_SOURCE: &str = "_metalake_from_source";
 
-/// The rows of a table with their positions, as DataFusion reads a table, so that a join's filters reach them.
 #[derive(Debug)]
 struct Positioned {
     table: MetaTable,
@@ -88,7 +78,6 @@ impl TableProvider for Positioned {
     }
 }
 
-/// The plan of a statement's source, as a table of a new plan.
 #[derive(Debug)]
 struct Source {
     plan: Arc<dyn ExecutionPlan>,
@@ -107,28 +96,20 @@ impl PartitionStream for Source {
     }
 }
 
-/// Which joined rows a clause is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// In both.
     Matched,
-    /// In the source only.
     NotMatched,
-    /// In the table only.
     NotMatchedBySource,
 }
 
-/// What a clause does.
 #[derive(Debug)]
 enum Action {
-    /// The row anew, with these of the table's columns, by place, assigned.
     Update(Vec<(usize, Arc<dyn PhysicalExpr>)>),
     Delete,
-    /// A new row, with these of the table's columns, by place; the rest null.
     Insert(Vec<(usize, Arc<dyn PhysicalExpr>)>),
 }
 
-/// A `when` of the statement, in physical terms, over the statement's combined columns.
 #[derive(Debug)]
 struct Clause {
     kind: Kind,
@@ -136,7 +117,6 @@ struct Clause {
     action: Action,
 }
 
-/// The plan of a `merge into` of `table`.
 pub(crate) async fn plan(
     table: &MetaTable,
     state: &dyn Session,
@@ -151,7 +131,6 @@ pub(crate) async fn plan(
     Ok(no_input(schema, sink))
 }
 
-/// The qualifier of the combined schema's column `at`.
 fn qualifier(schema: &DFSchema, at: usize) -> TableReference {
     let (qualifier, _) = schema.qualified_field(at);
     qualifier.cloned().unwrap_or_else(|| TableReference::bare("source"))
@@ -188,30 +167,21 @@ fn physical(clause: MergeIntoClause, schema: &SchemaRef, state: &dyn Session, co
     })
 }
 
-/// A `merge into`: it plans the join of the source and the table when it runs, runs it, and commits what its clauses did
-/// to its rows, once. It keeps the statement it was made of, which is what a process that runs it is sent: the join
-/// reads the table with each row's file and position, which no plan's encoding keeps, so it is planned where it runs.
 #[derive(Debug)]
 pub(crate) struct Merge {
     pub table: MetaTable,
-    /// The statement: its source, already planned; the schema of the table's columns and the source's; the join's
-    /// condition; its clauses.
     pub source: Arc<dyn ExecutionPlan>,
     pub combined: DFSchemaRef,
     pub on: Expr,
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub statement: Vec<MergeIntoClause>,
     view: SchemaRef,
-    /// How many of the view's first columns are the table's.
     columns: usize,
     clauses: Vec<Clause>,
-    /// Whether a clause inserts: it decides by a row's absence, which no vector records.
     inserts: bool,
 }
 
 impl Merge {
-    /// The merge of `source` into `table` that `on` and `statement` say, its expressions made as `state` makes them.
-    /// The same wherever it is made, in the process that plans or in one that runs a statement it was sent.
     pub(crate) fn new(
         table: MetaTable,
         source: Arc<dyn ExecutionPlan>,
@@ -227,7 +197,6 @@ impl Merge {
             .map(|clause| physical(clause, &schema, state, &combined))
             .collect::<Result<Vec<_>>>()?;
         let inserts = clauses.iter().any(|c| matches!(c.action, Action::Insert(_)));
-        // The rows clauses read, in the combined schema's order, where either side may be missing.
         let fields = combined.fields().iter().map(|f| f.as_ref().clone().with_nullable(true));
         let view = Arc::new(Schema::new(fields.collect::<Vec<Field>>()));
         Ok(Self {
@@ -243,10 +212,8 @@ impl Merge {
         })
     }
 
-    /// The join of the source and the table, planned in a session of `context`'s configuration.
     async fn joined(&self, context: &TaskContext) -> Result<Arc<dyn ExecutionPlan>> {
-        // The source on the left, marked, so that it builds the join and its keys filter the table on the right, read
-        // with its positions. Rows of the table that the source lacks are read only for a clause about them.
+        // source on the left: it builds the join and its keys filter the table
         let source_schema = self.source.schema();
         let right = Source {
             plan: self.source.clone(),
@@ -268,16 +235,12 @@ impl Merge {
             false => JoinType::Left,
         };
         let joined = left.join_on(rows, join, [self.on.clone()])?.build()?;
-        // A join across partitions starts reading the table before the source has been read, and its filter comes too
-        // late: one that collects the source first reads the table after it. So the whole source goes into memory.
         let mut planner = session(context);
         planner.config_mut().options_mut().optimizer.repartition_joins = false;
         planner.create_physical_plan(&joined).await
     }
 
-    /// A join's rows as clauses read them: the table's columns, then the source's, without the positions or the mark.
     fn view(&self, joined: &RecordBatch) -> Result<RecordBatch> {
-        // The join's columns: the source's, its mark, the table's, and its two of position.
         let sources = self.view.fields().len() - self.columns;
         let source = joined.columns()[..sources].iter();
         let table = joined.columns()[sources + 1..sources + 1 + self.columns].iter();
@@ -287,7 +250,6 @@ impl Merge {
         )?)
     }
 
-    /// A batch of the table's rows: each column from `base`, if any, else null, with `assigned` over it.
     fn row(&self, view: &RecordBatch, base: bool, assigned: &[(usize, Arc<dyn PhysicalExpr>)]) -> Result<RecordBatch> {
         let schema = self.table.table.schema();
         let rows = view.num_rows();
@@ -308,7 +270,6 @@ impl Merge {
     }
 }
 
-/// Where `array` is true and known.
 fn holds(array: &ArrayRef) -> BooleanArray {
     let array = array.as_boolean();
     match array.null_count() {
@@ -386,7 +347,7 @@ impl DataSink for Merge {
                 }
             }
         }
-        // A row taken twice would depend on the order of the source: the standard refuses it.
+        // a target row matched twice is refused (SQL standard)
         let distinct: u64 = deletes.files().values().map(|v| v.cardinality()).sum();
         if distinct != marked {
             return exec_err!("merge into: a row of {} matches more than one source row", table.name());

@@ -1,7 +1,3 @@
-//! `table_changes('t', after [, until])`: the rows a range of a table's commits inserted and deleted (CHG-2, CHG-3), as
-//! a table a statement reads like any other. Which files to read is found when the statement is prepared; each read
-//! opens them again, so that a prepared statement read twice gives the same rows.
-
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
@@ -27,11 +23,8 @@ use datafusion::sql::sqlparser::parser::Parser;
 use futures_util::StreamExt;
 use metalake::{Storage, TableChanges, TablePath};
 
-/// The name a statement calls it by.
 pub(crate) const FUNCTION: &str = "table_changes";
 
-/// The changes of a range of commits as a table: bounded, so that a statement over it ends. A table of its own, not
-/// DataFusion's streaming one, so that a plan holding it can name it and send it as its value.
 #[derive(Debug)]
 pub(crate) struct ChangesTable {
     pub changes: TableChanges,
@@ -60,13 +53,10 @@ impl TableProvider for ChangesTable {
     }
 }
 
-/// The read of a range of commits: one partition, commit after commit, each file opened when it is read. It takes no
-/// catalog: the tasks name the files, and storage holds them.
 #[derive(Debug)]
 pub(crate) struct ChangesExec {
     pub changes: TableChanges,
     pub storage: Storage,
-    /// The columns read, by place, if not all.
     pub projection: Option<Vec<usize>>,
     properties: Arc<PlanProperties>,
 }
@@ -123,7 +113,6 @@ impl ExecutionPlan for ChangesExec {
         Ok(self)
     }
 
-    /// It holds no expressions.
     fn apply_expressions(
         &self,
         _: &mut dyn FnMut(&Arc<dyn PhysicalExpr>) -> Result<TreeNodeRecursion, DataFusionError>,
@@ -144,12 +133,10 @@ impl ExecutionPlan for ChangesExec {
     }
 }
 
-/// The range as a table.
 pub(crate) fn provider(changes: TableChanges, storage: Storage) -> Result<Arc<dyn TableProvider>, DataFusionError> {
     Ok(Arc::new(ChangesTable { changes, storage }))
 }
 
-/// A call of `table_changes` in a statement: the table it names, by MetaLake's rule, and its range.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Call {
     pub path: TablePath,
@@ -157,8 +144,6 @@ pub(crate) struct Call {
     pub until: Option<i64>,
 }
 
-/// The calls of `table_changes` a statement makes, in the order a visit meets them; a table that names no ref is on
-/// `on`, the session's default ref, as the statement's other names are.
 pub(crate) fn calls(statement: &Statement, on: &str) -> Result<Vec<Call>, DataFusionError> {
     struct Found<'a>(Vec<Call>, &'a str);
     impl Visitor for Found<'_> {
@@ -179,8 +164,6 @@ pub(crate) fn calls(statement: &Statement, on: &str) -> Result<Vec<Call>, DataFu
     }
 }
 
-/// Each call of `function`, `table_changes` or another resolved before planning, in the order a visit meets them,
-/// replaced by the table `names` give for it.
 pub(crate) fn replace(
     statement: &mut Statement,
     function: &'static str,
@@ -195,9 +178,7 @@ pub(crate) fn replace(
                 .map_err(|e| DataFusionError::Internal(format!("{name}: {e}")))
         })
         .collect::<Result<Vec<ObjectName>, _>>()?;
-    // A call with no alias is qualified by the function's name, `table_changes.k`, when it is the only one in its
-    // query's FROM; two in one FROM would share it, and clash, so they keep their sources' names. A UNION's branches
-    // and subqueries are scopes of their own.
+    // one unaliased call is qualified as table_changes; several keep source names to avoid clashes
     struct Scopes(&'static str);
     impl VisitorMut for Scopes {
         type Break = ();
@@ -226,8 +207,6 @@ pub(crate) fn replace(
     Ok(())
 }
 
-/// In each SELECT of a query's body (each branch of a UNION), the function's name as the alias of its call with none,
-/// when it is the only one in that FROM.
 fn alias_lone_calls(body: &mut SetExpr, function: &str) {
     match body {
         SetExpr::Select(select) => {
@@ -255,7 +234,6 @@ fn alias_lone_calls(body: &mut SetExpr, function: &str) {
     }
 }
 
-/// The calls with no alias of one FROM item, its joins and nested joins included; a subquery is a scope of its own.
 fn unaliased_calls<'a>(from: &'a mut TableWithJoins, calls: &mut Vec<&'a mut TableFactor>, function: &str) {
     let TableWithJoins { relation, joins } = from;
     for factor in std::iter::once(relation).chain(joins.iter_mut().map(|join| &mut join.relation)) {
@@ -269,7 +247,6 @@ fn unaliased_calls<'a>(from: &'a mut TableWithJoins, calls: &mut Vec<&'a mut Tab
     }
 }
 
-/// Whether a name is `function`'s, by SQL's rule: unquoted in any case, quoted exactly.
 pub(crate) fn is_call(name: &ObjectName, function: &str) -> bool {
     match name.0.as_slice() {
         [part] => part.as_ident().is_some_and(|ident| match ident.quote_style {
@@ -280,7 +257,6 @@ pub(crate) fn is_call(name: &ObjectName, function: &str) -> bool {
     }
 }
 
-/// A table factor's call of `table_changes`, if it is one: `('t', after)` or `('t', after, until)`, all literals.
 fn call_of(factor: &TableFactor, on: &str) -> Result<Option<Call>, DataFusionError> {
     let TableFactor::Table {
         name, args: Some(args), ..
@@ -354,7 +330,6 @@ mod tests {
         }
     }
 
-    /// A session on another ref: every table is on it; a name of three parts says a catalog, not a ref (I7).
     #[test]
     fn i7_calls_on_session_ref() {
         let sql = "select * from table_changes('t', 1) a, table_changes('c.n.t', 1) b";

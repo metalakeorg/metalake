@@ -1,6 +1,3 @@
-//! A table: DataFusion's `scan` is where the protocol plans, so that the optimizer sees the files and their statistics
-//! before anything runs.
-
 use std::fmt;
 use std::sync::Arc;
 
@@ -33,17 +30,14 @@ use crate::source::MetaLakeSource;
 use crate::written::MetaWriteExec;
 use crate::{filters, merge};
 
-/// How many files' vectors are read at once while planning.
 const CONCURRENCY: usize = 16;
 
-/// A table of a ref, at the point it was read.
 #[derive(Clone)]
 pub struct MetaTable {
     pub(crate) on: Ref,
     pub(crate) catalog: Catalog,
     pub(crate) storage: Storage,
     pub(crate) table: Table,
-    /// Where a statement of several tables reads them all, instead of where this one was looked up.
     pub(crate) statement: Option<Arc<StatementPoint>>,
 }
 
@@ -54,13 +48,11 @@ impl fmt::Debug for MetaTable {
 }
 
 impl MetaTable {
-    /// The rows `filters` match, for a statement that writes them.
     fn selection(&self, state: &dyn Session, filters: Vec<Expr>) -> DataFusionResult<Selection> {
         self.on.writable().map_err(external)?;
         Selection::new(self.clone(), filters, state)
     }
 
-    /// This table at the point of its statement.
     async fn at_statement(&self) -> metalake::Result<Table> {
         let Some(statement) = &self.statement else {
             return Ok(self.table.clone());
@@ -78,9 +70,6 @@ impl MetaTable {
         }
     }
 
-    /// The plan that reads what `scan` plans of `table` with DataFusion's reader, the core's bytes and footers, the
-    /// vectors as selections and the columns by field id. With `positions`, its schema with them, each row also says
-    /// its file and its position, for a statement that goes on to write.
     pub(crate) async fn read(
         &self,
         state: &dyn Session,
@@ -104,14 +93,12 @@ impl MetaTable {
             .await?;
         let columns = positions.unwrap_or(schema);
         let (groups, mut statistics) = Self::groups(columns, planned, state.config().target_partitions())?;
-        // The other side of a statement's join is a source that knows nothing of its size: told this table's, the
-        // optimizer would have the whole table build the join. Each file keeps its own, which is what prunes it.
+        // no table-level size: else the optimizer has the whole table build the join
         if positions.is_some() {
             statistics = Statistics::new_unknown(columns);
         }
 
         let mut options = state.table_options().parquet.clone();
-        // The core's rules read strings as the table has them.
         options.global.schema_force_view_types = false;
         let mut layout = TableSchema::builder(schema.clone());
         if let Some(positions) = positions {
@@ -136,8 +123,6 @@ impl MetaTable {
         Ok(DataSourceExec::from_data_source(config))
     }
 
-    /// The files in `groups` groups, each a partition of the plan, with the statistics of each group: at least one
-    /// group, even an empty one, since a sink needs a partition to drain.
     fn groups(
         schema: &SchemaRef,
         planned: Vec<(PartitionedFile, Statistics)>,
@@ -178,7 +163,6 @@ impl TableProvider for MetaTable {
         TableType::Base
     }
 
-    /// Every filter is DataFusion's to apply again: pruning leaves out files and row groups, never rows.
     fn supports_filters_pushdown(&self, filters: &[&Expr]) -> DataFusionResult<Vec<TableProviderFilterPushDown>> {
         Ok(vec![TableProviderFilterPushDown::Inexact; filters.len()])
     }
@@ -244,7 +228,6 @@ impl TableProvider for MetaTable {
     }
 }
 
-/// A plan of `sink` with nothing to feed it: only DataFusion's way of answering a count, widened into a write's row.
 pub(crate) fn no_input(schema: SchemaRef, sink: impl DataSink + 'static) -> Arc<dyn ExecutionPlan> {
     let sink = DataSinkExec::new(Arc::new(EmptyExec::new(schema)), Arc::new(sink), None);
     Arc::new(MetaWriteExec::new(Arc::new(sink)))

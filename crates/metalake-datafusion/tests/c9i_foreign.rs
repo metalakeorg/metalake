@@ -1,8 +1,3 @@
-//! C9i (ENG-3, ENG-4): DataFusion reads files another system wrote as the core does. Two Parquet files written as Hive
-//! writes them, with no field ids, `value` for the table's `v` and the partition column `dt` only in their
-//! directories, are queried with SQL: every column, a range on a column found by name, and a filter on the partition
-//! column, which each file's statistics hold as a constant and so prune.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 

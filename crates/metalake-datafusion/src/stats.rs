@@ -1,6 +1,3 @@
-//! What a file says of itself, from the footer the catalog keeps, without opening it. Columns are matched by field id,
-//! since a file keeps the names it was written with. A statistic is exact only if it holds of the rows a read sees.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -16,12 +13,6 @@ use metalake::{Evolve, ScanTask};
 use crate::catalog::external;
 use metalake::schema::FIELD_ID;
 
-/// The statistics of `task`'s file under the table's `schema`. Its rows are exact: those of the file less those its
-/// vector deletes. A vector may have deleted a bound, so with one the columns' statistics are only estimates; a float
-/// column's always are, since Parquet leaves NaN out of its bounds. A column the file lacks or holds in an earlier
-/// type (TYP-3, TYP-5) has none, but for an identity partition column a file was written without (ENG-3, step 2):
-/// every row holds its partition value (PAR-2), so its bounds are that value, which DataFusion reads as a constant
-/// instead of the column, and prunes by.
 pub(crate) fn of_file(
     task: &ScanTask,
     metadata: Option<&ParquetMetaData>,
@@ -32,7 +23,6 @@ pub(crate) fn of_file(
     let mut statistics = Statistics::new_unknown(schema);
     statistics.num_rows = Precision::Exact((task.record_count - deleted) as usize);
     let Some(metadata) = metadata else {
-        // No footer in the catalog yet, as for a file registered in place: its partition values still hold.
         partition_constants(&mut statistics, task, schema, evolve, &[])?;
         return Ok(statistics);
     };
@@ -58,8 +48,6 @@ pub(crate) fn of_file(
     Ok(statistics)
 }
 
-/// An identity partition column the file lacks, the columns `in_file` not among them, holds its partition value in
-/// every row (PAR-2): exact bounds of that value and no nulls, which DataFusion reads as a constant.
 fn partition_constants(
     statistics: &mut Statistics,
     task: &ScanTask,

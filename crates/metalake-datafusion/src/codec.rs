@@ -1,10 +1,3 @@
-//! MetaLake's codecs: a plan that crosses processes (Ballista's client to its scheduler, the scheduler to its executors)
-//! keeps MetaLake's tables as values, rebuilt on the other side with that process's catalog and storage. Nothing is
-//! asked of Postgres while a plan is decoded: DataFusion decodes synchronously.
-//!
-//! Each codec wraps an inner one, which encodes whatever is not MetaLake's. MetaLake's bytes start with `MLK` and a
-//! version, so that bytes of another kind go to the inner codec and bytes of an unknown version are refused, not misread.
-
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
@@ -52,12 +45,9 @@ use crate::source::{self, MetaLakeSource};
 use crate::table::MetaTable;
 use crate::written::MetaWriteExec;
 
-/// What every MetaLake encoding starts with.
 const MAGIC: &[u8; 3] = b"MLK";
-/// The version of the encoding this build writes and reads.
 const VERSION: u8 = 1;
 
-/// What a MetaLake encoding holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 enum Kind {
@@ -69,11 +59,9 @@ enum Kind {
     Merge = 6,
     Changes = 7,
     ChangesScan = 8,
-    /// A write's row around its sink, which is encoded as its child.
     Written = 9,
 }
 
-/// `value` as MetaLake's bytes of `kind`, appended to `buf`.
 fn encode<T: Serialize>(kind: Kind, value: &T, buf: &mut Vec<u8>) -> Result<()> {
     buf.extend_from_slice(MAGIC);
     buf.extend_from_slice(&[VERSION, kind as u8]);
@@ -82,12 +70,10 @@ fn encode<T: Serialize>(kind: Kind, value: &T, buf: &mut Vec<u8>) -> Result<()> 
     Ok(())
 }
 
-/// The kind `buf` holds, if it is MetaLake's bytes; none if it is another codec's.
 fn kind_of(buf: &[u8]) -> Option<u8> {
     buf.strip_prefix(MAGIC)?.get(1).copied()
 }
 
-/// The value of `kind` in `buf`, if `buf` is MetaLake's; none if it is another codec's.
 fn decode<T: DeserializeOwned>(kind: Kind, buf: &[u8]) -> Option<Result<T>> {
     let rest = buf.strip_prefix(MAGIC)?;
     Some(match rest {
@@ -103,7 +89,6 @@ fn decode<T: DeserializeOwned>(kind: Kind, buf: &[u8]) -> Option<Result<T>> {
     })
 }
 
-/// A `MetaTable` as it travels: its ref, the table as the read saw it, and the statement whose point it shares.
 #[derive(Serialize, Deserialize)]
 struct TableBytes {
     on: RefValue,
@@ -117,7 +102,6 @@ struct StatementBytes {
     refs: Vec<i32>,
 }
 
-/// A `MetaTable` again, in the process that decoded it: its catalog and storage.
 fn rebuilt(
     catalog: &Catalog,
     storage: &Storage,
@@ -134,15 +118,12 @@ fn rebuilt(
     }
 }
 
-/// The statement points of the plans this process decodes, by id: the tables of one statement share one point again.
-/// A point lives as long as a plan holds it.
 #[derive(Debug, Default)]
 pub(crate) struct Points {
     by_id: Mutex<HashMap<Uuid, Weak<StatementPoint>>>,
 }
 
 impl Points {
-    /// The point of statement `id`: the one a table of it decoded before holds, or a new one.
     pub(crate) fn shared(&self, id: Uuid, refs: Vec<i32>) -> Arc<StatementPoint> {
         let mut by_id = self.by_id.lock().expect("a point is only looked up or added");
         if let Some(point) = by_id.get(&id).and_then(Weak::upgrade) {
@@ -159,8 +140,6 @@ impl Points {
     }
 }
 
-/// MetaLake's tables in a logical plan: a `MetaTable` travels as its ref, its table and its statement's point, and is
-/// rebuilt with this process's catalog and storage. Everything else is the inner codec's.
 pub struct MetaLakeLogicalCodec {
     catalog: Catalog,
     storage: Storage,
@@ -288,20 +267,13 @@ impl LogicalExtensionCodec for MetaLakeLogicalCodec {
     }
 }
 
-/// A MetaLake scan as it travels: DataFusion's own encoding of it over the Parquet source inside, and what that
-/// encoding drops.
 #[derive(Serialize, Deserialize)]
 struct ScanBytes {
-    /// The `DataSourceExec`, as DataFusion encodes it: groups and ranges, predicate, projection, limit, statistics.
     standard: Vec<u8>,
-    /// The table read, whose fields match the files' columns by id.
     table: Table,
-    /// Each file once, however many ranges of it the groups hold.
     files: Vec<FileBytes>,
 }
 
-/// An `insert`'s sink as it travels: the table it writes and whether it overwrites. Its rows are its input's, which
-/// DataFusion encodes as the node's child.
 #[derive(Serialize, Deserialize)]
 struct InsertBytes {
     on: RefValue,
@@ -309,26 +281,19 @@ struct InsertBytes {
     overwrite: bool,
 }
 
-/// The rows a `delete` or an `update` acts on, as they travel: the table, and the statement's filters, from which the
-/// process that runs it makes the core's scan, its pruning and its filter again, as the one that planned it did.
 #[derive(Serialize, Deserialize)]
 struct RowsBytes {
     on: RefValue,
     table: Table,
-    /// Each a logical expression, in DataFusion's encoding.
     filters: Vec<Vec<u8>>,
 }
 
-/// An `update` as it travels: its rows, and each assigned column's name and new value, a logical expression.
 #[derive(Serialize, Deserialize)]
 struct UpdateBytes {
     rows: RowsBytes,
     assignments: Vec<(String, Vec<u8>)>,
 }
 
-/// A `merge into` as it travels: its statement, from which the process that runs it plans the join and makes its
-/// clauses, as the one that planned it did. The source is a plan, in this codec's encoding, so that MetaLake's scans in it
-/// keep their tasks; the combined schema is DataFusion's protobuf; expressions are logical, in DataFusion's encoding.
 #[derive(Serialize, Deserialize)]
 struct MergeBytes {
     on: RefValue,
@@ -422,14 +387,12 @@ impl ClauseBytes {
     }
 }
 
-/// The changes of a range of commits as they travel: the table and the tasks, all that reading them takes.
 #[derive(Serialize, Deserialize)]
 struct ChangesBytes {
     table: Table,
     tasks: Vec<StreamTaskBytes>,
 }
 
-/// A `StreamTask` as it travels: its file a `TaskBytes`, whose partition is JSON text.
 #[derive(Serialize, Deserialize)]
 struct StreamTaskBytes {
     seq: i64,
@@ -475,24 +438,19 @@ impl ChangesBytes {
     }
 }
 
-/// A `ChangesExec` as it travels: its changes, and the columns it reads.
 #[derive(Serialize, Deserialize)]
 struct ChangesScanBytes {
     changes: ChangesBytes,
     projection: Option<Vec<usize>>,
 }
 
-/// What DataFusion's encoding drops of a file: its task, and the rows its vector leaves.
 #[derive(Serialize, Deserialize)]
 struct FileBytes {
-    /// The path DataFusion's encoding keeps, by which the file is found again.
     path: String,
     task: TaskBytes,
-    /// The selection of its rows, each run as `(rows, skip)`.
     selection: Option<Vec<(usize, bool)>>,
 }
 
-/// A `ScanTask` as it travels: its partition as JSON text, which a format that does not describe itself carries.
 #[derive(Serialize, Deserialize)]
 struct TaskBytes {
     file_id: i64,
@@ -544,12 +502,8 @@ impl TaskBytes {
     }
 }
 
-/// MetaLake's scans in a physical plan: a `DataSourceExec` over a `MetaLakeSource` travels with each file's task and
-/// vector, and is rebuilt with this process's storage, MetaLake's reader and the columns by field id. It needs no catalog: an executor reads
-/// without Postgres. Everything else is the inner codec's.
 pub struct MetaLakePhysicalCodec {
     storage: Storage,
-    /// A process that commits has one: a write's sink commits where it runs.
     catalog: Option<Catalog>,
     inner: Arc<dyn PhysicalExtensionCodec>,
 }
@@ -563,7 +517,6 @@ impl fmt::Debug for MetaLakePhysicalCodec {
 }
 
 impl MetaLakePhysicalCodec {
-    /// The codec of a process that reads with `storage`; `inner` encodes everything else.
     pub fn new(storage: Storage, inner: Arc<dyn PhysicalExtensionCodec>) -> Self {
         Self {
             storage,
@@ -572,13 +525,11 @@ impl MetaLakePhysicalCodec {
         }
     }
 
-    /// The codec of a process that also commits, with `catalog`: it decodes writes, whose sinks commit where they run.
     pub fn with_catalog(mut self, catalog: Catalog) -> Self {
         self.catalog = Some(catalog);
         self
     }
 
-    /// The catalog a write's sink commits with, which a process that only reads lacks.
     fn writer(&self) -> Result<&Catalog> {
         self.catalog.as_ref().ok_or_else(|| {
             DataFusionError::Plan("a write commits where it runs, and this process has no catalog".into())
@@ -597,7 +548,6 @@ impl MetaLakePhysicalCodec {
         })
     }
 
-    /// The rows again, made as the process that planned them made them, in a session of `ctx`'s configuration.
     fn decode_rows(&self, bytes: RowsBytes, state: &SessionState, ctx: &TaskContext) -> Result<Selection> {
         let table = rebuilt(self.writer()?, &self.storage, bytes.on, bytes.table, None);
         let filters = bytes
@@ -648,7 +598,6 @@ impl MetaLakePhysicalCodec {
         encode(Kind::Update, &bytes, buf)
     }
 
-    /// A delete's or an update's sink over `inputs`, which DataFusion gives it none of: the rows it finds itself.
     fn sink_over(inputs: &[Arc<dyn ExecutionPlan>], sink: Arc<dyn DataSink>) -> Result<Arc<dyn ExecutionPlan>> {
         let [input] = inputs else {
             return Err(DataFusionError::Internal(format!(
@@ -742,8 +691,6 @@ impl MetaLakePhysicalCodec {
                 selection,
             });
         }
-        // DataFusion's own encoding of the scan, over the Parquet source inside: groups and ranges, predicate,
-        // projection, limit, statistics.
         let parquet = FileScanConfigBuilder::from(config.clone())
             .with_source(Arc::clone(scan.parquet()))
             .build();
@@ -759,8 +706,6 @@ impl MetaLakePhysicalCodec {
 
     fn decode_scan(&self, bytes: ScanBytes, ctx: &TaskContext) -> Result<Arc<dyn ExecutionPlan>> {
         let ScanBytes { standard, table, files } = bytes;
-        // DataFusion's decoding of a Parquet scan looks its store up in the runtime before MetaLake's reader replaces
-        // its own: a process with storage and nothing registered (an executor) registers the lake's here.
         let url = ObjectStoreUrl::parse(self.storage.base())?;
         let runtime = ctx.runtime_env();
         if runtime.object_store(&url).is_err() {
@@ -805,9 +750,6 @@ impl MetaLakePhysicalCodec {
                         Ok(file.with_extension(Arc::new(found.task.task()?)))
                     })
                     .collect::<Result<Vec<_>>>()?;
-                // DataFusion's encoding keeps each file's statistics and drops the group's: merged again, as the read
-                // that planned it merged them. A range reads part of its file, whose statistics are the whole file's:
-                // a group with one is unknown, as DataFusion leaves the groups it splits.
                 let whole = files.iter().all(|f| f.range.is_none());
                 let statistics: Option<Vec<Statistics>> = whole
                     .then(|| files.iter().map(|f| f.statistics.as_deref().cloned()).collect())
@@ -833,7 +775,6 @@ impl MetaLakePhysicalCodec {
     }
 }
 
-/// The file scan a `DataSourceExec` of MetaLake's reads.
 fn file_scan(source: &DataSourceExec) -> Result<&FileScanConfig> {
     source
         .data_source()
@@ -991,7 +932,6 @@ mod tests {
         assert!(!Arc::ptr_eq(&a, &points.shared(two, vec![1])));
         let id = a.id;
         drop(a);
-        // No plan holds it: a later plan of the same id starts a point of its own.
         assert_eq!(points.shared(id, vec![1]).id, id);
     }
 
@@ -1008,7 +948,6 @@ mod tests {
         assert!(matches!(refused, Err(DataFusionError::NotImplemented(_))));
     }
 
-    /// A scan whose rows say their file and position, for a statement that goes on to write.
     fn positioned_scan() -> FileScanConfig {
         use datafusion::datasource::table_schema::TableSchema;
         use datafusion::execution::object_store::ObjectStoreUrl;

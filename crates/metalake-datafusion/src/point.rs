@@ -1,11 +1,3 @@
-//! Where a statement reads. A catalog's name may carry a point, `"main@1234"` a sequence and
-//! `"main@2026-11-04T10:00:00Z"` a time, with no change to the SQL parser, so any client can say it.
-//!
-//! A statement's tables must agree, but DataFusion looks them up one by one, and a commit could land between two
-//! lookups. This rule runs once on the statement's whole plan and shares one [`StatementPoint`] among the tables that
-//! read the latest state: the first of them to plan takes all their sequences in one query (`Catalog::latest`), so that
-//! a commit is seen by all of them or by none.
-
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -23,17 +15,14 @@ use tokio::sync::OnceCell;
 
 use crate::table::MetaTable;
 
-/// Where a statement reads each of its tables, taken once, by the first of them to plan.
 #[derive(Debug)]
 pub(crate) struct StatementPoint {
-    /// Which statement: the tables of one plan that crosses processes share the point of this id again.
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub id: Uuid,
     pub refs: Vec<i32>,
     pub points: OnceCell<LatestPoints>,
 }
 
-/// `on`, read at the point `name` carries after its `@`: a commit sequence or a time.
 pub fn at(on: Ref, point: &str) -> metalake::Result<Ref> {
     if let Ok(seq) = point.parse() {
         return Ok(on.at(seq));
@@ -43,11 +32,9 @@ pub fn at(on: Ref, point: &str) -> metalake::Result<Ref> {
     Ok(on.as_of(UNIX_EPOCH + Duration::from_nanos(nanos.max(0) as u64)))
 }
 
-/// Gives a statement's tables one read point.
 #[derive(Debug)]
 pub(crate) struct OnePoint;
 
-/// The table a node scans, if it is ours and reads the latest state.
 fn latest(node: &LogicalPlan) -> Option<MetaTable> {
     let LogicalPlan::TableScan(scan) = node else {
         return None;

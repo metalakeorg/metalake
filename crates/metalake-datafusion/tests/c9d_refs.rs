@@ -1,8 +1,3 @@
-//! C9d (ADR 0003 §7): the path of C7 through SQL. A branch, a tag and the past (a ref with a point, a sequence or a
-//! time) are where the session is, which no name says (I7); a read in the past takes no write; a bad point is an
-//! error. And a statement reads one point (VIS-11): tables written by one commit agree, whatever a writer does while
-//! the statement runs.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -75,7 +70,6 @@ async fn keys(context: &SessionContext, table: &str) -> Result<Vec<i64>, Box<dyn
         .collect())
 }
 
-/// The keys of `table` on the ref `on`; the session is back on `main` after.
 async fn keys_on(context: &SessionContext, on: &str, table: &str) -> Result<Vec<i64>, Box<dyn std::error::Error>> {
     MetaLake::on_ref(context, on);
     let keys = keys(context, table).await;
@@ -98,18 +92,15 @@ async fn sql_branches_tags_time_travel() -> Result<(), Box<dyn std::error::Error
     let second = main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
     main.create_branch("dev").await?;
 
-    // A branch, written apart; a tag stays. The same name on each ref the session is on.
     MetaLake::on_ref(&context, "dev");
     context.sql("insert into db.t values (4)").await?.collect().await?;
     assert_eq!(keys(&context, "db.t").await?, [1, 2, 3, 4]);
     assert_eq!(keys_on(&context, "main", "db.t").await?, [1, 2, 3]);
     assert_eq!(keys_on(&context, "v1", "db.t").await?, [1, 2]);
 
-    // By sequence.
     assert_eq!(keys_on(&context, &format!("main@{first}"), "db.t").await?, [1, 2]);
     assert_eq!(keys_on(&context, &format!("main@{second}"), "db.t").await?, [1, 2, 3]);
 
-    // By time, as of the commit that wrote the first rows.
     let pool = Pool::new(&url(), 1)?;
     let session = pool.get().await?;
     let p = Protocol::new(&schema);
@@ -127,11 +118,9 @@ async fn sql_branches_tags_time_travel() -> Result<(), Box<dyn std::error::Error
         [1, 2, 3]
     );
 
-    // A point is the session's, not a name's: `"main@1".db.t` is a catalog of that name, which is not there.
     let sql = format!(r#"select count(*) as c from "main@{first}".db.t"#);
     assert!(context.sql(&sql).await.is_err());
 
-    // The past takes no write, and a point that is none is an error of the query.
     MetaLake::on_ref(&context, &format!("main@{first}"));
     let refused = match context.sql("insert into db.t values (9)").await {
         Ok(statement) => statement.collect().await.map(|_| ()),
@@ -150,7 +139,6 @@ async fn statement_snapshot_isolation() -> Result<(), Box<dyn std::error::Error>
     let (catalog, main, storage, _) = lake(&["a", "b"]).await?;
     let context = MetaLake::new(catalog.clone(), storage.clone()).await?.context()?;
 
-    // Planned before a commit and run after it: both tables read after it, together.
     let sql = "select (select count(*) from db.a) as a, (select count(*) from db.b) as b";
     let both = [
         files(&catalog, &main, &storage, "a", 0..1).await?,
@@ -163,7 +151,6 @@ async fn statement_snapshot_isolation() -> Result<(), Box<dyn std::error::Error>
     let value = |c: usize| row[0].column(c).as_primitive::<Int64Type>().value(0);
     assert_eq!((value(0), value(1)), (1, 1));
 
-    // A writer of one commit over both tables, against statements reading them: they never disagree.
     let done = Arc::new(AtomicBool::new(false));
     let writer = {
         let (catalog, main, storage, done) = (catalog.clone(), main.clone(), storage.clone(), done.clone());
@@ -199,16 +186,13 @@ async fn branch_inherited_read_one_ref_per_statement() -> Result<(), Box<dyn std
     let dev = main.create_branch("dev").await?;
     context.sql("insert into db.a values (3)").await?.collect().await?;
 
-    // Untouched on the branch: read at the branch's base, not at the older snapshot, below which it sees nothing.
     let inherited = dev.table(&["default", "db"], "a").await?;
     assert!(inherited.seq() > inherited.snapshot_id().unwrap());
     assert_eq!(keys_on(&context, "dev", "db.a").await?, [1, 2]);
 
-    // One statement reads one ref: a ref is no catalog, so `dev.db.a` beside `db.a` is not the branch's table.
     let sql = "select count(*) as c from db.a m cross join dev.db.a d";
     assert!(context.sql(sql).await.is_err());
 
-    // Once the branch writes the table, it reads its own snapshot, and a read of it is a point that stays.
     MetaLake::on_ref(&context, "dev");
     context.sql("insert into db.a values (4)").await?.collect().await?;
     let own = dev.table(&["default", "db"], "a").await?;

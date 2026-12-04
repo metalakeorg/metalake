@@ -1,7 +1,3 @@
-//! `create schema`, `create table` and `alter table`, as commits. DataFusion registers what a statement creates through synchronous
-//! calls that hand it a table in memory, which a protocol in Postgres cannot answer, so these statements are taken from
-//! the plan before it runs: what a statement asks and this cannot do is refused, never dropped in silence.
-
 use datafusion::arrow::array::{Array, AsArray};
 use datafusion::arrow::compute::cast;
 use datafusion::arrow::datatypes::{
@@ -26,16 +22,12 @@ use uuid::Uuid;
 use crate::catalog::external;
 use crate::details;
 
-/// What a statement that writes rows writes them with: the session that runs its query, and the lake's catalog and
-/// storage.
 pub(crate) struct Writing<'a> {
     pub context: &'a SessionContext,
     pub catalog: &'a Catalog,
     pub storage: &'a Storage,
 }
 
-/// Creates a namespace on `on`, with each level above it that `on` lacks, in one commit (NS-2): `ventas.eu` makes the
-/// catalog `ventas` too, if it is not there (I7).
 pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists: bool) -> DataFusionResult<()> {
     if if_not_exists {
         return Err(refused("create schema if not exists"));
@@ -60,8 +52,6 @@ pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists:
     transaction.commit().await.map(|_| ()).map_err(external)
 }
 
-/// Creates the table a statement declares, in `namespace` of `on`: by its columns, or by a query's, with its rows. One
-/// commit makes the table and what the query gave, or neither.
 pub(crate) async fn create_table(
     on: &Ref,
     namespace: &[&str],
@@ -108,7 +98,6 @@ pub(crate) async fn create_table(
     details::commit(tx, &writing.context.task_ctx()).await.map_err(external)
 }
 
-/// The rows of a `create table … as select`, written as the first files of the table the transaction creates.
 async fn filled(
     tx: Transaction,
     id: Uuid,
@@ -131,9 +120,6 @@ async fn filled(
     Ok(tx.append(writer.finish().await.map_err(external)?))
 }
 
-/// Changes the table an `alter table` names, at `path`, in one commit: columns added (last), dropped, renamed, widened or
-/// made optional, and the table renamed on its ref. What the format does not allow, or this does not do, is refused, and
-/// nothing changes.
 pub(crate) async fn alter_table(
     on: &Ref,
     path: &TablePath,
@@ -235,7 +221,6 @@ pub(crate) async fn alter_table(
                 let (RenameTableNameKind::To(to) | RenameTableNameKind::As(to)) = table_name;
                 let renamed = match object_name_to_table_reference(to.clone(), normalize)? {
                     TableReference::Bare { table } => (path.namespace.clone(), table.to_string()),
-                    // On the table's own ref, which no name says (I7).
                     TableReference::Partial { schema, table } => {
                         let to = TablePath::from_parts(&path.on, None, Some(&schema), &table);
                         (to.namespace, to.name)
@@ -261,8 +246,6 @@ pub(crate) async fn alter_table(
     details::commit(tx, &context.task_ctx()).await.map_err(external)
 }
 
-/// Evolves the partitioning of the table at `path`, in one commit: a new default spec, which the files written before do
-/// not take (TBL-3). A change that leaves the spec as it is commits nothing.
 pub(crate) async fn alter_partitioning(
     on: &Ref,
     path: &TablePath,
@@ -279,7 +262,6 @@ pub(crate) async fn alter_partitioning(
     details::commit(tx, &context.task_ctx()).await.map_err(external)
 }
 
-/// The Arrow type a SQL type is, as this session's `create table` takes it.
 async fn arrow_type(context: &SessionContext, ty: &DataType) -> DataFusionResult<ArrowType> {
     let plan = context
         .state()
@@ -288,7 +270,6 @@ async fn arrow_type(context: &SessionContext, ty: &DataType) -> DataFusionResult
     Ok(plan.schema().field(0).data_type().clone())
 }
 
-/// A column's default, a constant of its type, in Iceberg's single-value JSON (TYP-5).
 async fn default_of(context: &SessionContext, expr: &Expr, ty: &DataType) -> DataFusionResult<Value> {
     let rows = context
         .sql(&format!("select cast({expr} as {ty}) as v"))
@@ -310,7 +291,6 @@ async fn default_of(context: &SessionContext, expr: &Expr, ty: &DataType) -> Dat
         ArrowType::Int64 => json!(value.as_primitive::<Int64Type>().value(0)),
         ArrowType::Float32 => json!(value.as_primitive::<Float32Type>().value(0)),
         ArrowType::Float64 => json!(value.as_primitive::<Float64Type>().value(0)),
-        // Dates, times and decimals are strings in Iceberg's JSON, as Arrow writes them.
         ArrowType::Utf8 | ArrowType::Date32 | ArrowType::Decimal128(..) => {
             json!(cast(&value, &ArrowType::Utf8)?.as_string::<i32>().value(0))
         }

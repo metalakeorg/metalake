@@ -1,8 +1,3 @@
-//! C9g: `table_changes('t', after [, until])` in SQL (CHG-2, CHG-3): the rows a range of commits inserted and deleted,
-//! read as a table that a statement filters, joins and aggregates like any other; ranges chain, `(a, b]` then `(b, c]`
-//! taking each commit once; a prepared read gives the same rows each time; and a call that names no table, or no
-//! range, is refused with what is wrong.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -53,14 +48,12 @@ async fn lake() -> Lake {
 }
 
 impl Lake {
-    /// Runs one statement as a session of the client does, through `execute`.
     async fn run(&self, sql: &str) -> datafusion::error::Result<Vec<RecordBatch>> {
         let mut statements = DFParser::parse_sql(sql)?;
         let statement = statements.pop_front().expect("a statement");
         self.engine.execute(&self.context, statement).await?.collect().await
     }
 
-    /// Each row of a statement over `table_changes`: `(change, key, commit)`, sorted.
     async fn rows(&self, sql: &str) -> Vec<(String, i64, i64)> {
         let batches = self.run(sql).await.unwrap();
         let mut rows = Vec::new();
@@ -81,7 +74,6 @@ fn row(what: &str, key: i64, seq: i64) -> (String, i64, i64) {
     (what.to_string(), key, seq)
 }
 
-/// The commit a statement made, once a second old, as the feed delivers it (CHG-1).
 async fn committed(lake: &Lake, sql: &str) -> i64 {
     lake.run(sql).await.unwrap();
     let t = lake.main.table(&["default", "db"], "t").await.unwrap();
@@ -107,7 +99,6 @@ async fn chg3_table_changes_range() {
         [row("delete", 1, three)]
     );
 
-    // (one, two] then (two, three] is (one, three].
     let mut chained = lake
         .rows(&format!("select * from table_changes('db.t', {one}, {two})"))
         .await;
@@ -130,7 +121,6 @@ async fn table_changes_composes() {
     committed(&lake, "delete from db.t where k = 2").await;
     committed(&lake, "insert into db.t values (4, 'd')").await;
 
-    // Filtered and aggregated as any table.
     let counted = lake
         .run(&format!(
             "select _change_type, count(*) as n from table_changes('db.t', {one}) group by _change_type \
@@ -148,7 +138,6 @@ async fn table_changes_composes() {
         .collect();
     assert_eq!(kinds, [("delete".to_string(), 1), ("insert".to_string(), 1)]);
 
-    // Joined with the table it follows.
     let joined = lake
         .run(&format!(
             "select c.k, t.s from table_changes('db.t', {one}) c join db.t t on c.k = t.k \
@@ -158,7 +147,6 @@ async fn table_changes_composes() {
         .unwrap();
     assert_eq!(joined.iter().map(RecordBatch::num_rows).sum::<usize>(), 1);
 
-    // Two ranges in one statement.
     let both = lake
         .run(&format!(
             "select count(*) from table_changes('db.t', {one}) union all select count(*) from table_changes('db.t', {one}, {one})"
@@ -167,7 +155,6 @@ async fn table_changes_composes() {
         .unwrap();
     assert_eq!(both.iter().map(RecordBatch::num_rows).sum::<usize>(), 2);
 
-    // Two ranges with no alias, joined: each keeps a name of its own.
     let joined = lake
         .run(&format!(
             "select count(*) from table_changes('db.t', {one}) cross join table_changes('db.t', {one})"
@@ -209,7 +196,6 @@ async fn table_changes_qualified_and_quoted() {
         .await
         .unwrap();
     assert_eq!(qualified.iter().map(RecordBatch::num_rows).sum::<usize>(), 1);
-    // Each branch of a UNION is a scope of its own: one call in each keeps the function's name.
     let branches = lake
         .run(&format!(
             "select table_changes.k from table_changes('db.t', {one}, {two}) \

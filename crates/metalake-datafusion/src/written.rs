@@ -1,11 +1,3 @@
-//! What a write answers: its count of rows, as DataFusion's, and what came of its commit. The commit happens where the
-//! write runs, in the client's process or on a cluster's executor, so what came of it travels back as the write's own
-//! row, the way any result does, and not in memory, which stays in the process that holds it.
-//!
-//! Two pieces. `MetaWriteExec` wraps DataFusion's `DataSinkExec`: it hands the sink, where it runs, the slot its commit
-//! fills, and widens the count into the row. `Written`, an analyzer rule, widens the logical plan of a write on a
-//! MetaLake table the same way, so that what the plan says it returns is what it does, here and on a cluster.
-
 use std::fmt;
 use std::sync::{Arc, LazyLock};
 
@@ -28,18 +20,13 @@ use metalake::Outcome;
 use crate::details::CommitDetails;
 use crate::table::MetaTable;
 
-/// The row a write on a MetaLake table answers.
 pub fn written_schema() -> SchemaRef {
     static SCHEMA: LazyLock<SchemaRef> = LazyLock::new(|| {
         Arc::new(Schema::new(vec![
-            // DataFusion's own.
             Field::new("count", DataType::UInt64, false),
-            // The sequence of its commit, or of the one that had applied the same writer's key; none when no row
-            // changed.
             Field::new("commit", DataType::Int64, true),
             // Whether this write applied it, or found it applied (CMT-8).
             Field::new("applied", DataType::Boolean, false),
-            // Of `count`, the rows a merge inserted and those it updated.
             Field::new("inserted", DataType::UInt64, false),
             Field::new("updated", DataType::UInt64, false),
         ]))
@@ -47,7 +34,6 @@ pub fn written_schema() -> SchemaRef {
     SCHEMA.clone()
 }
 
-/// A write as its row says it: how many rows, and what came of its commit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WrittenRow {
     pub count: u64,
@@ -57,7 +43,6 @@ pub struct WrittenRow {
 }
 
 impl WrittenRow {
-    /// The row of `batch`, a write's answer.
     pub fn of(batch: &RecordBatch) -> Result<Self> {
         let column = |name: &str| {
             batch
@@ -78,8 +63,6 @@ impl WrittenRow {
     }
 }
 
-/// A write on a MetaLake table: DataFusion's `DataSinkExec` inside, which writes and commits, and its count widened
-/// into the row of `written_schema`.
 #[derive(Debug)]
 pub(crate) struct MetaWriteExec {
     inner: Arc<dyn ExecutionPlan>,
@@ -125,8 +108,6 @@ impl ExecutionPlan for MetaWriteExec {
         Ok(Arc::new(Self::new(children.swap_remove(0))))
     }
 
-    /// The sink, one partition, right under it: a repartition between them would run the sink with the slot of one
-    /// partition and send its count out of another, whose slot is empty.
     fn required_input_distribution(&self) -> Vec<Distribution> {
         vec![Distribution::SinglePartition]
     }
@@ -135,7 +116,6 @@ impl ExecutionPlan for MetaWriteExec {
         vec![false]
     }
 
-    /// It holds no expressions.
     fn apply_expressions(
         &self,
         _: &mut dyn FnMut(&Arc<dyn PhysicalExpr>) -> Result<TreeNodeRecursion>,
@@ -144,7 +124,6 @@ impl ExecutionPlan for MetaWriteExec {
     }
 
     fn execute(&self, partition: usize, context: Arc<TaskContext>) -> Result<SendableRecordBatchStream> {
-        // The slot the sink's commit fills, made where it runs.
         let slot = Arc::new(CommitDetails::default());
         let config = context.session_config().clone().with_extension(slot.clone());
         let task = TaskContext::new(
@@ -163,7 +142,6 @@ impl ExecutionPlan for MetaWriteExec {
     }
 }
 
-/// `batch`, DataFusion's count, with what `slot` says of the commit.
 fn widen(batch: &RecordBatch, slot: &CommitDetails) -> Result<RecordBatch> {
     let rows = batch.num_rows();
     let outcome = slot.outcome();
@@ -181,7 +159,6 @@ fn widen(batch: &RecordBatch, slot: &CommitDetails) -> Result<RecordBatch> {
     Ok(RecordBatch::try_new(written_schema(), columns)?)
 }
 
-/// Widens the logical plan of a write on a MetaLake table into the row `MetaWriteExec` answers.
 #[derive(Debug, Default)]
 pub(crate) struct Written;
 
@@ -208,7 +185,6 @@ impl AnalyzerRule for Written {
     }
 }
 
-/// Whether `dml` is a write MetaLake's table answers with its row.
 fn writes_metalake(dml: &DmlStatement) -> Result<bool> {
     let write = matches!(
         dml.op,
@@ -228,7 +204,6 @@ mod tests {
 
     use super::*;
 
-    /// A sink that answers three rows, and says a merge inserted one and updated two, in its execution's slot.
     #[derive(Debug)]
     struct Counted(SchemaRef);
 
@@ -250,8 +225,6 @@ mod tests {
         }
     }
 
-    /// Optimized in a session of many partitions, the sink stays right under the write's row, and the row says what its
-    /// slot holds: a repartition between them would send the count out of a partition whose slot is empty.
     #[tokio::test(flavor = "multi_thread")]
     async fn slot_reaches_the_row_in_many_partitions() -> Result<()> {
         let schema = Arc::new(Schema::empty());

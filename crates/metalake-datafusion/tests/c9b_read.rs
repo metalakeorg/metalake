@@ -1,9 +1,3 @@
-//! C9b (ADR 0003 §7): DataFusion reads what the core reads. `Scan::read` is the oracle: every query is run over the
-//! table through DataFusion's reader and over the core's own rows in memory, and both must answer the same, with
-//! inline files, vectors inline and in Puffin, a row group wholly deleted, and a schema that changed by renames,
-//! promotions, defaults and nested fields. Footers cost no request; Postgres leaves files out of a filtered plan; and
-//! a join's dynamic filter spares requests.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -69,7 +63,6 @@ async fn write(
     Ok(())
 }
 
-/// `sql` over `db.t` through DataFusion, and over the rows `Scan::read` gives, as `oracle` in memory.
 async fn same(
     catalog: &Catalog,
     t: &Table,
@@ -89,7 +82,6 @@ async fn same(
     Ok(())
 }
 
-/// The plan of `sql`, verbose: every file group, whatever the machine's cores.
 async fn plan(context: &SessionContext, sql: &str) -> Result<String, Box<dyn std::error::Error>> {
     let plan = context.sql(sql).await?.create_physical_plan().await?;
     Ok(displayable(plan.as_ref()).indent(true).to_string())
@@ -107,7 +99,6 @@ async fn scan_matches_core_with_vectors_and_inline() -> Result<(), Box<dyn std::
         .create_table(new_table("t", &shape, vec![("inline.max-bytes", "1024")]))?;
     tx.commit().await?;
     let t = main.table(&["default", "db"], "t").await?;
-    // A file of four row groups, one small enough to be inline, and a third with no vector.
     let groups = WriteOptions {
         row_group_rows: 25,
         ..Default::default()
@@ -132,8 +123,6 @@ async fn scan_matches_core_with_vectors_and_inline() -> Result<(), Box<dyn std::
     let inline = tasks.iter().find(|f| f.path.is_none()).unwrap();
     assert_eq!(tasks.len(), 3);
 
-    // Every row of the second row group, others around it, and the middle of the inline file: over the limit in
-    // Puffin, under it inline.
     let mut deletes = Deletes::new();
     for position in (25..50).chain([0, 3, 77, 99]) {
         deletes.insert(stored.file_id, position);
@@ -157,7 +146,6 @@ async fn scan_matches_core_with_vectors_and_inline() -> Result<(), Box<dyn std::
         same(&catalog, &t, &storage, &context, sql).await?;
     }
 
-    // Footers come from the catalog: a read of the first file's rows asks only for its row groups.
     let cold = MetaLake::new(catalog, storage).await?.context()?;
     store.take();
     cold.sql("select k from db.t where k >= 1000").await?.collect().await?;
@@ -222,8 +210,6 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
     let t = main.table(&["default", "db"], "t").await?;
     write(&catalog, &main, &storage, &t, first, WriteOptions::default()).await?;
 
-    // A rename, three promotions, one of them inside a list, a drop, a column with a default, one without, one with
-    // the name a dropped one had, and a struct's new child.
     let by = |name: &str| t.fields().iter().find(|f| f.name == name).unwrap().clone();
     let tags = by("tags");
     let element = t
@@ -318,12 +304,10 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
     )
     .await?;
 
-    // A range on the cluster key: the plan holds the files it can match, before anything is read.
     let context = MetaLake::new(catalog, storage).await?.context()?;
     let filtered = plan(&context, "select s from db.big where k >= 210 and k < 220").await?;
     assert!(filtered.contains("file_groups={1 group"), "{filtered}");
     let on_s = plan(&context, "select k from db.big where s = 's210'").await?;
-    // Every file, in as many groups as the machine has cores.
     assert_eq!(on_s.matches(".parquet").count(), 6, "only the cluster key: {on_s}");
     assert!(
         plan(&context, "select s from db.big where 210 = k")
@@ -331,7 +315,6 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
             .contains("{1 group")
     );
 
-    // The small side tells the big one what to skip.
     let join = "select big.k, big.s from db.big join db.small on big.k = small.k order by 1";
     store.take();
     let rows = context.sql(join).await?.collect().await?;
@@ -350,8 +333,6 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-/// What a plan reads, measured before it runs: the bytes and rows of the files its scan reads after pruning, and
-/// whether it shuffles. Six files of fifty rows; a range on the cluster key keeps one.
 #[tokio::test]
 async fn measure_after_pruning() -> Result<(), Box<dyn std::error::Error>> {
     let (catalog, main, storage, _) = lake(Arc::new(Counting::default())).await?;
@@ -384,7 +365,6 @@ async fn measure_after_pruning() -> Result<(), Box<dyn std::error::Error>> {
     let context = MetaLake::new(catalog, storage).await?.context()?;
     for set in [
         "set datafusion.execution.target_partitions = 4",
-        // Joins by hash on both sides, whatever the size of the small one.
         "set datafusion.optimizer.hash_join_single_partition_threshold = 0",
         "set datafusion.optimizer.hash_join_single_partition_threshold_rows = 0",
     ] {
@@ -410,7 +390,6 @@ async fn measure_after_pruning() -> Result<(), Box<dyn std::error::Error>> {
     let joined = measured("select b.s from db.big b join db.small s on b.k = s.k").await?;
     assert_eq!((joined.scans, joined.rows, joined.shuffle), (2, Some(302), true));
 
-    // A write's reads are in its sink, not the plan's children: measured all the same.
     let deleted = measured("delete from db.big where k >= 210 and k < 220").await?;
     assert_eq!((deleted.scans, deleted.rows, deleted.shuffle), (1, Some(50), false));
     assert!(deleted.bytes > 0);
@@ -419,7 +398,6 @@ async fn measure_after_pruning() -> Result<(), Box<dyn std::error::Error>> {
     let merged = measured("merge into db.big t using db.small s on t.k = s.k when matched then delete").await?;
     assert_eq!((merged.scans, merged.rows, merged.shuffle), (2, Some(302), true));
 
-    // Measured, then run: the delete reads the files its measure planned, and deletes their rows.
     let plan = context
         .sql("delete from db.big where k >= 210 and k < 220")
         .await?

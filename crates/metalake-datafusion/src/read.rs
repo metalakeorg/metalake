@@ -1,7 +1,3 @@
-//! A `ScanTask` as a file DataFusion's Parquet source opens: its own reader, so that the catalog's footer saves the
-//! request for it and an inline file needs no object, and its vector as a selection of rows, which DataFusion applies
-//! together with its own pruning.
-
 use std::sync::Arc;
 
 use datafusion::arrow::datatypes::SchemaRef;
@@ -16,7 +12,6 @@ use metalake::{Evolve, ScanTask, Storage};
 use crate::catalog::external;
 use crate::stats;
 
-/// Opens the task each file carries.
 #[derive(Debug)]
 pub(crate) struct TaskReaders {
     pub storage: Storage,
@@ -37,8 +32,6 @@ impl ParquetFileReaderFactory for TaskReaders {
     }
 }
 
-/// The file of `task` for DataFusion, and its statistics under the table's `schema`. A vector in Puffin is one request.
-/// With `positions`, the file's id is a constant column of its rows, and neither position column has statistics.
 pub(crate) async fn file(
     task: ScanTask,
     schema: &SchemaRef,
@@ -49,7 +42,7 @@ pub(crate) async fn file(
     let size = task.file_size as u64;
     let mut file = match &task.path {
         Some(url) => PartitionedFile::new(storage.path(url).map_err(external)?.to_string(), size),
-        // An inline file has no object: this name is only DataFusion's, which the reader above never asks for.
+        // inline files have no object; placeholder name
         None => PartitionedFile::new(format!("inline/{}", task.file_id), size),
     };
     let metadata = match (task.metadata().map_err(external)?, &task.vector) {

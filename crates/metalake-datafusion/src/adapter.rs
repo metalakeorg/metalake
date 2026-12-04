@@ -1,7 +1,3 @@
-//! A file's columns under the table: by field id, not by name, since a file keeps the names it was written with. A
-//! column as the table has it stays a plain column, so DataFusion prunes on it. One that evolved goes through the
-//! core's `Evolve`, the one definition of what a read sees, whatever its nesting; a field the file lacks is a constant.
-
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -20,7 +16,6 @@ use metalake::schema::FIELD_ID;
 
 use crate::catalog::external;
 
-/// Adapts each file of a table to it.
 #[derive(Debug)]
 pub(crate) struct ByFieldId {
     pub evolve: Arc<Evolve>,
@@ -42,7 +37,6 @@ impl PhysicalExprAdapterFactory for ByFieldId {
 #[derive(Debug)]
 struct FileAdapter {
     logical: SchemaRef,
-    /// The file's schema as the reader gives it, and with the ids the mapping gave its columns.
     physical: SchemaRef,
     mapped: SchemaRef,
     evolve: Arc<Evolve>,
@@ -57,7 +51,6 @@ impl PhysicalExprAdapter for FileAdapter {
             let Ok(field) = self.logical.field_with_name(column.name()) else {
                 return Ok(Transformed::no(e));
             };
-            // A column with no field id is none of the table's: a position, which the reader gives, at its place there.
             if !field.metadata().contains_key(FIELD_ID) {
                 let at = self.physical.index_of(column.name())?;
                 return Ok(Transformed::yes(Arc::new(Column::new(column.name(), at))));
@@ -83,7 +76,7 @@ impl FileAdapter {
         if in_file.data_type() == field.data_type() {
             return Ok(column);
         }
-        // What the reader gives, typed as the mapping has it, so that a struct's children are found by id too.
+        // typed per mapping so struct children resolve by field id
         let file_type = self.mapped.field(at).data_type().clone();
         Ok(Arc::new(Evolved {
             column,
@@ -94,11 +87,9 @@ impl FileAdapter {
     }
 }
 
-/// A file's column under the table's field, by the core's rules.
 #[derive(Debug)]
 struct Evolved {
     column: Arc<dyn PhysicalExpr>,
-    /// The file column's type with the ids the name mapping gave it, the same as the reader's when it had them.
     file_type: DataType,
     field: FieldRef,
     evolve: Arc<Evolve>,

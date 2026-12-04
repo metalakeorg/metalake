@@ -1,9 +1,3 @@
-//! MetaLake's options of a session, as DataFusion's configuration holds them: what a statement's commit says, and where
-//! a session's statements run. Text, so that they travel wherever the configuration does, to a Ballista scheduler and
-//! its executors. SQL sets them too: `set metalake.author = 'ana'`, `set metalake.engine = 'local'`.
-//!
-//! One type for all: DataFusion keeps one extension per prefix, and these share `metalake`.
-
 use std::any::Any;
 use std::fmt;
 use std::str::FromStr;
@@ -12,16 +6,10 @@ use datafusion::common::DataFusionError;
 use datafusion::common::config::{ConfigEntry, ConfigExtension, ExtensionOptions};
 use datafusion::prelude::SessionConfig;
 
-/// Where a session's statements run, in a session that can reach a cluster. One that cannot runs them where it is,
-/// whatever this says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Engine {
-    /// In the session's own process.
     Local,
-    /// On the cluster the session reaches.
     Cluster,
-    /// Where the router's rule says, statement by statement: locally, unless what it reads after pruning is past a
-    /// threshold and the cluster answers.
     Auto,
 }
 
@@ -50,25 +38,14 @@ impl FromStr for Engine {
     }
 }
 
-/// MetaLake's options of a session.
-///
-/// Not DataFusion's `extensions_options!`: the entries it lists are named without their prefix (`author`), and another
-/// process that sets them back by those names finds no such option and drops them. These are named in full.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MetaLakeOptions {
-    /// Who commits.
     pub author: Option<String>,
-    /// What the commit says.
     pub message: Option<String>,
-    /// A writer's id: with `app_version`, a commit that applies once (CMT-8).
     pub app: Option<String>,
-    /// A version `app` never repeats for different data: positive (CMT-8).
     pub app_version: Option<u64>,
-    /// Where statements run; none, where the session runs them by default.
     pub engine: Option<Engine>,
-    /// With `auto`: the bytes read, after pruning, from which a statement goes to the cluster.
     pub engine_threshold: Option<u64>,
-    /// The same, for a statement that shuffles (a hash join or aggregation).
     pub engine_shuffle_threshold: Option<u64>,
 }
 
@@ -89,7 +66,6 @@ impl ExtensionOptions for MetaLakeOptions {
         Box::new(self.clone())
     }
 
-    /// `key` without the prefix, as DataFusion hands it on.
     fn set(&mut self, key: &str, value: &str) -> datafusion::common::Result<()> {
         let text = || Some(value.to_string());
         match key {
@@ -152,7 +128,6 @@ impl ExtensionOptions for MetaLakeOptions {
     }
 }
 
-/// A number of bytes, as an option says it.
 fn bytes(key: &str, value: &str) -> datafusion::common::Result<u64> {
     value
         .parse()
@@ -160,8 +135,6 @@ fn bytes(key: &str, value: &str) -> datafusion::common::Result<u64> {
 }
 
 impl MetaLakeOptions {
-    /// `config`, able to hold MetaLake's options: their keys known, so that a value set by name, or sent by another
-    /// process, is taken and not dropped.
     pub fn register(mut config: SessionConfig) -> SessionConfig {
         if config.options().extensions.get::<MetaLakeOptions>().is_none() {
             config.options_mut().extensions.insert(MetaLakeOptions::default());
@@ -169,7 +142,6 @@ impl MetaLakeOptions {
         config
     }
 
-    /// `config` with the commit asked for: who, what it says, and a writer's key; its other options as they were.
     pub fn commit(
         mut config: SessionConfig,
         author: Option<String>,
@@ -198,7 +170,6 @@ impl MetaLakeOptions {
 mod tests {
     use super::*;
 
-    /// What one process lists, another sets back by name, as Ballista carries a job's configuration.
     #[test]
     fn options_entries_round_trip() {
         let sent = MetaLakeOptions {
@@ -221,7 +192,6 @@ mod tests {
         assert_eq!(there.options().extensions.get::<MetaLakeOptions>(), Some(&sent));
     }
 
-    /// The commit asked for leaves the engine as the session had it.
     #[test]
     fn commit_keeps_engine() {
         let mut config = MetaLakeOptions::register(SessionConfig::new());

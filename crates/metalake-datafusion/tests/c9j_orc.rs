@@ -1,7 +1,3 @@
-//! C9j: `read_orc('path')` in SQL. A file Hive wrote (ORC Java 1.8.5, ZLIB, `marts.top_clientes` of the demo), in a
-//! directory of the lake's store beside Hive's `_SUCCESS`, is read and brought into a MetaLake table by
-//! `CREATE TABLE … AS SELECT`. A transactional table's directory and a partitioned one are refused, saying why.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -15,7 +11,6 @@ use datafusion::sql::parser::DFParser;
 use metalake::{Catalog, CatalogConfig, Storage};
 use metalake_datafusion::MetaLake;
 
-/// `marts.top_clientes` as Hive wrote it: the top 100 customers, `cliente_id, nombre, pedidos, importe, puesto`.
 const HIVE_ORC: &[u8] = include_bytes!("data/hive_top_clientes.orc");
 
 struct Lake {
@@ -63,7 +58,6 @@ async fn c9j_read_orc_into_a_table() -> Result<(), Box<dyn std::error::Error>> {
     let context = engine.context()?;
     let lake = Lake { engine, context };
 
-    // Read as it is: Hive's columns by their names, `_SUCCESS` left out.
     assert_eq!(
         lake.count("select count(*) from read_orc('/hive/top_clientes')").await,
         100
@@ -74,7 +68,6 @@ async fn c9j_read_orc_into_a_table() -> Result<(), Box<dyn std::error::Error>> {
         100_001
     );
 
-    // Brought in: a MetaLake table, Parquet in the warehouse, the same rows.
     lake.run("create schema db").await?;
     lake.run("create table db.top as select * from read_orc('/hive/top_clientes')")
         .await?;
@@ -87,7 +80,6 @@ async fn c9j_read_orc_into_a_table() -> Result<(), Box<dyn std::error::Error>> {
         100
     );
 
-    // A transactional table, and a partitioned directory, refused saying why.
     let acid = lake
         .run("select * from read_orc('/hive/pedidos')")
         .await

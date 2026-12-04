@@ -1,6 +1,3 @@
-//! C9f (ADR 0003 §7): `merge into`. Each source row takes the first clause it meets, in order and by its predicate, and
-//! all of it lands in one commit: what a read sees is worked out by hand here, row by row.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -77,8 +74,6 @@ async fn merge_into_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     lake.run("insert into db.changes values (1, 11, 'keep'), (2, 22, 'gone'), (5, 50, 'new'), (6, null, 'new')")
         .await?;
 
-    // 1 is updated from both sides; 2 deleted, since that clause comes first; 3 and 4 are in no source row;
-    // 5 and 6 are new, 6 with its n null and its s left out.
     let sql = "merge into db.t t using db.changes c on t.k = c.k
                when matched and c.s = 'gone' then delete
                when matched then update set n = t.n + c.n
@@ -93,7 +88,6 @@ async fn merge_into_single_commit() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     assert!(inserted[0].column(0).is_null(0));
 
-    // One commit: the sequence before it is as it was, and the one before the merge's is `before`.
     let latest = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
     assert_ne!(latest, before);
     MetaLake::on_ref(&lake.context, &format!("main@{}", latest - 1));
@@ -107,7 +101,6 @@ async fn merge_into_clause_order() -> Result<(), Box<dyn std::error::Error>> {
     lake.run("insert into db.t values (1, 1, 'a'), (2, 2, 'b'), (3, 3, null)")
         .await?;
 
-    // Both clauses match 1: the first takes it. A predicate null for 3 does not hold, so the next clause does.
     let sql = "merge into db.t t using (select k from db.t) c on t.k = c.k
                when matched and t.s = 'a' then update set n = 100
                when matched and t.k < 3 then update set n = 200
@@ -115,7 +108,6 @@ async fn merge_into_clause_order() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(lake.run(sql).await?, 3);
     assert_eq!(lake.rows("db.t").await?, [(1, 100), (2, 200), (3, 300)]);
 
-    // A row no clause takes is left alone, and counts for nothing.
     let sql = "merge into db.t t using db.t c on t.k = c.k when matched and t.n = 100 then delete";
     assert_eq!(lake.run(sql).await?, 1);
     assert_eq!(lake.rows("db.t").await?, [(2, 200), (3, 300)]);
@@ -129,14 +121,12 @@ async fn merge_into_noop_skips_commit() -> Result<(), Box<dyn std::error::Error>
     lake.main.create_branch("dev").await?;
     let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id();
 
-    // An empty source, and a source that matches no clause.
     let sql = "merge into db.t t using db.changes c on t.k = c.k when matched then delete";
     assert_eq!(lake.run(sql).await?, 0);
     let sql = "merge into db.t t using (select 9 as k) c on t.k = c.k when matched then delete";
     assert_eq!(lake.run(sql).await?, 0);
     assert_eq!(lake.main.table(&["default", "db"], "t").await?.snapshot_id(), before);
 
-    // From values, on a branch; no list of columns inserts them all.
     MetaLake::on_ref(&lake.context, "dev");
     let sql = "merge into db.t t using (select 1 as k, 5 as n, 'x' as s union all select 2, 6, 'y') c on t.k = c.k
                when matched then update set n = c.n
@@ -146,7 +136,6 @@ async fn merge_into_noop_skips_commit() -> Result<(), Box<dyn std::error::Error>
     MetaLake::on_ref(&lake.context, "main");
     assert_eq!(lake.rows("db.t").await?, [(1, 1)]);
 
-    // A tag takes no merge.
     lake.main.create_tag("v1").await?;
     MetaLake::on_ref(&lake.context, "v1");
     let sql = "merge into db.t t using db.changes c on t.k = c.k when matched then delete";
@@ -172,7 +161,6 @@ async fn merge_into_duplicate_match_refused() -> Result<(), Box<dyn std::error::
     assert_eq!(lake.rows("db.t").await?, [(1, 1), (2, 2)]);
     assert_eq!(lake.main.table(&["default", "db"], "t").await?.snapshot_id(), before);
 
-    // A clause that takes only one of them is no double match; two inserts of one key are the source's to say.
     let sql = "merge into db.t t using db.changes c on t.k = c.k
                when matched and c.s = 'x' then update set n = c.n";
     assert_eq!(lake.run(sql).await?, 1);
@@ -190,7 +178,6 @@ async fn merge_into_not_matched_by_source() -> Result<(), Box<dyn std::error::Er
         .await?;
     lake.run("insert into db.changes values (1, 10, 'x')").await?;
 
-    // Only the rows the predicate holds for, and matched rows go their own way.
     let sql = "merge into db.t t using db.changes c on t.k = c.k
                when matched then update set n = c.n
                when not matched by source and t.k = 2 then delete
@@ -198,7 +185,6 @@ async fn merge_into_not_matched_by_source() -> Result<(), Box<dyn std::error::Er
     assert_eq!(lake.run(sql).await?, 3);
     assert_eq!(lake.rows("db.t").await?, [(1, 10), (3, 33), (4, 4)]);
 
-    // An empty source: everything is missing from it, and all of it goes.
     lake.run("delete from db.changes").await?;
     let sql = "merge into db.t t using db.changes c on t.k = c.k when not matched by source then delete";
     assert_eq!(lake.run(sql).await?, 3);
@@ -215,20 +201,17 @@ async fn merge_into_conflicts_with_earlier_commit() -> Result<(), Box<dyn std::e
                   when matched then update set n = c.n
                   when not matched then insert (k, n) values (c.k, c.n)";
 
-    // Two merges adding one key: neither sees the other's row, and no vector tells them apart.
     let (first, second) = (lake.context.sql(upsert).await?, lake.context.sql(upsert).await?);
     first.collect().await?;
     assert!(second.collect().await.is_err());
     assert_eq!(lake.rows("db.t").await?, [(1, 1), (2, 2), (7, 70)]);
 
-    // A delete of a row gets in before a merge updating it: the row does not come back.
     let update = "merge into db.t t using (select 1 as k) c on t.k = c.k when matched then update set n = 100";
     let merge = lake.context.sql(update).await?;
     lake.run("delete from db.t where k = 1").await?;
     assert!(merge.collect().await.is_err());
     assert_eq!(lake.rows("db.t").await?, [(2, 2), (7, 70)]);
 
-    // Merges that only update other files both stand.
     let on = |k: i64, n: i32| {
         format!("merge into db.t t using (select {k} as k) c on t.k = c.k when matched then update set n = {n}")
     };

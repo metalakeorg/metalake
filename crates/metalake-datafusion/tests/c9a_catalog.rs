@@ -1,9 +1,3 @@
-//! C9a (ADR 0003 §7): DataFusion sees the lake. A namespace's first level is a catalog and the levels after it a schema,
-//! on the session's ref, which no name says (I7); a table is found at once and listed from a picture. `count(*)`, `min`
-//! and `max` are answered from what the catalog keeps, by field id, with no request to storage and no file in the plan;
-//! and where a statistic would not hold of the rows a read sees, a deleted bound, a NaN, a column the file lacks or holds
-//! in an earlier type, the plan reads instead of answering wrongly.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -79,7 +73,6 @@ async fn append(
     Ok(())
 }
 
-/// Whether the plan of `sql` opens the table, or answers without it.
 async fn reads(context: &SessionContext, sql: &str) -> Result<bool, Box<dyn std::error::Error>> {
     let plan = context.sql(sql).await?.create_physical_plan().await?;
     Ok(displayable(plan.as_ref())
@@ -119,7 +112,6 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
         .create_namespace(&["default", "db"])
         .create_table(new_table(&["default", "db"], "t", &shape, vec![]))?;
     tx.commit().await?;
-    // A catalog of its own, with a schema of two levels.
     let (tx, _) = main
         .transaction()
         .create_namespace(&["a"])
@@ -129,7 +121,6 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     tx.commit().await?;
     main.create_branch("dev").await?;
 
-    // The catalogs are the first levels of the namespaces, on the session's ref; no name says a ref.
     let lake = MetaLake::new(catalog, storage).await?;
     let context = lake.context()?;
     assert_eq!(names(&context).await?, ["a.b.c.u", "default.db.t"]);
@@ -139,7 +130,6 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     assert_eq!(long(&context, r#"select count(*) from a."b.c".u"#).await?, 0);
     assert_eq!(long(&context, "select count(*) from default.db.t").await?, 0);
 
-    // A table created after the picture is found by name at once, and listed after a refresh.
     let (tx, _) = main
         .transaction()
         .create_table(new_table(&["default", "db"], "later", &shape, vec![]))?;
@@ -149,7 +139,6 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     lake.refresh().await?;
     assert_eq!(names(&context).await?.len(), 3);
 
-    // On the branch, the same names read the branch, which has no `later`.
     MetaLake::on_ref(&context, "dev");
     assert_eq!(MetaLake::current_ref(&context), "dev");
     assert_eq!(names(&context).await?, ["a.b.c.u", "default.db.t"]);
@@ -157,7 +146,6 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     assert!(context.sql("select * from db.later").await.is_err());
     MetaLake::on_ref(&context, "main");
 
-    // What does not exist is an error of the query; and a ref is no catalog.
     assert!(context.sql("select * from db.nothing").await.is_err());
     assert!(context.sql("select * from nothing.db.t").await.is_err());
     assert!(context.sql("select * from main.db.t").await.is_err());
@@ -251,14 +239,11 @@ async fn inexact_statistics_not_used() -> Result<(), Box<dyn std::error::Error>>
     let t = main.table(&["default", "db"], "t").await?;
     append(&catalog, &main, &storage, &t, 0..10).await?;
 
-    // Floats are never exact: Parquet leaves NaN out of its bounds.
     let lake = MetaLake::new(catalog.clone(), storage.clone()).await?;
     let context = lake.context()?;
     assert!(reads(&context, "select max(x) from db.t").await?);
     assert!(!reads(&context, "select max(k), max(n) from db.t").await?);
 
-    // After a rename the file's bounds are still found, by field id; after a promotion, or for a column the file
-    // lacks, they are not.
     let by = |name: &str| t.fields().iter().find(|f| f.name == name).unwrap().clone();
     let field = |f: &metalake::Field, name: &str, ty: &str| -> Value {
         json!({"field_id": f.field_id, "parent_field_id": f.parent_field_id, "position": f.position, "name": name,
@@ -291,7 +276,6 @@ async fn inexact_statistics_not_used() -> Result<(), Box<dyn std::error::Error>>
     assert!(reads(&context, "select max(n) from db.t").await?, "promoted");
     assert!(reads(&context, "select max(extra) from db.t").await?, "absent");
 
-    // A delete may have taken a bound: the count stays exact, the bounds do not.
     let now = main.table(&["default", "db"], "t").await?;
     let tasks: Vec<_> = Scan::new(&catalog, &now).plan().await?.try_collect().await?;
     let mut deletes = Deletes::new();
@@ -303,7 +287,6 @@ async fn inexact_statistics_not_used() -> Result<(), Box<dyn std::error::Error>>
     Ok(())
 }
 
-/// The cost of planning a table of many files, footers parsed: `--ignored --nocapture`.
 #[tokio::test]
 #[ignore]
 async fn planning_cost() -> Result<(), Box<dyn std::error::Error>> {

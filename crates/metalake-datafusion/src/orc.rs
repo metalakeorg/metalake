@@ -29,10 +29,8 @@ use metalake::Storage;
 
 use crate::changes::is_call;
 
-/// The name a statement calls it by.
 pub(crate) const FUNCTION: &str = "read_orc";
 
-/// The directories a statement's calls of `read_orc` name, in the order a visit meets them.
 pub(crate) fn calls(statement: &Statement) -> Result<Vec<String>, DataFusionError> {
     struct Found(Vec<String>);
     impl Visitor for Found {
@@ -68,7 +66,6 @@ fn usage(why: &str) -> DataFusionError {
     DataFusionError::Plan(format!("{FUNCTION}('path'): {why}"))
 }
 
-/// The ORC files of the directory `path` names, as a table: its schema read from their footers.
 pub(crate) async fn provider(
     state: &SessionState,
     storage: &Storage,
@@ -107,7 +104,6 @@ pub(crate) async fn provider(
         return Err(usage(&format!("{url} holds no file to read")));
     }
     files.sort_by(|a, b| a.as_str().cmp(b.as_str()));
-    // Hive names its files with no extension, `000000_0`: every file listed is read.
     let options = ListingOptions::new(Arc::new(OrcFormat)).with_file_extension("");
     let config = ListingTableConfig::new_with_multi_paths(files)
         .with_listing_options(options)

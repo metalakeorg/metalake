@@ -1,7 +1,3 @@
-//! C9e (ADR 0003 §7): rewriting rows through SQL. An overwrite replaces a table whole, in one commit, with the past
-//! and branches untouched. An update is a delete and a write in one commit, with expressions over the row. What matters
-//! most: neither commutes, so a commit that got in first refuses them, and no row comes back or doubles.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -65,12 +61,10 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
 }
 
 impl Lake {
-    /// Has the session read and write on the ref `name`, from its next statement.
     fn on(&self, name: &str) {
         MetaLake::on_ref(&self.context, name);
     }
 
-    /// The rows of `table` on the ref `name`; the session is back on `main` after.
     async fn rows_on(&self, name: &str, table: &str) -> Result<Vec<(i64, i32)>, Box<dyn std::error::Error>> {
         self.on(name);
         let rows = self.rows(table).await;
@@ -83,7 +77,6 @@ impl Lake {
         Ok(batches[0].column(0).as_primitive::<UInt64Type>().value(0))
     }
 
-    /// The rows of `table` as `(k, n)`, `n` null as -1.
     async fn rows(&self, table: &str) -> Result<Vec<(i64, i32)>, Box<dyn std::error::Error>> {
         let sql = format!("select k, cast(coalesce(n, -1) as int) as n from {table} order by k, n");
         let batches = self.context.sql(&sql).await?.collect().await?;
@@ -126,7 +119,6 @@ async fn overwrite_replaces_all_rows() -> Result<(), Box<dyn std::error::Error>>
         "and the past its own"
     );
 
-    // From values, on a branch, and with nothing, which empties a table.
     lake.on("dev");
     assert_eq!(lake.run("insert overwrite db.t values (9, 9, 'z')").await?, 1);
     assert_eq!(lake.rows("db.t").await?, [(9, 9)]);
@@ -149,7 +141,6 @@ async fn update_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     lake.main.create_branch("dev").await?;
     let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
 
-    // Off the cluster key, across files, from the row itself.
     assert_eq!(lake.run("update db.t set n = n + 1 where s = 'a'").await?, 2);
     assert_eq!(lake.rows("db.t").await?, [(1, 11), (2, 20), (3, -1), (4, 41)]);
     let latest = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
@@ -157,12 +148,10 @@ async fn update_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(tasks.len(), 3, "the two files with vectors, and the new one");
     assert_eq!(tasks.iter().filter(|f| f.vector.is_some()).count(), 2);
 
-    // One commit: the sequence before it has the old values, not some of each.
     let then = format!("main@{}", latest - 1);
     assert_eq!(lake.rows_on(&then, "db.t").await?, [(1, 10), (2, 20), (3, -1), (4, 40)]);
     assert_ne!(before, latest);
 
-    // On the cluster key, with a constant of another type, a null, and a column to null.
     assert_eq!(lake.run("update db.t set n = 5, s = null where k = 2").await?, 1);
     assert_eq!(lake.rows("db.t").await?, [(1, 11), (2, 5), (3, -1), (4, 41)]);
     let nulls = lake
@@ -173,7 +162,6 @@ async fn update_single_commit() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     assert!(nulls[0].column(0).is_null(0));
 
-    // A filter null for a row does not match it; nothing matching is no commit; a branch is apart.
     let latest = lake.main.table(&["default", "db"], "t").await?.snapshot_id();
     assert_eq!(lake.run("update db.t set n = 0 where n > 1000").await?, 0);
     assert_eq!(lake.main.table(&["default", "db"], "t").await?.snapshot_id(), latest);
@@ -183,7 +171,6 @@ async fn update_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     lake.on("main");
     assert_eq!(lake.rows("db.t").await?, [(1, 11), (2, 5), (3, -1), (4, 41)]);
 
-    // What a required column cannot hold is refused, and nothing changes.
     assert!(
         lake.context.sql("update db.t set k = null where k = 1").await.is_err() || {
             lake.context
@@ -203,20 +190,17 @@ async fn update_conflicts_with_earlier_commit() -> Result<(), Box<dyn std::error
     let lake = lake().await?;
     lake.run("insert into db.t values (1, 1, 'a'), (2, 2, 'b')").await?;
 
-    // An update planned, then a delete of its row gets in: were the update to go on, its row would come back.
     let update = lake.context.sql("update db.t set n = 100 where k = 1").await?;
     lake.run("delete from db.t where k = 1").await?;
     assert!(update.collect().await.is_err());
     assert_eq!(lake.rows("db.t").await?, [(2, 2)]);
 
-    // Two updates of one row: one stands, and the row is there once.
     let first = lake.context.sql("update db.t set n = 100 where k = 2").await?;
     let second = lake.context.sql("update db.t set n = 200 where k = 2").await?;
     first.collect().await?;
     assert!(second.collect().await.is_err());
     assert_eq!(lake.rows("db.t").await?, [(2, 100)]);
 
-    // Two updates of rows of different files both stand: only what they touch conflicts.
     lake.run("insert into db.t values (5, 5, 'e')").await?;
     let first = lake.context.sql("update db.t set n = 300 where k = 2").await?;
     let second = lake.context.sql("update db.t set n = 500 where k = 5").await?;
@@ -224,7 +208,6 @@ async fn update_conflicts_with_earlier_commit() -> Result<(), Box<dyn std::error
     second.collect().await?;
     assert_eq!(lake.rows("db.t").await?, [(2, 300), (5, 500)]);
 
-    // An overwrite planned, then an insert: its rows are not lost in silence.
     let overwrite = lake.context.sql("insert overwrite db.t values (9, 9, 'z')").await?;
     lake.run("insert into db.t values (3, 3, 'c')").await?;
     assert!(overwrite.collect().await.is_err());
@@ -232,7 +215,6 @@ async fn update_conflicts_with_earlier_commit() -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-/// In the core itself: a stale delete alone takes the union again; one that also adds files does not.
 #[tokio::test]
 async fn delete_retries_vector_union() -> Result<(), Box<dyn std::error::Error>> {
     let lake = lake().await?;
@@ -248,7 +230,6 @@ async fn delete_retries_vector_union() -> Result<(), Box<dyn std::error::Error>>
     };
     main.transaction().delete(&read, &lake.storage, at(0)).commit().await?;
 
-    // From the same read: the vector changed under it.
     main.transaction().delete(&read, &lake.storage, at(1)).commit().await?;
     assert_eq!(lake.rows("db.t").await?, [(3, 3), (4, 4)]);
 

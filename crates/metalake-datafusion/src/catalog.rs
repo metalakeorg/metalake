@@ -1,8 +1,3 @@
-//! A lake's catalogs as DataFusion's, on the ref a session is on (I7): a namespace's first level is the catalog, the
-//! levels after it the schema (`ventas.eu.orders`), and the ref is the session's, which no name says. DataFusion finds a
-//! table asynchronously, so a table is always looked up in the protocol; it lists names synchronously, which Postgres
-//! cannot answer, so listings come from a picture taken when [`MetaLake`] is built and on [`MetaLake::refresh`].
-
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -30,15 +25,11 @@ use crate::table::MetaTable;
 use crate::written::Written;
 use crate::{changes, ddl, orc};
 
-/// The catalog of what a statement brings with it, which cannot be a ref's name, since those have no leading dot.
 const SOURCES: &str = ".source";
-/// The name of the next source.
 static NEXT_SOURCE: AtomicU64 = AtomicU64::new(0);
 
-/// Each ref's namespaces, each with its tables.
 type Listing = BTreeMap<String, BTreeMap<String, Vec<String>>>;
 
-/// A MetaLake catalog as DataFusion's list of catalogs, one for each ref.
 #[derive(Clone)]
 pub struct MetaLake {
     shared: Arc<Shared>,
@@ -48,8 +39,6 @@ struct Shared {
     catalog: Catalog,
     storage: Storage,
     listing: RwLock<Listing>,
-    /// What a ref at a point lists, `main@1234`, taken once a session goes there: a point does not change, so a
-    /// refresh, which pictures the refs as they are now, keeps it.
     points: RwLock<Listing>,
     sources: Mutex<BTreeMap<u64, Arc<dyn TableProvider>>>,
 }
@@ -75,8 +64,6 @@ impl MetaLake {
         Ok(lake)
     }
 
-    /// The codec of a logical plan that holds this lake's tables, for a plan that crosses processes: each table travels
-    /// as a value and is rebuilt with this lake's catalog and storage. `inner` encodes everything else.
     #[cfg(feature = "proto")]
     pub fn logical_codec(
         &self,
@@ -85,8 +72,6 @@ impl MetaLake {
         crate::codec::MetaLakeLogicalCodec::new(self.shared.catalog.clone(), self.shared.storage.clone(), inner)
     }
 
-    /// The codec of a physical plan that holds this lake's scans and writes, built with this lake's storage and catalog.
-    /// An executor that only reads makes one with `MetaLakePhysicalCodec::new`, without a catalog.
     #[cfg(feature = "proto")]
     pub fn physical_codec(
         &self,
@@ -96,7 +81,6 @@ impl MetaLake {
             .with_catalog(self.shared.catalog.clone())
     }
 
-    /// Lets statements read `provider` as long as what this answers lives, by the name it gives.
     pub fn source(&self, provider: Arc<dyn TableProvider>) -> Source {
         let name = NEXT_SOURCE.fetch_add(1, Ordering::Relaxed);
         let sources = &self.shared.sources;
@@ -110,15 +94,9 @@ impl MetaLake {
         }
     }
 
-    /// Takes a new picture of what listings show. A table is found without it.
-    ///
-    /// Three calls whatever the refs: the view of namespaces computes every ref's before it filters one, so that a call
-    /// per ref cost as many times the whole, and a picture is taken after each statement that changes the catalog.
     pub async fn refresh(&self) -> Result<()> {
         let catalog = &self.shared.catalog;
         let refs = catalog.refs().await?;
-        // Each ref's namespaces, each with its tables: a catalog or a schema with no table yet too, as `CREATE CATALOG`
-        // leaves one (I7). A ref made since `refs` read is in the next picture; one dropped since has no rows.
         let mut listing: Listing = refs.iter().map(|on| (on.name().to_string(), BTreeMap::new())).collect();
         for (on, row) in catalog.namespaces_of_refs().await? {
             if let Some(namespaces) = listing.get_mut(&on) {
@@ -141,10 +119,6 @@ impl MetaLake {
         Ok(())
     }
 
-    /// Takes the picture of what `on` lists when it is a ref at a point, `main@1234`, so that `information_schema` shows
-    /// the tables a session there reads: the namespaces the ref saw then, a schema with no table yet too, each with its
-    /// tables, as a refresh lists a ref. A ref's own name, which a refresh pictures, takes none. A point is taken anew on
-    /// each call: one past the last commit sees the commits made up to it since.
     pub async fn picture_point(&self, on: &str) -> Result<()> {
         if self.shared.listed(|l| l.contains_key(on)) {
             return Ok(());
@@ -167,22 +141,15 @@ impl MetaLake {
         Ok(())
     }
 
-    /// Takes a new picture after a statement that changed the catalog. It committed already: a picture that cannot be
-    /// taken now does not fail it, and the next is taken anew, as a table is found without one.
     async fn refreshed(&self) {
         let _ = self.refresh().await;
     }
 
-    /// A session over this catalog, with `information_schema`, on `main` until [`MetaLake::on_ref`] says another, and
-    /// reading unqualified tables from `default.default`.
     pub fn context(&self) -> Result<SessionContext, DataFusionError> {
-        // The catalogs are the lake's, on the session's ref: DataFusion makes none of its own, here or in a session
-        // rebuilt from this one.
         let mut config = SessionConfig::new()
             .with_information_schema(true)
             .with_default_catalog_and_schema(DEFAULT_CATALOG, DEFAULT_NAMESPACE)
             .with_create_default_catalog_and_schema(false);
-        // `varchar` is a table's string, which has no view.
         config.options_mut().sql_parser.map_string_types_to_utf8view = false;
         let config = MetaLakeOptions::register(config);
         let context = SessionContext::new_with_config(config);
@@ -191,20 +158,16 @@ impl MetaLake {
             on: Arc::new(RwLock::new(MAIN.to_string())),
         }));
         context.add_analyzer_rule(Arc::new(OnePoint));
-        // A write on a table answers its row, what came of its commit with its count.
         context.add_analyzer_rule(Arc::new(Written));
         let url = ObjectStoreUrl::parse(self.shared.storage.base())?;
         context.register_object_store(url.as_ref(), self.shared.storage.store().clone());
         Ok(context)
     }
 
-    /// Has the session of `context` read and write on the ref `name` (or `name@point`), from its next statement: every
-    /// table it names is on it (I7).
     pub fn on_ref(context: &SessionContext, name: &str) {
         *session_lake(context).on.write().expect("a ref is replaced whole") = name.to_string();
     }
 
-    /// The ref the session of `context` reads and writes on: `main` until [`MetaLake::on_ref`] says another.
     pub fn current_ref(context: &SessionContext) -> String {
         session_lake(context)
             .on
@@ -213,12 +176,9 @@ impl MetaLake {
             .clone()
     }
 
-    /// Runs one statement in a session of this catalog, as `context.sql` would; what creates a namespace or a table as
-    /// a commit, which `context.sql` cannot do; and what reads `table_changes(…)`, which it does not know.
     pub async fn execute(&self, context: &SessionContext, mut statement: Statement) -> DataFusionResult<DataFrame> {
-        // Every name is on the session's ref, which none says.
         let on = Self::current_ref(context);
-        // The ranges it reads live as sources until its plan holds them.
+        // keep range sources alive until the plan holds them
         if let Statement::Statement(inner) = &statement
             && let SqlStatement::AlterTable(alter) = inner.as_ref()
         {
@@ -236,14 +196,11 @@ impl MetaLake {
         let plan = state.statement_to_plan(statement).await?;
         let defaults = &state.config().options().catalog;
         match plan {
-            // `create schema demo` is `default.demo`; `create schema ventas.eu` is in the catalog `ventas`, made with it
-            // if it is not there.
             LogicalPlan::Ddl(DdlStatement::CreateCatalogSchema(create)) => {
                 let mut namespace = levels(&create.schema_name);
                 if namespace.len() == 1 {
                     namespace.insert(0, DEFAULT_CATALOG.to_string());
                 }
-                // An Iceberg warehouse puts `@` between a catalog and its ref (`ventas@dev`): no catalog holds one.
                 if namespace[0].contains('@') {
                     return Err(external(Error::Invalid(format!(
                         "{}: a catalog's name holds no @, which an Iceberg warehouse puts between a catalog and its ref",
@@ -275,9 +232,6 @@ impl MetaLake {
         context.execute_logical_plan(done).await
     }
 
-    /// Evolves the partitioning of the table `name` names, on the session's ref, in one commit (TBL-3): what Iceberg's
-    /// `alter table … add | drop | replace partition field` asks, which DataFusion does not parse and a client reads
-    /// before it. Files written before keep their spec.
     pub async fn alter_partitioning(
         &self,
         context: &SessionContext,
@@ -291,7 +245,6 @@ impl MetaLake {
         Ok(())
     }
 
-    /// The table a name says, on the session's ref, in the session's default catalog and schema where it says none.
     fn path_of(context: &SessionContext, name: TableReference) -> TablePath {
         let defaults = &context.state().config().options().catalog.clone();
         let name = name.resolve(&defaults.default_catalog, &defaults.default_schema);
@@ -303,7 +256,6 @@ impl MetaLake {
         )
     }
 
-    /// Each `read_orc(…)` the statement reads, its directory listed and put in its place as a source.
     async fn read_orc(&self, statement: &mut Statement, state: &SessionState) -> DataFusionResult<Vec<Source>> {
         let Statement::Statement(inner) = statement else {
             return Ok(Vec::new());
@@ -319,8 +271,6 @@ impl MetaLake {
         Ok(sources)
     }
 
-    /// Each `table_changes(…)` the statement reads, found in the catalog and put in its place as a source. A table
-    /// function of DataFusion would have to know its columns without asking Postgres, which only answers when awaited.
     async fn table_changes(&self, statement: &mut Statement, on: &str) -> DataFusionResult<Vec<Source>> {
         let Statement::Statement(inner) = statement else {
             return Ok(Vec::new());
@@ -347,8 +297,6 @@ impl Shared {
         read(&self.listing.read().expect("a listing is replaced whole"))
     }
 
-    /// The namespaces `on` lists, each with its tables: a ref's as the last refresh pictured it, or a ref at a point's
-    /// as [`MetaLake::picture_point`] did.
     fn namespaces_of<T>(&self, on: &str, read: impl FnOnce(Option<&BTreeMap<String, Vec<String>>>) -> T) -> T {
         let listing = self.listing.read().expect("a listing is replaced whole");
         if let Some(namespaces) = listing.get(on) {
@@ -358,14 +306,11 @@ impl Shared {
         read(self.points.read().expect("a listing is replaced whole").get(on))
     }
 
-    /// The ref of a name a statement must find.
     async fn named(&self, name: &str) -> DataFusionResult<Ref> {
         let found = self.find(name).await.map_err(external)?;
         found.ok_or_else(|| external(Error::NotFound(format!("ref {name}"))))
     }
 
-    /// The ref a catalog's name names, at the point it carries, if any: a ref's own name, `@` included before BR-4,
-    /// comes first, and the point is after the last `@`.
     async fn find(&self, name: &str) -> Result<Option<Ref>> {
         let refs = self.catalog.refs().await?;
         let named = |name: &str| refs.iter().find(|r| r.name() == name).cloned();
@@ -379,14 +324,12 @@ impl Shared {
     }
 }
 
-/// A table that lives in memory for as long as this does, however what uses it ends.
 pub struct Source {
     shared: Arc<Shared>,
     name: u64,
 }
 
 impl Source {
-    /// How a statement names it.
     pub fn name(&self) -> String {
         format!("\"{SOURCES}\".\"{DEFAULT_NAMESPACE}\".\"{}\"", self.name)
     }
@@ -402,7 +345,6 @@ impl Drop for Source {
     }
 }
 
-/// A session's catalogs: the lake's, on the ref the session is on, which [`MetaLake::on_ref`] changes.
 struct SessionLake {
     shared: Arc<Shared>,
     on: Arc<RwLock<String>>,
@@ -414,7 +356,6 @@ impl fmt::Debug for SessionLake {
     }
 }
 
-/// The catalogs of a session a [`MetaLake`] made.
 fn session_lake(context: &SessionContext) -> Arc<SessionLake> {
     let list = context.state().catalog_list().clone();
     let any: Arc<dyn Any + Send + Sync> = list;
@@ -433,7 +374,6 @@ impl CatalogProviderList for SessionLake {
         panic!("{name}: the catalogs of a MetaLake session are the lake's")
     }
 
-    /// The first levels of the namespaces the session's ref has tables in.
     fn catalog_names(&self) -> Vec<String> {
         let on = self.on();
         let names: std::collections::BTreeSet<String> = self.shared.namespaces_of(&on, |n| {
@@ -443,7 +383,6 @@ impl CatalogProviderList for SessionLake {
         names.into_iter().collect()
     }
 
-    /// Any name, on the session's ref as it is now: whether it holds the table is a question for the protocol.
     fn catalog(&self, name: &str) -> Option<Arc<dyn CatalogProvider>> {
         Some(Arc::new(LakeCatalog {
             shared: self.shared.clone(),
@@ -453,7 +392,6 @@ impl CatalogProviderList for SessionLake {
     }
 }
 
-/// A catalog of the lake on a ref: the namespaces whose first level is its name.
 struct LakeCatalog {
     shared: Arc<Shared>,
     on: String,
@@ -467,7 +405,6 @@ impl fmt::Debug for LakeCatalog {
 }
 
 impl CatalogProvider for LakeCatalog {
-    /// The levels past this catalog of each namespace in it, joined by dots: a schema of several levels is one name.
     fn schema_names(&self) -> Vec<String> {
         let prefix = format!("{}{NAMESPACE_SEPARATOR}", self.name);
         self.shared

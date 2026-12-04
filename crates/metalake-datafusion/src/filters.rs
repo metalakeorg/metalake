@@ -1,12 +1,8 @@
-//! What of a query's filters Postgres can use: a range on the table's first cluster key, the one its planning indexes
-//! (STA-3). Every filter stays with DataFusion, which applies it again; this only leaves files out of the plan.
-
 use datafusion::common::ScalarValue;
 use datafusion::logical_expr::{BinaryExpr, Expr, Operator};
 use metalake::partition::Scalar;
 use metalake::{Result, Scan, Table};
 
-/// `scan`, with the range `filters` set on `table`'s first cluster key, if they set one.
 pub(crate) fn pruned(scan: Scan, table: &Table, filters: &[Expr]) -> Result<Scan> {
     let key = table.cluster_key().first().and_then(|id| {
         let field = table.fields().iter().find(|f| f.field_id == *id)?;
@@ -32,9 +28,8 @@ pub(crate) fn pruned(scan: Scan, table: &Table, filters: &[Expr]) -> Result<Scan
     scan.filter(key, lo, hi)
 }
 
-/// The comparison `filter` makes of column `key` with a literal, as `key <operator> value`.
 fn bound<'a>(filter: &'a Expr, key: &str) -> Option<(Operator, Scalar<'a>)> {
-    // DataFusion's simplifier has put the column on the left; a filter it did not is left out, which costs only files.
+    // simplifier puts the column on the left; other shapes skipped (costs only pruning)
     let Expr::BinaryExpr(BinaryExpr { left, op, right }) = filter else {
         return None;
     };

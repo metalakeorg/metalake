@@ -1,12 +1,3 @@
-//! A MetaLake table's files as DataFusion reads them. Inside, Parquet's source, which already reads each file through
-//! its task (`TaskReaders`) and its columns by field id (`ByFieldId`, on the scan's configuration); around it, what
-//! MetaLake's encoding needs besides: the table and whether rows say their file and position.
-//!
-//! To DataFusion and Ballista the scan is a `DataSourceExec` over a `FileScanConfig` like any other: they plan, push
-//! down, split and restrict it with their own rules. To the codec it is MetaLake's: this source does not encode itself,
-//! so DataFusion's encoding hands the whole `DataSourceExec` to the extension codec, which keeps what DataFusion's own
-//! encoding drops.
-
 use std::fmt;
 use std::sync::Arc;
 
@@ -24,7 +15,6 @@ use datafusion_datasource::morsel::Morselizer;
 use metalake::Table;
 use object_store::ObjectStore;
 
-/// A MetaLake table's files: Parquet's source, the table, and whether rows say their file and position.
 #[derive(Clone)]
 pub(crate) struct MetaLakeSource {
     parquet: Arc<dyn FileSource>,
@@ -41,25 +31,21 @@ impl MetaLakeSource {
         }
     }
 
-    /// The source that reads, Parquet's.
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub(crate) fn parquet(&self) -> &Arc<dyn FileSource> {
         &self.parquet
     }
 
-    /// The table read, whose fields match the files' columns by id.
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub(crate) fn table(&self) -> &Arc<Table> {
         &self.table
     }
 
-    /// Whether each row also says its file and position, for a statement that goes on to write.
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub(crate) fn positions(&self) -> bool {
         self.positions
     }
 
-    /// `parquet`, rewritten by DataFusion, as this source again.
     fn wrap(&self, parquet: Arc<dyn FileSource>) -> Arc<dyn FileSource> {
         Arc::new(Self {
             parquet,
@@ -77,7 +63,6 @@ impl fmt::Debug for MetaLakeSource {
     }
 }
 
-/// The `MetaLakeSource` of a scan's configuration, if it is one.
 pub(crate) fn of(config: &FileScanConfig) -> Option<&MetaLakeSource> {
     let source: &dyn std::any::Any = config.file_source().as_ref();
     source.downcast_ref::<MetaLakeSource>()
@@ -122,12 +107,10 @@ impl FileSource for MetaLakeSource {
         self.parquet.metrics()
     }
 
-    /// The files' format: Parquet's, as DataFusion's metrics of a Parquet scan ask.
     fn file_type(&self) -> &str {
         self.parquet.file_type()
     }
 
-    /// The table it reads, then what Parquet shows: `metalake=<table>` marks a MetaLake scan in a plan.
     fn fmt_extra(&self, t: DisplayFormatType, f: &mut fmt::Formatter) -> fmt::Result {
         match t {
             DisplayFormatType::TreeRender => writeln!(f, "metalake={}", self.table.name())?,

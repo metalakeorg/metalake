@@ -1,8 +1,3 @@
-//! C9c (ADR 0003 §7): writing through SQL. An `insert` is one commit however many files it makes, read back at once,
-//! from values or a query, in any column order; an inline-sized one stays inline. A commit the protocol refuses shows
-//! nothing and leaves only orphans. A `delete` matches by filter, as vectors, and only what it matches, on the ref the
-//! session is on. A tag takes no statement, and what a table cannot do yet is refused, not done differently.
-
 #[path = "../../metalake/tests/common/mod.rs"]
 mod common;
 
@@ -74,12 +69,10 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
 }
 
 impl Lake {
-    /// Has the session read and write on the ref `name`, from its next statement.
     fn on(&self, name: &str) {
         MetaLake::on_ref(&self.context, name);
     }
 
-    /// The keys of `table` on the ref `name`; the session is back on `main` after.
     async fn keys_on(&self, name: &str, table: &str) -> Result<Vec<i64>, Box<dyn std::error::Error>> {
         self.on(name);
         let keys = self.keys(table).await;
@@ -87,14 +80,12 @@ impl Lake {
         keys
     }
 
-    /// Runs one statement as a session of the client does, through `execute`, which takes what makes a table.
     async fn execute(&self, sql: &str) -> datafusion::error::Result<Vec<RecordBatch>> {
         let mut statements = DFParser::parse_sql(sql)?;
         let statement = statements.pop_front().expect("a statement");
         self.engine.execute(&self.context, statement).await?.collect().await
     }
 
-    /// How many rows a statement says it wrote.
     async fn run(&self, sql: &str) -> Result<u64, Box<dyn std::error::Error>> {
         let batches = self.context.sql(sql).await?.collect().await?;
         Ok(batches[0].column(0).as_primitive::<UInt64Type>().value(0))
@@ -113,7 +104,6 @@ impl Lake {
         self.main.table(&["default", "db"], name).await
     }
 
-    /// How many rows `name` had just before its latest commit: with what a statement wrote gone, it wrote in one.
     async fn rows_before_last_commit(&self, name: &str) -> Result<u64, Box<dyn std::error::Error>> {
         let seq = self.table(name).await?.snapshot_id().unwrap();
         let then = self.main.at(seq - 1).table(&["default", "db"], name).await?;
@@ -135,7 +125,6 @@ async fn insert_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(lake.run("insert into db.t values (1, 'a'), (2, null)").await?, 2);
     assert_eq!(lake.keys("db.t").await?, [1, 2]);
 
-    // Columns in another order, and one left out.
     assert_eq!(lake.run("insert into db.t (s, k) values ('c', 3)").await?, 1);
     assert_eq!(lake.run("insert into db.t (k) values (4)").await?, 1);
     let row = lake
@@ -147,7 +136,6 @@ async fn insert_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(row[0].num_rows(), 1);
     assert_eq!(lake.keys("db.t").await?, [1, 2, 3, 4]);
 
-    // From a query over many files, into one commit. What was read keeps reading.
     for at in 0..4 {
         let sql = format!("insert into db.source values ({at}, 'x'), ({}, 'y')", at + 100);
         lake.run(&sql).await?;
@@ -157,13 +145,11 @@ async fn insert_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(lake.rows_before_last_commit("t").await?, 4, "all four in one commit");
     assert_eq!(lake.keys("db.t").await?, [1, 2, 3, 4, 1100, 1101, 1102, 1103]);
 
-    // A table can read itself into itself, and nothing inserted is nothing committed but an empty answer.
     assert_eq!(lake.run("insert into db.t select * from db.t where k = 1").await?, 1);
     assert_eq!(lake.keys("db.t").await?.len(), 9);
     assert_eq!(lake.run("insert into db.t select * from db.t where k = -1").await?, 0);
     assert_eq!(lake.keys("db.t").await?.len(), 9);
 
-    // A small insert stays inline, under the table's limit.
     lake.run("insert into db.small values (1, 'a')").await?;
     let small = lake.table("small").await?;
     assert!(lake.files(&small).await?.iter().all(|f| f.path.is_none()));
@@ -177,7 +163,6 @@ async fn create_table_as_select_in_one_commit() -> Result<(), Box<dyn std::error
     let run = |sql: &'static str| lake.execute(sql);
     run("insert into db.source values (1, 'a'), (2, 'b'), (3, null)").await?;
 
-    // The table, by the query's columns, and its rows: one commit makes both, as the ref before it has neither.
     run("create table db.copy as select k * 10 as k, s from db.source where k > 1").await?;
     assert_eq!(lake.keys("db.copy").await?, [20, 30]);
     let copy = lake.table("copy").await?;
@@ -190,15 +175,12 @@ async fn create_table_as_select_in_one_commit() -> Result<(), Box<dyn std::error
         .await;
     assert!(matches!(before, Err(Error::NotFound(_))), "{before:?}");
 
-    // A query of no rows: the table alone.
     run("create table db.none as select k from db.source where k < 0").await?;
     assert!(lake.keys("db.none").await?.is_empty());
 
-    // A table that exists is left as it is, its query not run.
     run("create table if not exists db.copy as select 1 as k").await?;
     assert_eq!(lake.keys("db.copy").await?, [20, 30]);
 
-    // A query that fails makes no table.
     assert!(
         run("create table db.broken as select k / 0 as k from db.source")
             .await
@@ -237,7 +219,6 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
     );
     assert!(matches!(lake.table("a").await, Err(Error::NotFound(_))));
 
-    // The rows written before, under the new definition.
     let rows = lake
         .context
         .sql("select k, label, n from db.b order by k")
@@ -252,7 +233,6 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
     );
     assert_eq!(batch.column(2).as_primitive::<Int64Type>().values().to_vec(), [7, 7]);
 
-    // Several changes in one statement are one commit; if exists and if not exists pass over what is not there or is.
     run("alter table db.b add column if not exists n int, add column x int, drop column if exists nope").await?;
     let b = lake.table("b").await?;
     assert_eq!(
@@ -271,7 +251,6 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
     );
     run("alter table if exists db.nope add column z int").await?;
 
-    // Refused, and nothing changes.
     for (sql, says) in [
         ("alter table db.b alter column k type int", "TYP-3"),
         ("alter table db.b add column r varchar not null", "TYP-5"),
@@ -293,7 +272,6 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
 async fn refused_commit_rolls_back() -> Result<(), Box<dyn std::error::Error>> {
     let lake = lake().await?;
     let t = lake.table("t").await?;
-    // Planned, not yet run; then the table goes, and the commit has nowhere to land.
     let statement = lake.context.sql("insert into db.t values (1, 'a')").await?;
     let pool = Pool::new(&url(), 1)?;
     let session = pool.get().await?;
@@ -308,7 +286,6 @@ async fn refused_commit_rolls_back() -> Result<(), Box<dyn std::error::Error>> {
     let refused = statement.collect().await;
     assert!(refused.is_err(), "{refused:?}");
 
-    // Its file is there, and an orphan once its intent expires.
     let later = SystemTime::now() + Duration::from_secs(7200);
     assert_eq!(p.orphans(&session, Some(later)).await?.len(), 1);
     assert!(matches!(lake.table("t").await, Err(Error::NotFound(_))));
@@ -323,13 +300,10 @@ async fn delete_by_predicate_on_ref() -> Result<(), Box<dyn std::error::Error>> 
     lake.run("insert into db.t values (4, 'a'), (5, 'b')").await?;
     lake.main.create_branch("dev").await?;
 
-    // Nothing matches: no commit.
     let before = lake.snapshot("t").await?;
     assert_eq!(lake.run("delete from db.t where k > 100").await?, 0);
     assert_eq!(lake.snapshot("t").await?, before);
 
-    // A filter off the cluster key, across files; the row where it is null does not match. The files stay, with
-    // vectors, and the branch reads what it did.
     assert_eq!(lake.run("delete from db.t where s = 'a'").await?, 2);
     assert_ne!(lake.snapshot("t").await?, before);
     assert_eq!(lake.keys("db.t").await?, [2, 3, 5]);
@@ -343,19 +317,16 @@ async fn delete_by_predicate_on_ref() -> Result<(), Box<dyn std::error::Error>> 
             .all(|f| f.vector.as_ref().is_some_and(|v| v.cardinality == 1))
     );
 
-    // On the cluster key, and on the branch only.
     lake.on("dev");
     assert_eq!(lake.run("delete from db.t where k = 5").await?, 1);
     assert_eq!(lake.keys("db.t").await?, [1, 2, 3, 4]);
     lake.on("main");
     assert_eq!(lake.keys("db.t").await?, [2, 3, 5]);
 
-    // Everything.
     assert_eq!(lake.run("delete from db.t").await?, 3);
     assert!(lake.keys("db.t").await?.is_empty());
     assert_eq!(lake.keys_on("dev", "db.t").await?, [1, 2, 3, 4]);
 
-    // A ref is no catalog: `dev.db.t` is a table of the catalog `dev`, which is not there.
     assert!(lake.context.sql("delete from dev.db.t").await.is_err());
     Ok(())
 }
@@ -377,8 +348,6 @@ async fn tag_refuses_writes() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// What a commit says comes in the session's options, which SQL sets and which travel to any process: an `insert`
-/// commits with its author and message, and one with a writer's key and a version it already used applies once.
 #[tokio::test]
 async fn insert_commit_options() -> Result<(), Box<dyn std::error::Error>> {
     let lake = lake().await?;
@@ -398,11 +367,9 @@ async fn insert_commit_options() -> Result<(), Box<dyn std::error::Error>> {
         (last.author.as_deref(), last.message.as_deref()),
         (Some("ana"), Some("two rows"))
     );
-    // What came of the commit is the write's row, with its count.
     let row = WrittenRow::of(&written[0])?;
     assert_eq!((row.count, row.outcome), (2, Some(Outcome::Committed(last.commit_seq))));
 
-    // The same writer and version again: already applied, nothing written twice.
     let again = context.sql(insert).await?.collect().await?;
     assert_eq!(
         WrittenRow::of(&again[0])?.outcome,

@@ -1,7 +1,3 @@
-//! Writes: each statement is one commit, whatever its rows or the files they make. DataFusion ends a statement in a
-//! `DataSink`, with the rows to write as a stream. The bytes reach storage as they come, and nothing exists for a reader
-//! until the commit; a refused commit leaves orphans, which their intents name.
-
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
@@ -28,8 +24,6 @@ use crate::catalog::external;
 use crate::table::MetaTable;
 use crate::{details, filters};
 
-/// An `insert`: the rows of its stream, in new files, in one commit. An `insert overwrite` removes in that commit the
-/// files its read saw, and is refused if the table has changed since (CMT-6).
 #[derive(Debug)]
 pub(crate) struct Insert {
     pub table: MetaTable,
@@ -73,26 +67,17 @@ impl DataSink for Insert {
     }
 }
 
-/// The rows a `delete` or an `update` acts on. DataFusion gives those statements no input, so this finds them through the
-/// core's scan, which names each by file and position.
 #[derive(Debug)]
 pub(crate) struct Selection {
     pub table: MetaTable,
     pub scan: Scan,
-    /// Over the scan's schema; none matches every row.
     pub filter: Option<Arc<dyn PhysicalExpr>>,
-    /// The statement's filters, which the scan and the filter are made of: what a process that runs it gets.
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub filters: Vec<Expr>,
-    /// The scan's files, when something planned them before the rows are read (a router measuring the statement): the
-    /// scan is of one version of the table, so they are the files reading would plan. Taken by the first read.
     planned: Mutex<Option<Vec<ScanTask>>>,
 }
 
 impl Selection {
-    /// The rows of `table` that `filters` match: the core's scan, its files pruned by them in Postgres, each row with its
-    /// file and position; and their conjunction over that scan, as `state` makes it. The same wherever it is made, in
-    /// the process that plans or in one that runs a statement it was sent.
     pub(crate) fn new(table: MetaTable, filters: Vec<Expr>, state: &dyn Session) -> Result<Self> {
         let scan = Scan::new(&table.catalog, &table.table).with_positions();
         let scan = filters::pruned(scan, &table.table, &filters).map_err(external)?;
@@ -109,8 +94,6 @@ impl Selection {
         })
     }
 
-    /// The scan's files, planned in Postgres, and kept for reading the rows: what is measured is what is read, planned
-    /// once. Their sizes and rows, for a measure.
     pub(crate) async fn measure(&self) -> Result<(u64, u64)> {
         let tasks = self.plan().await?;
         let (bytes, rows) = crate::measure::sizes(&tasks);
@@ -118,7 +101,6 @@ impl Selection {
         Ok((bytes, rows))
     }
 
-    /// The scan's files: those already planned, else planned now.
     async fn tasks(&self) -> Result<Vec<ScanTask>> {
         if let Some(tasks) = self.planned.lock().expect("planned files are only replaced").take() {
             return Ok(tasks);
@@ -136,10 +118,8 @@ impl Selection {
             .map_err(external)
     }
 
-    /// The batches of the rows that match; a filter that is null for a row does not match it.
     async fn rows(&self) -> Result<BoxStream<'static, Result<RecordBatch>>> {
-        // Taken whole: a stream of them keeps a connection, and what writes needs another while it reads them, so that as
-        // many writers as the pool has connections would each hold one and wait for ever.
+        // collect first: a stream holds a connection and writing needs another (pool deadlock)
         let tasks = self.tasks().await?;
         let tasks = stream::iter(tasks.into_iter().map(Ok)).boxed();
         let filter = self.filter.clone();
@@ -159,8 +139,6 @@ impl Selection {
     }
 }
 
-/// A session of `context`'s configuration and runtime, with DataFusion's own functions and rules: where a process that
-/// runs a statement makes its expressions and plans as the planning process's session made them.
 pub(crate) fn session(context: &TaskContext) -> SessionState {
     SessionStateBuilder::new()
         .with_config(context.session_config().clone())
@@ -169,7 +147,6 @@ pub(crate) fn session(context: &TaskContext) -> SessionState {
         .build()
 }
 
-/// Marks the rows of `batch` to delete.
 pub(crate) fn mark(deletes: &mut Deletes, batch: &RecordBatch) {
     let column = |name: &str| {
         batch
@@ -182,7 +159,6 @@ pub(crate) fn mark(deletes: &mut Deletes, batch: &RecordBatch) {
     }
 }
 
-/// A `delete`: the rows it selects, as vectors, in one commit. It commutes with other deletes (DV-4).
 #[derive(Debug)]
 pub(crate) struct Delete {
     pub rows: Selection,
@@ -217,22 +193,15 @@ impl DataSink for Delete {
     }
 }
 
-/// An `update`: a Parquet file does not change, so each row it selects is deleted, as a vector, and written anew, in one
-/// commit. It does not commute with a commit that touched one of its files: that vector changed under it (DV-4), or the
-/// file went (CMT-7), and the protocol refuses it, for the caller to run again from a new read. Commits on other files
-/// go on beside it.
 #[derive(Debug)]
 pub(crate) struct Update {
     pub rows: Selection,
-    /// Each assigned column of the table, by its place, and its new value, over the scan's schema.
     pub assignments: Vec<(usize, Arc<dyn PhysicalExpr>)>,
-    /// The statement's assignments, which those are made of: what a process that runs it gets.
     #[cfg_attr(not(feature = "proto"), allow(dead_code))]
     pub statement: Vec<(String, Expr)>,
 }
 
 impl Update {
-    /// The update of `rows` that `assignments` (a column's name, its new value) say, as `state` makes their values.
     pub(crate) fn new(rows: Selection, assignments: Vec<(String, Expr)>, state: &dyn Session) -> Result<Self> {
         let names = DFSchema::try_from(rows.scan.schema().clone())?;
         let schema = rows.table.table.schema().clone();
@@ -254,7 +223,6 @@ impl Update {
 }
 
 impl Update {
-    /// The new version of the rows of `batch`, in the table's columns.
     fn updated(&self, batch: &RecordBatch) -> Result<RecordBatch> {
         let schema = self.rows.table.table.schema();
         let mut columns: Vec<ArrayRef> = batch.columns()[..schema.fields().len()].to_vec();
