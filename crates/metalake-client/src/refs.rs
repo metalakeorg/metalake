@@ -83,7 +83,7 @@ impl Lake {
     }
 
     pub async fn create_ref(&self, kind: RefKind, name: &str, from: Option<&str>) -> Result<RefInfo> {
-        // BR-4, before the protocol refuses it: a wrong use, with nothing tried.
+        // BR-4: refuse before calling the protocol
         check_ref_name(name).map_err(|e| Error::usage(e.to_string()))?;
         let from = self.source(from.unwrap_or("main")).await?;
         match kind {

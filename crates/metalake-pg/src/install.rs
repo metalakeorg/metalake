@@ -12,7 +12,7 @@ pub struct Roles {
 }
 
 pub async fn init(client: &mut Client, schema: &str, warehouse: Option<&str>, roles: Option<&Roles>) -> Result<()> {
-    // Before anything is created: a catalog there would have commits without a time (TT-1).
+    // TT-1: before anything that could commit
     crate::requirements::check_commit_time(&*client).await?;
     let q = quote_ident(schema);
     let tx = client.transaction().await?;

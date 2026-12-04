@@ -365,7 +365,7 @@ mod tests {
         #[tokio::test]
         async fn a_statement_follows_its_pages_and_answers_arrow() {
             let (url, fake) = serve().await;
-            // SAFETY: set before any thread of this test reads it; no other test reads this variable.
+            // SAFETY: set before any thread reads it; no other test reads it
             unsafe { std::env::set_var("METALAKE_TEST_TRINO_TOKEN", "s3cret") };
             let trino = Trino::new("trino_prod", &config(&url)).unwrap();
             let (schema, batches) = trino

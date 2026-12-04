@@ -306,8 +306,7 @@ async fn ballista_merge() -> Result<(), Box<dyn std::error::Error>> {
 async fn ballista_table_changes() -> Result<(), Box<dyn std::error::Error>> {
     let (local, cluster, before, _, client) = sessions().await?;
     rows(&cluster, "insert into db.t values (50, 'x')").await?;
-    // After the rename: key 3 deleted, key 50 inserted on the cluster.
-    // With no end, the range reaches the last commit a second old (CHG-1).
+    // CHG-1: open range ends at the last commit a second old
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let sql = format!("select k, label, _change_type from table_changes('db.t', {before}) order by k, _change_type");
     let statement = || DFParser::parse_sql(&sql).map(|mut s| s.pop_front().unwrap());

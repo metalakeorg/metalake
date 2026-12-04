@@ -856,7 +856,7 @@ mod tests {
         async fn each_call_bears_the_token() {
             let fake = Fake::default();
             let url = serve(fake.clone()).await;
-            // SAFETY: a variable no other test reads.
+            // SAFETY: no other test reads this variable
             unsafe { std::env::set_var("METALAKE_TEST_SPARK_TOKEN", "the-token") };
             let spark = Spark::new("s", &config(&url, Some("METALAKE_TEST_SPARK_TOKEN"))).unwrap();
             spark.sql_on("main", &[catalog("default")], "select n").await.unwrap();

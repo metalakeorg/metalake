@@ -75,7 +75,7 @@ fn ref_from_sequence() {
         .unwrap();
     sql(&dir, "insert into db.t values (3, 'c', 2.5)", "csv");
 
-    // A ref starts only from a snapshot its parent keeps (RET-6): a tag's own sequence is none, and is refused.
+    // RET-6: tags have no own sequence to start from
     let refused = run(&dir, &["branch", "create", "old", "--from", &format!("main@{mark}")]);
     assert_eq!(refused.status.code(), Some(1));
     assert!(text(&refused.stderr).contains("RET-6"), "{}", text(&refused.stderr));

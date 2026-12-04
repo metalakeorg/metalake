@@ -299,7 +299,7 @@ impl StdHandlesKept {
             };
             let mut handles = Vec::new();
             for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-                // SAFETY: the standard handles of this process, which it does not close; only their flag changes.
+                // SAFETY: our own std handles, never closed; only the flag changes
                 let handle = unsafe { GetStdHandle(which) };
                 if !handle.is_null()
                     && handle != INVALID_HANDLE_VALUE
@@ -320,7 +320,7 @@ impl Drop for StdHandlesKept {
         #[cfg(windows)]
         for &handle in &self.handles {
             use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
-            // SAFETY: as in `now`, the flag put back on a handle this process still holds.
+            // SAFETY: restores the flag on a handle we still hold
             unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) };
         }
     }

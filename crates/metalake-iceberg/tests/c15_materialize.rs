@@ -167,7 +167,7 @@ async fn rest6_commit_on_unmarked_ref_skips() -> Result<(), Failure> {
     let (_server, _) = server(&schema)?;
     let on_main = commit(&catalog, &main, &storage, "t", 1).await?;
     assert!(eventually(SOON, || materialized(&directory, "t", on_main)).await);
-    // what main's commits make due is done; a load generates the whole table, every ref's snapshots with it (REST-6)
+    // REST-6
     tokio::time::sleep(QUIET).await;
     let settled = metadata_files(&directory, "t");
 

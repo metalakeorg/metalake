@@ -215,8 +215,7 @@ impl Run {
                 let (fid, base_seq, cardinality): (i64, Option<i64>, i64) = (row.get(0), row.get(1), row.get(2));
                 let base: Option<Vec<u8>> = row.get(3);
                 let mut cardinality = (cardinality + 1).min(10);
-                // Each side deletes rows of its own, so that a union is larger than either; an inline vector holds
-                // the one it replaces too, as a writer must (DV-4), since the protocol checks its count only.
+                // DV-4: inline vectors carry the one they replace
                 let lo: i64 = if r == MAIN { 5 } else { 0 };
                 let blob: Option<Vec<u8>> = if *inline {
                     let sql = "select dv_encode(u), cardinality(u)

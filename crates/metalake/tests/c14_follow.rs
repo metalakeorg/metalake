@@ -51,7 +51,7 @@ async fn chg1_feed_from_start_in_order() -> Result<(), Error> {
     let dev = main.create_branch("dev").await?;
     create(&dev, "b").await?;
     create(&main, "c").await?;
-    // a commit is delivered a second after it (CHG-1)
+    // CHG-1
     tokio::time::sleep(Duration::from_millis(1100)).await;
 
     let all = catalog.feed(&start, 100).await?;
@@ -152,7 +152,7 @@ async fn table_lookups_beyond_pool_resolves() -> Result<(), Error> {
     main.transaction().create_namespace(&["db"]).commit().await?;
     create(&main, "t").await?;
     let then = main.as_of(std::time::SystemTime::now());
-    // A time is read once it is a second past (TT-3).
+    // TT-3
     tokio::time::sleep(Duration::from_millis(1100)).await;
     let lookups = (0..16).map(|i| {
         let on = if i % 2 == 0 { main.clone() } else { then.clone() };

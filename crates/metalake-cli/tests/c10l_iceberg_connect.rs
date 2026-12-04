@@ -22,7 +22,7 @@ fn connect_profile_per_engine() {
     let port: u16 = uri.rsplit(':').next().unwrap().parse().unwrap();
     assert!(PORTS.contains(&port), "the lake's own port: {uri}");
 
-    // The lake's token, which each engine bears as its bearer (REST-11).
+    // REST-11
     let (json, _) = connect(&dir, &["pyiceberg", "--format", "json"]);
     let profile: serde_json::Value = serde_json::from_str(json.trim()).unwrap();
     let token = profile["properties"]["token"]

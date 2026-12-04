@@ -150,7 +150,7 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     let want: Vec<i64> = (80_010..100_010).filter(|k| !deleted.contains(k)).collect();
     assert_eq!(keys(&scan, &storage).await?, want);
 
-    // A branch deletes one more row of A, its vector holding the parent's too (DV-4): only the branch loses it.
+    // DV-4
     p.create_ref(&session, &CreateRef::branch("dev", main.id())).await?;
     let dev = catalog.branch("dev").await?;
     let on_dev: Vec<ScanTask> = Scan::new(&catalog, &dev.table(&["db"], "t").await?)
@@ -279,8 +279,7 @@ async fn sta1_unknown_footer_size_one_tail_request() -> Result<(), Box<dyn std::
     let store = Arc::new(Counting::default());
     let storage = Storage::from_store("memory:///", store.clone())?;
 
-    // Two stored files with no footer in the catalog: one of a known footer_size, one of a size its writer did not
-    // know, as a file another engine wrote (STA-1).
+    // STA-1
     let t = main.table(&["db"], "t").await?;
     let stored = WriteOptions {
         stored: true,

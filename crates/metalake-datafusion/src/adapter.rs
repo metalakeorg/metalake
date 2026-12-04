@@ -23,7 +23,7 @@ pub(crate) struct ByFieldId {
 
 impl PhysicalExprAdapterFactory for ByFieldId {
     fn create(&self, logical: SchemaRef, physical: SchemaRef) -> Result<Arc<dyn PhysicalExprAdapter>> {
-        // A file written without ids is given them by the table's name mapping (ENG-3, step 3).
+        // ENG-3 step 3: name mapping for files without ids
         let mapped = Arc::new(self.evolve.file_schema(&physical));
         Ok(Arc::new(FileAdapter {
             logical,

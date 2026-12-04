@@ -156,7 +156,7 @@ async fn ftr1_add_footers_by_path() -> Result<(), Error> {
         .collect();
     assert_eq!(stored, [77]);
 
-    // an inline file always knows its footer_size (STA-1)
+    // STA-1
     let mut inline = append(1, t, "gs://lake/d.parquet", 0);
     inline.files[0].path = None;
     inline.files[0].content = Some(vec![0; 100]);
@@ -509,7 +509,7 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     let t = Uuid::from_u128(0xc2);
     p.commit(&on, &create(t)).await?;
 
-    // A commit that expects the table to have no snapshot conflicts with the one that made it (CMT-7).
+    // CMT-7
     let mut stale = append(1, t, "gs://lake/c.parquet", 0);
     stale.expected = vec![TableExpect {
         table_id: t,
@@ -524,7 +524,7 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     assert!(conflict.rule().is_some_and(|r| r.starts_with("CMT-")), "{conflict}");
     assert!(!conflict.is_retryable());
 
-    // Statistics that name a field twice are invalid (STA-2).
+    // STA-2
     let mut twice = append(1, t, "gs://lake/d.parquet", 0);
     let f = &mut twice.files[0];
     f.stat_field_ids = vec![1, 1];

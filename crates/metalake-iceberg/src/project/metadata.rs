@@ -285,7 +285,7 @@ pub fn metadata(rows: &Rows, manifest_list: impl Fn(i64) -> String) -> TableMeta
         .iter()
         .find(|s| Some(s.snapshot_id) == d["snapshot_id"].as_i64());
     let current_schema = head.map(|s| s.schema_seq);
-    // A table nothing was written to has no current snapshot, as in Iceberg (ICE-1).
+    // ICE-1
     let unwritten = head.filter(|s| is_empty_creation(s)).map(|s| s.snapshot_id);
     let current = head.map(|s| s.snapshot_id).filter(|id| Some(*id) != unwritten);
     let properties = d["properties"].as_object().into_iter().flatten();
@@ -338,7 +338,7 @@ pub fn metadata(rows: &Rows, manifest_list: impl Fn(i64) -> String) -> TableMeta
             })
             .collect(),
         snapshot_log: snapshot_log(rows, current, unwritten),
-        // A metadata file names no other: it can always be generated again, whatever files lie beside it (REST-6).
+        // REST-6: self-contained, always regenerable
         metadata_log: Vec::new(),
     }
 }

@@ -56,7 +56,7 @@ fn merge_branch() {
 fn merge_conflict_exit_code() {
     let dir = table();
     ok(&dir, &["branch", "create", "dev"]);
-    // The branch sets a vector on a file the parent removes, which is a conflict (MRG-3, by MRG-5's rule).
+    // MRG-3, MRG-5: vector on a file the parent removed conflicts
     sql(&dir, "use branch dev; delete from db.t where k = 1", "csv");
     sql(&dir, "insert overwrite db.t values (7, 'z', 9.5)", "csv");
 

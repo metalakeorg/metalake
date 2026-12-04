@@ -81,7 +81,7 @@ async fn own1_ret4_cmt9_match_reference() -> Result<(), Error> {
             .await?
     ));
 
-    // CMT-9: a path the table already holds, and the same path twice in one commit.
+    // CMT-9
     let again = pair.commit(&change(t, &[hive[0]], &[], None)).await?;
     let twice = pair
         .commit(&change(t, &["gs://hive/x.parquet", "gs://hive/x.parquet"], &[], None))
@@ -91,13 +91,13 @@ async fn own1_ret4_cmt9_match_reference() -> Result<(), Error> {
         (Outcome::Refused("22023".into()), Outcome::Refused("22023".into()))
     );
 
-    // OWN-2: a prefix of a store the table holds nothing on is refused; Hive's is taken, with a trailing / or not.
+    // OWN-2
     let elsewhere = pair
         .commit(&change(t, &[], &[], Some(json!({"own": ["az://other/x"]}))))
         .await?;
     assert_eq!(elsewhere, Outcome::Refused("22023".into()));
 
-    // RET-4: a compaction of a referenced file and an owned one; an expiring queues the owned one only.
+    // RET-4
     let ids: Vec<i64> = pair
         .on_protocol
         .query_one(

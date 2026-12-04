@@ -212,7 +212,7 @@ async fn merge_field_name_collision_refused() -> Result<(), Error> {
     let (pair, branch, _) = forked().await?;
     let p = quote_ident(&pair.protocol);
     for r in [1, branch] {
-        // Each side draws its own id (ID-5), in both catalogs alike.
+        // ID-5
         let by_reference: i32 = pair
             .on_reference
             .query_one("select next_id($1, 'field')", &[&T])

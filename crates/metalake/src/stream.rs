@@ -349,7 +349,7 @@ impl TableStream {
             return Ok(None);
         }
 
-        // CHG-1: the feed says nothing of what collection took, so a reader that fell behind asks.
+        // CHG-1: feed does not report collection
         let position = cursor.seq.max(cursor.floor);
         let floor = p.retention_floor(&session, id).await?;
         if position < floor {
@@ -381,9 +381,9 @@ impl TableStream {
             if commit.ref_id != id || commit.commit_seq <= cursor.floor {
                 continue;
             }
-            // The feed of one table gives only its commits (CHG-1), so this one is taken, rows or not.
+            // CHG-1
             position = Some(commit.commit_seq);
-            // CMT-11: a replace changes no row.
+            // CMT-11
             if commit.operation == "replace" {
                 continue;
             }

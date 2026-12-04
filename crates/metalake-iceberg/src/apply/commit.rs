@@ -177,7 +177,7 @@ async fn prepare(
     let expected = match (&table, change.expected) {
         (None, _) => None,
         (Some(table), Some(None)) => Some(base_of_unwritten(state, table).await?),
-        // What the requirements were held at, when the client expects nothing of the ref (REST-12).
+        // REST-12
         (Some(_), None) if on.name() == served.name() => held.map(Some),
         (Some(_), expected) => expected,
     };
@@ -370,11 +370,11 @@ async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Resul
         let mut changes = one.columns;
         changes.extend(one.partitioning.map(TableChange::SetPartitioning));
         if let (Some(table), false) = (&one.table, changes.is_empty()) {
-            // A schema is sent whole, built on the definition the client read: a table changed since conflicts (CMT-7).
+            // CMT-7: whole schema on the read definition; later changes conflict
             if changes.iter().any(|c| !matches!(c, TableChange::SetPartitioning(_))) {
                 transaction = transaction.expect_unchanged(table);
             }
-            // What the format does not allow of a schema or a spec is the client's to correct, as a 400 (REST-2).
+            // REST-2: format violations are a 400
             transaction = transaction.alter(table, &changes).await.map_err(|e| match e {
                 Error::Invalid(message) | Error::NotFound(message) | Error::Unsupported(message) => {
                     Refused::Invalid(message).into()

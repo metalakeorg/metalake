@@ -14,7 +14,7 @@ fn c15b_viewfs_without_fallback() {
          </configuration>\n",
     )
     .unwrap();
-    // SAFETY: the only test of this process, which sets the variable before anything reads it.
+    // SAFETY: only test in this process; set before any read
     unsafe { std::env::set_var("HADOOP_CONF_DIR", &conf) };
 
     let refused = Storage::new("viewfs://cluster/lake", Vec::<(String, String)>::new()).unwrap_err();

@@ -640,7 +640,7 @@ async fn chg3_follow_row_deleted_by_adding_commit_skips() -> Result<(), Box<dyn 
     let mut stream = main.stream(&t, Start::Latest).await?;
     drain(&mut stream, &storage).await?;
 
-    // A file added with a vector of its own: its deleted rows never reach the feed (CHG-3).
+    // CHG-3
     let mut writer = TableWriter::new(&catalog, &t, storage.clone(), WriteOptions::default())?;
     let located = writer.write_located(&batch(1..4)).await?;
     let mut deletes = Deletes::new();

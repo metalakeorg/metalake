@@ -245,8 +245,7 @@ impl Transaction {
         if definition.is_empty() {
             return Ok(self);
         }
-        // A spec is sent whole, built on the one the read saw: a commit that changed the table since conflicts (CMT-7),
-        // rather than replace what it added.
+        // CMT-7
         if definition.contains_key("partition_spec") {
             self = self.expect_unchanged(table);
         }

@@ -1158,7 +1158,7 @@ mod api {
     }
 }
 
-// Whether this `metalake` can give a Notebook (ADR 0008, N1).
+// ADR 0008 N1
 
 mod notebook {
     use std::sync::Arc;
@@ -1232,8 +1232,7 @@ mod notebook {
     }
 }
 
-// The Notebook's JupyterLab (ADR 0008, N2), started for real where `METALAKE_TEST_JUPYTER_PYTHON` names a Python that has
-// it, as CI does; skipped elsewhere.
+// ADR 0008 N2; needs METALAKE_TEST_JUPYTER_PYTHON
 
 mod jupyter {
     use std::path::PathBuf;
@@ -1400,7 +1399,7 @@ mod jupyter {
     }
 }
 
-// JupyterLab on the UI's origin (ADR 0008, N3), against a server of the test's in its place.
+// ADR 0008 N3
 
 mod proxy {
     use std::sync::Arc;
@@ -1606,7 +1605,7 @@ mod proxy {
     }
 }
 
-// The real JupyterLab through the proxy (ADR 0008, N3), where `METALAKE_TEST_JUPYTER_PYTHON` names a Python that has it.
+// ADR 0008 N3; needs METALAKE_TEST_JUPYTER_PYTHON
 
 mod jupyter_proxied {
     use std::path::PathBuf;

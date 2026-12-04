@@ -131,8 +131,7 @@ where
             }
             TableChange::DropColumn(name) => {
                 let id = column(&fields, name)?;
-                // The files written with a spec over it read its type to read their partition (STA-4). Specs are the
-                // table's, on every ref (ID-5): a merge brings another branch's files, and their spec, to this one.
+                // STA-4, ID-5: specs are table-wide; merges bring other branches' files
                 if let Some(spec_id) = spec_over(table, id) {
                     return Err(Error::Invalid(format!(
                         "{name} is the source of a partition field of spec {spec_id}, which files written with that                          spec read"
@@ -276,8 +275,7 @@ fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecFi
             source.name, source.ty
         )));
     }
-    // A partition value keeps the source's type under identity and truncate (PAR-2): the Iceberg projection serves
-    // these types of them, and a table it cannot serve would be closed to Iceberg's clients.
+    // PAR-2: keeps the Iceberg projection servable
     let served = ["boolean", "int", "long", "float", "double", "string", "date"];
     let keeps_type = matches!(transform, Transform::Identity | Transform::Truncate(_));
     if keeps_type && !served.contains(&source.ty.as_str()) {

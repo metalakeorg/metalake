@@ -291,7 +291,7 @@ async fn generate(
     let mut manifests = Vec::new();
     for spec_id in spec_ids {
         let context = context_of(spec_id);
-        // What the snapshot added apart from the rest, so that a reader finds it by its manifest (ICE-2).
+        // ICE-2: own manifest for what the snapshot added
         for (added, name) in [(true, "a"), (false, "m")] {
             let of_spec = files.iter().filter(|f| f.spec_id == spec_id);
             let here: Vec<&ListedFile> = of_spec.filter(|f| (f.begin_seq == at) == added).collect();

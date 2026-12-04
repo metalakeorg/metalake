@@ -272,7 +272,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
             let fields = spec_fields(&schema)?;
             let mapping = NameMapping::of_fields(&fields).to_json();
             let partitioning: Vec<(&str, &str)> = partition.iter().map(|(c, _)| (*c, "identity")).collect();
-            // The table's namespace and each above it that the ref lacks, in the same commit (NS-2).
+            // NS-2: missing namespaces in the same commit
             let known: HashSet<Vec<String>> = on.namespaces().await?.into_iter().map(|n| n.namespace).collect();
             let mut tx = on.transaction();
             for depth in 1..=r.namespace.len() {

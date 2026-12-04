@@ -82,7 +82,7 @@ impl MetaLakeSourceFunc {
         } = self.open(&ctx.out_schema.clone()).await?;
         let mut progress = self.restore(ctx).await?;
 
-        // from its cursor if it took a step; otherwise from the source's time, the same for every subtask (CHG-5)
+        // CHG-5: resume from cursor, else the shared source time
         let mut stream = match progress.cursor() {
             Some(cursor) => branch.stream(&table, Start::Cursor(cursor.clone())).await,
             None => {

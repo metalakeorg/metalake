@@ -156,7 +156,7 @@ impl MetaLakeOptions {
             .unwrap_or_default();
         options.author = author;
         options.message = message;
-        // A version is positive (CMT-8): one that is not is sent as 0, for the protocol to refuse, not dropped.
+        // CMT-8: non-positive sent as 0 so the protocol refuses it
         options.app_version = idempotent
             .as_ref()
             .map(|(_, version)| u64::try_from(*version).unwrap_or(0));

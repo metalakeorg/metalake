@@ -412,8 +412,7 @@ async fn ftr1_footers_filled_once() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(Counting::default());
     let (catalog, t, storage, _) = lake(store.clone()).await?;
 
-    // Three stored files with no footer in the catalog: a of a size its writer did not know (STA-1), b of a known one,
-    // and c of an unknown one whose object is not Parquet.
+    // STA-1
     let mut added = Vec::new();
     for (keys, unknown) in [(0..100, true), (100..200, false), (200..300, true)] {
         let mut file = files(&catalog, &t, &storage, keys, WriteOptions::default())

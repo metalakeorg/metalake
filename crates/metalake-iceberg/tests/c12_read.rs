@@ -284,8 +284,7 @@ async fn tt3_pyiceberg_as_of_time_matches_metalake() -> Result<(), Failure> {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         append(&catalog, &main, &storage, "plain", keys).await?;
     }
-    // A time is read only once it is a second old (TT-3): the client asks for the last commit's own time, and a client
-    // that starts fast asks for it sooner than that.
+    // TT-3: wait until the commit time is a second old
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
 
     let (_server, uri) = server(&schema)?;
@@ -326,8 +325,7 @@ async fn ice6_pyiceberg_append() -> Result<(), Failure> {
     let said = client("append", &uri)?;
     let t = main.table(&["default", "db"], "plain").await?;
     let planned: Vec<_> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
-    // The commit read no file of the client's, so its footer's size is not known (STA-1); MetaLake reads it all the
-    // same, and the server keeps its footer once it has answered (FTR-1), which leaves maintenance nothing.
+    // STA-1, FTR-1: footer size unknown until the server reads it
     let unknown: Vec<_> = planned.iter().filter(|f| f.footer_size == 0).collect();
     assert_eq!(unknown.len(), 1, "the client's file");
     let scan = Scan::new(&catalog, &t);

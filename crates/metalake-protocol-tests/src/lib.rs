@@ -81,7 +81,7 @@ async fn install(client: &Client, schema: &str, files: Vec<(PathBuf, String)>) -
             return Err(format!("{}: {e:?}", path.display()).into());
         }
     }
-    // Revision 0.1 (NS-2): the tests put their tables in namespace db, which every catalog starts with.
+    // NS-2: every catalog starts with db
     if let Err(e) = client
         .batch_execute("insert into namespace values ('{db}', false, 1, 0)")
         .await

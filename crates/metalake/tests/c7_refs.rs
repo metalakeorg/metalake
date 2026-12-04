@@ -140,7 +140,7 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(p.as_of_time(&session, main.id(), a_id, t2).await?, Some(b2.seq()));
     assert_eq!(names(&main.as_of(t3)).await?, ["b"]);
     assert!(matches!(then.read_point().await, Err(Error::Invalid(_))));
-    // Now is less than a second ago (TT-3).
+    // TT-3
     let refused = main
         .as_of(SystemTime::now() + std::time::Duration::from_secs(60))
         .tables()
@@ -222,7 +222,7 @@ async fn ref_value_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         .create_table(new_table("a", &shape))?;
     let seq = tx.commit().await?.seq();
     let elsewhere = Catalog::connect(CatalogConfig::new(url(), &schema)).await?;
-    // A time is read once it is a second old (TT-3).
+    // TT-3
     let committed = SystemTime::now();
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
 

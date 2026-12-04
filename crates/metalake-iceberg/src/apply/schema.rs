@@ -162,8 +162,7 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             if matches!(row.ty.as_str(), "struct" | "list" | "map") {
                 return refused(format!("{}: a new column of type {} is not served", row.name, row.ty));
             }
-            // A default is held only to its shape at commit (TYP-5), not to its type's range: it is added through
-            // MetaLake, which takes it as a value of the column's type.
+            // TYP-5: defaults checked for shape only
             if row.initial_default.is_some() || row.write_default.is_some() {
                 return refused(format!(
                     "{}: a new column's default is added only through MetaLake",
@@ -196,9 +195,7 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             renamed.push((*id, field.name.clone(), row.name.clone()));
         }
         let defaulted = field.initial_default.is_some() || field.write_default.is_some();
-        // A date default keeps its form under a timestamp, which a read of the timestamp does not take; a float default
-        // is read as a double, which is another value unless the float holds it exactly. An integer and a decimal's
-        // text keep their value (TYP-3).
+        // TYP-3: date-under-timestamp and inexact float defaults change value
         let float_exact = |v: &Option<Value>| {
             v.as_ref()
                 .and_then(Value::as_f64)
@@ -230,7 +227,7 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
     if order != kept {
         return refused("the columns keep their order: a column is not moved");
     }
-    // TYP-2: siblings have distinct names, which the renames below rely on to end.
+    // TYP-2: distinct sibling names make the renames terminate
     let mut seen = BTreeSet::new();
     if let Some((_, row)) = asked.iter().find(|(_, row)| !seen.insert(row.name.as_str())) {
         return refused(format!("a column named {} appears twice", row.name));

@@ -36,7 +36,7 @@ pub async fn serve_with(
     let shut = Arc::new(Notify::new());
     let mut app = rest::router(state.clone());
     if let Some(token) = shutdown_token {
-        // The token stops the server, and makes a request that bears it a writer's (REST-11).
+        // REST-11: the token stops the server and marks a writer
         app = shutdown::router(token, shut.clone()).merge(app);
         let token: Arc<str> = token.into();
         app = app.layer(axum::middleware::from_fn_with_state(token, caller::identify));

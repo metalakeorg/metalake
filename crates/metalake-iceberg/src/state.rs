@@ -73,7 +73,7 @@ impl State {
         let load = move |table: uuid::Uuid| {
             let state = serving.clone();
             async move {
-                // What it materializes is `main`'s (REST-6).
+                // REST-6: materializes main
                 let table = state.main().table_with_id(table).await?;
                 load(&state, state.main(), &table).await.map(|_| ())
             }

@@ -25,7 +25,7 @@ pub fn written_schema() -> SchemaRef {
         Arc::new(Schema::new(vec![
             Field::new("count", DataType::UInt64, false),
             Field::new("commit", DataType::Int64, true),
-            // Whether this write applied it, or found it applied (CMT-8).
+            // CMT-8
             Field::new("applied", DataType::Boolean, false),
             Field::new("inserted", DataType::UInt64, false),
             Field::new("updated", DataType::UInt64, false),

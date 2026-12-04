@@ -309,7 +309,7 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
         only,
     } = r;
     let file_id = task.file_id;
-    // ENG-3, step 2: what a column the file lacks takes from its partition.
+    // ENG-3 step 2
     let partition = evolve.partition_values(task.spec_id, &task.partition);
     let mut source = Source::of(task.content, task.path.as_deref(), file_id, storage)?;
     let footer = async {
@@ -333,8 +333,7 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
     }
     let reader = ArrowReaderMetadata::try_new(metadata.clone(), options).map_err(read_error)?;
 
-    // The file's top-level column of each of the schema's fields, by id, if it has one, and where each comes in
-    // the projection's order. A file written without ids is given them by the table's name mapping (ENG-3, step 3).
+    // ENG-3 step 3: by field id, else the name mapping
     let in_file = evolve.file_schema(reader.schema());
     let roots: Vec<Option<usize>> = schema
         .fields()

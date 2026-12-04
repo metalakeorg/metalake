@@ -139,7 +139,7 @@ fn requirements(entries: Vec<Entry<Requirement>>) -> Result<Required, Refused> {
                 }
                 expected = Some(wanted);
             }
-            // Checks of the definition a write was planned against (REST-12); the updates they guard stay refused.
+            // REST-12
             Requirement::AssertCurrentSchemaId { current_schema_id } => {
                 asserted.push(Asserted::CurrentSchemaId(current_schema_id))
             }

@@ -70,7 +70,7 @@ pub fn footer_size(tail: &[u8]) -> Option<i32> {
 pub fn of_footer(table: &Table, metadata: &ParquetMetaData, nan_counts: &HashMap<i32, i64>) -> FileStatistics {
     let fields: HashMap<i32, &Field> = table.fields().iter().map(|f| (f.field_id, f)).collect();
     let schema = metadata.file_metadata().schema_descr();
-    // Each leaf by its field id, or through the table's name mapping for a file written without ids (ENG-3, ENG-4).
+    // ENG-3, ENG-4
     let mapping = NameMapping::of_table(table).ok().flatten();
     let mut columns: Vec<(usize, &Field)> = mapping::leaf_ids(mapping.as_ref(), schema)
         .into_iter()
@@ -162,7 +162,7 @@ fn bounds_of(field: &Field, logical: Option<&LogicalType>, scale: i32, s: &Stati
                 match ty {
                     "int" | "long" => Some(bounds::long(i64::from(x))),
                     "date" => Some(bounds::date(x)),
-                    // A date written before its field was promoted to a timestamp (STA-7).
+                    // STA-7
                     "timestamp" if matches!(logical, Some(LogicalType::Date)) => {
                         Some(bounds::long(i64::from(x).checked_mul(86_400_000_000)?))
                     }

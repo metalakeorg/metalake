@@ -185,7 +185,7 @@ async fn bound_encoding_matches_reference() -> Result<(), Error> {
         &uuids,
     );
 
-    // Strings over every code point Postgres takes (all but NUL), long enough to truncate, with the edges of STA-8.
+    // STA-8: every code point but NUL, long enough to truncate
     let chars = any::<char>().prop_filter("Postgres text holds no NUL", |c| *c != '\0');
     let strings = draw(
         proptest::collection::vec(chars, 0..24).prop_map(|cs| cs.into_iter().collect::<String>()),

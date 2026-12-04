@@ -66,7 +66,7 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
     .await?;
     commit(&on, &protocol, 1, 1, 2, false).await?;
     commit(&on, &protocol, 1, 0, 6, false).await?;
-    // CHG-2: on table 0, a file removed and a vector on another.
+    // CHG-2
     let t0 = Uuid::from_u128(TABLES[0]);
     let ids: Vec<i64> = on
         .query(&format!("select file_id from {p}.plan(1, $1) order by file_id"), &[&t0])
@@ -129,7 +129,7 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
         return Err(format!("the scene lacks a late commit ({late}) or unfilled commits ({unfilled})").into());
     }
 
-    // CHG-1: from the start and from every commit delivered, with every limit, both answer alike.
+    // CHG-1
     let feed = |s: &str| format!("select commit_seq, ref_id, committed_at, operation from {s}.changes($1, $2, $3)");
     let all = on.query(&feed(&r), &[&chrono_min(), &0i64, &1000i32]).await?;
     let mut cursors = vec![(chrono_min(), 0i64)];
@@ -151,7 +151,7 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
         return Err(format!("the feed delivered {} of {total} commits", all.len()).into());
     }
 
-    // TT-3: every table on both refs, as of each commit's time and the instants either side of it.
+    // TT-3
     let at = |s: &str| format!("select {s}.as_of_time($1, $2, $3)");
     for row in &all {
         let when: Timestamp = row.get(2);
@@ -168,7 +168,7 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
             }
         }
     }
-    // CHG-1 by table, CHG-2 on every pair of snapshots, then both again under a retention, and TT-1.
+    // CHG-1, CHG-2, TT-1
     for t in TABLES {
         let t = Uuid::from_u128(t);
         for lim in [1i32, 1000] {
@@ -239,7 +239,7 @@ async fn change_feed_and_time_travel_match_reference() -> Result<(), Error> {
         &[],
     )
     .await?;
-    // TT-1: a commit whose transaction left no timestamp, as one that rolled back.
+    // TT-1: rolled-back commit, no timestamp
     on.batch_execute("begin").await?;
     let dead: String = on.query_one("select pg_current_xact_id()::text", &[]).await?.get(0);
     on.batch_execute("rollback").await?;

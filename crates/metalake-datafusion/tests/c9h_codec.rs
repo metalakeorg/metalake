@@ -280,8 +280,7 @@ async fn round_trip_table_changes() -> Result<(), Box<dyn std::error::Error>> {
         .await?
         .collect()
         .await?;
-    // After the rename: key 3 deleted, key 50 inserted.
-    // With no end, the range reaches the last commit a second old (CHG-1).
+    // CHG-1: open range ends at the last commit a second old
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let sql = format!(
         "select k, _change_type from table_changes('db.t', {}) order by k, _change_type",

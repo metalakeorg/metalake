@@ -137,7 +137,7 @@ async fn views_match_visibility_functions() -> Result<(), Error> {
     on.query_one(&format!("select {p}.create_ref(name => 'b', parent => 1)"), &[])
         .await?;
     let t1 = Uuid::from_u128(0xe001);
-    // ID-3: a new field's id is drawn first.
+    // ID-3
     let field: i32 = on
         .query_one(&format!("select {p}.next_id($1, 'field')"), &[&t1])
         .await?

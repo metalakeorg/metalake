@@ -181,7 +181,7 @@ async fn a_statement_dropped_unanswered_has_its_operation_closed() {
 async fn each_call_bears_the_token() {
     let fake = Fake::default();
     let url = serve(fake.clone()).await;
-    // SAFETY: a variable no other test reads.
+    // SAFETY: no other test reads this variable
     unsafe { std::env::set_var("METALAKE_TEST_FLINK_TOKEN", "the-token") };
     let config = config(&url, Some(RuntimeMode::Batch), Some("METALAKE_TEST_FLINK_TOKEN"));
     let flink = Flink::new("f", &config).unwrap();
