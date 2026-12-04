@@ -1,11 +1,3 @@
-//! The sink: one per subtask, in Arroyo's worker. Each writes its rows into files through the core's writer, which
-//! registers each file's intent before its upload (CMT-10). At a checkpoint each keeps the files it prepared; once the
-//! checkpoint is complete, subtask 0 commits every subtask's files in one transaction, keyed by the job and the epoch,
-//! so that a commit replayed after a failure applies nothing twice (CMT-8). Arroyo gives it Debezium's envelope, as to
-//! any updating sink. A delete of a row the subtask inserted in the same epoch deletes it where the writer put it, in
-//! the commit that adds its file (DV-4); a delete of any other row goes with the epoch, and the commit finds it in the
-//! table, as it reads it, and deletes it there.
-
 use std::collections::HashMap;
 use std::time::SystemTime;
 
@@ -33,7 +25,6 @@ use crate::lake::{Lake, core, internal, user};
 use crate::locate::{LocateError, locate};
 use crate::schema::check_sink_columns;
 
-/// The pre-commit table: each subtask's files of an epoch.
 const PRE_COMMIT: &str = "p";
 
 pub struct MetaLakeSinkFunc {
@@ -41,15 +32,10 @@ pub struct MetaLakeSinkFunc {
     table: MetaLakeTable,
     sink: MetaLakeSink,
     lake: Option<Lake>,
-    /// This epoch's files, from its first batch to its checkpoint.
     writer: Option<TableWriter>,
-    /// The rows this epoch inserted, and where: built on start, emptied at each checkpoint.
     inserted: Option<InsertedRows>,
-    /// The rows of this epoch's files that it deleted.
     deleted: Vec<RowLocation>,
-    /// The rows it was asked to delete that it did not write, for the commit to find.
     to_find: Vec<RecordBatch>,
-    /// Whether this run's first commit, which may replay the last checkpoint's, has restored its files.
     restored: bool,
 }
 
@@ -72,7 +58,6 @@ impl MetaLakeSinkFunc {
         })
     }
 
-    /// Writes rows inserted, and keeps where each went.
     async fn insert(&mut self, rows: &RecordBatch) -> DataflowResult<()> {
         let name = self.table.qualified_name();
         let lake = self.lake.as_ref().expect("opened on start");
@@ -91,7 +76,6 @@ impl MetaLakeSinkFunc {
         inserted.insert(rows, &located).map_err(|e| internal(&name, e))
     }
 
-    /// Deletes rows this epoch inserted, where they went; keeps the others for the commit to find.
     fn delete(&mut self, rows: &RecordBatch) -> DataflowResult<()> {
         let name = self.table.qualified_name();
         let inserted = self.inserted.as_mut().expect("built on start");
@@ -105,8 +89,6 @@ impl MetaLakeSinkFunc {
         Ok(())
     }
 
-    /// This subtask's files of the epoch a checkpoint ends: its writer's, closed, which the next batch replaces. Arroyo
-    /// keeps them as pre-commit data, and hands every subtask's to the commit.
     pub async fn prepare(&mut self) -> DataflowResult<SinkEpoch> {
         let files = match self.writer.take() {
             Some(writer) => writer
@@ -123,10 +105,6 @@ impl MetaLakeSinkFunc {
             .map_err(|e| internal(&self.table.qualified_name(), e))
     }
 
-    /// Commits every subtask's files of `epoch`, and its deletes, once. The first commit of a run may replay the last
-    /// checkpoint's, after a failure, long after its files were written: their intents are renewed first, and if that
-    /// version committed already, nothing is (CMT-10). Rows to delete that the epoch did not write are found in the
-    /// table as the commit reads it; if another commit changes a vector first (DV-4), they are found again.
     async fn commit(
         &mut self,
         epoch: u32,
@@ -211,14 +189,12 @@ impl MetaLakeSinkFunc {
     }
 }
 
-/// Commits a sink tries, finding its rows again each time another commit changed a vector under it.
 const ATTEMPTS: u32 = 3;
 
 fn cardinality(deletes: &Deletes) -> u64 {
     deletes.files().values().map(|v| v.cardinality()).sum()
 }
 
-/// Whether a commit was refused because a vector it replaces changed (DV-4): the rows are found again.
 fn vector_changed(e: &metalake::Error) -> bool {
     use metalake_pg::ErrorKind;
     matches!(e, metalake::Error::Protocol(p) if p.kind() == ErrorKind::Conflict && p.rule() == Some("DV-4"))
@@ -318,7 +294,7 @@ impl ArrowOperator for MetaLakeSinkFunc {
             let task = ctx.task_info.clone();
             self.commit(epoch, commit_data.get(PRE_COMMIT), &task).await?;
         }
-        // the controller waits for every subtask's, not only the one that commits
+        // controller waits on every subtask, not just the committer
         let event = CheckpointEvent {
             checkpoint_epoch: epoch as u64,
             operator_idx: ctx.task_info.operator_idx,

@@ -1,6 +1,3 @@
-//! A sink's rows as the table takes them. Arroyo gives the declared columns and its own event time; the core's writer
-//! takes the table's columns, by name, in order and of its types (`TableWriter::write`).
-
 use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch, new_null_array};
@@ -25,7 +22,6 @@ pub enum ConformError {
 }
 
 impl ConformError {
-    /// Whether the rows caused it, rather than a plan that should have refused it.
     pub fn is_data(&self) -> bool {
         matches!(self, Self::NullInRequired(_))
     }
@@ -37,8 +33,6 @@ impl From<arrow_schema::ArrowError> for ConformError {
     }
 }
 
-/// `batch` as `table`'s rows: each of its columns in order, cast where the type differs within a family, nulls for an
-/// optional column the rows don't have. Columns of the rows the table lacks, as Arroyo's event time, are left out.
 pub fn conform(batch: &RecordBatch, table: &Schema) -> Result<RecordBatch, ConformError> {
     let columns = table
         .fields()
@@ -91,7 +85,6 @@ mod tests {
         ])
     }
 
-    /// What Arroyo gives a sink declared `(note, id, at)`: another order, its own time unit, and its event time.
     fn arroyo_rows(ids: Vec<Option<i64>>) -> RecordBatch {
         let n = ids.len();
         let columns: Vec<(&str, ArrayRef)> = vec![

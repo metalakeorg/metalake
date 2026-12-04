@@ -1,17 +1,8 @@
-//! Which subtask of a source reads a task: the one its file hashes to. Every task of a file goes to it, so that a file's
-//! history — its rows read or added, the vectors that delete some, its removal — reaches one subtask in commit order,
-//! and no row is retracted before it's emitted. Files moved by a compaction may go elsewhere; what follows a source is
-//! order independent for that (updating aggregates), or refuses updating input (windows and joins).
-
-/// Whether subtask `index` of `parallelism` reads the tasks of file `file_id`.
 pub fn reads(file_id: i64, index: usize, parallelism: usize) -> bool {
     assert!(index < parallelism, "subtask {index} of {parallelism}");
     mix(file_id as u64) % parallelism as u64 == index as u64
 }
 
-/// SplitMix64's finalizer. `file_id`s come from one sequence for all of a catalog's tables, so one table's can be
-/// strided, and a plain modulo would send them all to a few subtasks; the hash also has to be the same on every worker
-/// and after a restore, which `std`'s hashers don't promise across Rust versions.
 fn mix(mut x: u64) -> u64 {
     x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
@@ -54,7 +45,6 @@ mod tests {
         }
     }
 
-    /// A restore finds each file where it was read before: these must never change.
     #[test]
     fn reads_assignment_preserved() {
         for (file_id, parallelism, index) in [

@@ -1,13 +1,8 @@
-//! Schemas: the JSON schema of a config for the API's forms, and the columns a table is declared with against the
-//! table's own.
-
 use arrow_schema::{DataType, Schema};
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, SchemaGenerator};
 use serde_json::Value;
 
-/// The JSON schema of `T` as Arroyo's API renders a connector's config. The same as `arroyo_connectors::render_schema`,
-/// which this crate can't use, since `arroyo-connectors` depends on it.
 pub fn render_schema<T: ?Sized + JsonSchema>() -> String {
     let mut settings = SchemaSettings::draft2019_09();
     settings.inline_subschemas = true;
@@ -15,7 +10,6 @@ pub fn render_schema<T: ?Sized + JsonSchema>() -> String {
     serde_json::to_string(&sanitize(schema.to_value())).unwrap()
 }
 
-/// What Arroyo's console reads: no defaults, a nullable type as the type itself, and `oneOf` for `anyOf`.
 fn sanitize(mut schema: Value) -> Value {
     fn walk(v: &mut Value) {
         match v {
@@ -51,8 +45,6 @@ fn sanitize(mut schema: Value) -> Value {
     schema
 }
 
-/// Checks the columns a table is declared with against the table's: each must be one of its columns, by name, of a type
-/// the source can give it. A column of the table that isn't declared is fine: it isn't read.
 pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), String> {
     for field in declared.fields() {
         let Ok(column) = table.field_with_name(field.name()) else {
@@ -70,8 +62,6 @@ pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), String> {
     Ok(())
 }
 
-/// Checks the columns a sink is declared with against its table's: each is one of the table's, of a type it can be
-/// written as, and every column the table requires is declared, since nothing else could fill it.
 pub fn check_sink_columns(declared: &Schema, table: &Schema) -> Result<(), String> {
     check_columns(declared, table)?;
     match table
@@ -87,8 +77,6 @@ pub fn check_sink_columns(declared: &Schema, table: &Schema) -> Result<(), Strin
     }
 }
 
-/// Whether a column of type `table` can be read as `declared`. A timestamp is an instant in any unit, and Arroyo's SQL
-/// declares no time zone, so the source casts timestamps; strings are strings in any of Arrow's layouts.
 pub(crate) fn compatible(table: &DataType, declared: &DataType) -> bool {
     use DataType::*;
     let text = |t: &DataType| matches!(t, Utf8 | LargeUtf8 | Utf8View);

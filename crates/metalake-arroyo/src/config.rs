@@ -1,6 +1,3 @@
-//! What a MetaLake table takes: its catalog (the profile) and the table on a branch, as a source or a sink. Each comes
-//! from the API's JSON, through serde, or from SQL options, through [`FromOpts`].
-
 use std::collections::BTreeMap;
 use std::str::FromStr;
 use std::time::Duration;
@@ -13,20 +10,14 @@ use datafusion::error::DataFusionError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The catalog: the protocol in a Postgres schema, and the object store of the tables' files.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(title = "MetaLake catalog")]
 pub struct MetaLakeProfile {
-    /// The catalog's Postgres, as a libpq connection string or URL; `{{ VAR }}` reads a part from the environment
     pub postgres: VarStr,
-    /// The Postgres schema that holds the catalog
     pub schema: String,
-    /// How a worker signs in to the catalog: `password`, the connection string's or `PGPASSWORD`, when not given; or a
-    /// cloud's token for the worker's own identity: `aws-iam`, `gcp-iam` or `azure-entra`
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth: Option<String>,
-    /// Options of the object store that holds the tables' files, such as credentials
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub storage: BTreeMap<String, VarStr>,
 }
@@ -48,7 +39,6 @@ impl FromOpts for MetaLakeProfile {
     }
 }
 
-/// `catalog.auth`, refused when it names none of the ways in, before a worker would find out.
 fn auth(named: Option<String>) -> Result<Option<String>, DataFusionError> {
     if let Some(name) = &named {
         metalake::Auth::named(Some(name)).map_err(|e| plan_datafusion_err!("catalog.auth: {e}"))?;
@@ -57,23 +47,18 @@ fn auth(named: Option<String>) -> Result<Option<String>, DataFusionError> {
 }
 
 impl MetaLakeProfile {
-    /// How a worker signs in to the catalog: by password unless the profile names a cloud's identity.
     pub fn auth(&self) -> metalake::Result<metalake::Auth> {
         metalake::Auth::named(self.auth.as_deref())
     }
 }
 
-/// A table on a branch, read as a source or written as a sink.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(title = "MetaLake table")]
 pub struct MetaLakeTable {
-    /// The branch the table is read on or written to
     #[serde(default = "main_branch")]
     pub branch: String,
-    /// The table's namespace, level by level
     pub namespace: Vec<String>,
-    /// The table's name in its namespace
     pub table: String,
     pub table_type: MetaLakeTableType,
 }
@@ -83,7 +68,6 @@ fn main_branch() -> String {
 }
 
 impl MetaLakeTable {
-    /// `branch:namespace.table`, with each level quoted as SQL would need it.
     pub fn qualified_name(&self) -> String {
         format!("{}:{}.{}", self.branch, write_namespace(&self.namespace), self.table)
     }
@@ -113,27 +97,21 @@ pub enum MetaLakeTableType {
     Sink(MetaLakeSink),
 }
 
-/// A table followed as rows inserted and deleted (CHG-4, CHG-5).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(title = "Source")]
 pub struct MetaLakeSource {
-    /// What the source reads first: the table as it is at its start, then its changes, or only its changes
     #[serde(default)]
     pub start: StartMode,
-    /// The time every subtask starts from, in RFC 3339; the time the pipeline is planned if not given
     pub from: Option<String>,
-    /// How long the source waits before it asks for new commits again, when there were none, in milliseconds
     pub poll_interval_ms: Option<u64>,
 }
 
 impl MetaLakeSource {
-    /// The time it starts from, once it has one.
     pub fn from_time(&self) -> anyhow::Result<Option<DateTime<Utc>>> {
         self.from.as_deref().map(parse_time).transpose()
     }
 
-    /// Gives it the time `now` to start from, unless it has one.
     pub fn stamp(&mut self, now: DateTime<Utc>) {
         self.from
             .get_or_insert_with(|| now.to_rfc3339_opts(SecondsFormat::Micros, true));
@@ -160,10 +138,8 @@ fn parse_time(text: &str) -> anyhow::Result<DateTime<Utc>> {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum StartMode {
-    /// The table as it is at the start, then its changes
     #[default]
     Snapshot,
-    /// Only the changes after the start
     Latest,
 }
 
@@ -179,23 +155,16 @@ impl FromStr for StartMode {
     }
 }
 
-/// A table written in two phases: its files at each checkpoint, committed once the checkpoint is complete.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(title = "Sink")]
 pub struct MetaLakeSink {
-    /// How long a file written and not yet committed may wait for its commit, in seconds; 24 hours if not given. A
-    /// commit past it is refused (CMT-9), so it must cover the longest a pipeline may be down before it's restored
     pub intent_ttl_seconds: Option<u64>,
-    /// The columns of the `PRIMARY KEY` declared, which tell a deleted row from the others; without them, every
-    /// declared column does
     #[serde(default)]
     pub key: Vec<String>,
 }
 
-/// The intent lifetime when none is given: a night's outage, restored in the morning.
 const INTENT_TTL: Duration = Duration::from_secs(24 * 3600);
-/// Below this, an ordinary restart may outlive a file's intent.
 const MIN_INTENT_TTL: Duration = Duration::from_secs(10 * 60);
 
 impl MetaLakeSink {
@@ -224,8 +193,6 @@ impl FromOpts for MetaLakeSink {
     }
 }
 
-/// A namespace as SQL writes it: levels separated by dots, a level in double quotes when it holds a dot or a quote, and
-/// a quote in it doubled. A level is any non-empty string (NS-1), so the quotes are what tells `"a.b"` from `a.b`.
 pub fn parse_namespace(text: &str) -> Result<Vec<String>, String> {
     let mut levels = Vec::new();
     let mut chars = text.chars().peekable();
@@ -267,7 +234,6 @@ pub fn parse_namespace(text: &str) -> Result<Vec<String>, String> {
     }
 }
 
-/// The namespace as [`parse_namespace`] reads it, quoting only the levels that need it.
 pub fn write_namespace(levels: &[String]) -> String {
     let level = |l: &String| {
         if l.contains(['.', '"']) {
@@ -370,7 +336,6 @@ mod tests {
                 .to_string()
                 .contains("catalog.auth")
         );
-        // In the API's JSON, a profile without it is a password's, as before it was named.
         let json = serde_json::to_value(&unset).unwrap();
         assert!(json.get("auth").is_none());
         let back: MetaLakeProfile = serde_json::from_value(serde_json::to_value(&gcp).unwrap()).unwrap();

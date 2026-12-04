@@ -1,7 +1,3 @@
-//! A pipeline's tables found by name in a real catalog: each becomes the table a `CREATE TABLE … WITH (connector =
-//! 'metalake', …)` would declare, with its columns and its role, and with only the names of the environment's variables,
-//! never their values. It needs the Postgres at `DATABASE_URL`, as the source's tests do.
-
 mod common;
 
 use arrow_schema::{DataType, Field, Schema};
@@ -66,7 +62,6 @@ async fn resolve_sources_and_sink() {
     let totals = named(&tables, "shop.totals");
     assert!(matches!(totals.connection_type, ConnectionType::Sink));
 
-    // What the pipeline keeps is the variables' names: the values are each worker's to read.
     let config = &totals.config;
     assert!(config.contains("{{ METALAKE_POSTGRES }}"), "{config}");
     assert!(
@@ -85,7 +80,6 @@ async fn resolve_leaves_unknown_and_known() {
     let lake = Lake::new().await;
     let env = environment(&lake, &[]);
 
-    // A table the ref has not, and a catalog the lake has not (`nobranch`, no ref now: I7), are the planner's to report.
     let query = "INSERT INTO shop.missing SELECT * FROM shop.orders UNION ALL SELECT * FROM nobranch.shop.orders";
     let tables = resolve(query, |_| false, &env).await.unwrap();
     assert_eq!(
@@ -93,7 +87,6 @@ async fn resolve_leaves_unknown_and_known() {
         ["shop.orders"]
     );
 
-    // A name the planner knows already, as a table the query declares, is its own.
     let tables = resolve(QUERY, |name| name == "shop.orders", &env).await.unwrap();
     assert!(tables.iter().all(|c| c.name != "shop.orders"));
 }

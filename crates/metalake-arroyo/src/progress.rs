@@ -1,7 +1,3 @@
-//! Where one subtask of a source is, apart from any I/O: the cursor past the last step it took, its tasks of that step
-//! not yet emitted, and how many rows of the first one it emitted when a checkpoint came in its middle. The source
-//! keeps it in Arroyo's state at each checkpoint and goes on from it after a restore.
-
 use std::collections::VecDeque;
 use std::ops::Range;
 
@@ -10,17 +6,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::split::reads;
 
-/// The version of the progress as it is stored; a restore refuses any other.
 const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SourceProgress {
     version: u32,
-    /// Past the last step taken; none until the first, whose start is the source's time (CHG-5).
     cursor: Option<StreamCursor>,
-    /// This subtask's tasks of the steps taken, in commit order, not yet emitted whole.
     pending: VecDeque<StreamTask>,
-    /// Rows of the first pending task already emitted.
     emitted: u64,
 }
 
@@ -40,7 +32,6 @@ impl SourceProgress {
         self.cursor.as_ref()
     }
 
-    /// Takes a step: this subtask's tasks of it, after those still pending, and its cursor.
     pub fn take(&mut self, step: StreamStep, index: usize, parallelism: usize) {
         let ours = step
             .tasks
@@ -50,17 +41,14 @@ impl SourceProgress {
         self.cursor = Some(step.cursor);
     }
 
-    /// The task to read now, and how many of its rows were emitted already.
     pub fn current(&self) -> Option<(&StreamTask, u64)> {
         self.pending.front().map(|t| (t, self.emitted))
     }
 
-    /// `rows` more of the current task were emitted.
     pub fn emitted(&mut self, rows: u64) {
         self.emitted += rows;
     }
 
-    /// The current task was emitted whole.
     pub fn finished(&mut self) {
         self.pending.pop_front();
         self.emitted = 0;
@@ -82,8 +70,6 @@ impl SourceProgress {
     }
 }
 
-/// The rows of a batch to emit: those past what was `emitted` of its task, when the batch begins `read` rows into it.
-/// A task reopened after a restore reads its rows again, in the same order, since its file and vectors are immutable.
 pub fn unseen(read: u64, rows: usize, emitted: u64) -> Range<usize> {
     let skip = emitted.saturating_sub(read).min(rows as u64) as usize;
     skip..rows
@@ -197,7 +183,6 @@ mod tests {
 
     #[test]
     fn reopened_task_skips_emitted_rows() {
-        // a task of 25 rows in batches of 10, 7 of which were emitted before a restore
         let batches = [10, 10, 5];
         let mut read = 0;
         let mut emitted = Vec::new();

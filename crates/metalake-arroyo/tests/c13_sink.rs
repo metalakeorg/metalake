@@ -1,7 +1,3 @@
-//! The sink against a real catalog: rows written as Arroyo runs a sink, each epoch's files prepared at its checkpoint
-//! and committed once it is complete, then read back through the core. It needs a Postgres at `DATABASE_URL`, as
-//! `c13_source.rs` does.
-
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -26,12 +22,10 @@ mod common;
 
 use common::{Lake, task_info, unique};
 
-/// The declared columns: `k`.
 fn declared() -> Fields {
     Fields::from(vec![Field::new("k", DataType::Int64, true)])
 }
 
-/// A sink's input, in Debezium's envelope as Arroyo gives it to an updating sink: each key inserted, or deleted.
 fn arroyo_rows(keys: Range<i64>, op: &str) -> RecordBatch {
     let n = keys.clone().count();
     let k: ArrayRef = Arc::new(Int64Array::from_iter_values(keys));
@@ -64,7 +58,6 @@ fn input_schema() -> Arc<ArroyoSchema> {
     Arc::new(ArroyoSchema::new_unkeyed(Arc::new(schema), 3))
 }
 
-/// A sink emits nothing downstream.
 struct Nowhere;
 
 #[async_trait]
@@ -78,7 +71,6 @@ impl Collector for Nowhere {
     }
 }
 
-/// One subtask of a sink, driven as Arroyo drives one: batches, a checkpoint, then the commit.
 struct Subtask {
     sink: MetaLakeSinkFunc,
     ctx: OperatorContext,
@@ -107,12 +99,10 @@ impl Subtask {
             .await
     }
 
-    /// What its checkpoint keeps as pre-commit data.
     async fn prepare(&mut self) -> Vec<u8> {
         self.sink.prepare().await.unwrap().to_bytes()
     }
 
-    /// The commit of `epoch`, with every subtask's pre-commit data, as the controller sends it; and its ack.
     async fn commit(&mut self, epoch: u32, prepared: &HashMap<u32, Vec<u8>>) {
         let data = HashMap::from([("p".to_string(), prepared.clone())]);
         self.sink.handle_commit(epoch, &data, &mut self.ctx).await.unwrap();
@@ -131,7 +121,6 @@ impl Subtask {
     }
 }
 
-/// The commits whose message names `epoch` of `job`.
 async fn commits_of(lake: &Lake, job: &str, epoch: u32) -> usize {
     let history = lake.main.history(100).await.unwrap();
     let message = format!("job {job}, epoch {epoch}");
@@ -178,7 +167,6 @@ async fn sink_subtasks_commit_atomically() {
     second.write(3..6).await;
     let prepared = HashMap::from([(0, first.prepare().await), (1, second.prepare().await)]);
 
-    // only subtask 0 commits, both subtasks' files in one transaction; each acknowledges
     second.commit(1, &prepared).await;
     assert_eq!(lake.keys().await, Vec::<i64>::new(), "subtask 1 commits nothing");
     first.commit(1, &prepared).await;
@@ -195,7 +183,6 @@ async fn cmt8_sink_replayed_commit_is_idempotent() {
     let prepared = HashMap::from([(0, sink.prepare().await)]);
     sink.commit(1, &prepared).await;
 
-    // the controller replays the last commit after a restart: a new run, the same epoch and files
     let mut restarted = Subtask::start(&lake, task_info(&job, 0, 1)).await;
     restarted.commit(1, &prepared).await;
     assert_eq!(lake.keys().await, [0, 1, 2], "no row twice");
@@ -207,13 +194,11 @@ async fn cmt10_sink_recovers_prepared_epoch() {
     let lake = Lake::new().await;
     let job = unique();
 
-    // a run prepares epoch 1, and fails before its commit
     let mut failed = Subtask::start(&lake, task_info(&job, 0, 1)).await;
     failed.write(0..4).await;
     let prepared = HashMap::from([(0, failed.prepare().await)]);
     drop(failed);
 
-    // the next run restores those files and commits them
     let mut restored = Subtask::start(&lake, task_info(&job, 0, 1)).await;
     restored.commit(1, &prepared).await;
     assert_eq!(lake.keys().await, [0, 1, 2, 3]);
@@ -267,7 +252,6 @@ async fn sink_delete_committed_rows_applies() {
     let prepared = HashMap::from([(0, sink.prepare().await)]);
     sink.commit(1, &prepared).await;
 
-    // the next epoch did not write them: its commit finds them in the table
     sink.change(1..3, "d").await.unwrap();
     let prepared = HashMap::from([(0, sink.prepare().await)]);
     sink.commit(2, &prepared).await;
@@ -302,7 +286,6 @@ async fn sink_delete_other_subtask_row_applies() {
     second.commit(1, &prepared).await;
     first.commit(1, &prepared).await;
 
-    // subtask 1 deletes a row subtask 0 wrote, as subtask 0 writes more
     second.change(1..2, "d").await.unwrap();
     first.write(3..4).await;
     let prepared = HashMap::from([(0, first.prepare().await), (1, second.prepare().await)]);

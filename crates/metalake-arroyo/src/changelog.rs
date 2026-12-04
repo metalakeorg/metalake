@@ -1,8 +1,3 @@
-//! A sink's rows as Arroyo gives them to an updating sink: Debezium's envelope, the row in `after` with `op = c` when
-//! inserted, in `before` with `op = d` when deleted, and in both with `op = u` when updated. The sink takes them as
-//! runs of rows to insert and rows to delete, in the order they came, each with the declared columns: a delete may
-//! undo an insert before it, never one after it.
-
 use std::sync::Arc;
 
 use arrow_array::cast::AsArray;
@@ -23,14 +18,12 @@ impl From<arrow_schema::ArrowError> for ChangelogError {
     }
 }
 
-/// Consecutive rows of one kind of change.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Run {
     Insert(RecordBatch),
     Delete(RecordBatch),
 }
 
-/// The declared columns of an updating sink's input `schema`: the fields of its `after` struct.
 pub fn declared(schema: &Schema) -> Result<Fields, ChangelogError> {
     match schema.field_with_name("after").map(|f| f.data_type()) {
         Ok(DataType::Struct(fields)) => Ok(fields.clone()),
@@ -38,8 +31,6 @@ pub fn declared(schema: &Schema) -> Result<Fields, ChangelogError> {
     }
 }
 
-/// `batch`, in Debezium's envelope, as runs in its order: an insert is its `after`, a delete its `before`, and an
-/// update a delete of the one then an insert of the other.
 pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
     let op = column(batch, "op")?
         .as_string_opt::<i32>()
@@ -73,9 +64,7 @@ fn side<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a StructArray, Chang
         .ok_or_else(|| internal("before and after are not structs"))
 }
 
-/// The rows of `side`, a struct of the declared columns, at `indices`.
 fn rows(side: &StructArray, indices: &UInt32Array) -> Result<RecordBatch, ChangelogError> {
-    // taken before the batch is built: a column NOT NULL holds nulls where its side is absent
     let columns = side
         .columns()
         .iter()
@@ -109,11 +98,9 @@ mod tests {
         Fields::from(vec![Field::new("k", DataType::Int64, false)])
     }
 
-    /// What Arroyo gives an updating sink: `(op, before k, after k)` per row.
     fn envelope(rows: &[(&str, Option<i64>, Option<i64>)]) -> RecordBatch {
         let side = |keys: Vec<Option<i64>>| -> ArrayRef {
             let valid = NullBuffer::from(keys.iter().map(Option::is_some).collect::<Vec<_>>());
-            // an absent side's columns hold nulls, as Arroyo's take gives them
             Arc::new(StructArray::new(
                 fields(),
                 vec![Arc::new(Int64Array::from(keys))],
@@ -136,7 +123,6 @@ mod tests {
         batch.column(0).as_primitive::<Int64Type>().values().to_vec()
     }
 
-    /// The kind and keys of each run.
     fn shape(runs: &[Run]) -> Vec<(&str, Vec<i64>)> {
         runs.iter()
             .map(|r| match r {

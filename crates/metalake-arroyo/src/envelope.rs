@@ -1,8 +1,3 @@
-//! The core's rows as Arroyo's updating source emits them. The core gives a table's columns and what happened to each
-//! row (`_change_type`, `_commit_seq`, `_commit_timestamp`); Arroyo takes, for an updating table, Debezium's envelope:
-//! the row in `after` with `op = c` when inserted, in `before` with `op = d` when deleted, and the row's time. Its
-//! unrolling turns them into inserts and retractions.
-
 use std::sync::Arc;
 
 use arrow_array::cast::AsArray;
@@ -37,7 +32,6 @@ pub enum EnvelopeError {
 }
 
 impl EnvelopeError {
-    /// Whether the table's data caused it, rather than a plan that should have refused it.
     pub fn is_data(&self) -> bool {
         matches!(
             self,
@@ -52,8 +46,6 @@ impl From<arrow_schema::ArrowError> for EnvelopeError {
     }
 }
 
-/// The core's `batch` as Arroyo's updating source emits it, in the schema `out` the planner gave the source:
-/// `before` and `after`, structs of the declared columns, `op`, and the row's time.
 pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema) -> Result<RecordBatch, EnvelopeError> {
     let seqs = core_column(batch, COMMIT_SEQ)?.as_primitive_opt::<Int64Type>();
     let seqs = seqs.ok_or_else(|| internal(format!("{COMMIT_SEQ} is not Int64")))?;
@@ -108,7 +100,6 @@ pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema) -> Result<RecordBatch, 
         })
         .collect::<Result<Vec<ArrayRef>, _>>()?;
 
-    // the same columns in both, each valid where its change is
     let after: ArrayRef = Arc::new(StructArray::try_new(
         fields.clone(),
         columns.clone(),
@@ -149,7 +140,6 @@ pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema) -> Result<RecordBatch, 
     Ok(RecordBatch::try_new(out.schema.clone(), out_columns)?)
 }
 
-/// The declared columns: the fields of `out`'s `after` struct.
 pub(crate) fn declared(out: &ArroyoSchema) -> Result<Fields, EnvelopeError> {
     match out.schema.field_with_name("after").map(|f| f.data_type()) {
         Ok(DataType::Struct(fields)) => Ok(fields.clone()),
@@ -175,7 +165,6 @@ mod tests {
 
     const SECOND: i64 = 1_000_000;
 
-    /// A batch as the core gives it: a key, a name, a time, a column nobody declares, and what happened to each row.
     fn core(keys: &[Option<i64>], changes: &[&str], seqs: &[i64]) -> RecordBatch {
         let n = keys.len();
         let micros = |seq: &i64| 1_700_000_000 * SECOND + seq * SECOND;
@@ -202,7 +191,6 @@ mod tests {
         RecordBatch::try_from_iter(columns).unwrap()
     }
 
-    /// The schema the planner gives an updating source of these declared columns.
     fn out(declared: Vec<Field>) -> ArroyoSchema {
         let row = DataType::Struct(declared.into());
         let schema = Schema::new(vec![

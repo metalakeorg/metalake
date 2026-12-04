@@ -1,6 +1,3 @@
-//! What the connector's tests share: a catalog of their own on the Postgres at `DATABASE_URL`, with one table written
-//! and read through the core.
-
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -27,7 +24,6 @@ pub fn unique() -> String {
     format!("t{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos())
 }
 
-/// A catalog in a schema of its own, with `shop.orders (k bigint)`, its files on local disk.
 pub struct Lake {
     pub catalog: Catalog,
     pub main: Ref,
@@ -69,7 +65,6 @@ impl Lake {
         }
     }
 
-    /// Commits the rows `keys`, in a file of their own.
     pub async fn append(&self, keys: Range<i64>) -> i64 {
         let t = self.main.table(&["default", "shop"], "orders").await.unwrap();
         let options = WriteOptions {
@@ -82,7 +77,6 @@ impl Lake {
         self.main.transaction().append(files).commit().await.unwrap().seq()
     }
 
-    /// Deletes the rows whose key `chosen` keeps, as an engine does.
     pub async fn delete(&self, chosen: impl Fn(i64) -> bool) -> i64 {
         let t = self.main.table(&["default", "shop"], "orders").await.unwrap();
         let scan = Scan::new(&self.catalog, &t).with_positions();
@@ -117,7 +111,6 @@ impl Lake {
         }
     }
 
-    /// `shop.orders` on main, as a source or a sink.
     pub fn table(&self, table_type: MetaLakeTableType) -> MetaLakeTable {
         MetaLakeTable {
             branch: "main".to_string(),
@@ -127,7 +120,6 @@ impl Lake {
         }
     }
 
-    /// The keys the table holds now, read through the core, sorted.
     pub async fn keys(&self) -> Vec<i64> {
         let t = self.main.table(&["default", "shop"], "orders").await.unwrap();
         let scan = Scan::new(&self.catalog, &t);

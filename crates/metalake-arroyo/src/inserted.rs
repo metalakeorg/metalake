@@ -1,9 +1,3 @@
-//! The rows a sink's subtask inserted in the epoch under way, and where its writer put each: a delete of one of them
-//! deletes it there, in the commit that adds its file (DV-4), as Iceberg's delta writer keeps its `insertedRowMap`.
-//! Rows are told apart by the table's key, if the sink declares one, or else by every declared column, in Arrow's row
-//! format: their bytes, so that two rows are the same exactly when their values are. Equal rows are a multiset, each
-//! with its own location, so that a delete takes one of them.
-
 use std::collections::HashMap;
 
 use arrow_array::RecordBatch;
@@ -11,7 +5,6 @@ use arrow_row::{OwnedRow, RowConverter, SortField};
 use arrow_schema::{ArrowError, Fields};
 use metalake::RowLocation;
 
-/// What a delete found among the rows inserted: where those it found are, and the indices of those it didn't.
 #[derive(Debug, Default, PartialEq)]
 pub struct Taken {
     pub located: Vec<RowLocation>,
@@ -19,14 +12,12 @@ pub struct Taken {
 }
 
 pub struct InsertedRows {
-    /// The columns that tell rows apart, by name.
     columns: Vec<String>,
     converter: RowConverter,
     rows: HashMap<OwnedRow, Vec<RowLocation>>,
 }
 
 impl InsertedRows {
-    /// For rows of the `declared` columns, told apart by `key`, or by all of them when it is empty.
     pub fn new(declared: &Fields, key: &[String]) -> Result<Self, ArrowError> {
         let fields: Vec<_> = match key {
             [] => declared.iter().collect(),
@@ -48,7 +39,6 @@ impl InsertedRows {
         })
     }
 
-    /// Keeps `rows`, each where `located` says it was written.
     pub fn insert(&mut self, rows: &RecordBatch, located: &[RowLocation]) -> Result<(), ArrowError> {
         let converted = self.converter.convert_columns(&self.key_columns(rows)?)?;
         for (row, at) in converted.iter().zip(located) {
@@ -57,7 +47,6 @@ impl InsertedRows {
         Ok(())
     }
 
-    /// Takes one inserted row for each of `rows` it has, which no later delete finds again.
     pub fn take(&mut self, rows: &RecordBatch) -> Result<Taken, ArrowError> {
         let converted = self.converter.convert_columns(&self.key_columns(rows)?)?;
         let mut taken = Taken::default();
@@ -75,7 +64,6 @@ impl InsertedRows {
         Ok(taken)
     }
 
-    /// Forgets every row: the epoch's files are prepared, and a later delete looks for its row in the table.
     pub fn clear(&mut self) {
         self.rows.clear();
     }
@@ -130,7 +118,6 @@ mod tests {
             .insert(&rows(&[(1, "a"), (1, "a"), (2, "b")]), &[at(0), at(1), at(2)])
             .unwrap();
 
-        // of two equal rows, a delete takes one; a row never inserted, or another value, is not found
         let taken = inserted.take(&rows(&[(1, "a"), (3, "c"), (2, "x")])).unwrap();
         assert_eq!(taken.located, [at(1)]);
         assert_eq!(taken.unmatched, [1, 2]);

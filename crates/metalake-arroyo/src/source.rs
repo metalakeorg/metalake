@@ -1,7 +1,3 @@
-//! The source: one per subtask, in Arroyo's worker. It follows the table with the core's stream, takes the tasks its
-//! subtask reads, emits them through the envelope, and keeps its progress in Arroyo's state at each checkpoint. It
-//! decides nothing itself: [`SourceProgress`] says what comes next.
-
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
 
@@ -29,9 +25,7 @@ use crate::lake::{Lake, core, internal, user};
 use crate::progress::{SourceProgress, unseen};
 use crate::schema::check_columns;
 
-/// The state table: each subtask's progress, by its index.
 const STATE: &str = "m";
-/// Asks for new commits that find none, in a row, before a subtask says it's idle.
 const IDLE_POLLS: u32 = 3;
 
 pub struct MetaLakeSourceFunc {
@@ -48,7 +42,6 @@ impl MetaLakeSourceFunc {
         Ok(Self { profile, table, source })
     }
 
-    /// The table on its branch, once its declared columns are checked against the table's.
     async fn open(&self, out: &ArroyoSchema) -> DataflowResult<Lake> {
         let name = self.table.qualified_name();
         let lake = Lake::open(&self.profile, &self.table).await?;
@@ -57,7 +50,6 @@ impl MetaLakeSourceFunc {
         Ok(lake)
     }
 
-    /// This subtask's progress as the last checkpoint left it, or a new one.
     async fn restore(&self, ctx: &mut SourceContext) -> DataflowResult<SourceProgress> {
         let name = self.table.qualified_name();
         let (index, parallelism) = (ctx.task_info.task_index, ctx.task_info.parallelism as usize);
@@ -204,7 +196,6 @@ impl SourceOperator for MetaLakeSourceFunc {
     }
 }
 
-/// The next batch of the task being read, or never when none is: a `select!` evaluates a disabled branch's future too.
 async fn next_batch(
     batches: &mut Option<BoxStream<'static, metalake::Result<RecordBatch>>>,
 ) -> Option<metalake::Result<RecordBatch>> {

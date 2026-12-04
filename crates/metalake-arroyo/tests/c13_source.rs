@@ -1,7 +1,3 @@
-//! The source against a real catalog: a table written through the core, read by the source as Arroyo runs it, with
-//! its checkpoints and restores. It needs a Postgres with `track_commit_timestamp = on` at `DATABASE_URL`, as the
-//! core's tests do (`sql/test.sh`).
-
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -44,7 +40,6 @@ fn source_of(lake: &Lake, from: SystemTime) -> MetaLakeSourceFunc {
     MetaLakeSourceFunc::new(lake.profile(), table).unwrap()
 }
 
-/// What the planner gives a source of `shop.orders (k bigint)`.
 fn out_schema() -> Arc<ArroyoSchema> {
     let row = DataType::Struct(vec![Field::new("k", DataType::Int64, true)].into());
     let schema = Schema::new(vec![
@@ -56,7 +51,6 @@ fn out_schema() -> Arc<ArroyoSchema> {
     Arc::new(ArroyoSchema::new_unkeyed(Arc::new(schema), 3))
 }
 
-/// A source running as Arroyo runs one: its control channel, its responses, and what it emits.
 struct Running {
     control: Sender<ControlMessage>,
     responses: Receiver<ControlResp>,
@@ -108,7 +102,6 @@ async fn run(mut source: MetaLakeSourceFunc, task_info: TaskInfo, restore: Optio
 }
 
 impl Running {
-    /// The rows of the next batch it emits, as `(op, key)`.
     async fn batch_rows(&mut self) -> Vec<(String, i64)> {
         loop {
             let message = tokio::time::timeout(Duration::from_secs(30), self.data.recv())
@@ -121,7 +114,6 @@ impl Running {
         }
     }
 
-    /// The next `n` rows it emits, as `(op, key)`.
     async fn rows(&mut self, n: usize) -> Vec<(String, i64)> {
         let mut rows = Vec::new();
         while rows.len() < n {
@@ -137,7 +129,6 @@ impl Running {
         rows
     }
 
-    /// That it emits no row for a while.
     async fn quiet(&mut self) {
         let wait = tokio::time::sleep(Duration::from_millis(1500));
         tokio::pin!(wait);
@@ -180,7 +171,6 @@ impl Running {
     }
 }
 
-/// Each row of an enveloped batch as `(op, key)`: the key in `after` for a `c`, in `before` for a `d`.
 fn enveloped_rows(batch: &RecordBatch) -> Vec<(String, i64)> {
     let (before, after) = (batch.column(0).as_struct(), batch.column(1).as_struct());
     let ops = batch.column(2).as_string::<i32>();
@@ -203,7 +193,6 @@ fn rows(op: &str, keys: Range<i64>) -> Vec<(String, i64)> {
     keys.map(|k| (op.to_string(), k)).collect()
 }
 
-/// Writes what a completed checkpoint of one subtask leaves, so that a source can be restored from it.
 async fn keep_checkpoint(info: &TaskInfo, epoch: u32, completed: CheckpointCompleted) {
     let subtask = completed.subtask_metadata;
     let table = GlobalKeyedTable::merge_checkpoint_metadata(
@@ -253,7 +242,6 @@ async fn chg5_follow_snapshot_and_changes() {
     let from = SystemTime::now();
     let mut source = run(source_of(&lake, from), task_info(&unique(), 0, 1), None).await;
 
-    // the table at its start time, then what each commit changed
     assert_eq!(sorted(source.rows(3).await), rows("c", 0..3));
     lake.delete(|k| k == 1).await;
     assert_eq!(source.rows(1).await, rows("d", 1..2));
@@ -273,7 +261,6 @@ async fn follow_files_split_across_subtasks() {
     let mut first = run(source_of(&lake, from), task_info(&job, 0, 2), None).await;
     let mut second = run(source_of(&lake, from), task_info(&job, 1, 2), None).await;
 
-    // each row once, from one of them; neither waits for the other
     let mut by_subtask = [Vec::new(), Vec::new()];
     let mut seen = Vec::new();
     while seen.len() < 16 {
@@ -290,7 +277,6 @@ async fn follow_files_split_across_subtasks() {
         "both read some: {by_subtask:?}"
     );
 
-    // a row is deleted by the subtask that emitted it, which reads its file
     lake.delete(|k| k % 2 == 0).await;
     let mut deleted: [Vec<i64>; 2] = [Vec::new(), Vec::new()];
     while deleted.iter().map(Vec::len).sum::<usize>() < 8 {
@@ -328,7 +314,6 @@ async fn follow_recovers_from_checkpoint() {
     assert_eq!(sorted(source.rows(2).await), rows("c", 3..5));
     source.stop().await.unwrap();
 
-    // what came after the checkpoint again, and nothing from before it
     let mut restored = run(source_of(&lake, from), info.clone(), Some(1)).await;
     assert_eq!(sorted(restored.rows(2).await), rows("c", 3..5));
     lake.append(5..6).await;
@@ -337,7 +322,6 @@ async fn follow_recovers_from_checkpoint() {
     restored.stop().await.unwrap();
 }
 
-/// Files go to subtasks by their number, and each subtask's cursor is its own: another parallelism can't restore.
 #[tokio::test]
 async fn restore_other_parallelism_refused() {
     let lake = Lake::new().await;

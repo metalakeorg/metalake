@@ -1,6 +1,3 @@
-//! What the source and the sink open in each subtask: the catalog, the table on its branch, and the store of its files;
-//! and how the core's errors reach Arroyo, by what to do about them.
-
 use arroyo_rpc::connector_err;
 use arroyo_rpc::errors::{DataflowError, ErrorDomain, RetryHint};
 use metalake::environment;
@@ -9,10 +6,8 @@ use metalake_pg::ErrorKind;
 
 use crate::config::{MetaLakeProfile, MetaLakeTable};
 
-/// Connections a subtask's catalog pool holds.
 const CONNECTIONS: usize = 2;
 
-/// A table on its branch, as one subtask reaches it.
 pub struct Lake {
     pub catalog: Catalog,
     pub branch: Ref,
@@ -43,30 +38,24 @@ impl Lake {
         })
     }
 
-    /// The table as its branch has it now, for a commit that reads it.
     pub async fn latest_table(&self) -> metalake::Result<Table> {
         let namespace: Vec<&str> = self.table.namespace().iter().map(String::as_str).collect();
         self.branch.table(&namespace, self.table.name()).await
     }
 }
 
-/// How a worker reaches the profile's catalog: its connection string, its schema, and the way it signs in, with a pool of
-/// `connections`.
 pub fn catalog_config(profile: &MetaLakeProfile, connections: usize) -> anyhow::Result<CatalogConfig> {
     let mut config = CatalogConfig::new(postgres_of(profile)?, &profile.schema).auth(profile.auth()?);
     config.connections = connections;
     Ok(config)
 }
 
-/// The catalog's connection string, its `{{ VAR }}` read from the environment, with `PGPASSWORD` as a client adds it:
-/// the driver does not read the password from the environment by itself.
 pub fn postgres_of(profile: &MetaLakeProfile) -> anyhow::Result<String> {
     let postgres = profile.postgres.sub_env_vars()?;
     let password = std::env::var(environment::PASSWORD).ok();
     Ok(environment::with_password(&postgres, password.as_deref()))
 }
 
-/// A core error by what to do about it: try again for what may pass, stop for what the user has to change.
 pub fn core(table: &str, e: metalake::Error) -> DataflowError {
     let (domain, retry) = classify(&e);
     DataflowError::ConnectorError {
@@ -97,12 +86,10 @@ fn classify(e: &metalake::Error) -> (ErrorDomain, RetryHint) {
     }
 }
 
-/// An error the user has to fix: the configuration, or data the declaration doesn't allow.
 pub fn user(table: &str, e: impl std::fmt::Display) -> DataflowError {
     connector_err!(User, NoRetry, "{table}: {e}")
 }
 
-/// An error a plan should have refused.
 pub fn internal(table: &str, e: impl std::fmt::Display) -> DataflowError {
     connector_err!(Internal, NoRetry, "{table}: {e}")
 }

@@ -1,10 +1,3 @@
-//! MetaLake's connector for Arroyo: the core runs in Arroyo's worker, and this crate translates between them. It decides
-//! nothing about the lake: the core decides what a commit changed and how files are written and committed.
-//!
-//! A source follows a table as rows inserted and deleted, so its table is updating: the planner unrolls its rows, as it
-//! does Debezium's, and every subtask starts from one time, stamped when the pipeline is planned (CHG-5). A sink writes
-//! a table's files at each checkpoint and commits them once it is complete.
-
 pub mod changelog;
 pub mod config;
 pub mod conform;
@@ -130,7 +123,7 @@ impl Connector for MetaLakeConnector {
 
         let (connection_type, kind) = match &mut table.table_type {
             MetaLakeTableType::Source(source) => {
-                // planned once for a pipeline, so that all of its subtasks start from the same time
+                // once per pipeline: all subtasks share one start time
                 source.from_time()?;
                 source.stamp(Utc::now());
                 (ConnectionType::Source, "Source")
@@ -164,7 +157,6 @@ impl Connector for MetaLakeConnector {
             &config,
             description,
         )
-        // a source emits rows inserted and deleted, and a sink takes them
         .with_updating(true))
     }
 
@@ -185,12 +177,10 @@ impl Connector for MetaLakeConnector {
     }
 }
 
-/// The columns as declared, without Arroyo's own.
 fn declared_schema(schema: &ConnectionSchema) -> Schema {
     Schema::new(schema.fields.iter().map(|f| Field::from(f.clone())).collect::<Vec<_>>())
 }
 
-/// Finds the table on its branch, and checks the declared columns against its own.
 async fn test_table(profile: &MetaLakeProfile, table: &MetaLakeTable, declared: Option<Schema>) -> anyhow::Result<()> {
     let catalog = Catalog::connect(crate::lake::catalog_config(profile, 1)?).await?;
     let namespace: Vec<&str> = table.namespace.iter().map(String::as_str).collect();

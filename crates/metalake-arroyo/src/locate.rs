@@ -1,9 +1,3 @@
-//! Rows to delete that a sink did not write in the epoch, found in the table as its commit reads it, as Delta's MERGE
-//! finds the rows it changes: one scan with each row's file and position, pruned on the first column that tells rows
-//! apart, and each row to delete matched to one live row of the same values, so that of N equal rows a delete takes
-//! one. A row found for no delete is left; a delete that finds no row deletes nothing, as a delete by value does in
-//! Iceberg, Delta and Flink's upserts.
-
 use std::collections::HashMap;
 
 use arrow_array::cast::AsArray;
@@ -24,15 +18,12 @@ pub enum LocateError {
     Arrow(#[from] ArrowError),
 }
 
-/// What a search found: the rows to delete, and how many deletes found none.
 #[derive(Debug, Default)]
 pub struct Located {
     pub deletes: Deletes,
     pub unmatched: usize,
 }
 
-/// Finds `rows`, of the declared columns, among `table`'s live rows: by `key`, or by every declared column when it is
-/// empty.
 pub async fn locate(
     catalog: &Catalog,
     table: &Table,
@@ -47,7 +38,6 @@ pub async fn locate(
         [] => first.schema().fields().iter().map(|f| f.name().clone()).collect(),
         key => key.to_vec(),
     };
-    // compared as the table holds them: the declared types are cast as the sink casts what it writes
     let table_schema = table.schema();
     let types = names
         .iter()
@@ -109,8 +99,6 @@ pub async fn locate(
     Ok(located)
 }
 
-/// The range of the rows' first column, for the scan to skip files that cannot hold one: integers and strings, the
-/// usual keys; another type is not pruned.
 #[derive(Debug, PartialEq)]
 enum Bounds {
     Long(i64, i64),
@@ -144,7 +132,6 @@ impl Bounds {
     }
 }
 
-/// The range of non-null integers; a null leaves the rows unpruned, as a range holds no null.
 fn longs(values: impl Iterator<Item = Option<i64>>) -> Bounds {
     let mut range: Option<(i64, i64)> = None;
     for v in values {
