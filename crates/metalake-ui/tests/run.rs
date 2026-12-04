@@ -1,8 +1,3 @@
-//! A run of several statements over a lake (`POST /api/v1/sql/run`'s backend): one session for all of them, each
-//! answered as it ends, the first that fails the last that runs. On the Postgres of `sql/test.sh`:
-//!
-//!     CRATE=metalake-ui bash sql/test.sh --test run
-
 #![cfg(feature = "lake")]
 
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -15,7 +10,6 @@ fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-ui bash sql/test.sh")
 }
 
-/// A lake on the tests' Postgres, in a directory of its own, with the schema `db` of the catalog `default`.
 async fn lake() -> (Lake, std::path::PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!("ui_run_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -96,7 +90,6 @@ async fn each_statement_is_answered_and_the_first_failure_ends_the_run() {
         "{:?}",
         answers[1].outcome
     );
-    // The read after the write, on the same session, sees it.
     let StepOutcome::Rows(rows) = &answers[2].outcome else {
         panic!("{:?}", answers[2].outcome)
     };
@@ -139,8 +132,6 @@ async fn a_text_with_no_statement_fails_before_any_runs() {
     done(lake, dir).await;
 }
 
-/// A `USING` alone is a step of its own, which runs nothing and says the engine it chooses; a statement on the lake's
-/// own engine says none. (DuckDB itself runs in Python, where `test_using.py` runs it.)
 #[tokio::test]
 async fn using_alone_is_a_step_that_says_its_engine() {
     let (lake, dir) = lake().await;

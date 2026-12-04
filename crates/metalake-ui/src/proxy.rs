@@ -1,10 +1,3 @@
-//! JupyterLab on the UI's origin, under [`PREFIX`] (ADR 0008 §5). Every request there goes to the Notebook's own
-//! JupyterLab, never to a host or port a request names; with the browser's `Host` and its path kept, which Jupyter's
-//! origin and cookie checks need (tried: rewriting `Host` is refused). The page and the frame so share their name,
-//! `127.0.0.1` or `localhost`: Jupyter refuses a mix of the two, and a frame on another name than its page's. A websocket's upgrade is tunneled as bytes once
-//! Jupyter has switched protocols, so that its subprotocol, frames and pings pass untouched. The UI's bearer never
-//! reaches Jupyter; Jupyter's own `token` scheme does, and Jupyter decides who it answers.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -16,7 +9,6 @@ use tokio::net::TcpStream;
 
 use crate::notebook::{Notebook, PREFIX};
 
-/// One request under [`PREFIX`], answered by the Notebook's JupyterLab.
 pub(crate) async fn forward(State(notebook): State<Arc<Notebook>>, mut request: Request) -> Response {
     let Some((port, _)) = notebook.reach().await else {
         return refused(
@@ -36,7 +28,6 @@ pub(crate) async fn forward(State(notebook): State<Arc<Notebook>>, mut request: 
     if bearer {
         request.headers_mut().remove(header::AUTHORIZATION);
     }
-    // To Jupyter, as the path alone: it serves under the same prefix.
     let path = request.uri().path_and_query().map_or(PREFIX, |p| p.as_str()).to_owned();
     *request.uri_mut() = Uri::try_from(path).expect("a request's own path");
     let upgrading = request.headers().contains_key(header::UPGRADE);

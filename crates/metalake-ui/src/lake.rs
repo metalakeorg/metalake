@@ -1,6 +1,3 @@
-//! The API over a lake: metalake-client's `Lake` is the [`Backend`], so that the UI calls what the command line and
-//! Python call, and only translates its answers (ADR 0007 §3).
-
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -16,7 +13,6 @@ use crate::api::{
     TableDetails, TableSummary,
 };
 
-/// A run's state between its statements: the session they share, those left, and whether one failed.
 struct Run {
     session: Session,
     steps: VecDeque<SourcedStep>,
@@ -25,10 +21,8 @@ struct Run {
     limit: usize,
 }
 
-/// One statement of a run, run and answered: a read's first rows; what ran, by what it answered.
 async fn answer(session: &Session, step: Step, limit: usize) -> Result<StepOutcome, Fault> {
     let prepared = session.step(step).await?;
-    // DDL runs as it is planned, and is left as a relation with no column: no query answers none.
     if prepared.schema().fields().is_empty() {
         return Ok(StepOutcome::Done);
     }
@@ -41,7 +35,6 @@ async fn answer(session: &Session, step: Step, limit: usize) -> Result<StepOutco
         .await
         .map_err(metalake_client::Error::from)?;
     let schema = prepared.schema();
-    // A write answers one row: its commit, none when it changed nothing, and its count.
     if let (Ok(commit), Ok(count)) = (schema.index_of("commit"), schema.index_of("count"))
         && let Some(row) = batches.iter().find(|b| b.num_rows() > 0)
     {
@@ -62,8 +55,6 @@ async fn answer(session: &Session, step: Step, limit: usize) -> Result<StepOutco
     Ok(StepOutcome::Done)
 }
 
-/// A statement's first rows, at most `limit`: read until the limit, then one batch more, to tell whether there was
-/// more. What is not read is not run.
 async fn first_rows(prepared: &Prepared, limit: usize) -> Result<Rows, Fault> {
     let schema = prepared.schema();
     let mut stream = prepared.read()?;
@@ -93,7 +84,6 @@ async fn first_rows(prepared: &Prepared, limit: usize) -> Result<Rows, Fault> {
     })
 }
 
-/// Rows as an Arrow IPC stream: their schema, then their batches.
 fn arrow_of(schema: &SchemaRef, batches: &[RecordBatch]) -> Result<Vec<u8>, Fault> {
     let mut arrow = Vec::new();
     let written = (|| {
@@ -107,8 +97,6 @@ fn arrow_of(schema: &SchemaRef, batches: &[RecordBatch]) -> Result<Vec<u8>, Faul
     Ok(arrow)
 }
 
-/// How often the lake's mark is read again besides its notifications: what tells a deleted ref, which notifies
-/// nothing, and a change while the connection that listens was lost.
 const EVERY: Duration = Duration::from_secs(5);
 
 impl Backend for Lake {
@@ -168,7 +156,6 @@ impl Backend for Lake {
     fn watch(&self) -> Answer<'_, Marks> {
         Box::pin(async move {
             let watch = Lake::watch(self, EVERY).await?;
-            // Each mark as it comes; the first that fails is the last.
             let marks = futures_util::stream::unfold(Some(watch), |watch| async move {
                 let mut watch = watch?;
                 match watch.next().await {
@@ -190,7 +177,6 @@ impl Backend for Lake {
     fn sql(&self, statement: Statement) -> Answer<'_, Rows> {
         Box::pin(async move {
             let limit = statement.limit();
-            // A session of its own, as each `metalake sql` has: it sees the catalog as it is now.
             let session = Session::new(self).await?;
             if let Some(branch) = &statement.branch {
                 session.on_ref(branch);
@@ -203,12 +189,11 @@ impl Backend for Lake {
     fn run(&self, statement: Statement) -> Answer<'_, StepAnswers> {
         Box::pin(async move {
             let limit = statement.limit();
-            // A text that cannot be split fails as a whole, before any statement runs.
+            // split fails as a whole before anything runs
             let steps: VecDeque<SourcedStep> = Session::sourced_steps(&statement.sql)?.into();
             if steps.is_empty() {
                 return Err(Fault::new(Kind::Usage, "no statement to run"));
             }
-            // One session for the run, as a SQL editor's: what a statement sets, the next sees.
             let session = Session::new(self).await?;
             if let Some(branch) = &statement.branch {
                 session.on_ref(branch);
@@ -249,7 +234,6 @@ impl Backend for Lake {
                     }
                 };
                 let ms = Some(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
-                // Where the run is now: a `USE BRANCH` moved it, and the page's selector follows.
                 let on = Some(run.session.current_ref());
                 Some((
                     StepAnswer {
@@ -393,7 +377,6 @@ impl Backend for Lake {
     }
 }
 
-/// What the client says something holds, as the API says it.
 fn size(s: metalake_client::Size) -> Size {
     Size {
         tables: s.tables,

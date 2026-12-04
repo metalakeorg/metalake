@@ -1,19 +1,3 @@
-//! What the router answers for every path that is not the API's (ADR 0007 §4.3): the frontend's files, and its page for
-//! any route of the frontend's own router.
-//!
-//! | Request | Answer |
-//! |---|---|
-//! | under `/api` | 404 in JSON: the API's own paths are its router's, and none falls back to the page |
-//! | not `GET` or `HEAD` | 405 |
-//! | the frontend not built | 503, a page that says how to build it, for a route; 404 for a file |
-//! | a route: no `.` in its last segment | the page |
-//! | a file that is there, but a compressed copy by its own name | the file |
-//! | any other | 404 |
-//!
-//! A file is answered with its type; cached forever under `assets/`, whose names Vite makes of their hashes, and
-//! revalidated otherwise; as the compressed copy `pnpm build` wrote beside it that the request accepts best; with an
-//! entity tag of what is sent, and 304 when the request already holds it. `HEAD` is `GET` with no body.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -23,26 +7,18 @@ use axum::response::Response;
 
 use crate::assets::{File, Files, INDEX};
 
-/// The page served when the frontend was not built before the crate was compiled.
 const UNBUILT: &str = include_str!("unbuilt.html");
 
-/// The answer to a path under `/api` that no route of the API has, in the shape of the client's errors.
 const NO_ROUTE: &str = r#"{"kind":"usage","message":"no such path in MetaLake's UI API"}"#;
 
-/// The path the API's routes are under.
 const API: &str = "/api";
 
-/// Where Vite writes the files it names by their hashes.
 const HASHED: &str = "assets/";
 
-/// How long a client may keep a response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Cache {
-    /// A file named by its hash: what the name names never changes.
     Forever,
-    /// Kept, but asked again before each use: the page, whose content changes with each build under one name.
     Revalidate,
-    /// Not kept: an error, or the page that says the frontend is not built.
     Never,
 }
 
@@ -56,7 +32,6 @@ impl Cache {
     }
 }
 
-/// A content coding of a file, in the order the router prefers them when a request accepts them equally.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Coding {
     Brotli,
@@ -67,7 +42,6 @@ pub(crate) enum Coding {
 impl Coding {
     const ALL: [Coding; 3] = [Coding::Brotli, Coding::Gzip, Coding::Identity];
 
-    /// The suffix of the copy `pnpm build` writes in this coding.
     fn suffix(self) -> &'static str {
         match self {
             Coding::Brotli => ".br",
@@ -76,7 +50,6 @@ impl Coding {
         }
     }
 
-    /// Its `Content-Encoding`; none for the file itself.
     fn name(self) -> Option<&'static str> {
         match self {
             Coding::Brotli => Some("br"),
@@ -86,7 +59,6 @@ impl Coding {
     }
 }
 
-/// Answers `uri` from `files`.
 pub(crate) async fn serve(
     State(files): State<Arc<dyn Files>>,
     method: Method,
@@ -95,7 +67,6 @@ pub(crate) async fn serve(
 ) -> Response {
     let mut response = respond(files.as_ref(), &method, uri.path(), &headers);
     if method == Method::HEAD {
-        // The headers of a `GET`, `Content-Length` included, with no body.
         *response.body_mut() = Body::empty();
     }
     response
@@ -118,7 +89,7 @@ fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) 
         return response;
     }
     let relative = path.trim_start_matches('/');
-    // Never a path out of `web/dist/`, though only the files embedded can be named.
+    // reject path traversal out of web/dist/
     if relative.split('/').any(|segment| segment == ".." || segment == ".") {
         return not_found();
     }
@@ -129,7 +100,7 @@ fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) 
             None => answer(StatusCode::SERVICE_UNAVAILABLE, HTML, UNBUILT.as_bytes(), Cache::Never),
         };
     }
-    // A compressed copy is answered for its file, never by its own name.
+    // compressed copies are served only for their source file
     if Coding::ALL
         .iter()
         .any(|coding| coding.name().is_some() && relative.ends_with(coding.suffix()))
@@ -150,7 +121,6 @@ fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) 
 const TEXT: &str = "text/plain; charset=utf-8";
 const HTML: &str = "text/html; charset=utf-8";
 
-/// The file at `path`, in the coding the request accepts best of those it has, or 304 when the request holds it.
 fn found(files: &dyn Files, path: &str, file: File, cache: Cache, headers: &HeaderMap) -> Response {
     let accepted = list(headers, header::ACCEPT_ENCODING);
     let (coding, sent) = codings(accepted.as_deref())
@@ -174,7 +144,6 @@ fn found(files: &dyn Files, path: &str, file: File, cache: Cache, headers: &Head
     };
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, cache.value());
-    // A cache keeps one copy per coding asked for.
     headers.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
     if let Ok(value) = HeaderValue::from_str(&tag) {
         headers.insert(header::ETAG, value);
@@ -185,8 +154,6 @@ fn found(files: &dyn Files, path: &str, file: File, cache: Cache, headers: &Head
     response
 }
 
-/// Every field line of a list-valued header, joined by commas as one line, which a client may split them into
-/// (RFC 9110 §5.3); `None` when it has none. A line that is not text is left out.
 fn list(headers: &HeaderMap, name: header::HeaderName) -> Option<String> {
     let lines: Vec<&str> = headers
         .get_all(name)
@@ -196,9 +163,6 @@ fn list(headers: &HeaderMap, name: header::HeaderName) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join(", "))
 }
 
-/// The codings `accept_encoding` accepts, the most preferred first (RFC 9110 §12.5.3). With no header, the file itself:
-/// a client that says nothing may read no other. With none acceptable, the file itself too, rather than 406, which no
-/// browser asks for.
 pub(crate) fn codings(accept_encoding: Option<&str>) -> Vec<Coding> {
     let Some(accept) = accept_encoding else {
         return vec![Coding::Identity];
@@ -227,7 +191,6 @@ pub(crate) fn codings(accept_encoding: Option<&str>) -> Vec<Coding> {
     let weight = |index: usize| match (named[index], any) {
         (Some(weight), _) => weight,
         (None, Some(weight)) => weight,
-        // The file itself is acceptable unless the request says otherwise; a coding it does not name is not.
         (None, None) => {
             if index == 2 {
                 1.0
@@ -242,7 +205,6 @@ pub(crate) fn codings(accept_encoding: Option<&str>) -> Vec<Coding> {
         .map(|(index, coding)| (*coding, weight(index)))
         .filter(|(_, weight)| *weight > 0.0)
         .collect();
-    // Stable, so codings weighed alike keep the router's order.
     accepted.sort_by(|a, b| b.1.total_cmp(&a.1));
     if accepted.is_empty() {
         return vec![Coding::Identity];
@@ -250,7 +212,6 @@ pub(crate) fn codings(accept_encoding: Option<&str>) -> Vec<Coding> {
     accepted.into_iter().map(|(coding, _)| coding).collect()
 }
 
-/// A strong entity tag of the bytes whose SHA-256 is `sha256`.
 fn entity_tag(sha256: &[u8; 32]) -> String {
     let mut tag = String::with_capacity(66);
     tag.push('"');
@@ -261,7 +222,6 @@ fn entity_tag(sha256: &[u8; 32]) -> String {
     tag
 }
 
-/// Whether `if_none_match` names `tag`, by the weak comparison `If-None-Match` uses (RFC 9110 §13.1.2).
 pub(crate) fn matches(if_none_match: &str, tag: &str) -> bool {
     let tag = tag.trim_start_matches("W/");
     if_none_match.trim() == "*"
@@ -270,7 +230,6 @@ pub(crate) fn matches(if_none_match: &str, tag: &str) -> bool {
             .any(|given| given.trim().trim_start_matches("W/") == tag)
 }
 
-/// A file's type, UTF-8 named where it is text.
 fn media_type(file: &File) -> String {
     match file.media_type.as_ref() {
         text if (text.starts_with("text/") || text == "application/javascript") && !text.contains("charset") => {

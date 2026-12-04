@@ -1,20 +1,13 @@
-//! Opening the UI in the user's browser through a redirect file, as Jupyter does (ADR 0007 §6.3): the browser is given a
-//! page of the user's own that sends it to the UI's URL, so that what that URL will carry (the run's token, milestone 4)
-//! is in no process's arguments, where another user of the machine could read it.
-
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-/// A page that sends the browser to a URL: written readable by its user alone, and removed when dropped, so that
-/// leaving `metalake ui` by Ctrl-C or by an error leaves none behind.
 #[derive(Debug)]
 pub struct Redirect {
     path: PathBuf,
 }
 
 impl Redirect {
-    /// Writes the page that sends the browser to `url`, in `dir`, as `open-<this process's id>.html`.
     pub fn write(dir: &Path, url: &str) -> io::Result<Self> {
         fs::create_dir_all(dir)?;
         let path = dir.join(format!("open-{}.html", std::process::id()));
@@ -38,13 +31,11 @@ impl Drop for Redirect {
     }
 }
 
-/// Opens `redirect` in the user's default browser.
 pub fn open(redirect: &Redirect) -> io::Result<()> {
     let path = redirect.path.canonicalize()?;
     webbrowser::open(&file_url(&path))
 }
 
-/// The directory of this user's UI files: `~/.metalake/ui`, beside the Iceberg service's `~/.metalake/iceberg`.
 pub fn directory() -> io::Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
@@ -52,7 +43,6 @@ pub fn directory() -> io::Result<PathBuf> {
     Ok(PathBuf::from(home).join(".metalake").join("ui"))
 }
 
-/// The page: a refresh to `url` at once, and a link for a browser that does not follow it.
 fn page(url: &str) -> String {
     let url = escape(url);
     format!(
@@ -62,7 +52,6 @@ fn page(url: &str) -> String {
     )
 }
 
-/// `text` as an HTML attribute's value.
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('"', "&quot;")
@@ -70,9 +59,6 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// The `file:` URL of an absolute path, on Windows as elsewhere (RFC 8089): a drive's (`C:\…`, or `\\?\C:\…` as
-/// `canonicalize` gives it) as `file:///C:/…`; a network share's (`\\server\share\…`, or `\\?\UNC\server\share\…`), a home
-/// on one included, as `file://server/share/…`.
 fn file_url(path: &Path) -> String {
     let text = path.to_string_lossy();
     let (share, rest) = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
@@ -140,7 +126,6 @@ mod tests {
             "file:///C:/Users/PC/.metalake/ui/open-1.html"
         );
         assert_eq!(file_url(Path::new(r"C:\a b\ñ.html")), "file:///C:/a%20b/%C3%B1.html");
-        // A home on a network share, as `canonicalize` gives it and as it is written.
         assert_eq!(
             file_url(Path::new(r"\\?\UNC\server\profiles\alice\.metalake\ui\open-1.html")),
             "file://server/profiles/alice/.metalake/ui/open-1.html"

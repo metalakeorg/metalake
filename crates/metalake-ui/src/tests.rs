@@ -1,5 +1,3 @@
-//! The router over files of a test's own, built or not, and over the files this crate embedded.
-
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -17,7 +15,6 @@ use crate::{Token, built, frontend_router, router};
 const PAGE: &str = "<!doctype html><title>MetaLake</title>";
 const SCRIPT: &str = "console.log('the application')";
 
-/// Files in memory, each with a hash of its own.
 struct Memory(HashMap<&'static str, File>);
 
 impl Memory {
@@ -44,7 +41,6 @@ impl Files for Memory {
     }
 }
 
-/// A built frontend: its page, a script with both compressed copies, a style with none, and an icon.
 fn built_router() -> Router {
     frontend_router(Arc::new(Memory::new(&[
         ("index.html", "text/html", PAGE.as_bytes()),
@@ -56,7 +52,6 @@ fn built_router() -> Router {
     ])))
 }
 
-/// The router a run serves, with the files this crate embedded, on port 4173.
 fn embedded() -> Router {
     router(
         Arc::new(Detached),
@@ -66,7 +61,6 @@ fn embedded() -> Router {
     )
 }
 
-/// The `Host` a browser sends to it.
 const HOST: &str = "127.0.0.1:4173";
 
 fn unbuilt_router() -> Router {
@@ -113,8 +107,6 @@ async fn send_body(
 async fn get(path: &str) -> Answer {
     send(built_router(), Method::GET, path, &[]).await
 }
-
-// The routes and the files (2a).
 
 #[tokio::test]
 async fn root_serves_page() {
@@ -195,8 +187,6 @@ async fn unbuilt_route_says_how_to_build() {
     assert_eq!(file.status, StatusCode::NOT_FOUND);
 }
 
-/// The files this crate embedded: the application when `pnpm build` ran before it compiled, the page that says how to
-/// build it otherwise. CI runs both.
 #[tokio::test]
 async fn embedded_frontend_matches_built() {
     let answer = send(embedded(), Method::GET, "/", &[(header::HOST, HOST)]).await;
@@ -204,7 +194,6 @@ async fn embedded_frontend_matches_built() {
         assert_eq!(answer.status, StatusCode::OK);
         let page = String::from_utf8(answer.body).unwrap();
         assert!(page.contains(r#"<div id="root">"#), "{page}");
-        // The page's script, as `pnpm build` wrote it and compressed it.
         let script = page
             .split('"')
             .find(|part| part.starts_with("/assets/") && part.ends_with(".js"))
@@ -232,8 +221,6 @@ async fn embedded_frontend_matches_built() {
         assert_eq!(answer.status, StatusCode::SERVICE_UNAVAILABLE);
     }
 }
-
-// How a file is served (2b).
 
 #[tokio::test]
 async fn hashed_asset_cached_forever() {
@@ -423,8 +410,6 @@ fn if_none_match_weak_comparison() {
     assert!(!matches("\"b\"", "\"a\""));
 }
 
-// The server's life (milestone 3).
-
 mod life {
     use std::time::{Duration, Instant};
 
@@ -435,7 +420,6 @@ mod life {
     use super::built_router;
     use crate::{GRACE, serve_router};
 
-    /// A server of `built_router` with `grace`, its address, and what stops it.
     async fn started(
         grace: Duration,
     ) -> (
@@ -478,7 +462,6 @@ mod life {
         assert!(TcpStream::connect(address).await.is_err(), "the port is free");
     }
 
-    /// A browser's connection that never finishes its request holds the process no longer than the grace.
     #[tokio::test]
     async fn grace_bounds_open_connection() {
         let grace = Duration::from_millis(300);
@@ -503,8 +486,6 @@ mod life {
     }
 }
 
-// Who may use the UI (milestone 4).
-
 mod access {
     use std::sync::Arc;
 
@@ -518,7 +499,6 @@ mod access {
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    /// The guarded router of a run on port 4173, whose token is `SECRET`.
     fn guarded() -> Router {
         let files = Memory::new(&[
             ("index.html", "text/html", PAGE.as_bytes()),
@@ -610,8 +590,6 @@ mod access {
         }
     }
 
-    /// The token's layer wraps the API's whole router: a path that does not exist is 401 without it, telling nothing,
-    /// and 404 with it; never the frontend's page.
     #[tokio::test]
     async fn every_api_path_behind_token() {
         for path in ["/api", "/api/", "/api/v1", "/api/v1/nowhere", "/api/v2/version"] {
@@ -657,7 +635,6 @@ mod access {
                 (header::ORIGIN, origin),
             ];
             let answer = ask(Method::POST, "/api/v1/version", &headers).await;
-            // Past the guard: the route itself answers, and takes GET alone.
             assert_eq!(answer.status, StatusCode::METHOD_NOT_ALLOWED, "{origin}");
         }
     }
@@ -676,7 +653,6 @@ mod access {
             let policy = answer.header(header::CONTENT_SECURITY_POLICY).unwrap_or_default();
             assert!(policy.starts_with("default-src 'self'"), "{path} {host}: {policy}");
             assert!(policy.contains("frame-ancestors 'none'"), "{path} {host}: {policy}");
-            // Inline styles, for the SQL editor; never an inline script, which `default-src 'self'` refuses.
             assert!(
                 policy.contains("style-src 'self' 'unsafe-inline';"),
                 "{path} {host}: {policy}"
@@ -696,8 +672,6 @@ mod access {
     }
 }
 
-// The API over a lake (milestone 6).
-
 mod api {
     use std::sync::Arc;
 
@@ -714,7 +688,6 @@ mod api {
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    /// A lake that answers what it is given: its status, or a fault for every path; on `main`, two tables; its marks.
     struct Given(Result<Status, Fault>);
 
     impl Given {
@@ -755,7 +728,6 @@ mod api {
         }
 
         fn tables<'a>(&'a self, on: &'a str) -> api::Answer<'a, Vec<Table>> {
-            // A namespace is the catalog, then the schema (I7).
             let table = |namespace: &str, name: &str| Table {
                 namespace: vec!["default".into(), namespace.into()],
                 name: name.into(),
@@ -768,7 +740,6 @@ mod api {
             Box::pin(async move { answer })
         }
 
-        /// The statement's text, branch and limit, said back as the rows' bytes; `fail` fails as the lake would.
         fn sql(&self, statement: Statement) -> api::Answer<'_, Rows> {
             let answer = if statement.sql == "fail" {
                 Err(Fault::new(Kind::Conflict, "a write conflicts with another"))
@@ -783,8 +754,6 @@ mod api {
             Box::pin(async move { answer })
         }
 
-        /// A run of four, one of each way a statement ends: rows that say back the branch and the limit, a write, a
-        /// failure, and one not run. `fail` cannot be split, as a text the lake cannot read.
         fn run(&self, statement: Statement) -> api::Answer<'_, StepAnswers> {
             let answer = if statement.sql == "fail" {
                 Err(Fault::new(Kind::Usage, "the text cannot be read"))
@@ -793,10 +762,8 @@ mod api {
                 let step = |index: usize, sql: &str, ms: Option<u64>, outcome: StepOutcome| StepAnswer {
                     index,
                     sql: sql.into(),
-                    // The second statement as another engine's, the rest the lake's own.
                     engine: (index == 1).then(|| "duckdb".to_string()),
                     ms,
-                    // The second statement moved the run to `dev`, as `USE BRANCH dev` does; one not run says none.
                     on: ms.map(|_| if index == 0 { "main" } else { "dev" }.to_string()),
                     outcome,
                 };
@@ -833,7 +800,6 @@ mod api {
             Box::pin(async move { answer })
         }
 
-        /// One commit, which says back the ref and the limit it was asked with.
         fn commits<'a>(&'a self, on: &'a str, limit: i64) -> api::Answer<'a, Vec<api::Commit>> {
             let answer = self.or(vec![api::Commit {
                 seq: 9,
@@ -910,7 +876,6 @@ mod api {
         assert_eq!(body["refs"][0]["kind"], "branch");
     }
 
-    /// Each kind of failure with its status, said as the command line's `--format json` says it.
     #[tokio::test]
     async fn fault_by_kind() {
         let cases = [
@@ -936,8 +901,6 @@ mod api {
         }
     }
 
-    /// A ref's history: 50 commits unless asked for others, between 1 and 1,000; a ref's name that holds a `/`
-    /// percent-encoded, as for every path of a ref.
     #[tokio::test]
     async fn commits_by_limit() {
         let said = |answer: &Answer| json(answer)[0]["message"].as_str().unwrap().to_owned();
@@ -986,7 +949,6 @@ mod api {
         assert_eq!(body[1]["fork_seq"], 4);
     }
 
-    /// A ref by its name, percent-encoded as a path's segment: one with a slash is one segment.
     #[tokio::test]
     async fn tables_of_ref() {
         let main = json(&ask(over(Given::lake()), "/api/v1/refs/main/tables").await);
@@ -1000,7 +962,6 @@ mod api {
         assert_eq!(json(&none)["message"], "no ref nope");
     }
 
-    /// The marks as server-sent events, each a `mark`; a fault is the last event.
     #[tokio::test]
     async fn events_stream_marks() {
         let answer = ask(over(Given::lake()), "/api/v1/events").await;
@@ -1019,8 +980,6 @@ mod api {
         );
     }
 
-    /// Every path of the spec is behind the token: the spec and the router are walked together, so that a path added
-    /// to one is checked.
     #[tokio::test]
     async fn every_spec_path_behind_token() {
         let spec: serde_json::Value = serde_json::from_str(&api::openapi()).unwrap();
@@ -1046,8 +1005,6 @@ mod api {
                     (header::AUTHORIZATION, bearer.as_str()),
                 ];
                 let answered = send_body(over(Given::lake()), method.clone(), path, &with, body).await;
-                // Past the token and the origin: what the path answers is its own test's (a Notebook without Python
-                // cannot start).
                 assert!(
                     ![StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN].contains(&answered.status),
                     "{method} {path}: {}",
@@ -1057,7 +1014,6 @@ mod api {
         }
     }
 
-    /// The UI's own origin, which a write must come from.
     const ORIGIN: &str = "http://127.0.0.1:4173";
 
     async fn run(body: &str, origin: Option<&str>) -> Answer {
@@ -1081,7 +1037,6 @@ mod api {
         assert_eq!(answer.body, br#"select 1|Some("dev")|10000"#);
     }
 
-    /// The rows asked for, within the bounds: at least one, at most [`api::MOST`].
     #[tokio::test]
     async fn sql_limit_within_bounds() {
         for (asked, given) in [("0", "1"), ("50", "50"), ("1000000", "100000")] {
@@ -1104,7 +1059,6 @@ mod api {
         }
     }
 
-    /// A statement may write: it comes from the UI's own pages alone.
     #[tokio::test]
     async fn sql_from_other_origin_forbidden() {
         for origin in [None, Some("http://evil.example")] {
@@ -1120,7 +1074,6 @@ mod api {
         send_body(over(Given::lake()), Method::POST, "/api/v1/sql/run", &headers, body).await
     }
 
-    /// A run answers a line of JSON per statement, in order: each with its text, state and time, and what it came to.
     #[tokio::test]
     async fn run_answers_a_line_per_statement() {
         use base64::Engine;
@@ -1169,7 +1122,6 @@ mod api {
         );
         assert!(skipped.get("ms").is_none());
 
-        // The ref the run is on once each ran, which the page's selector follows (I5).
         let on: Vec<Option<&str>> = lines.iter().map(|l| l["ref"].as_str()).collect();
         assert_eq!(on, [Some("main"), Some("dev"), Some("dev"), None]);
     }
@@ -1188,7 +1140,6 @@ mod api {
         }
     }
 
-    /// A run may write: it comes from the UI's own pages alone.
     #[tokio::test]
     async fn run_from_other_origin_forbidden() {
         for origin in [None, Some("http://evil.example")] {
@@ -1197,8 +1148,6 @@ mod api {
         }
     }
 
-    /// The spec the frontend's types are generated from is the one the router answers by. Written again with
-    /// `cargo run -p metalake-ui --no-default-features --example openapi`.
     #[test]
     fn spec_committed() {
         let committed = include_str!("../web/openapi.json").replace("\r\n", "\n");
@@ -1257,7 +1206,6 @@ mod notebook {
         }
     }
 
-    /// The line a test's notebook says, with or without its Python.
     fn notebook_install(python: bool) -> &'static str {
         if python {
             r#""python" -m pip install "metalake[notebook]""#
@@ -1266,7 +1214,6 @@ mod notebook {
         }
     }
 
-    /// The line installs into the Python the Notebook runs in, not into whichever `pip` comes first on the PATH.
     #[test]
     fn install_into_own_python() {
         let own = Notebook::with_python(Some("C:/envs/data/python.exe".into()));
@@ -1277,7 +1224,6 @@ mod notebook {
         assert_eq!(Notebook::default().install(), r#"pip install "metalake[notebook]""#);
     }
 
-    /// A Python that cannot be run has no JupyterLab: it is said, not failed.
     #[tokio::test]
     async fn python_missing_has_none() {
         let gone = Notebook::with_python(Some("no-such-python-of-metalake".into()));
@@ -1304,7 +1250,6 @@ mod jupyter {
         Notebook::with_python(Some(python)).keeping(root)
     }
 
-    /// Waits for the JupyterLab at `port` to stop answering.
     async fn gone(port: u16, within: Duration) -> bool {
         let start = Instant::now();
         while start.elapsed() < within {
@@ -1327,7 +1272,6 @@ mod jupyter {
         assert!(notebook.running().await);
         let (port, token) = notebook.reach().await.unwrap();
         assert_eq!(asked(port, "GET", "api/status", &token).await, Some(200));
-        // Not without its token.
         assert_eq!(asked(port, "GET", "api/status", "wrong").await, Some(403));
         assert!(notebook.root().join("").is_dir(), "the notebooks' directory is made");
         notebook.stop().await;
@@ -1335,7 +1279,6 @@ mod jupyter {
         assert!(gone(port, Duration::from_secs(15)).await, "it ended");
     }
 
-    /// The ref selector, where it was built, is among the extensions JupyterLab loads: the run's own, written as it starts.
     #[tokio::test]
     async fn loads_ref_selector() {
         let Some(python) = python() else { return };
@@ -1353,7 +1296,6 @@ mod jupyter {
         );
     }
 
-    /// MetaLake's kernel is the one offered, and the one a notebook starts with; none the user installed is.
     #[tokio::test]
     async fn offers_metalake_kernel_alone() {
         let Some(python) = python() else { return };
@@ -1372,7 +1314,6 @@ mod jupyter {
         assert_eq!(specs["kernelspecs"]["metalake"]["spec"]["display_name"], "MetaLake");
     }
 
-    /// The kernel's startup binds `lake`: the lake reached, or, where it cannot be, a `lake` that says why when used.
     #[test]
     fn startup_binds_lake() {
         let Some(python) = python() else { return };
@@ -1396,8 +1337,6 @@ mod jupyter {
         assert!(said.starts_with("<no lake: ") || said.starts_with("Lake("), "{said}");
     }
 
-    /// When `metalake ui` dies, nothing asks JupyterLab to end: it sees that process end, and ends by itself. A process
-    /// of the test's stands for the UI, killed as a crash would end it.
     #[tokio::test]
     async fn ends_when_ui_dies() {
         let Some(python) = python() else { return };
@@ -1417,7 +1356,6 @@ mod jupyter {
         assert!(gone(port, Duration::from_secs(20)).await, "it outlived the UI");
     }
 
-    /// The UI ending while JupyterLab starts: the start gives up at once, rather than hold the end.
     #[tokio::test]
     async fn stop_during_start_does_not_wait() {
         let Some(python) = python() else { return };
@@ -1434,7 +1372,6 @@ mod jupyter {
         assert!(started.is_err() || !notebook.running().await);
     }
 
-    /// Its directory is its user's alone: Jupyter keeps its token in files there.
     #[cfg(unix)]
     #[tokio::test]
     async fn run_directory_private() {
@@ -1482,8 +1419,6 @@ mod proxy {
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    /// A JupyterLab of the test's: it answers one request with `answer`, then echoes what follows, and says the
-    /// request's head it was sent.
     async fn jupyter(answer: &'static str) -> (u16, oneshot::Receiver<String>) {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -1538,7 +1473,6 @@ mod proxy {
         .await;
         assert_eq!(answer.status, StatusCode::OK);
         assert_eq!(answer.body, b"hello");
-        // Jupyter's own policy, not the UI's: JupyterLab in a frame of its origin.
         assert_eq!(
             answer.header(header::CONTENT_SECURITY_POLICY),
             Some("frame-ancestors 'self'")
@@ -1588,7 +1522,6 @@ mod proxy {
                 .status,
             StatusCode::FORBIDDEN
         );
-        // `localhost` is kept, as the page's name: the frame then shares its origin, and Jupyter its checks.
         let (port, heard) = jupyter(OK).await;
         let named = [(header::HOST, "localhost:4173")];
         let answer = send(
@@ -1602,7 +1535,6 @@ mod proxy {
         assert!(heard.await.unwrap().contains("host: localhost:4173"));
     }
 
-    /// The UI's own pages keep the UI's headers.
     #[tokio::test]
     async fn ui_pages_keep_ui_headers() {
         let answer = send(
@@ -1620,7 +1552,6 @@ mod proxy {
         );
     }
 
-    /// A websocket: once Jupyter has switched protocols, the bytes pass both ways, as they come.
     #[tokio::test]
     async fn websocket_tunneled() {
         let (jupyter_port, heard) = jupyter(
@@ -1714,14 +1645,12 @@ mod jupyter_proxied {
             "{}",
             String::from_utf8_lossy(&status.body)
         );
-        // On `localhost`, as a page opened by that name sends it: Jupyter answers it as well.
         let named = [
             (header::HOST, "localhost:4173"),
             (header::AUTHORIZATION, jupyter_token.as_str()),
         ];
         let local = send(router.clone(), Method::GET, "/jupyter/api/status", &named).await;
         assert_eq!(local.status, StatusCode::OK, "{}", String::from_utf8_lossy(&local.body));
-        // Without its token, Jupyter refuses: the proxy decides nothing for it.
         let refused = send(
             router.clone(),
             Method::GET,
@@ -1730,7 +1659,6 @@ mod jupyter_proxied {
         )
         .await;
         assert_eq!(refused.status, StatusCode::FORBIDDEN);
-        // The page the iframe opens: JupyterLab, with its token once.
         let lab = send(router, Method::GET, &open, &[(header::HOST, HOST)]).await;
         assert_eq!(lab.status, StatusCode::OK);
         assert!(String::from_utf8_lossy(&lab.body).contains("jupyter-config-data"));

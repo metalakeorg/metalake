@@ -56,8 +56,6 @@ async fn main() -> std::io::Result<()> {
     Ok(())
 }
 
-/// A lake in memory: `main` and `dev`, each with its tables. It never changes: its one mark is said, and its events stay
-/// open, as a lake's do while nothing is written.
 struct Sample(Vec<(&'static str, Table)>);
 
 impl Default for Sample {

@@ -1,11 +1,3 @@
-//! The UI's API, under `/api` (ADR 0007 §4.1). The guard decides the token and the `Origin` by a path's prefix, over the
-//! whole router, so that no path under `/api`, of today or to come, answers without them, whichever route it reaches;
-//! and a path that does not exist answers 401 to a request without the token, which so learns nothing of which do.
-//!
-//! The router translates and adds no rule: each path asks the [`Backend`], which over a lake is metalake-client, the
-//! logic every face calls; its answer is written as JSON, a failure as the client's [`Kind`] and message. The types
-//! answered are the API's own, described in its OpenAPI spec ([`openapi`]), from which the frontend's are generated.
-
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::future::Future;
