@@ -1,6 +1,3 @@
-//! `lake.iceberg`: when Iceberg clients find each table's metadata written (REST-9). Every table is served to them and
-//! written when one loads it; a table set `on_commit` on a ref is written by the Iceberg service after each commit.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

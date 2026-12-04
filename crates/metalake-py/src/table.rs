@@ -1,5 +1,3 @@
-//! A table of a lake, by its name. It holds no data and no point: each operation takes the table as it is then.
-
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -235,7 +233,6 @@ impl PyTable {
         let name = self.path.to_string().replace('\'', "''");
         let until = until.map(|until| format!(", {until}")).unwrap_or_default();
         let text = format!("select * from table_changes('{name}', {after}{until})");
-        // On the table's ref, whatever ref `lake` moved to since it was opened (I7).
         let (session, on) = (self.session.clone(), self.path.on.clone());
         let prepared = wait(py, async move { session.prepare_on(&text, &on).await })?;
         Ok(QueryResult::new(

@@ -1,7 +1,3 @@
-//! A table's changes as Python iterates them: each step the rows of the commits that came, with the position to go on
-//! after, which a reader keeps with what it did with them. A step waits for a commit, and Ctrl-C ends the wait with the
-//! reader where it was.
-
 use std::sync::Arc;
 use std::time::Duration;
 

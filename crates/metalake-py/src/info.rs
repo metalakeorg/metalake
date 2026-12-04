@@ -1,5 +1,3 @@
-//! What a lake says of itself, as objects with attributes: short lists of metadata, not data to analyse.
-
 use metalake_client::{CommitEntry, Done, MergeOutcome, RefInfo, SnapshotEntry, Status};
 use pyo3::prelude::*;
 

@@ -1,10 +1,3 @@
-//! How this process runs a local engine for `USING`: in a worker, `python -m metalake._worker` with this process's
-//! Python, which makes the call a notebook's `lake.iceberg.duckdb()` makes and answers the rows as an Arrow IPC stream.
-//!
-//! An engine is native code, and native code that fails ends the process it runs in, which no one can catch: in the
-//! worker, it ends the worker alone. The statement it ran fails, saying how the worker ended, and the next starts
-//! another. One worker serves this whole process, a statement at a time, as a DuckDB connection takes one.
-
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -15,14 +8,12 @@ use datafusion::arrow::datatypes::SchemaRef;
 use datafusion::arrow::ipc::reader::StreamReader;
 use metalake_client::{LocalFailure, how_it_ended};
 
-/// The module the worker runs, unless `METALAKE_LOCAL_WORKER` names another (as a test does, for one that fails).
 const WORKER: &str = "metalake._worker";
 const WORKER_VAR: &str = "METALAKE_LOCAL_WORKER";
 
 static PYTHON: OnceLock<OsString> = OnceLock::new();
 static RUNNING: Mutex<Option<Worker>> = Mutex::new(None);
 
-/// The Python a worker runs in: this process's own, said once as the extension loads.
 pub fn set_python(python: OsString) {
     let _ = PYTHON.set(python);
 }
@@ -56,7 +47,6 @@ impl Worker {
         })
     }
 
-    /// One statement on the worker. An error of the pipe is the worker gone: how it ended says why.
     fn run(&mut self, engine: &str, setup: &[String], sql: &str) -> Result<Answer, std::io::Error> {
         let request = serde_json::json!({ "engine": engine, "setup": setup, "sql": sql });
         self.requests.write_all(format!("{request}\n").as_bytes())?;
@@ -87,7 +77,6 @@ impl Worker {
         Ok(Answer::Rows(schema, batches))
     }
 
-    /// How the worker ended, once it is gone: waited for, or ended here if it is still there with its pipe broken.
     fn ended(mut self) -> String {
         drop(self.requests);
         for _ in 0..50 {
@@ -109,8 +98,6 @@ enum Answer {
     Refused(LocalFailure),
 }
 
-/// One statement on a local engine, in the worker: started if there is none, none of the module asked for, or one
-/// that ended after its last answer (an engine can fail as it closes what failed).
 pub fn run(engine: &str, setup: &[String], sql: &str) -> Result<(SchemaRef, Vec<RecordBatch>), LocalFailure> {
     let module = std::env::var(WORKER_VAR).unwrap_or_else(|_| WORKER.to_string());
     let mut running = RUNNING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

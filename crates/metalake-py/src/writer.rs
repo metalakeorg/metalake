@@ -1,8 +1,3 @@
-//! A producer's writer as Python uses it: rows written as they come, committed on the writer's cadence, each commit
-//! idempotent with the producer's version when it has a key. With `with`, what it holds is committed at a clean end;
-//! after an exception it is not, since the producer may have stopped within a version, and a commit of part of one
-//! would take the whole version for done: the producer gives it again from `version` when it comes back.
-
 use std::sync::Arc;
 
 use datafusion::arrow::array::{RecordBatch, RecordBatchReader};
@@ -85,8 +80,7 @@ impl PyWriter {
         for batch in reader {
             let batch = match batch {
                 Ok(batch) => batch,
-                // The input broke within what it gives: what the writer holds of it is dropped, as after an exception
-                // under `with`, so that no part of it is committed as if whole. What it committed before stands.
+                // broken input: drop held rows so a partial batch is never committed
                 Err(e) => {
                     self.abandon(py)?;
                     return Err(to_python(
@@ -103,7 +97,6 @@ impl PyWriter {
             given = true;
             committed.extend(self.take(py, batch, version)?);
         }
-        // No rows still let the cadence commit what is held, as a quiet producer's heartbeat.
         if !given {
             committed.extend(self.take(py, RecordBatch::new_empty(schema), version)?);
         }

@@ -1,5 +1,3 @@
-//! `connect`, `init` and the lake they answer.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -117,7 +115,6 @@ impl PyLake {
         self.owner.check(py, "Lake")?;
         let (session, before) = (self.session.clone(), self.session.current_ref());
         let prepared = wait(py, async move { session.run(&text).await })?;
-        // Told even when a later statement failed: the session moved all the same.
         if self.session.current_ref() != before {
             self.tell_iceberg(py)?;
         }
@@ -179,7 +176,6 @@ impl PyLake {
             parallelism,
             empty_target,
         };
-        // On the ref `lake` is on, as a statement of it would be (I7).
         let on = self.session.current_ref();
         let created = wait(
             py,
@@ -282,7 +278,6 @@ impl PyLake {
     fn on_ref(&self, py: Python<'_>, r#ref: String) -> PyResult<()> {
         self.owner.check(py, "Lake")?;
         let (lake, name) = (self.lake.clone(), r#ref.clone());
-        // A ref's own name, `@` included, comes first, as in `find_ref`; then a ref and a point.
         let at_point = wait(py, async move {
             if lake.has_ref(&name).await? {
                 return Ok::<_, Error>(Some(false));
@@ -293,7 +288,6 @@ impl PyLake {
             if !lake.has_ref(on).await? {
                 return Ok(None);
             }
-            // The ref is there: what is left to refuse is the point.
             match lake.find_ref(&name).await {
                 Ok(_) => Ok(Some(true)),
                 Err(e) => Err(Error::usage(e.to_string())),
@@ -460,7 +454,6 @@ impl PyLake {
         let (lake, session) = (self.lake.clone(), self.session.clone());
         let merged = wait(py, async move {
             let merged = lake.merge(&request).await?;
-            // A table new to the parent shows in `information_schema` at once.
             session.refresh().await?;
             Ok::<_, Error>(merged)
         })?;
@@ -492,7 +485,6 @@ impl PyLake {
         let (lake, session) = (self.lake.clone(), self.session.clone());
         let report = wait(py, async move {
             let report = lake.register_schema(&request).await?;
-            // Tables new to the lake show in `information_schema` at once.
             session.refresh().await?;
             Ok::<_, Error>(report)
         })?;
@@ -541,7 +533,6 @@ impl PyLake {
         let (lake, session) = (self.lake.clone(), self.session.clone());
         let report = wait(py, async move {
             let report = lake.register(&request).await?;
-            // A table new to the lake shows in `information_schema` at once.
             session.refresh().await?;
             Ok::<_, Error>(report)
         })?;

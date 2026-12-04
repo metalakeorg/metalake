@@ -1,6 +1,3 @@
-//! What a statement answers. A result is a read that has not happened: each read runs it, from the same files, as a stream
-//! of Arrow batches that anything speaking Arrow can take with no copy.
-
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex, TryLockError};
 
@@ -62,7 +59,7 @@ impl Pump {
         }));
         let held = room.clone();
         let task = runtime::spawn(async move {
-            // Room is taken before a batch is asked for, so that nothing is asked for past what the reader allows.
+            // acquire before polling: never fetch past reader backpressure
             let Ok(permit) = held.acquire().await else {
                 return;
             };
@@ -98,7 +95,6 @@ impl Pump {
         if let Ahead::None = self.ahead
             && !self.asked
         {
-            // The reader asks for one: a batch, or the end.
             self.room.add_permits(1);
             self.asked = true;
         }
@@ -167,7 +163,6 @@ impl Iterator for Reader {
 /// when `to_polars` is on the stack, PyO3 counts the GIL as held on this thread, and Polars, with a PyO3 of its own, has
 /// released it, so that would touch Python without it. `PyGILState_Ensure` asks Python.
 fn interrupted() -> Option<PyErr> {
-    // Safety: the state is released once, and the error is taken while it is held.
     unsafe {
         let state = ffi::PyGILState_Ensure();
         let raised = match ffi::PyErr_CheckSignals() {

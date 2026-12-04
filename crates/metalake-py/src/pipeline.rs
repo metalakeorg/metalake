@@ -1,7 +1,3 @@
-//! `lake.create_pipeline`, `lake.pipeline` and `lake.pipelines`: a continuous pipeline, a query that Arroyo keeps running
-//! over each commit of what it reads. A `Pipeline` says where it was when last asked, and `refresh` asks again;
-//! `suspend`, `resume` and `drop` are the client's calls, as every face makes them.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;

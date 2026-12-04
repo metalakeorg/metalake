@@ -1,7 +1,3 @@
-//! `lake.add_engine`, `lake.engine`, `lake.engines` and `lake.remove_engine`: engines elsewhere the lake's faces send
-//! statements to, named in the lake's `metalake.toml`. Naming one reaches nothing; a secret is never written, only the
-//! variable of the environment that holds it.
-
 use std::sync::Arc;
 
 use metalake_client::{EngineConfig, Lake};
