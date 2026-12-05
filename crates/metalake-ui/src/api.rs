@@ -566,6 +566,13 @@ pub(crate) fn router(backend: Arc<dyn Backend>, notebook: Arc<Notebook>) -> Rout
         .route("/v1/notebook", get(notebook_state))
         .route("/v1/notebook/start", post(notebook_start))
         .with_state(notebook);
+    lake_router(backend).merge(notebooks)
+}
+
+/// The lake's paths alone, to be nested under `/api`: the catalog, SQL and events over `backend`, without the
+/// Notebook, the frontend or the guard of a local run (ADR 0007 §4.2). A program that serves them puts its own access
+/// control in front, as a hosted engine behind its platform's identity does.
+pub fn lake_router(backend: Arc<dyn Backend>) -> Router {
     Router::new()
         .route("/v1/version", get(version))
         .route("/v1/status", get(status))
@@ -581,7 +588,6 @@ pub(crate) fn router(backend: Arc<dyn Backend>, notebook: Arc<Notebook>) -> Rout
         .route("/v1/sql/run", post(sql_run))
         .fallback(no_route)
         .with_state(backend)
-        .merge(notebooks)
 }
 
 /// The API's version.

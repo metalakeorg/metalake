@@ -1737,3 +1737,20 @@ mod jupyter_proxied {
         notebook.stop().await;
     }
 }
+
+#[tokio::test]
+async fn the_lake_router_serves_the_lake_alone_without_the_run_guard() {
+    // What a hosted engine nests: no token is asked, and the Notebook is not there.
+    let app = Router::new().nest("/api", crate::api::lake_router(Arc::new(Detached)));
+    let version = app
+        .clone()
+        .oneshot(Request::get("/api/v1/version").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(version.status(), StatusCode::OK);
+    let notebook = app
+        .oneshot(Request::get("/api/v1/notebook").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(notebook.status(), StatusCode::NOT_FOUND);
+}
