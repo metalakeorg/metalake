@@ -167,7 +167,8 @@ impl Backend for Lake {
 
     fn watch(&self) -> Answer<'_, Marks> {
         Box::pin(async move {
-            let watch = Lake::watch(self, EVERY).await?;
+            // Every page shares one watch of the lake, so one listener of Postgres however many are open.
+            let watch = Lake::marks(self, EVERY);
             // Each mark as it comes; the first that fails is the last.
             let marks = futures_util::stream::unfold(Some(watch), |watch| async move {
                 let mut watch = watch?;

@@ -58,7 +58,7 @@ pub use stream::{
     TableStream, TaskRows,
 };
 pub use table::{Field, Table};
-pub use watch::{Mark, Watch};
+pub use watch::{Mark, Marks, Watch};
 pub use write::{
     Merge, MergeReport, NewTable, Outcome, PartitionSource, PartitionTerm, RowLocation, TableChange, TableWriter,
     Transaction, WriteOptions,

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use metalake::path::{check_ref_name, split_point};
-use metalake::{Ref, RefRow, Table, TableName, Watch};
+use metalake::{Marks, Ref, RefRow, Table, TableName, Watch};
 use serde::Serialize;
 
 use crate::{Error, Lake, Result};
@@ -69,6 +69,12 @@ impl Lake {
     /// it is read again `every` so long (ADR 0007: what the UI shows of the catalog is kept as it is).
     pub async fn watch(&self, every: Duration) -> Result<Watch> {
         Ok(self.catalog.watch(every).await?)
+    }
+
+    /// The lake's marks as they move, as [`Lake::watch`] says them, from one watch every follower of this lake in the
+    /// process shares: one listener, however many follow. What a server of many pages follows with.
+    pub fn marks(&self, every: Duration) -> Marks {
+        self.catalog.marks(every)
     }
 
     /// Whether a ref of this name exists.

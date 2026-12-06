@@ -47,7 +47,7 @@ pub use merge::{MergeOutcome, MergeRequest};
 /// A ref's name and the point after it, `main@1234`, as every face reads one (BR-4).
 pub use metalake::path::split_point;
 pub use metalake::register::{Refusal, Report, SchemaReport, TableOutcome};
-pub use metalake::{Auth, CommitEntry, Mark, Retention, SnapshotEntry, TableName, Watch};
+pub use metalake::{Auth, CommitEntry, Mark, Marks, Retention, SnapshotEntry, TableName, Watch};
 pub use pipeline::{
     ARROYO, ARROYO_IMAGE, Names, Pipeline, PipelineOptions, PipelineState, Verb, names_of, rows as pipeline_rows,
     state_name, verb_of,

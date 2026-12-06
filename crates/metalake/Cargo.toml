@@ -26,7 +26,7 @@ arrow-select.workspace = true
 futures-util.workspace = true
 object_store.workspace = true
 hdfs-native-object-store = { workspace = true, optional = true }
-tokio = { workspace = true, features = ["time", "rt"] }
+tokio = { workspace = true, features = ["time", "rt", "sync"] }
 bytes.workspace = true
 roaring.workspace = true
 crc32fast.workspace = true

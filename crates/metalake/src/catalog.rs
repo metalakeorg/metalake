@@ -111,6 +111,8 @@ struct Inner {
     /// Whether its Postgres keeps commit timestamps (TT-1): without them it is read, and no commit is made. Postgres
     /// changes this only when it restarts, which ends every connection of the pool.
     commit_time: bool,
+    /// The watch its followers share ([`Catalog::marks`]), while any follows.
+    marks: crate::watch::Shared,
 }
 
 impl Catalog {
@@ -135,6 +137,7 @@ impl Catalog {
                 versions,
                 warehouse,
                 commit_time,
+                marks: crate::watch::Shared::default(),
             }),
         })
     }
@@ -321,6 +324,11 @@ impl Catalog {
     /// The catalog's schema, by its name.
     pub(crate) fn schema_name(&self) -> &str {
         &self.inner.schema
+    }
+
+    /// The watch its followers share, while any follows ([`Catalog::marks`]).
+    pub(crate) fn shared_marks(&self) -> &crate::watch::Shared {
+        &self.inner.marks
     }
 
     /// A pool of its own, connecting as this catalog's does.
