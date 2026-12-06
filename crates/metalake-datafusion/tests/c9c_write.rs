@@ -209,6 +209,42 @@ async fn create_table_as_select_in_one_commit() -> Result<(), Box<dyn std::error
 }
 
 #[tokio::test]
+async fn create_schema_if_not_exists_passes_over_one_there() -> Result<(), Box<dyn std::error::Error>> {
+    let lake = lake().await?;
+    let namespaces = || async {
+        let mut all: Vec<Vec<String>> = lake
+            .main
+            .namespaces()
+            .await?
+            .into_iter()
+            .map(|row| row.namespace)
+            .collect();
+        all.sort();
+        Ok::<_, Error>(all)
+    };
+    // The commits of `main`: one more for each that made something.
+    let at = || async { Ok::<_, Error>(lake.main.history(100).await?.len()) };
+
+    // Not there: made, with its catalog, in one commit.
+    let before = at().await?;
+    lake.execute("create schema if not exists ventas.eu").await?;
+    assert_eq!(at().await?, before + 1);
+    let made = namespaces().await?;
+    assert!(made.contains(&vec!["ventas".to_string()]) && made.contains(&vec!["ventas".to_string(), "eu".to_string()]));
+
+    // There: passed over, with no commit; a schema of the default catalog too.
+    let before = at().await?;
+    lake.execute("create schema if not exists ventas.eu").await?;
+    lake.execute("create schema if not exists db").await?;
+    assert_eq!(at().await?, before);
+    assert_eq!(namespaces().await?, made);
+
+    // Without it, one that is there is still refused.
+    assert!(lake.execute("create schema ventas.eu").await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
 async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Error>> {
     let lake = lake().await?;
     let run = |sql: &'static str| lake.execute(sql);

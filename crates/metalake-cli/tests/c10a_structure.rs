@@ -235,7 +235,6 @@ fn unsupported_table_options_refused() {
         "create table db.a (k bigint primary key)",
         "create table db.b (k bigint default 1)",
         "create or replace table db.t (k bigint)",
-        "create schema if not exists other",
     ] {
         let output = run(&dir, &["sql", statement]);
         assert_eq!(output.status.code(), Some(1), "{statement}");

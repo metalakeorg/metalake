@@ -35,11 +35,9 @@ pub(crate) struct Writing<'a> {
 }
 
 /// Creates a namespace on `on`, with each level above it that `on` lacks, in one commit (NS-2): `ventas.eu` makes the
-/// catalog `ventas` too, if it is not there (I7).
+/// catalog `ventas` too, if it is not there (I7). With `if not exists`, a namespace `on` has is passed over: no commit,
+/// as `create table if not exists` passes over a table.
 pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists: bool) -> DataFusionResult<()> {
-    if if_not_exists {
-        return Err(refused("create schema if not exists"));
-    }
     on.writable().map_err(external)?;
     let there: Vec<Vec<String>> = on
         .namespaces()
@@ -48,6 +46,9 @@ pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists:
         .into_iter()
         .map(|row| row.namespace)
         .collect();
+    if if_not_exists && there.iter().any(|seen| seen.as_slice() == namespace) {
+        return Ok(());
+    }
     let mut transaction = on.transaction();
     for depth in 1..=namespace.len() {
         let levels = &namespace[..depth];
