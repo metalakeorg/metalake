@@ -5,7 +5,8 @@ objects, `writer_version`) is in progress: its rules are marked *0.1*. Revision 
 and changes complete) follows it: its rules are marked *0.2*. Revision 0.3 (footers as hints, the Iceberg REST
 service) follows it: its rules are marked *0.3*. Revision 0.4 (the Iceberg REST service vends credentials, and holds
 a commit's requirements) follows it: its rules are marked *0.4*. Revision 0.6 (a ref's name holds no `@`) follows
-revision 0.5: its rules are marked *0.6*.
+revision 0.5: its rules are marked *0.6*. Revision 0.7 (a ref created or deleted is notified) follows it: its rules
+are marked *0.7*.
 
 ## 1. Conventions
 
@@ -525,6 +526,9 @@ blob type `deletion-vector-v1`.
   (TT-3), as `r@s` or `r@T`, so a name with `@` could denote both a ref and a point in another. Creating a ref whose
   name holds `@` is refused with SQLSTATE `22023`. A ref named so before revision 0.6 keeps its name, and a client
   takes a name that is a ref's whole as that ref.
+- **BR-5.** *0.7.* Creating a ref (BR-1, BR-2) sends `NOTIFY metalake` with the payload `<schema>:<created_seq>`,
+  as a commit does (CMT-10); deleting one (BR-3), which draws no sequence, sends it with the last `commit_seq`
+  drawn. A follower of the catalog hears a ref come and go as it hears a commit, instead of at its next read.
 
 ### 12.2 Merge
 
@@ -994,6 +998,9 @@ shows conformance by running them with its own operations in place of the refere
   exists, so it migrates no row. The protocol that enforces it is `protocol_version` 2: a catalog that installed
   protocol 1 still creates a ref through a function without BR-4, so a client of 0.6 refuses it and asks for
   `metalake migrate`, which installs the functions of 0.6.
+- *0.7.* Revision 0.7 is `writer_version` 4 and `protocol_version` 2. It adds BR-5, a notification and no row, so it
+  migrates nothing: a catalog whose functions predate it stays correct, its followers hearing a ref at their next
+  read, until `metalake migrate` installs the functions of 0.7.
 
 ## 19. Not in v0
 

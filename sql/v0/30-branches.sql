@@ -34,6 +34,8 @@ begin
   insert into ref (ref_id, name, kind, created_seq) values (id, create_ref.name, create_ref.kind, c);
   insert into ref_base (ref_id, begin_seq, parent_ref_id, fork_seq) values (id, c, parent, fork);
   insert into commit values (c, id, pg_current_xact_id(), null, author, author, create_ref.kind, null, null, null, null);
+  -- BR-5: a follower of the catalog hears a new ref as it hears a commit.
+  perform pg_notify('metalake', current_schema() || ':' || c);
   return id;
 end $$;
 
@@ -51,6 +53,8 @@ begin
     perform refuse_invalid('BR-3', format('ref %s cannot be deleted', r));
   end if;
   update ref set deleted = true where ref.ref_id = r;
+  -- BR-5: and a deleted one, which draws no sequence: the last drawn.
+  perform pg_notify('metalake', current_schema() || ':' || (select last_value from commit_seq_gen));
 end $$;
 
 -- The version of the vector of file fid of t at (r, s), visible or not: what a merge compares (MRG-5).

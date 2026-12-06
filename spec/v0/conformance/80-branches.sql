@@ -83,6 +83,22 @@ select delete_ref(:b);
 select expect((select deleted from ref where ref_id = :b), 'deleted');
 select expect_error('select create_ref(''b'', 1)', '23505', 'the name of a deleted ref');
 
+-- case: a ref created or deleted notifies listeners, as a commit does
+-- rules: BR-5
+select conn('listener');
+select public.dblink_exec('listener', 'listen metalake');
+select create_ref('heard', 1) as h \gset
+select expect((select bool_or(notify_name = 'metalake'
+                               and extra = current_schema() || ':' || (select created_seq from ref where ref_id = :h))
+                 from public.dblink_get_notify('listener')), 'a branch: NOTIFY metalake, <schema>:<created_seq>');
+select create_ref('heard-tag', 1, 'tag') as ht \gset
+select expect((select bool_or(notify_name = 'metalake'
+                               and extra = current_schema() || ':' || (select created_seq from ref where ref_id = :ht))
+                 from public.dblink_get_notify('listener')), 'a tag, the same');
+select delete_ref(:h);
+select expect((select bool_or(notify_name = 'metalake' and extra like current_schema() || ':%')
+                 from public.dblink_get_notify('listener')), 'a deletion: NOTIFY metalake, <schema>:<last commit_seq>');
+
 -- case: a ref's name holds no @, which separates a ref from a point in it
 -- rules: BR-4
 select expect_error('select create_ref(''team@prod'', 1)', '22023', 'a branch named with @');
