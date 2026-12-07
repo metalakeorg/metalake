@@ -1,0 +1,163 @@
+# Pre-registration of experiment Q3. Frozen in git before the measured run; a deviation is reported with the results.
+
+[meta]
+id = "q3"
+title = "Capacity of one catalog instance against a lake's demand"
+question = "How many plans and commits per second does one 8-vCPU PostgreSQL instance serve as MetaLake's catalog, where does it saturate, and how far is that from the demand of a real analytical fleet?"
+status = "draft"                      # draft | frozen
+registered = "2026-12-07"
+metalake = "0.10.1"
+harness_commit = ""                   # set when frozen
+
+[[hypothesis]]
+id = "H1"
+name = "plan headroom"
+claim = "One instance plans faster than the whole Redset fleet, as one lake, asks for plans at its busiest minute."
+measure = ["ceiling_rate"]
+pass = "the median ceiling of curve A over its sweeps >= 2 x demand.plans_per_s"
+refuted_by = "a median ceiling of A below 2 x demand.plans_per_s"
+
+[[hypothesis]]
+id = "H2"
+name = "commit headroom"
+claim = "One instance commits faster than the whole Redset fleet, as one lake, writes at its busiest minute."
+measure = ["ceiling_rate"]
+pass = "the median ceiling of curve B over its sweeps >= 2 x demand.commits_per_s"
+refuted_by = "a median ceiling of B below 2 x demand.commits_per_s"
+
+[[hypothesis]]
+id = "H3"
+name = "tables do not contend"
+claim = "Commits to distinct tables reach a higher rate than commits to one table, which serialize on that table's head."
+measure = ["ceiling_rate"]
+pass = "median ceiling(B) / median ceiling(C) > 1, and the lower end of its 95 % bootstrap CI > 1"
+refuted_by = "a ratio at or below 1, or a CI that holds 1"
+
+[[hypothesis]]
+id = "H4"
+name = "the bottleneck of one table"
+claim = "At its ceiling, curve C waits on the row lock of the table's head, not on CPU or I/O."
+measure = ["waits"]
+pass = "in the ceiling step of C, Lock is the most sampled wait_event_type of MetaLake's backends, in every sweep"
+refuted_by = "another wait_event_type, or CPU (no wait), sampled most in any sweep"
+note = "The bottlenecks of A and B are not predicted; they are reported from the same samples."
+
+[design]
+independent = "offered rate, in steps, per curve"
+seed = 20261207
+connections = 64                     # the generator's pool to PostgreSQL: 8 per vCPU, so the server saturates before the pool
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8" }
+file = { rows = 1000000, bytes = 100000000 }
+data_objects = "none: the catalog describes files whose objects do not exist; nothing here reads data"
+
+[[design.curve]]
+id = "A"
+name = "plans"
+operation = "plan"
+target = "bench.plan, one table of 10^6 files seeded as Q2's (commits of 10^5, cluster key id)"
+shape = "the pruned query of Q2: the 100 files around the middle of the table"
+
+[[design.curve]]
+id = "B"
+name = "commits to distinct tables"
+operation = "commit"
+target = "bench.t_0000 to bench.t_0999, 1,000 tables of 10 files each"
+choice = "round robin over the tables, skipping any with a commit in flight: no two commits of the curve touch one table at once"
+
+[[design.curve]]
+id = "C"
+name = "commits to one table"
+operation = "commit"
+target = "bench.hot, one table of 10 files"
+choice = "every commit to the same table"
+
+[design.operation.plan]
+calls = "the table looked up on main, then Scan::new(...).filter(\"id\", lo, hi).plan(), collected: the protocol's plan with no engine around it"
+client = "warm: the catalog's pool is open before the sweep, as a cluster's coordinator keeps it"
+check = "every plan returns the 100 expected files"
+
+[design.operation.commit]
+calls = "main.transaction().append(10 files).commit() on the chosen table: one streaming micro-batch"
+files = "10 per commit, ids continuing the table's own, statistics as Q2's"
+check = "every commit answers with its sequence; the files of each table are counted after the sweep"
+
+[design.load]
+model = "open loop: arrivals at the offered rate with exponential gaps (Poisson), drawn from the design seed"
+latency = "from the arrival's scheduled time to the answer, so time queued in the generator counts (no coordinated omission); recorded in an HDR histogram"
+ladder = "offered rates 25 x 1.5^k per second, k = 0, 1, 2, ...; a sweep stops after two consecutive steps fail the ceiling rule, or at 50,000/s"
+step = { settle_s = 30, measured_s = 120 }   # the settling part is not measured
+sweeps = 3                           # per curve
+order = "the nine sweeps (3 curves x 3) shuffled with the design seed"
+
+[design.ceiling]
+rule = "a step passes when served >= 99 % of offered, p99 latency <= slo_ms, and no operation fails; the ceiling of a sweep is the offered rate of its last passing step before the first failing one"
+slo_ms = 100                         # one budget for both operations; the full curves are reported for any other
+resolution = "a ceiling is known to the ladder's factor, 1.5x; it is reported as that step, with the next step's numbers"
+
+[demand]
+source = "Redset (Amazon Redshift fleet, van Renen et al., PVLDB 17, 2024): query metadata of 200 provisioned and 200 serverless clusters over three months"
+lake = "every cluster of Redset as one organization's lake on one catalog: the strongest demand the trace holds"
+plans_per_s = ""                     # set before freezing: queries per second of the whole trace in its busiest minute, every query planning once
+commits_per_s = ""                   # set before freezing: queries that write (insert, update, delete, copy, ctas) per second in that trace's busiest minute
+per_cluster = ""                     # set before freezing: queries per second of the p99 cluster in its own busiest minute, to state clusters served
+method = "computed by a script frozen with the harness, from the trace's public files; the script, the files' checksums and the three numbers are committed before the run"
+
+[procedure]
+seeding = [
+  "curve A: bench.plan with 10^6 files, once, in its own catalog schema; A only reads, so its sweeps share it",
+  "curves B and C: each sweep in a fresh catalog schema with bench.t_0000 to bench.t_0999 and bench.hot, 10 files each",
+  "after a B or C sweep its schema is dropped, then CHECKPOINT, before the next sweep starts",
+]
+seeding_check = "every table holds its files with the design's paths and bounds, and a plan of bench.plan returns the 100 expected files; otherwise abort"
+warmup = "one settle step at 25/s before every sweep, not measured"
+run_timeout_minutes = 90             # per sweep
+
+[measures]
+offered_rate = "operations per second the generator scheduled in the step"
+served_rate = "operations answered in the step's measured window, per second"
+latency_ms = "p50, p95, p99 and max from the scheduled time, per step"
+errors = "operations that failed, by error, per step"
+ceiling_rate = "the ceiling of a sweep, by the rule"
+pg_calls = "statements MetaLake's role ran per step, and per operation (pg_stat_statements, track = top, its role alone)"
+pg_exec_ms = "execution time inside PostgreSQL for MetaLake's role per step"
+waits = "wait_event_type and wait_event of MetaLake's backends in pg_stat_activity, sampled every 100 ms by a probe role, counted per step"
+wal = "WAL bytes and WAL syncs per step (pg_stat_wal)"
+pg_cpu = "the instance's CPU, from RDS Enhanced Monitoring at 1 s"
+client_cpu = "the generator's CPU per step"
+lake_size = "rows of data_file in the curve's schema at the start and end of each step"
+
+[validity]
+invalid_step = "the generator's CPU above 80 % in the step, or it fell behind its own schedule by more than 1 %: the step measured the client"
+invalid_sweep = "a step before the ceiling is invalid; the sweep is repeated once, then reported incomplete"
+client_bound = "if at a ceiling PostgreSQL's CPU is below 80 % and no wait_event_type holds most samples, the ceiling is reported as not the server's"
+exclusions = "none beyond invalid steps; no outlier removal"
+deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"
+
+[analysis]
+statistic = "per curve, the median ceiling over its 3 sweeps, with their range"
+ratio_interval = "95 % bootstrap CI of median ceiling(B) / median ceiling(C): 10,000 resamples of the sweeps, design seed"
+headroom = "median ceiling(A) / demand.plans_per_s, median ceiling(B) / demand.commits_per_s, and median ceiling(A) / demand.per_cluster as clusters served"
+verdict = "each hypothesis passes or fails by its rule; all four are reported"
+figures = [
+  "F1: p99 latency against served rate, curves A, B and C, the median sweep of each, ceilings marked, demand marked",
+  "F2: the waits sampled per step of each curve, as shares of wait_event_type: where each curve saturates",
+]
+
+[scope]
+out = [
+  "other instance sizes: one point, 8 vCPU, as Q1 and Q2",
+  "mixes of plans and commits",
+  "batch commits of many files",
+  "skewed access to tables",
+  "bursts above the Poisson rate",
+  "runs of hours or days at a fixed load",
+]
+
+[environment]
+region = "us-east-1, one availability zone"
+engine_host = "EC2 i3.2xlarge, Amazon Linux 2023: the generator, one process"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ, Enhanced Monitoring at 1 s"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+catalog_sessions = "MetaLake's connections set jit = off, as 0.10.1 does for every client; the server keeps its default, recorded with the session"
+pooler = "none: the generator's pool connects to the instance directly"
+software = "metalake 0.10.1 (tag v0.10.1); the harness image pinned by its archive's SHA-256, recorded with every step"
