@@ -33,5 +33,17 @@
   "commits_busiest_second": {
     "at": "2024-04-02 15:05:37",
     "commits": 165
+  },
+  "per_table_commits_per_s": 69.68333333333334,
+  "per_table_busiest_minute": {
+    "cluster": "provisioned:96",
+    "table": "48",
+    "at": "2024-05-22 14:26:00"
+  },
+  "per_table_busiest_second": {
+    "cluster": "provisioned:96",
+    "table": "48",
+    "at": "2024-05-02 14:59:47",
+    "commits": 105
   }
 }

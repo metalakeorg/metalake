@@ -42,6 +42,14 @@ pass = "in the ceiling step of C, Lock is the most sampled wait_event_type of Me
 refuted_by = "another wait_event_type, or CPU (no wait), sampled most in any sweep"
 note = "The bottlenecks of A and B are not predicted; they are reported from the same samples."
 
+[[hypothesis]]
+id = "H5"
+name = "one table's headroom"
+claim = "One table commits faster than Redset's busiest table wrote at its busiest minute."
+measure = ["ceiling_rate"]
+pass = "the median ceiling of curve C over its sweeps >= 2 x demand.per_table_commits_per_s"
+refuted_by = "a median ceiling of C below 2 x demand.per_table_commits_per_s"
+
 [design]
 independent = "offered rate, in steps, per curve"
 seed = 20261207
@@ -102,9 +110,11 @@ bias = "Redset's clusters were chosen among the busiest (its README): the demand
 reaches_catalog = "a query the result cache did not answer that reads or writes a table"
 plans = "one per distinct table in read_table_ids, and one more if num_external_tables_accessed > 0: Redset counts external accesses, not tables, and names them by no id"
 commits = "one per query with a table in write_table_ids that was not aborted, however many tables it writes: one commit in MetaLake"
+per_table = "each table a commit writes counts it once, as the commit holds every table's head"
 plans_per_s = 274.15                 # plans of the whole trace in its busiest minute (2024-03-11 20:52), per second
 commits_per_s = 133.12               # commits of the whole trace in its busiest minute (2024-04-30 18:33), per second
 per_cluster = 50.04                  # plans per second of the p99 cluster in its own busiest minute
+per_table_commits_per_s = 69.68      # commits per second of the busiest table in its busiest minute (one cluster, 2024-05-22 14:26)
 computed = "demand.json: 368,719,856 queries of 397 clusters, 2024-03-01 to 2024-05-30"
 method = "demand.py, frozen with the harness: DuckDB reads only the columns it needs from the public files over HTTPS; its output, with each file's ETag and length, is committed before the run"
 
@@ -142,8 +152,8 @@ deviations = "every deviation from this file is declared in [[deviation]] before
 [analysis]
 statistic = "per curve, the median ceiling over its 3 sweeps, with their range"
 ratio_interval = "95 % bootstrap CI of median ceiling(B) / median ceiling(C): 10,000 resamples of the sweeps, design seed"
-headroom = "median ceiling(A) / demand.plans_per_s, median ceiling(B) / demand.commits_per_s, and median ceiling(A) / demand.per_cluster as clusters served"
-verdict = "each hypothesis passes or fails by its rule; all four are reported"
+headroom = "median ceiling(A) / demand.plans_per_s, median ceiling(B) / demand.commits_per_s, median ceiling(C) / demand.per_table_commits_per_s, and median ceiling(A) / demand.per_cluster as clusters served"
+verdict = "each hypothesis passes or fails by its rule; all five are reported"
 figures = [
   "F1: p99 latency against served rate, curves A, B and C, the median sweep of each, ceilings marked, demand marked",
   "F2: the waits sampled per step of each curve, as shares of wait_event_type: where each curve saturates",

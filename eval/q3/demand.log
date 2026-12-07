@@ -1,0 +1,46 @@
+{
+  "source": "full",
+  "files": [
+    {
+      "url": "https://s3.amazonaws.com/redshift-downloads/redset/provisioned/full.parquet",
+      "etag": "744f533ed990b49d10faddbb460ffeee-2107",
+      "bytes": 17666893301
+    },
+    {
+      "url": "https://s3.amazonaws.com/redshift-downloads/redset/serverless/full.parquet",
+      "etag": "48b09728e35d36c848ddd65bd6655c78-39",
+      "bytes": 322619676
+    }
+  ],
+  "duckdb": "1.5.4",
+  "queries": 368719856,
+  "clusters": 397,
+  "from": "2024-02-29 23:59:55",
+  "to": "2024-05-31 00:00:04",
+  "plans": 429548406,
+  "commits": 251016442,
+  "plans_per_s": 274.15,
+  "plans_busiest_minute": "2024-03-11 20:52:00",
+  "commits_per_s": 133.11666666666667,
+  "commits_busiest_minute": "2024-04-30 18:33:00",
+  "per_cluster": 50.03600000000014,
+  "per_cluster_median": 0.35,
+  "per_cluster_max": 165.05,
+  "plans_busiest_second": {
+    "at": "2024-03-01 08:36:14",
+    "plans": 1106
+  },
+  "commits_busiest_second": {
+    "at": "2024-04-02 15:05:37",
+    "commits": 165
+  },
+  "per_table": 69.68333333333334,
+  "per_table_busiest": {
+    "cluster": "provisioned:96",
+    "table": "48",
+    "minute": "2024-05-22 14:26:00"
+  },
+  "per_table_p99": 0.08333333333333333,
+  "tables_written": 46390934
+}
+exit 0
