@@ -1,5 +1,7 @@
-//! C18 (ADR 0007, the UI's live catalog): a process's followers of a catalog share one watch. However many follow its
-//! marks, Postgres holds one listening connection for them; each hears every move; and once the last stops, none.
+//! C18 (ADR 0007, the UI's live catalog): a process's followers of a catalog share one watch, which reads the
+//! catalog's mark at its interval. Each follower hears every move, one that joins late hears where the catalog stands,
+//! and following again after the last stopped starts a watch anew. Since revision 0.8 nothing is notified (CMT-10,
+//! BR-5): a move is heard at the next read.
 
 mod common;
 
@@ -9,38 +11,8 @@ use common::{fresh_schema, url};
 use metalake::{Catalog, CatalogConfig, Error, Mark, Marks};
 use metalake_pg::Pool;
 
-/// Longer than any test runs: only a notification moves a mark here, never the interval.
-const EVERY: Duration = Duration::from_secs(600);
+const EVERY: Duration = Duration::from_millis(200);
 const PATIENCE: Duration = Duration::from_secs(10);
-
-/// The connections of this Postgres that listen on the protocol's channel.
-async fn listening(pool: &Pool) -> Result<i64, Error> {
-    let session = pool.get().await?;
-    let row = session
-        .query_one(
-            "select count(*) from pg_stat_activity where query ilike 'listen %metalake%' and pid <> pg_backend_pid()",
-            &[],
-        )
-        .await
-        .map_err(|e| Error::Invalid(e.to_string()))?;
-    Ok(row.get(0))
-}
-
-/// Polls `listening` until it is `want`, the connection's own close being asynchronous.
-async fn until_listening(pool: &Pool, want: i64) -> Result<(), Error> {
-    let deadline = tokio::time::Instant::now() + PATIENCE;
-    loop {
-        let now = listening(pool).await?;
-        if now == want {
-            return Ok(());
-        }
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "{now} connections listen, not {want}"
-        );
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-}
 
 async fn next(marks: &mut Marks) -> Mark {
     tokio::time::timeout(PATIENCE, marks.next())
@@ -50,20 +22,17 @@ async fn next(marks: &mut Marks) -> Mark {
 }
 
 #[tokio::test]
-async fn followers_share_one_listener() -> Result<(), Error> {
+async fn followers_share_one_watch() -> Result<(), Error> {
     let schema = fresh_schema();
     let catalog = Catalog::init(CatalogConfig::new(url(), &schema).warehouse("memory:///wh"), None).await?;
-    let pool = Pool::new(&url(), 1)?;
-    let before = listening(&pool).await?;
-    // Two followers, one from a clone of the catalog: one watch, one listener.
+    // Two followers, one from a clone of the catalog: one watch.
     let mut a = catalog.marks(EVERY);
     let mut b = catalog.clone().marks(EVERY);
     let (first_a, first_b) = (next(&mut a).await, next(&mut b).await);
     assert_eq!(first_a, first_b);
     assert_eq!(a.followers(), 2);
-    until_listening(&pool, before + 1).await?;
 
-    // A commit, which notifies, is heard by each.
+    // A commit is heard by each.
     catalog
         .branch("main")
         .await?
@@ -80,21 +49,16 @@ async fn followers_share_one_listener() -> Result<(), Error> {
     assert_eq!(next(&mut c).await, moved_a);
     assert_eq!(c.followers(), 3);
 
-    // The last to stop lets the listener go.
+    // Following again after the last stopped starts a watch anew.
     drop((a, b, c));
-    until_listening(&pool, before).await?;
-
-    // And following again starts a watch anew.
     let mut d = catalog.marks(EVERY);
     assert_eq!(next(&mut d).await, moved_a);
     assert_eq!(d.followers(), 1);
-    until_listening(&pool, before + 1).await?;
     Ok(())
 }
 
 #[tokio::test]
-async fn refs_created_and_deleted_are_heard_at_once() -> Result<(), Error> {
-    // BR-5: no read every so long here, so only a notification can say these moves.
+async fn refs_created_and_deleted_are_heard_at_the_next_read() -> Result<(), Error> {
     let schema = fresh_schema();
     let catalog = Catalog::init(CatalogConfig::new(url(), &schema).warehouse("memory:///wh"), None).await?;
     let mut marks = catalog.marks(EVERY);
@@ -112,5 +76,20 @@ async fn refs_created_and_deleted_are_heard_at_once() -> Result<(), Error> {
     branch.delete().await?;
     let after_delete = next(&mut marks).await;
     assert_eq!(after_delete.deleted, after_tag.deleted + 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_commit_notifies_nothing() -> Result<(), Error> {
+    // CMT-10, revision 0.8: a commit takes no lock of the whole database for a notification, so nothing reaches a
+    // connection that listens on the channel the protocol notified on before.
+    let schema = fresh_schema();
+    let catalog = Catalog::init(CatalogConfig::new(url(), &schema).warehouse("memory:///wh"), None).await?;
+    let mut listener = Pool::new(&url(), 1)?.listen("metalake").await?;
+    let main = catalog.branch("main").await?;
+    main.transaction().create_namespace(&["db"]).commit().await?;
+    main.create_branch("quiet").await?.delete().await?;
+    let heard = tokio::time::timeout(Duration::from_secs(2), listener.next()).await;
+    assert!(heard.is_err(), "a notification came: {heard:?}");
     Ok(())
 }

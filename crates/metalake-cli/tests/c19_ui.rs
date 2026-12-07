@@ -1,7 +1,7 @@
 //! C19: `metalake ui` on a lake (ADR 0007). It opens the lake as every verb does and serves at the lake's own port, the
 //! same each run; its API says what the lake is, its refs and a ref's tables, to the run's token alone, and its events
-//! say the lake changed: at once for a commit, which notifies, and within the interval for a ref deleted, which does
-//! not. A lake that cannot be opened is said as every verb says it, before anything listens.
+//! say the lake changed, a commit or a ref deleted, within the interval its mark is read at. A lake that cannot be
+//! opened is said as every verb says it, before anything listens.
 
 mod common;
 
@@ -191,36 +191,14 @@ fn events_say_lake_changed() {
     let mut events = Events::open(port);
     let first = events.next(Duration::from_secs(10)).expect("the mark now");
 
-    // A commit notifies: its mark comes before the interval of 5 s would have read it.
-    let committed = Instant::now();
+    // A commit, then a ref made and deleted: each read at the next interval.
     sql(&dir, "create table t (k bigint);", "csv");
     let after = events.next(Duration::from_secs(10)).expect("the commit's mark");
     assert!(after["seq"].as_i64() > first["seq"].as_i64(), "{first} {after}");
-    assert!(
-        committed.elapsed() < Duration::from_secs(4),
-        "notified, not polled: {:?}",
-        committed.elapsed()
-    );
-
-    // A ref made, then deleted, which notifies nothing: the interval reads it, though another lake of the same
-    // Postgres notifies the channel all the while, more often than the interval.
     ok(&dir, &["branch", "create", "gone"]);
     let made = events.next(Duration::from_secs(10)).expect("the new ref's mark");
-    let (other, _) = lake();
-    let busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let noisy = {
-        let busy = busy.clone();
-        std::thread::spawn(move || {
-            sql(&other, "create table n (k bigint);", "csv");
-            while busy.load(std::sync::atomic::Ordering::Relaxed) {
-                sql(&other, "insert into n values (1);", "csv");
-            }
-        })
-    };
     ok(&dir, &["branch", "delete", "gone", "--yes"]);
-    let deleted = events.next(Duration::from_secs(15)).expect("the deleted ref's mark");
-    busy.store(false, std::sync::atomic::Ordering::Relaxed);
-    noisy.join().unwrap();
+    let deleted = events.next(Duration::from_secs(10)).expect("the deleted ref's mark");
     assert_eq!(
         deleted["deleted"].as_i64(),
         made["deleted"].as_i64().map(|d| d + 1),

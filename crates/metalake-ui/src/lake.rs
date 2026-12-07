@@ -107,9 +107,9 @@ fn arrow_of(schema: &SchemaRef, batches: &[RecordBatch]) -> Result<Vec<u8>, Faul
     Ok(arrow)
 }
 
-/// How often the lake's mark is read again besides its notifications: what tells a deleted ref, which notifies
-/// nothing, and a change while the connection that listens was lost.
-const EVERY: Duration = Duration::from_secs(5);
+/// How often the lake's mark is read: the protocol notifies nothing since revision 0.8, so this is how soon a page
+/// shows a commit, a ref made or deleted.
+const EVERY: Duration = Duration::from_secs(2);
 
 impl Backend for Lake {
     fn status(&self) -> Answer<'_, Status> {
