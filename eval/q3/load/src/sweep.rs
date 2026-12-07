@@ -80,6 +80,10 @@ fn error_key(e: &str) -> String {
     e.split(['\n', '(']).next().unwrap_or(e).trim().chars().take(120).collect()
 }
 
+/// How long a step waits, after its drain, for what a saturated window left running: the next step starts on an empty
+/// queue, its pool and tables free.
+const BACKLOG: Duration = Duration::from_secs(300);
+
 /// One step at `rate`: `settle` unmeasured, then `measure` measured, then up to `drain` for the measured window's
 /// operations to finish. With no measured window it only warms.
 async fn step(ctx: &Arc<Ctx>, probe: &Arc<Probe>, cfg: &Config, k: u32, rate: f64, settle: Duration, measure: Duration)
@@ -107,57 +111,68 @@ async fn step(ctx: &Arc<Ctx>, probe: &Arc<Probe>, cfg: &Config, k: u32, rate: f6
             probe.end(first).await
         }))
     };
-    let (mut scheduled, mut late, mut shed) = (0u64, 0u64, 0u64);
-    for t in Arrivals::new(stream_seed(cfg.seed, cfg.curve, cfg.sweep, k), rate) {
-        let due = start + Duration::from_secs_f64(t);
-        if due >= win_end {
-            break;
-        }
-        // The timer wakes to the millisecond at best: sleep to just before the arrival, then yield until it.
-        let now = Instant::now();
-        if due > now {
-            if due - now > Duration::from_millis(2) {
-                tokio::time::sleep_until(due - Duration::from_micros(1500)).await;
-            }
-            while Instant::now() < due {
-                tokio::task::yield_now().await;
-            }
-        }
-        let measured = due >= win_start;
-        if measured {
-            scheduled += 1;
-            if Instant::now().duration_since(due) > Duration::from_millis(1) {
-                late += 1;
-            }
-        }
-        if pending.load(Ordering::Acquire) >= cfg.max_pending {
-            shed += measured as u64;
-            continue;
-        }
-        pending.fetch_add(1, Ordering::AcqRel);
-        let (ctx, stats, pending) = (ctx.clone(), stats.clone(), pending.clone());
-        tokio::spawn(async move {
-            let result = ctx.run().await;
-            let end = Instant::now();
-            pending.fetch_sub(1, Ordering::AcqRel);
-            if measured {
-                let mut s = stats.lock().unwrap();
-                if !s.closed {
-                    s.completed += 1;
-                    match result {
-                        Ok(()) => {
-                            let us = end.duration_since(due).as_micros().clamp(1, 60_000_000) as u64;
-                            s.latency.record(us).ok();
-                            if end <= grace {
-                                s.served += 1;
-                            }
-                        }
-                        Err(e) => *s.errors.entry(error_key(&e)).or_default() += 1,
+    // The arrivals are issued from a thread of their own, never behind the operations' tasks: it sleeps to just before
+    // each arrival, then spins to it, and hands the operation to the runtime.
+    let issuer = {
+        let (ctx, stats, pending, runtime) = (ctx.clone(), stats.clone(), pending.clone(), tokio::runtime::Handle::current());
+        let (start, win_start, win_end) = (start.into_std(), win_start.into_std(), win_end.into_std());
+        let (seed, max_pending) = (stream_seed(cfg.seed, cfg.curve, cfg.sweep, k), cfg.max_pending);
+        std::thread::spawn(move || {
+            let (mut scheduled, mut late, mut shed) = (0u64, 0u64, 0u64);
+            for t in Arrivals::new(seed, rate) {
+                let due = start + Duration::from_secs_f64(t);
+                if due >= win_end {
+                    break;
+                }
+                let now = std::time::Instant::now();
+                if due > now + Duration::from_millis(2) {
+                    std::thread::sleep(due - now - Duration::from_millis(1));
+                }
+                while std::time::Instant::now() < due {
+                    std::hint::spin_loop();
+                }
+                let measured = due >= win_start;
+                if measured {
+                    scheduled += 1;
+                    if std::time::Instant::now().duration_since(due) > Duration::from_millis(1) {
+                        late += 1;
                     }
                 }
+                if pending.load(Ordering::Acquire) >= max_pending {
+                    shed += measured as u64;
+                    continue;
+                }
+                pending.fetch_add(1, Ordering::AcqRel);
+                let (ctx, stats, pending) = (ctx.clone(), stats.clone(), pending.clone());
+                let due = Instant::from_std(due);
+                runtime.spawn(async move {
+                    let result = ctx.run().await;
+                    let end = Instant::now();
+                    pending.fetch_sub(1, Ordering::AcqRel);
+                    if measured {
+                        let mut s = stats.lock().unwrap();
+                        if !s.closed {
+                            s.completed += 1;
+                            match result {
+                                Ok(()) => {
+                                    let us = end.duration_since(due).as_micros().clamp(1, 60_000_000) as u64;
+                                    s.latency.record(us).ok();
+                                    if end <= grace {
+                                        s.served += 1;
+                                    }
+                                }
+                                Err(e) => *s.errors.entry(error_key(&e)).or_default() += 1,
+                            }
+                        }
+                    }
+                });
             }
-        });
-    }
+            (scheduled, late, shed)
+        })
+    };
+    let (scheduled, late, shed) = tokio::task::spawn_blocking(move || issuer.join())
+        .await?
+        .map_err(|_| "the issuing thread panicked")?;
     tokio::time::sleep_until(win_end).await;
     let probed = match window {
         Some(w) => Some(w.await??),
@@ -192,6 +207,11 @@ async fn step(ctx: &Arc<Ctx>, probe: &Arc<Probe>, cfg: &Config, k: u32, rate: f6
         "passes": rule::passes(&summary, cfg.slo_ms),
     });
     drop(s);
+    let cleared = Instant::now();
+    while pending.load(Ordering::Acquire) > 0 && cleared.elapsed() < BACKLOG {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    line["backlog"] = json!({"left_s": cleared.elapsed().as_secs_f64(), "still_pending": pending.load(Ordering::Acquire)});
     line["lake_rows"] = json!({"start": lake_start, "end": probe.lake_rows().await?});
     if let (Some(Value::Object(p)), Value::Object(l)) = (probed, &mut line) {
         l.extend(p);
