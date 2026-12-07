@@ -10,10 +10,10 @@ publish = false
 # A workspace of its own: the lake's workspace holds crates/* only.
 [workspace]
 
-# MetaLake's client at the tag PyPI's 0.10.1 was built from; no engine and no store: the load reaches the protocol alone.
+# MetaLake's client at the tag PyPI's 0.10.2 is built from; no engine and no store: the load reaches the protocol alone.
 [dependencies]
-metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.1" }
-metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.1" }
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.2" }
+metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.2" }
 tokio-postgres = "0.7"
 arrow-schema = ">=58.4, <60"   # the one metalake resolves: NewTable takes its Schema
 base64 = "0.22"

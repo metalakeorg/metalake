@@ -881,7 +881,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "metalake"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.2#6436e8eceba59765c6238b53fa5cbfb3b50a1445"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -904,7 +904,7 @@ dependencies = [
 [[package]]
 name = "metalake-pg"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.1#27b625fb4ef4fae6ced02a2e0b908acf002505a1"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.10.2#6436e8eceba59765c6238b53fa5cbfb3b50a1445"
 dependencies = [
  "deadpool-postgres",
  "futures-util",

@@ -6,7 +6,8 @@ title = "Capacity of one catalog instance against a lake's demand"
 question = "How many plans and commits per second does one 8-vCPU PostgreSQL instance serve as MetaLake's catalog, where does it saturate, and how far is that from the demand of a real analytical fleet?"
 status = "draft"                      # draft | frozen
 registered = "2026-12-07"
-metalake = "0.10.1"
+metalake = "0.10.2"                  # 0.10.1 sent NOTIFY at every commit, whose lock of the whole database serialized
+                                     # commits to distinct tables (found by this harness, withdrawn in spec revision 0.8)
 harness_commit = ""                   # set when frozen
 
 [[hypothesis]]
@@ -94,6 +95,8 @@ model = "open loop: arrivals at the offered rate with exponential gaps (Poisson)
 latency = "from the arrival's scheduled time to the answer, so time queued in the generator counts (no coordinated omission); recorded in an HDR histogram"
 ladder = "offered rates 25 x 1.5^k per second, k = 0, 1, 2, ...; a sweep stops after two consecutive steps fail the ceiling rule, or at 50,000/s"
 step = { settle_s = 30, measured_s = 120 }   # the settling part is not measured
+issuing = "from a thread of its own, which sleeps to just before each arrival and spins to it; the runtime runs the operations"
+queue = "a step starts once every operation of the step before has ended, up to 300 s; what was left is recorded"
 sweeps = 3                           # per curve
 order = "the nine sweeps (3 curves x 3) shuffled with the design seed"
 
@@ -123,6 +126,7 @@ seeding = [
   "curve A: bench.plan with 10^6 files, once, in its own catalog schema; A only reads, so its sweeps share it",
   "curves B and C: each sweep in a fresh catalog schema with bench.t_0000 to bench.t_0999 and bench.hot, 10 files each",
   "after a B or C sweep its schema is dropped, then CHECKPOINT, before the next sweep starts",
+  "every schema is granted to the probe's role: usage, and select on data_file, which it counts at each step's edges",
 ]
 seeding_check = "every table holds its files with the design's paths and bounds, and a plan of bench.plan returns the 100 expected files; otherwise abort"
 warmup = "one settle step at 25/s before every sweep, not measured"
@@ -143,7 +147,7 @@ client_cpu = "the generator's CPU per step"
 lake_size = "rows of data_file in the curve's schema at the start and end of each step"
 
 [validity]
-invalid_step = "the generator's CPU above 80 % in the step, or it fell behind its own schedule by more than 1 %: the step measured the client"
+invalid_step = "the generator's process above 80 % of the host's CPU in the step, or more than 1 % of the step's arrivals issued over 1 ms after their scheduled time: the step measured the client"
 invalid_sweep = "a step before the ceiling is invalid; the sweep is repeated once, then reported incomplete"
 client_bound = "if at a ceiling PostgreSQL's CPU is below 80 % and no wait_event_type holds most samples, the ceiling is reported as not the server's"
 exclusions = "none beyond invalid steps; no outlier removal"
@@ -174,6 +178,6 @@ region = "us-east-1, one availability zone"
 engine_host = "EC2 i3.2xlarge, Amazon Linux 2023: the generator, one process"
 catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ, Enhanced Monitoring at 1 s"
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
-catalog_sessions = "MetaLake's connections set jit = off, as 0.10.1 does for every client; the server keeps its default, recorded with the session"
+catalog_sessions = "MetaLake's connections set jit = off, as 0.10.1 and later do for every client; the server keeps its default, recorded with the session"
 pooler = "none: the generator's pool connects to the instance directly"
-software = "metalake 0.10.1 (tag v0.10.1); the harness image pinned by its archive's SHA-256, recorded with every step"
+software = "metalake 0.10.2 (tag v0.10.2, specification revision 0.8); the harness image pinned by its archive's SHA-256, recorded with every step"
