@@ -7,19 +7,17 @@ pull request; the decisions, in the ADRs.
 
 Released on 2026-12-07.
 
-Commits to different tables no longer wait for one another.
-
 ### Upgrading from 0.10.1
 
-- **Run `metalake migrate` so that commits stop waiting for one another.** Catalogs created by 0.10.1 work without it, and keep serializing their commits until migrated ([#101](https://github.com/metalakeorg/metalake/pull/101))
+- **Run `metalake migrate`.** Catalogs not migrated keep serializing their commits ([#101](https://github.com/metalakeorg/metalake/pull/101))
 
 ### UI
 
-- **See the catalog change within 2 seconds.** The live catalog reads the catalog every 2 s instead of listening for notifications ([#101](https://github.com/metalakeorg/metalake/pull/101))
+- **Refresh the live catalog every 2 s.** It no longer listens for notifications ([#101](https://github.com/metalakeorg/metalake/pull/101))
 
 ### Fixes
 
-- **Fix commits to distinct tables waiting on one another.** Every commit sent a PostgreSQL `NOTIFY`, which holds a lock of the whole database until the commit is written to disk; the protocol notifies nothing since specification revision 0.8 ([#101](https://github.com/metalakeorg/metalake/pull/101))
+- **Fix commits to distinct tables serializing on one database-wide lock.** Commits no longer send `NOTIFY` (specification revision 0.8) ([#101](https://github.com/metalakeorg/metalake/pull/101))
 
 ## 0.10.1
 
