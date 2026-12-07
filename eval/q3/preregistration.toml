@@ -96,11 +96,16 @@ resolution = "a ceiling is known to the ladder's factor, 1.5x; it is reported as
 
 [demand]
 source = "Redset (Amazon Redshift fleet, van Renen et al., PVLDB 17, 2024): query metadata of 200 provisioned and 200 serverless clusters over three months"
+files = ["provisioned/full.parquet", "serverless/full.parquet"]   # s3://redshift-downloads/redset, public
 lake = "every cluster of Redset as one organization's lake on one catalog: the strongest demand the trace holds"
-plans_per_s = ""                     # set before freezing: queries per second of the whole trace in its busiest minute, every query planning once
-commits_per_s = ""                   # set before freezing: queries that write (insert, update, delete, copy, ctas) per second in that trace's busiest minute
-per_cluster = ""                     # set before freezing: queries per second of the p99 cluster in its own busiest minute, to state clusters served
-method = "computed by a script frozen with the harness, from the trace's public files; the script, the files' checksums and the three numbers are committed before the run"
+bias = "Redset's clusters were chosen among the busiest (its README): the demand is heavier than the fleet's, never lighter"
+reaches_catalog = "a query the result cache did not answer that reads or writes a table"
+plans = "one per distinct table in read_table_ids, and one more if num_external_tables_accessed > 0: Redset counts external accesses, not tables, and names them by no id"
+commits = "one per query with a table in write_table_ids that was not aborted, however many tables it writes: one commit in MetaLake"
+plans_per_s = ""                     # set before freezing: plans of the whole trace in its busiest minute, per second
+commits_per_s = ""                   # set before freezing: commits of the whole trace in its busiest minute, per second
+per_cluster = ""                     # set before freezing: plans per second of the p99 cluster in its own busiest minute
+method = "demand.py, frozen with the harness: DuckDB reads only the columns it needs from the public files over HTTPS; its output, with each file's ETag and length, is committed before the run"
 
 [procedure]
 seeding = [
