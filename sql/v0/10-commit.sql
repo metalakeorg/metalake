@@ -604,11 +604,10 @@ begin
   insert into head select r, t, seq from unnest(tables) t
     on conflict (ref_id, table_id) do update set snapshot_id = excluded.snapshot_id;
 
-  -- CMT-10 and CMT-5: intents, idempotency, notification.
+  -- CMT-10 and CMT-5: intents, idempotency.
   delete from intent where path in (select (f).path from unnest(adds) f union select v.path from unnest(vecs) v);
   if app is not null then
     update idempotency x set version = ver, commit_seq = seq where x.ref_id = r and x.app_id = app;
   end if;
-  perform pg_notify('metalake', current_schema() || ':' || seq);
   return row(seq, true)::commit_result;
 end $$;

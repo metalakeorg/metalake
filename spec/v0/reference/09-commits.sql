@@ -466,7 +466,7 @@ begin
     if st = '40001' then perform conflict(problems); else perform invalid(problems); end if;
   end if;
 
-  -- CMT-10 and CMT-5: intents, idempotency, notification.
+  -- CMT-10 and CMT-5: intents, idempotency.
   delete from intent where path in (
     select y ->> 'path' from jsonb_array_elements(entries) e2, jsonb_array_elements(coalesce(e2 -> 'add', '[]')) y
     union
@@ -474,7 +474,6 @@ begin
   if app is not null then
     update idempotency set version = ver, commit_seq = seq where ref_id = r and app_id = app;
   end if;
-  perform pg_notify('metalake', current_schema() || ':' || seq);
   return seq;
 end $$;
 

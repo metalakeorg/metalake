@@ -286,7 +286,7 @@ select cm(format('[{"table_id": "%s", "partition_spec": [{"source_ids": [1], "fi
 select expect((select spec_id = 2 and jsonb_array_length(fields) = 2 from default_spec(1, :'t', 9223372036854775806)),
   'a spec that keeps one field and draws another');
 
--- case: a commit deletes the intents of its files and notifies listeners
+-- case: a commit deletes the intents of its files and notifies nothing (0.8)
 -- rules: CMT-10
 select mk('t') as t \gset
 select register_intent('gs://lake/t/1.parquet', :'t', 1, '1 hour'), register_intent('gs://lake/t/other.parquet', :'t', 1, '1 hour');
@@ -294,8 +294,7 @@ select conn('listener');
 select public.dblink_exec('listener', 'listen metalake');
 select cm(format('[{"table_id": "%s", "add": [%s]}]', :'t', fj(1))::jsonb) as s \gset
 select expect((select array_agg(path) from intent) = '{gs://lake/t/other.parquet}', 'its intent is gone, the other stays');
-select expect((select bool_or(notify_name = 'metalake' and extra = current_schema() || ':' || :s)
-                 from public.dblink_get_notify('listener')), 'NOTIFY metalake, <schema>:<commit_seq>');
+select expect((select count(*) = 0 from public.dblink_get_notify('listener')), 'no NOTIFY metalake');
 
 -- case: a sequence becomes stable once every commit that could hold a lower commit_seq has finished
 -- rules: VIS-11

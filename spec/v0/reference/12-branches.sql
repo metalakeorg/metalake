@@ -32,7 +32,6 @@ begin
   insert into ref (ref_id, name, kind, created_seq) values (id, name, kind, c);
   insert into ref_base (ref_id, begin_seq, parent_ref_id, fork_seq) values (id, c, p, fork);
   insert into commit values (c, id, pg_current_xact_id(), null, author, author, kind, null, null, null, null);
-  perform pg_notify('metalake', current_schema() || ':' || c);  -- BR-5
   return id;
 end $$;
 
@@ -45,7 +44,6 @@ begin
     perform invalid(format('ref %s cannot be deleted', r));
   end if;
   update ref set deleted = true where ref_id = r;
-  perform pg_notify('metalake', current_schema() || ':' || (select last_value from commit_seq_gen));  -- BR-5
 end $$;
 
 -- The versioned tables a merge carries, with the columns of their key (VIS-9).
@@ -460,7 +458,6 @@ begin
   end if;
   delete from intent i where i.path in (select x ->> 'path' from jsonb_array_elements(coalesce(args -> 'dvs', '[]')) x)
     and exists (select 1 from deletion_vector d where d.path = i.path);
-  perform pg_notify('metalake', current_schema() || ':' || m);
   return m;
 end $$;
 

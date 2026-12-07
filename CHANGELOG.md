@@ -3,6 +3,22 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.10.2
+
+Released on 2026-12-07.
+
+### Upgrading from 0.10.1
+
+- **Run `metalake migrate`.** Catalogs not migrated keep serializing their commits ([#101](https://github.com/metalakeorg/metalake/pull/101))
+
+### UI
+
+- **Refresh the live catalog every 2 s.** It no longer listens for notifications ([#101](https://github.com/metalakeorg/metalake/pull/101))
+
+### Fixes
+
+- **Fix commits to distinct tables serializing on one database-wide lock.** Commits no longer send `NOTIFY` (specification revision 0.8) ([#101](https://github.com/metalakeorg/metalake/pull/101))
+
 ## 0.10.1
 
 Released on 2026-12-03.

@@ -6,7 +6,7 @@ and changes complete) follows it: its rules are marked *0.2*. Revision 0.3 (foot
 service) follows it: its rules are marked *0.3*. Revision 0.4 (the Iceberg REST service vends credentials, and holds
 a commit's requirements) follows it: its rules are marked *0.4*. Revision 0.6 (a ref's name holds no `@`) follows
 revision 0.5: its rules are marked *0.6*. Revision 0.7 (a ref created or deleted is notified) follows it: its rules
-are marked *0.7*.
+are marked *0.7*. Revision 0.8 (nothing is notified) follows it: its rules are marked *0.8*.
 
 ## 1. Conventions
 
@@ -449,8 +449,10 @@ order and the cluster key.
   adds. Files committed earlier are not checked again, so
   the cost of a commit does not grow with the number of files in the table.
 - **CMT-10.** Writers SHOULD register an `intent` row (path, table, ref, expiry) in its own transaction before
-  uploading a file or a Puffin file. A commit or a merge deletes the intents of the files and Puffin files it adds. After committing, it sends
-  `NOTIFY metalake` with the payload `<schema>:<commit_seq>`.
+  uploading a file or a Puffin file. A commit or a merge deletes the intents of the files and Puffin files it adds. *0.8.* It sends no notification:
+  until 0.8 it sent `NOTIFY metalake` with the payload `<schema>:<commit_seq>`, and Postgres holds one lock of the
+  whole database from a notifying transaction's commit to its WAL flush, so every commit of every catalog in the
+  database waited on the one before it. A follower reads the catalog's state at an interval instead.
   *0.2.* A writer that restores files it prepared before a failure, with their commit still to come, renews their
   intents and then checks that their objects exist: a commit refuses an intent that expired, and not one that RET-7
   took along with its object.
@@ -526,9 +528,9 @@ blob type `deletion-vector-v1`.
   (TT-3), as `r@s` or `r@T`, so a name with `@` could denote both a ref and a point in another. Creating a ref whose
   name holds `@` is refused with SQLSTATE `22023`. A ref named so before revision 0.6 keeps its name, and a client
   takes a name that is a ref's whole as that ref.
-- **BR-5.** *0.7.* Creating a ref (BR-1, BR-2) sends `NOTIFY metalake` with the payload `<schema>:<created_seq>`,
-  as a commit does (CMT-10); deleting one (BR-3), which draws no sequence, sends it with the last `commit_seq`
-  drawn. A follower of the catalog hears a ref come and go as it hears a commit, instead of at its next read.
+- **BR-5.** *0.7, withdrawn in 0.8.* Creating a ref (BR-1, BR-2) sent `NOTIFY metalake` with the payload
+  `<schema>:<created_seq>`, as a commit did (CMT-10), and deleting one (BR-3) sent it with the last `commit_seq`
+  drawn. Revision 0.8 withdraws it with CMT-10's notification: a follower hears a ref come and go at its next read.
 
 ### 12.2 Merge
 
@@ -1001,6 +1003,9 @@ shows conformance by running them with its own operations in place of the refere
 - *0.7.* Revision 0.7 is `writer_version` 4 and `protocol_version` 2. It adds BR-5, a notification and no row, so it
   migrates nothing: a catalog whose functions predate it stays correct, its followers hearing a ref at their next
   read, until `metalake migrate` installs the functions of 0.7.
+- *0.8.* Revision 0.8 is `writer_version` 4 and `protocol_version` 2. It withdraws the notifications of CMT-10 and
+  BR-5, which no row holds, so it migrates nothing: a catalog whose functions predate it still notifies, which no
+  follower of 0.8 waits for, until `metalake migrate` installs the functions of 0.8.
 
 ## 19. Not in v0
 

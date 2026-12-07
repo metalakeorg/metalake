@@ -1,26 +1,20 @@
-//! When the catalog changes, for a face that shows it as it is (ADR 0007, the UI's live catalog). The protocol notifies
-//! on its channel `metalake` at each commit and merge (CMT-10) and at each ref created or deleted (BR-5), saying its
-//! schema; a catalog whose functions predate BR-5 does not, and a notification may be lost while a connection is. So the catalog's
-//! [`Mark`] is read again at each notification of its own schema and at an interval that no notification moves: what
-//! is said is that the mark moved, never a notification alone.
+//! When the catalog changes, for a face that shows it as it is (ADR 0007, the UI's live catalog). The catalog's
+//! [`Mark`] is read at an interval, and what is said is that the mark moved. Until revision 0.8 the protocol also
+//! notified on a channel at each commit; it notifies nothing now (CMT-10), since Postgres serialized every commit of
+//! the database on the lock a notification takes.
 //!
 //! A process that shows the catalog to many (a server's every open page) shares one [`Watch`]: [`Catalog::marks`]
-//! hands each its own [`Marks`] over the same listener, so that it holds one connection of Postgres however many
-//! follow, and none once the last stops.
+//! hands each its own [`Marks`] over the same reads, so that it reads the mark once each interval however many
+//! follow, and not at all once the last stops.
 
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use futures_util::future::Either;
-use metalake_pg::Listener;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::{Catalog, Error, Result};
-
-/// The channel the protocol notifies on (CMT-10).
-const CHANNEL: &str = "metalake";
 
 /// The catalog's state, as far as telling that it changed needs: its latest commit's sequence, which a commit, a merge
 /// and a new ref each move; how many commits it has among its latest sequences, which a commit that lands after a
@@ -36,9 +30,8 @@ pub struct Mark {
 #[derive(Debug)]
 pub struct Watch {
     catalog: Catalog,
-    listener: Option<Listener>,
     every: Duration,
-    /// When the mark is read again if nothing of this catalog notified first.
+    /// When the mark is read again.
     due: Instant,
     last: Option<Mark>,
 }
@@ -50,21 +43,14 @@ impl Catalog {
         Ok(Mark { seq, recent, deleted })
     }
 
-    /// Its marks as they move: listening on the protocol's channel, on a connection of its own, and reading the mark
-    /// again `every` so long, which alone tells where a connection cannot listen (behind a pooler of transactions).
+    /// Its marks as they move: the mark read again `every` so long.
     pub async fn watch(&self, every: Duration) -> Result<Watch> {
-        let listener = self.listen().await;
         Ok(Watch {
             catalog: self.clone(),
-            listener,
             every,
             due: Instant::now() + every,
             last: None,
         })
-    }
-
-    async fn listen(&self) -> Option<Listener> {
-        self.pool().listen(CHANNEL).await.ok()
     }
 }
 
@@ -73,56 +59,13 @@ impl Watch {
     pub async fn next(&mut self) -> Result<Mark> {
         loop {
             if self.last.is_some() {
-                self.wait().await;
+                tokio::time::sleep_until(self.due).await;
+                self.due = Instant::now() + self.every;
             }
             let mark = self.catalog.mark().await?;
             if self.last != Some(mark) {
                 self.last = Some(mark);
                 return Ok(mark);
-            }
-        }
-    }
-
-    /// Whether a notification reaches it now, or the interval alone does.
-    pub fn listening(&self) -> bool {
-        self.listener.is_some()
-    }
-
-    /// Until this catalog notifies, or the interval is due. Another catalog's notifications on the same Postgres are
-    /// passed over, and none of them puts the interval off: a deleted ref, which notifies nothing, is still read in
-    /// time. A connection lost is opened again when the interval is due.
-    async fn wait(&mut self) {
-        let own = format!("{}:", self.catalog.schema_name());
-        loop {
-            // A notification's payload, or none when the connection was lost; nothing when the interval came first.
-            let heard = {
-                let heard = async {
-                    match &mut self.listener {
-                        Some(listener) => listener.next().await,
-                        None => std::future::pending().await,
-                    }
-                };
-                let due = tokio::time::sleep_until(self.due);
-                futures_util::pin_mut!(heard, due);
-                match futures_util::future::select(heard, due).await {
-                    Either::Left((heard, _)) => Some(heard),
-                    Either::Right(_) => None,
-                }
-            };
-            match heard {
-                Some(Some(payload)) if payload.starts_with(&own) => return,
-                Some(Some(_)) => continue,
-                Some(None) => {
-                    self.listener = None;
-                    continue;
-                }
-                None => {
-                    self.due = Instant::now() + self.every;
-                    if self.listener.is_none() {
-                        self.listener = self.catalog.listen().await;
-                    }
-                    return;
-                }
             }
         }
     }
@@ -133,7 +76,7 @@ const BACKOFF: Duration = Duration::from_secs(1);
 const MOST_BACKOFF: Duration = Duration::from_secs(30);
 
 /// The watch every [`Marks`] of a catalog shares: its task follows the catalog and says each mark to all of them.
-/// Dropped with the last [`Marks`], which stops the task and so lets its listener go.
+/// Dropped with the last [`Marks`], which stops the task.
 #[derive(Debug)]
 pub(crate) struct Hub {
     /// What each new [`Marks`] reads from: the latest mark, `None` until the first is read.
@@ -160,7 +103,7 @@ pub struct Marks {
 
 impl Catalog {
     /// Its marks as they move, shared with every other follower of this catalog in the process: one [`Watch`], so
-    /// one listener and one read of the mark each `every`, however many follow. The interval is the first
+    /// one read of the mark each `every`, however many follow. The interval is the first
     /// follower's; the watch stops when the last [`Marks`] is dropped. A watch that fails is opened again, waiting
     /// longer each time, and the followers wait for its next mark meanwhile.
     pub fn marks(&self, every: Duration) -> Marks {
