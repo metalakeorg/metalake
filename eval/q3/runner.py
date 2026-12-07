@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import subprocess
+import tempfile
 import tomllib
 import uuid
 from datetime import UTC, datetime
@@ -68,7 +70,14 @@ class Catalog:
     def init(self, schema: str) -> None:
         import metalake
 
-        metalake.init(self.url, self.warehouse, schema=schema).close()
+        # init writes the lake's metalake.toml where it runs, and refuses one already there: each in a folder of its own.
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as scratch:
+            os.chdir(scratch)
+            try:
+                metalake.init(self.url, self.warehouse, schema=schema).close()
+            finally:
+                os.chdir(here)
         with psycopg.connect(self.url, autocommit=True) as c:
             # The probe counts the catalog's files at a step's edges.
             c.execute(f'grant usage on schema "{schema}" to "{self.probe_role}"')
@@ -143,6 +152,7 @@ def main(argv: list[str] | None = None) -> Path:
     args = parser.parse_args(argv)
     args.load_args = [part for a in args.load_args for part in a.split("=", 1)]
     args.catalog_reach = args.catalog_reach or args.catalog
+    args.log, args.steps = args.log.resolve(), args.steps.resolve()
 
     prereg = tomllib.loads(args.prereg.read_text(encoding="utf-8"))
     design, procedure = prereg["design"], prereg["procedure"]
