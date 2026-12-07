@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -34,7 +35,8 @@ def identity(url: str) -> dict:
 
 
 QUERIES = """
-create temp table q as
+create table q as
+select cluster, ts, count(*) as n, sum(plans) as plans, sum(commits) as commits from (
 select '{kind}:' || instance_id as cluster,
        date_trunc('second', arrival_timestamp) as ts,
        case when coalesce(read_table_ids, '') = '' then 0
@@ -46,22 +48,25 @@ from read_parquet('{url}')
 where not coalesce(was_cached::boolean, false)
   and (coalesce(read_table_ids, '') <> '' or coalesce(write_table_ids, '') <> ''
        or coalesce(num_external_tables_accessed, 0) > 0)
+) group by cluster, ts
 """
 
 
 def demand(urls: dict[str, str]) -> dict:
-    con = duckdb.connect()
+    # On disk, per cluster and second: the full trace is 4.4e8 queries, more than a laptop holds in memory.
+    work = Path(tempfile.mkdtemp(prefix="redset-"))
+    con = duckdb.connect(str(work / "redset.duckdb"))
     con.execute("install httpfs; load httpfs")
     first = True
     for kind, url in urls.items():
         select = QUERIES.format(kind=kind, url=url)
-        con.execute(select if first else select.replace("create temp table q as", "insert into q"))
+        con.execute(select if first else select.replace("create table q as", "insert into q"))
         first = False
 
     def one(sql: str) -> tuple:
         return con.execute(sql).fetchone()
 
-    span = one("select min(ts), max(ts), count(*), count(distinct cluster), sum(plans), sum(commits) from q")
+    span = one("select min(ts), max(ts), sum(n), count(distinct cluster), sum(plans), sum(commits) from q")
     # The busiest minute of each measure on its own, and the busiest second for the reader.
     minute = "select date_trunc('minute', ts) m, sum({c}) n from q group by 1 order by n desc, m limit 1"
     second = "select ts, sum({c}) n from q group by 1 order by n desc, ts limit 1"

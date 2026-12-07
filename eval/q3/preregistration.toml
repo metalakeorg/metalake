@@ -102,9 +102,10 @@ bias = "Redset's clusters were chosen among the busiest (its README): the demand
 reaches_catalog = "a query the result cache did not answer that reads or writes a table"
 plans = "one per distinct table in read_table_ids, and one more if num_external_tables_accessed > 0: Redset counts external accesses, not tables, and names them by no id"
 commits = "one per query with a table in write_table_ids that was not aborted, however many tables it writes: one commit in MetaLake"
-plans_per_s = ""                     # set before freezing: plans of the whole trace in its busiest minute, per second
-commits_per_s = ""                   # set before freezing: commits of the whole trace in its busiest minute, per second
-per_cluster = ""                     # set before freezing: plans per second of the p99 cluster in its own busiest minute
+plans_per_s = 274.15                 # plans of the whole trace in its busiest minute (2024-03-11 20:52), per second
+commits_per_s = 133.12               # commits of the whole trace in its busiest minute (2024-04-30 18:33), per second
+per_cluster = 50.04                  # plans per second of the p99 cluster in its own busiest minute
+computed = "demand.json: 368,719,856 queries of 397 clusters, 2024-03-01 to 2024-05-30"
 method = "demand.py, frozen with the harness: DuckDB reads only the columns it needs from the public files over HTTPS; its output, with each file's ETag and length, is committed before the run"
 
 [procedure]
