@@ -56,6 +56,17 @@ variable "catalog_instance_class" {
   default     = "db.r7g.2xlarge"
 }
 
+variable "catalog_monitoring_interval" {
+  description = "Seconds between RDS Enhanced Monitoring's samples of the catalog's host; 0, the default, turns it off."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = contains([0, 1, 5, 10, 15, 30, 60], var.catalog_monitoring_interval)
+    error_message = "catalog_monitoring_interval is one of 0, 1, 5, 10, 15, 30 or 60."
+  }
+}
+
 variable "postgres_version" {
   description = "PostgreSQL's version, minor included: pinned, with no automatic minor upgrade."
   type        = string
