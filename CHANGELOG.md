@@ -3,6 +3,24 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.10.2
+
+Released on 2026-12-07.
+
+Commits to different tables no longer wait for one another.
+
+### Upgrading from 0.10.1
+
+- **Run `metalake migrate` so that commits stop waiting for one another.** Catalogs created by 0.10.1 work without it, and keep serializing their commits until migrated ([#101](https://github.com/metalakeorg/metalake/pull/101))
+
+### UI
+
+- **See the catalog change within 2 seconds.** The live catalog reads the catalog every 2 s instead of listening for notifications ([#101](https://github.com/metalakeorg/metalake/pull/101))
+
+### Fixes
+
+- **Fix commits to distinct tables waiting on one another.** Every commit sent a PostgreSQL `NOTIFY`, which holds a lock of the whole database until the commit is written to disk; the protocol notifies nothing since specification revision 0.8 ([#101](https://github.com/metalakeorg/metalake/pull/101))
+
 ## 0.10.1
 
 Released on 2026-12-03.
