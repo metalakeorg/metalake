@@ -1,1 +1,7 @@
+# Q3's harness in Python (demand, runner, validator, analyzer) and its tests, pinned (preregistration.toml [environment]).
+metalake==0.10.2
 duckdb==1.5.4
+numpy==2.5.5
+matplotlib==3.11.2
+psycopg[binary]==3.3.9
+pytest==9.2.0
