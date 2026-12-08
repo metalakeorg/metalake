@@ -74,10 +74,7 @@ pub(crate) async fn bearer(State(access): State<Arc<Access>>, request: Request, 
     {
         return next.run(request).await;
     }
-    let mut response = refuse(
-        StatusCode::UNAUTHORIZED,
-        "this request lacks the run's token: open the URL `metalake ui` printed",
-    );
+    let mut response = refuse(StatusCode::UNAUTHORIZED, "missing token: open the `metalake ui` link");
     response
         .headers_mut()
         .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));

@@ -16,7 +16,7 @@ describe("Frame", () => {
 
   it("asks for the run's URL when the token is refused", () => {
     render(<Frame server={{ state: "unauthorized" }}>a page</Frame>);
-    expect(screen.getByRole("alert")).toHaveTextContent("lacks the run's token");
+    expect(screen.getByRole("alert")).toHaveTextContent("Missing token");
     expect(screen.queryByText("a page")).toBeNull();
   });
 

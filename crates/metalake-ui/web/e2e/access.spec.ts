@@ -11,12 +11,12 @@ test("the URL with the run's token reaches the API, and leaves the address bar",
   await expect(pages).toBeVisible();
 });
 
-test("a page without the token says to open the printed URL", async ({ page }) => {
+test("a page without the token says to open the `metalake ui` link", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("alert")).toContainText("lacks the run's token");
+  await expect(page.getByRole("alert")).toContainText("Missing token");
 });
 
 test("a token of another run is refused", async ({ page }) => {
   await page.goto("/#token=00000000000000000000000000000000");
-  await expect(page.getByRole("alert")).toContainText("lacks the run's token");
+  await expect(page.getByRole("alert")).toContainText("Missing token");
 });

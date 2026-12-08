@@ -29,9 +29,8 @@ function Blocked({ server }: { server: Server | undefined }) {
       return null;
     case "unauthorized":
       return (
-        <Notice title="This page lacks the run's token">
-          Open the URL that <code>metalake ui</code> printed in its terminal: it carries the token of this run, which a
-          page of an earlier run, or one opened by hand, does not have.
+        <Notice title="Missing token">
+          Open the <code>metalake ui</code> link.
         </Notice>
       );
     case "other":
