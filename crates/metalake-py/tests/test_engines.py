@@ -28,7 +28,7 @@ def test_profile(lake):
     profile = lake.iceberg.profile("duckdb", name="prod")
     assert (profile.engine, profile.name) == ("duckdb", "prod")
     assert profile.uri == lake.iceberg.uri
-    assert profile.statements[-1].startswith("ATTACH '' AS prod")
+    assert profile.statements[-1].startswith("ATTACH '' AS \"prod\"")
     assert f"ENDPOINT '{profile.uri}'" in str(profile)
     # The lake's token, which DuckDB bears in place of no authorization (REST-11).
     assert "AUTHORIZATION_TYPE" not in str(profile)
