@@ -1,0 +1,46 @@
+[08:00:51] session 20261208T075108Z-87f0fb28, commit 87f0fb28b514b90c114a7a4149be019d52325bb6, sweeps as designed
+[08:00:51] harness image, archive sha256 c1a1f5a8c9aaf20fb1dfac25d174ccd6e770ef61a7325e5a868823f217e654b6
+[08:01:06] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+off
+5000
+on
+NOTICE:  role "q3probe" does not exist, skipping
+[08:01:15] runner
+A1 attempt 1: counts, ceiling 961.083984375
+B1 attempt 1: counts, ceiling 961.083984375
+B2 attempt 1: counts, ceiling 961.083984375
+C3 attempt 1: counts, ceiling 126.5625
+C1 attempt 1: counts, ceiling 126.5625
+C2 attempt 1: counts, ceiling 126.5625
+B3 attempt 1: counts, ceiling 961.083984375
+A2 attempt 1: counts, ceiling 961.083984375
+A3 attempt 1: counts, ceiling 961.083984375
+[12:04:16] analysis, without the server's CPU
+| Curve | Sweeps | Ceilings (op/s) | Median | Range |
+|---|---|---|---|---|
+| A: plans | 3 | 961, 961, 961 | 961 | [961.083984375, 961.083984375] |
+| B: commits, distinct tables | 3 | 961, 961, 961 | 961 | [961.083984375, 961.083984375] |
+| C: commits, one table | 3 | 127, 127, 127 | 127 | [126.5625, 126.5625] |
+
+| Against | Demand | Headroom |
+|---|---|---|
+| Plans, the whole trace's busiest minute | 274.1/s | 3.5x |
+| Commits, the whole trace's busiest minute | 133.1/s | 7.2x |
+| Commits, the busiest table's minute | 69.7/s | 1.8x |
+| Plans of the p99 cluster | 50.0/s | 19 clusters |
+
+B / C: 7.59375, 95 % CI [7.59375, 7.59375]
+
+| Hypothesis | Verdict |
+|---|---|
+| H1 | passes |
+| H2 | passes |
+| H3 | passes |
+| H4 | fails |
+| H5 | fails |
+
+[12:04:19] ended: s3://metalake-eval-<account>-results/q3/20261208T075108Z-87f0fb28
+[12:04:19] session exits with status 0

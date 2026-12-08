@@ -1,0 +1,273 @@
+{
+  "slo_ms": 100,
+  "demand": {
+    "plans_per_s": 274.15,
+    "commits_per_s": 133.12,
+    "per_cluster": 50.04,
+    "per_table_commits_per_s": 69.68
+  },
+  "sweeps": [
+    {
+      "curve": "A",
+      "sweep": 1,
+      "steps": 12,
+      "ceiling_k": 9,
+      "ceiling_rate": 961.083984375,
+      "served_rate": 960.6166666666667,
+      "p99_ms": 35.775,
+      "next_rate": 1441.6259765625,
+      "waits": {
+        "CPU": 7431,
+        "Client": 220,
+        "LWLock": 51,
+        "Timeout": 116
+      },
+      "most_waited": "CPU",
+      "server_cpu": 84.04333333333334,
+      "client_bound": false,
+      "pg_calls_per_op": 2.999696375592068,
+      "pg_exec_ms_per_op": 4.784275919539612
+    },
+    {
+      "curve": "A",
+      "sweep": 2,
+      "steps": 12,
+      "ceiling_k": 9,
+      "ceiling_rate": 961.083984375,
+      "served_rate": 961.6416666666667,
+      "p99_ms": 34.271,
+      "next_rate": 1441.6259765625,
+      "waits": {
+        "CPU": 7433,
+        "Client": 223,
+        "LWLock": 51,
+        "Timeout": 58
+      },
+      "most_waited": "CPU",
+      "server_cpu": 84.24583333333334,
+      "client_bound": false,
+      "pg_calls_per_op": 2.9999480055807344,
+      "pg_exec_ms_per_op": 4.753910247536523
+    },
+    {
+      "curve": "A",
+      "sweep": 3,
+      "steps": 12,
+      "ceiling_k": 9,
+      "ceiling_rate": 961.083984375,
+      "served_rate": 957.725,
+      "p99_ms": 35.167,
+      "next_rate": 1441.6259765625,
+      "waits": {
+        "CPU": 7310,
+        "Client": 201,
+        "LWLock": 25,
+        "Timeout": 141
+      },
+      "most_waited": "CPU",
+      "server_cpu": 83.82916666666667,
+      "client_bound": false,
+      "pg_calls_per_op": 3.000008701175529,
+      "pg_exec_ms_per_op": 4.800610920602661
+    },
+    {
+      "curve": "B",
+      "sweep": 1,
+      "steps": 12,
+      "ceiling_k": 9,
+      "ceiling_rate": 961.083984375,
+      "served_rate": 965.4416666666667,
+      "p99_ms": 29.967,
+      "next_rate": 1441.6259765625,
+      "waits": {
+        "CPU": 6057,
+        "Client": 112,
+        "IO": 928,
+        "IPC": 1,
+        "LWLock": 3168,
+        "Lock": 35
+      },
+      "most_waited": "CPU",
+      "server_cpu": 72.27666666666667,
+      "client_bound": true,
+      "pg_calls_per_op": 0.999974105115966,
+      "pg_exec_ms_per_op": 5.810070508248124
+    },
+    {
+      "curve": "B",
+      "sweep": 2,
+      "steps": 12,
+      "ceiling_k": 9,
+      "ceiling_rate": 961.083984375,
+      "served_rate": 960.4583333333334,
+      "p99_ms": 32.479,
+      "next_rate": 1441.6259765625,
+      "waits": {
+        "CPU": 6162,
+        "Client": 97,
+        "IO": 874,
+        "LWLock": 3181,
+        "Lock": 72,
+        "Timeout": 2
+      },
+      "most_waited": "CPU",
+      "server_cpu": 72.34416666666667,
+      "client_bound": true,
+      "pg_calls_per_op": 1.0000173528263416,
+      "pg_exec_ms_per_op": 5.888204082643404
+    },
+    {
+      "curve": "B",
+      "sweep": 3,
+      "steps": 12,
+      "ceiling_k": 9,
+      "ceiling_rate": 961.083984375,
+      "served_rate": 964.8083333333333,
+      "p99_ms": 30.255,
+      "next_rate": 1441.6259765625,
+      "waits": {
+        "CPU": 6179,
+        "Client": 72,
+        "IO": 919,
+        "IPC": 1,
+        "LWLock": 3568,
+        "Lock": 61,
+        "Timeout": 6
+      },
+      "most_waited": "CPU",
+      "server_cpu": 72.69083333333333,
+      "client_bound": true,
+      "pg_calls_per_op": 1.0000086372941086,
+      "pg_exec_ms_per_op": 5.837514865405217
+    },
+    {
+      "curve": "C",
+      "sweep": 1,
+      "steps": 7,
+      "ceiling_k": 4,
+      "ceiling_rate": 126.5625,
+      "served_rate": 126.61666666666666,
+      "p99_ms": 85.375,
+      "next_rate": 189.84375,
+      "waits": {
+        "CPU": 831,
+        "Client": 17,
+        "IO": 171,
+        "LWLock": 3,
+        "Lock": 1740
+      },
+      "most_waited": "Lock",
+      "server_cpu": 10.988333333333333,
+      "client_bound": false,
+      "pg_calls_per_op": 0.9997367381861261,
+      "pg_exec_ms_per_op": 17.33491622805079
+    },
+    {
+      "curve": "C",
+      "sweep": 2,
+      "steps": 7,
+      "ceiling_k": 4,
+      "ceiling_rate": 126.5625,
+      "served_rate": 126.23333333333333,
+      "p99_ms": 28.815,
+      "next_rate": 189.84375,
+      "waits": {
+        "CPU": 576,
+        "Client": 23,
+        "IO": 173,
+        "Lock": 422
+      },
+      "most_waited": "CPU",
+      "server_cpu": 7.803333333333333,
+      "client_bound": true,
+      "pg_calls_per_op": 1.0,
+      "pg_exec_ms_per_op": 6.153777691510527
+    },
+    {
+      "curve": "C",
+      "sweep": 3,
+      "steps": 7,
+      "ceiling_k": 4,
+      "ceiling_rate": 126.5625,
+      "served_rate": 125.025,
+      "p99_ms": 76.223,
+      "next_rate": 189.84375,
+      "waits": {
+        "CPU": 815,
+        "Client": 8,
+        "IO": 191,
+        "LWLock": 1,
+        "Lock": 1609
+      },
+      "most_waited": "Lock",
+      "server_cpu": 11.07,
+      "client_bound": false,
+      "pg_calls_per_op": 1.0000666533359994,
+      "pg_exec_ms_per_op": 15.919214646737181
+    }
+  ],
+  "curves": {
+    "A": {
+      "sweeps": 3,
+      "complete": true,
+      "ceilings": [
+        961.083984375,
+        961.083984375,
+        961.083984375
+      ],
+      "median": 961.083984375,
+      "range": [
+        961.083984375,
+        961.083984375
+      ]
+    },
+    "B": {
+      "sweeps": 3,
+      "complete": true,
+      "ceilings": [
+        961.083984375,
+        961.083984375,
+        961.083984375
+      ],
+      "median": 961.083984375,
+      "range": [
+        961.083984375,
+        961.083984375
+      ]
+    },
+    "C": {
+      "sweeps": 3,
+      "complete": true,
+      "ceilings": [
+        126.5625,
+        126.5625,
+        126.5625
+      ],
+      "median": 126.5625,
+      "range": [
+        126.5625,
+        126.5625
+      ]
+    }
+  },
+  "headroom": {
+    "plans": 3.5056866108882003,
+    "commits": 7.219681373009315,
+    "one_table": 1.8163389781859929,
+    "clusters_served": 19.20631463579137
+  },
+  "b_over_c": {
+    "ratio": 7.59375,
+    "ci95": [
+      7.59375,
+      7.59375
+    ]
+  },
+  "verdicts": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": false,
+    "H5": false
+  }
+}

@@ -1,0 +1,249 @@
+[07:51:08] session 20261208T075108Z-87f0fb28 at 87f0fb28b514b90c114a7a4149be019d52325bb6, sweeps as designed
+[07:51:08] harness image: build, save, upload
+[07:51:59] image archive sha256 c1a1f5a8c9aaf20fb1dfac25d174ccd6e770ef61a7325e5a868823f217e654b6, 219M, in s3://metalake-eval-<account>-results/q3/20261208T075108Z-87f0fb28/image/
+[07:51:59] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-04cc36c25e8597cf5"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[08:00:42] engine host i-04cc36c25e8597cf5: waiting for SSM
+[08:00:46] launching the session
+[08:00:50] SSM command 1adafbfa-0464-4263-ac14-190dfe75e0a5; outputs in s3://metalake-eval-<account>-results/q3/20261208T075108Z-87f0fb28/
+[08:00:56] status InProgress | 
+[08:02:02] status InProgress | [08:01:15] runner
+[08:03:08] status InProgress | [08:01:15] runner
+[08:04:14] status InProgress | [08:01:15] runner
+[08:05:20] status InProgress | [08:01:15] runner
+[08:06:26] status InProgress | [08:01:15] runner
+[08:07:33] status InProgress | [08:01:15] runner
+[08:08:39] status InProgress | [08:01:15] runner
+[08:09:45] status InProgress | [08:01:15] runner
+[08:10:51] status InProgress | [08:01:15] runner
+[08:11:57] status InProgress | [08:01:15] runner
+[08:13:03] status InProgress | [08:01:15] runner
+[08:14:08] status InProgress | [08:01:15] runner
+[08:15:14] status InProgress | [08:01:15] runner
+[08:16:20] status InProgress | [08:01:15] runner
+[08:17:26] status InProgress | [08:01:15] runner
+[08:18:32] status InProgress | [08:01:15] runner
+[08:19:38] status InProgress | [08:01:15] runner
+[08:20:43] status InProgress | [08:01:15] runner
+[08:21:57] status InProgress | [08:01:15] runner
+[08:23:07] status InProgress | [08:01:15] runner
+[08:24:13] status InProgress | [08:01:15] runner
+[08:25:19] status InProgress | [08:01:15] runner
+[08:26:25] status InProgress | [08:01:15] runner
+[08:27:31] status InProgress | [08:01:15] runner
+[08:28:36] status InProgress | [08:01:15] runner
+[08:29:42] status InProgress | [08:01:15] runner
+[08:30:48] status InProgress | [08:01:15] runner
+[08:31:55] status InProgress | [08:01:15] runner
+[08:33:00] status InProgress | [08:01:15] runner
+[08:34:06] status InProgress | [08:01:15] runner
+[08:35:11] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:36:17] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:37:22] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:38:28] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:39:34] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:40:40] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:41:46] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:42:52] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:43:58] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:45:04] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:46:10] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:47:15] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:48:21] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:49:26] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:50:31] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:51:37] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:52:43] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:53:49] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:54:55] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:56:01] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:57:07] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:58:12] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[08:59:18] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[09:00:24] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[09:01:30] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[09:02:35] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[09:03:41] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[09:04:47] status InProgress | A1 attempt 1: counts, ceiling 961.083984375
+[09:05:53] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:06:59] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:08:05] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:09:10] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:10:16] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:11:21] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:12:27] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:13:32] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:14:38] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:15:43] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:16:49] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:17:54] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:19:00] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:20:06] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:21:11] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:22:17] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:23:23] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:24:29] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:25:35] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:26:41] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:27:47] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:28:52] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:30:00] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:31:06] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:32:11] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:33:17] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:34:41] status InProgress | B1 attempt 1: counts, ceiling 961.083984375
+[09:35:46] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:37:11] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:38:17] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:39:23] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:40:27] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:41:33] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:42:39] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:43:47] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:44:58] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:46:04] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:47:10] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:48:16] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:49:21] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:50:28] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:51:33] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:52:38] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:53:44] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:54:50] status InProgress | B2 attempt 1: counts, ceiling 961.083984375
+[09:55:56] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[09:57:01] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[09:58:07] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[09:59:12] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:00:18] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:01:24] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:02:31] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:03:38] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:04:44] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:05:49] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:07:00] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:08:05] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:09:10] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:10:15] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:11:21] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:12:27] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:13:33] status InProgress | C3 attempt 1: counts, ceiling 126.5625
+[10:14:38] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:15:44] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:16:50] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:17:56] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:19:02] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:20:08] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:21:14] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:22:19] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:23:25] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:24:31] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:25:37] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:26:42] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:27:48] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:28:54] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:30:00] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:31:06] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:32:12] status InProgress | C1 attempt 1: counts, ceiling 126.5625
+[10:33:17] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:34:23] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:35:29] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:36:35] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:37:41] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:38:47] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:39:53] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:40:59] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:42:05] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:43:10] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:44:16] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:45:22] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:46:28] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:47:33] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:48:39] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:49:45] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:50:51] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:51:56] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:53:02] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:54:07] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:55:13] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:56:18] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:57:24] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:58:30] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[10:59:36] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[11:00:41] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[11:01:48] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[11:02:53] status InProgress | C2 attempt 1: counts, ceiling 126.5625
+[11:03:59] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:05:05] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:06:11] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:07:17] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:08:22] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:09:28] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:10:34] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:11:40] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:12:46] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:13:52] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:14:58] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:16:03] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:17:09] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:18:15] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:19:20] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:20:26] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:21:32] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:22:37] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:23:44] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:24:50] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:25:55] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:27:01] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:28:06] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:29:11] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:30:17] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:31:23] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:32:29] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:33:34] status InProgress | B3 attempt 1: counts, ceiling 961.083984375
+[11:34:41] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:35:47] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:36:52] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:37:58] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:39:04] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:40:10] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:41:15] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:42:21] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:43:27] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:44:32] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:45:39] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:46:44] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:47:50] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:48:56] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:50:02] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:51:07] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:52:13] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:53:19] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:54:25] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:55:31] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:56:37] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:57:43] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:58:48] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[11:59:54] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[12:01:00] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[12:02:05] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[12:03:12] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[12:04:17] status InProgress | A2 attempt 1: counts, ceiling 961.083984375
+[12:05:23] status Success | [12:04:19] session exits with status 0
+[12:05:23] fetching s3://metalake-eval-<account>-results/q3/20261208T075108Z-87f0fb28/
+[12:05:27] every output fetched and present
+[12:05:30] the catalog's CPU from RDSOSMetrics/db-TBZ2L5MF5Q4XPXLRPOB3ZLTIHU
+[12:07:50] 14808 seconds of the catalog's CPU
+docker: error during connect: Head "http://%2F%2F.%2Fpipe%2FdockerDesktopLinuxEngine/_ping": open //./pipe/dockerDesktopLinuxEngine: El sistema no puede encontrar el archivo especificado.
+
+Run 'docker run --help' for more information
+[12:07:50] the analysis with the server's CPU failed
+[12:07:50] testbed: destroy
+
+Destroy complete! Resources: 25 destroyed.
+[12:12:53] testbed instances left: 0; databases left: 0
+upload failed: eval\q3\results\20261208T075108Z-87f0fb28\driver.log to s3://metalake-eval-<account>-results/q3/20261208T075108Z-87f0fb28/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.

@@ -1,0 +1,2 @@
+# The harness image stays in the results bucket; its SHA-256 is beside it.
+*/image/*.tar.gz
