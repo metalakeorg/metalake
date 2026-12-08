@@ -1,0 +1,202 @@
+# MetaLake's error vocabulary: the parameter types, their Rust, SQL and Python forms, and every parameter name with
+# its one type. A parameter name means the same, with the same type, in every condition.
+schema = 1
+
+[types.identifier]
+rust = "Identifier"
+sql = "text"
+python = "str"
+meaning = "a simple name (of an engine, a pipeline, an option)"
+
+[types.qualified_name]
+rust = "QualifiedName"
+sql = "text"
+python = "str"
+meaning = "a name with its levels separated by dots (catalog.schema.table)"
+
+[types.ref_name]
+rust = "RefName"
+sql = "text"
+python = "str"
+meaning = "the name of a ref"
+
+[types.commit_seq]
+rust = "CommitSeq"
+sql = "bigint"
+python = "int"
+meaning = "a commit sequence number (64-bit integer)"
+
+[types.point]
+rust = "Point"
+sql = "text"
+python = "str"
+meaning = "a ref at a sequence, written ref@sequence"
+
+[types.timestamp]
+rust = "Timestamp"
+sql = "timestamptz"
+python = "datetime.datetime"
+meaning = "an instant, in RFC 3339"
+
+[types.duration]
+rust = "Duration"
+sql = "interval"
+python = "datetime.timedelta"
+meaning = "a duration (seconds, or with a unit)"
+
+[types.path]
+rust = "StoragePath"
+sql = "text"
+python = "str"
+meaning = "a path or URL in storage"
+
+[types.url]
+rust = "Url"
+sql = "text"
+python = "str"
+meaning = "the URL of a service (http, https)"
+
+[types.number]
+rust = "i64"
+sql = "bigint"
+python = "int"
+meaning = "a number"
+
+[types.size]
+rust = "u64"
+sql = "bigint"
+python = "int"
+meaning = "a size in bytes"
+
+[types.sql]
+rust = "Sql"
+sql = "text"
+python = "str"
+meaning = "SQL text (a statement or a piece of one)"
+
+[types.type_name]
+rust = "TypeName"
+sql = "text"
+python = "str"
+meaning = "the name of a data type"
+
+[types.version]
+rust = "Version"
+sql = "text"
+python = "str"
+meaning = "a version number"
+
+[types.value]
+rust = "Value"
+sql = "text"
+python = "str"
+meaning = "a value given by the user, as text"
+
+[types.list]
+rust = "Vec<String>"
+sql = "text[]"
+python = "list[str]"
+meaning = "a list of names"
+
+[types.cause]
+rust = "Cause"
+sql = "text"
+python = "str"
+meaning = "the error of a foreign system, kept as the cause"
+
+[params]
+action = "identifier"
+after = "commit_seq"
+argument = "identifier"
+artifact = "url"
+binary = "path"
+branch = "ref_name"
+catalog = "identifier"
+cause = "cause"
+certificate = "path"
+clause = "sql"
+cluster_key = "list"
+column = "identifier"
+commit = "commit_seq"
+connection_string = "value"
+count = "number"
+credential = "identifier"
+deletion_vector = "path"
+engine = "identifier"
+engine_type = "identifier"
+engines = "list"
+exit_code = "number"
+expected = "value"
+expected_type = "type_name"
+expires_at = "timestamp"
+extra = "identifier"
+feature = "identifier"
+field = "identifier"
+file = "path"
+files = "list"
+footer = "size"
+format_version = "version"
+found = "sql"
+from = "value"
+function = "identifier"
+given_type = "type_name"
+header = "identifier"
+highest = "version"
+host = "identifier"
+key = "list"
+kind = "identifier"
+known = "list"
+lake = "path"
+lake_file = "path"
+library = "identifier"
+log = "path"
+max = "number"
+namespace = "qualified_name"
+object = "identifier"
+operation = "identifier"
+option = "identifier"
+parent = "ref_name"
+part = "identifier"
+partition_field = "identifier"
+partition_spec = "number"
+path = "path"
+pipeline = "identifier"
+point = "point"
+port = "number"
+position = "commit_seq"
+postgres = "url"
+prefix = "path"
+prefixes = "list"
+problems = "list"
+protocol_version = "version"
+ref = "ref_name"
+retention = "duration"
+row = "number"
+row_position = "number"
+schema = "qualified_name"
+scope = "identifier"
+seq = "commit_seq"
+server = "url"
+session = "identifier"
+snapshot = "commit_seq"
+sort_order = "number"
+stable = "commit_seq"
+statement = "sql"
+status = "number"
+storage = "url"
+table = "qualified_name"
+tables = "list"
+task = "identifier"
+time = "timestamp"
+to = "value"
+total = "number"
+type = "type_name"
+ui = "url"
+until = "commit_seq"
+url = "url"
+usage = "identifier"
+value = "value"
+variable = "identifier"
+wait = "duration"
+warehouse = "path"
+writer_version = "version"
