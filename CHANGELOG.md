@@ -3,6 +3,18 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.10.3
+
+Released on 2026-12-08.
+
+### Upgrading from 0.10.2
+
+- **Under `USING duckdb`, write `"default".demo.t` where you wrote `lake.demo.t`.** DuckDB attaches each catalog by its own name, as Spark and Flink do; `demo.t` and `t` are unchanged ([#102](https://github.com/metalakeorg/metalake/pull/102))
+
+### Fixes
+
+- **Fix `USING duckdb` seeing only the catalog `default`.** `test.default.events` is read on DuckDB as on the lake's own engine, and a lake whose `default` was dropped still reads its other catalogs ([#102](https://github.com/metalakeorg/metalake/pull/102))
+
 ## 0.10.2
 
 Released on 2026-12-07.
