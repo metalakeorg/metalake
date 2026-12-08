@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use datafusion::arrow::array::{ArrayRef, RecordBatch, StringArray};
 use datafusion::arrow::datatypes::{DataType, Field, Schema};
-use metalake::Ref;
+use metalake::{NamespaceRow, Ref};
 use serde_json::json;
 
 use crate::words::Words;
@@ -65,16 +65,19 @@ pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
 
 /// The catalogs of `on`: the first levels of its namespaces, in order.
 pub(crate) async fn catalogs(on: &Ref) -> Result<Vec<String>> {
-    let mut names: Vec<String> = on
-        .namespaces()
-        .await?
-        .into_iter()
+    Ok(catalogs_in(&on.namespaces().await?))
+}
+
+/// The catalogs among a ref's namespaces, `rows`: the first level, in order, each once.
+pub(crate) fn catalogs_in(rows: &[NamespaceRow]) -> Vec<String> {
+    let mut names: Vec<String> = rows
+        .iter()
         .filter(|row| row.namespace.len() == 1)
         .map(|row| row.namespace[0].clone())
         .collect();
     names.sort();
     names.dedup();
-    Ok(names)
+    names
 }
 
 /// Runs a verb on `on`, the session's ref, and answers its rows.

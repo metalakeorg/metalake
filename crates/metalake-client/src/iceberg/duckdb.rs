@@ -46,9 +46,9 @@ pub(super) fn statements(profile: &Profile) -> Vec<String> {
         "INSTALL iceberg".into(),
         "LOAD iceberg".into(),
         // The warehouse the catalog asks the server for: its catalog and the ref it is on, or none for `default` on
-        // `main` (I6, I7).
+        // `main` (I6, I7). The name quoted: a catalog may be named as one of DuckDB's words, as `default` is.
         format!(
-            "ATTACH {} AS {} ({options})",
+            "ATTACH {} AS \"{}\" ({options})",
             literal(&profile.target.asks().unwrap_or_default()),
             profile.name
         ),
@@ -97,13 +97,13 @@ mod tests {
             [
                 "INSTALL iceberg",
                 "LOAD iceberg",
-                "ATTACH '' AS lake (TYPE iceberg, AUTHORIZATION_TYPE 'none', ENDPOINT 'http://127.0.0.1:8181')",
+                "ATTACH '' AS \"lake\" (TYPE iceberg, AUTHORIZATION_TYPE 'none', ENDPOINT 'http://127.0.0.1:8181')",
             ]
         );
         assert_eq!(
             profile.render(),
             "INSTALL iceberg;\nLOAD iceberg;\n\
-             ATTACH '' AS lake (TYPE iceberg, AUTHORIZATION_TYPE 'none', ENDPOINT 'http://127.0.0.1:8181');\n"
+             ATTACH '' AS \"lake\" (TYPE iceberg, AUTHORIZATION_TYPE 'none', ENDPOINT 'http://127.0.0.1:8181');\n"
         );
     }
 
