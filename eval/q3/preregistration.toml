@@ -4,11 +4,12 @@
 id = "q3"
 title = "Capacity of one catalog instance against a lake's demand"
 question = "How many plans and commits per second does one 8-vCPU PostgreSQL instance serve as MetaLake's catalog, where does it saturate, and how far is that from the demand of a real analytical fleet?"
-status = "draft"                      # draft | frozen
+status = "frozen"                     # draft | frozen
 registered = "2026-12-07"
 metalake = "0.10.2"                  # 0.10.1 sent NOTIFY at every commit, whose lock of the whole database serialized
                                      # commits to distinct tables (found by this harness, withdrawn in spec revision 0.8)
-harness_commit = ""                   # set when frozen
+harness_commit = "d057a5e19a59006d906373850359cd9a00e608e4"  # the harness frozen with it
+frozen = "2026-12-08"
 
 [[hypothesis]]
 id = "H1"
