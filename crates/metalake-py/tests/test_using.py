@@ -149,12 +149,13 @@ def test_using_on_a_tag_reads_it_and_writes_nothing(lake):
 
 def test_each_catalog_is_attached_by_its_own_name(lake):
     """Each of the lake's catalogs, as Spark and Flink are given them (I7): `tienda.eu.t` is the lake's on DuckDB too,
-    made after DuckDB first ran, and `default.demo.t` the `demo.t` a name without its catalog is."""
+    made after DuckDB first ran, and `"default".demo.t` the `demo.t` a name without its catalog is (`default` is a word
+    of DuckDB's: first in a name, it is quoted)."""
     lake.sql("create catalog tienda")
     lake.sql("create schema tienda.eu; create table tienda.eu.t (k int); insert into tienda.eu.t values (7)")
     assert one(lake.sql("using duckdb select k from tienda.eu.t")) == {"k": 7}
     bare = one(lake.sql("using duckdb select count(*) as n from demo.t"))
-    assert one(lake.sql("using duckdb select count(*) as n from default.demo.t")) == bare
+    assert one(lake.sql('using duckdb select count(*) as n from "default".demo.t')) == bare
     assert bare == one(lake.sql("select count(*) as n from default.demo.t")), "the same table on both engines"
 
 
@@ -174,15 +175,15 @@ def without_default(tmp_path_factory):
     lake.sql("drop catalog default")
     lake.sql("create catalog test")
     lake.sql(
-        "create schema test.ventas; create table test.ventas.events (k int); "
-        "insert into test.ventas.events values (1), (2)"
+        "create schema test.default; create table test.default.events (k int); "
+        "insert into test.default.events values (1), (2)"
     )
     yield lake
     metalake._cli(["metalake", "--lake", str(directory / "lake"), "stop"])
 
 
 def test_a_lake_without_default_reads_its_other_catalogs(without_default):
-    assert one(without_default.sql("using duckdb select sum(k) as s from test.ventas.events")) == {"s": 3}
+    assert one(without_default.sql("using duckdb select sum(k) as s from test.default.events")) == {"s": 3}
     # A name without its catalog is `default.default`'s, which this lake has none of: not there, as on the lake's own
     # engine.
     with pytest.raises(metalake.MetaLakeError, match="duckdb: "):

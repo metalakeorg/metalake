@@ -5,7 +5,7 @@
 //! USING duckdb SELECT count(*) FROM demo.orders;   -- this statement alone, on DuckDB
 //!
 //! USING duckdb;                                    -- the statements after it, until another USING, on DuckDB
-//! INSERT INTO default.demo.orders VALUES (1);    -- a catalog by its name, as on the lake's own engine
+//! INSERT INTO "default".demo.orders VALUES (1);  -- a catalog by its name; `default` quoted in DuckDB
 //! SELECT count(*) FROM demo.orders;
 //! USING metalake;                                  -- back to the lake's own engine
 //! DELETE FROM demo.orders WHERE id = 1;
