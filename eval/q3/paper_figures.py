@@ -1,5 +1,6 @@
-"""Q3's figures as the paper prints them: half a column each, from a session's counted sweeps and its analysis
-(results/q3.json), nothing recomputed but medians and sums. The analyzer's own figures are the session's record.
+"""Q3's figures as the paper prints them, from a session's counted sweeps and its analysis (results/q3.json): latency
+across a column, every sweep drawn as it ran; waits across half a column, pooled over the sweeps. The analyzer's own
+figures are the session's record.
 
     python paper_figures.py results/<session> <paper>/figures
 """
@@ -19,6 +20,7 @@ import matplotlib.pyplot as plt
 from analyze import CURVES, load, types
 
 SIZE = (1.62, 1.35)  # inches: half of PVLDB's 3.33-inch column, less the gap
+WIDE = (3.33, 1.75)  # the whole column
 plt.rcParams.update({
     "font.size": 6, "axes.labelsize": 6, "xtick.labelsize": 5.5, "ytick.labelsize": 5.5, "legend.fontsize": 4.5,
     "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "lines.linewidth": 0.8,
@@ -43,21 +45,25 @@ def main(session: Path, out: Path) -> None:
         mine = [v for (c, _), v in sorted(sweeps.items()) if c == curve]
         return [list(k) for k in zip(*mine)]
 
-    fig, ax = plt.subplots(figsize=SIZE)
+    fig, ax = plt.subplots(figsize=WIDE)
     for curve in CURVES:
-        by_k = steps(curve)
-        x = [np.median([s["served_rate"] for s in k]) for k in by_k]
-        y = [np.median([s["latency_us"]["p99"] for s in k]) / 1e3 for k in by_k]
-        ax.plot(x, y, marker=MARKERS[curve], color=COLORS[curve], label=SHORT[curve])
-        top = ceilings[curve]
-        ax.plot(x[top], y[top], marker=MARKERS[curve], markersize=6, markerfacecolor="none",
-                markeredgewidth=0.6, color=COLORS[curve])
+        # Each sweep as it ran: a median per step would join one sweep's rate to another's latency.
+        for i, (key, run) in enumerate(sorted((key, v) for key, v in sweeps.items() if key[0] == curve)):
+            x = [s["served_rate"] for s in run]
+            y = [s["latency_us"]["p99"] / 1e3 for s in run]
+            ax.plot(x, y, marker=MARKERS[curve], color=COLORS[curve], linewidth=0.6, markersize=2,
+                    alpha=0.85, label=SHORT[curve] if i == 0 else None)
+            top = next(s["ceiling_k"] for s in result["sweeps"] if (s["curve"], s["sweep"]) == key)
+            ax.plot(x[top], y[top], marker=MARKERS[curve], markersize=5.5, markerfacecolor="none",
+                    markeredgewidth=0.6, color=COLORS[curve])
         ax.axvline(result["demand"][DEMAND[curve]], color=COLORS[curve], linestyle=":", linewidth=0.6)
     ax.axhline(result["slo_ms"], color="0.5", linestyle="--", linewidth=0.5)
     ax.set(xscale="log", yscale="log", xlabel="Served (operations/s)", ylabel="p99 latency (ms)")
     ax.plot([], [], color="0.4", linestyle=":", linewidth=0.6, label="Redset's peak")
-    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, handlelength=1.3,
-              columnspacing=0.5, handletextpad=0.4, borderaxespad=0.2)
+    ax.plot([], [], color="0.5", linestyle="--", linewidth=0.5, label="Ceiling's p99 budget")
+    ax.plot([], [], color="0.3", marker="o", markersize=5.5, markerfacecolor="none", markeredgewidth=0.6,
+            linestyle="none", label="Ceiling")
+    ax.legend(frameon=False, loc="upper left", fontsize=5.5, handlelength=1.6)
     fig.tight_layout(pad=0.2)
     fig.savefig(out / "q3-latency.pdf")
 
