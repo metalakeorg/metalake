@@ -3,6 +3,7 @@ process of its own, as `lake.iceberg.duckdb()` connects it, the lake attached th
 metalake` back on the lake's own engine. What DuckDB refuses is said in its words; a missing DuckDB says what to install."""
 
 import sys
+import urllib.request
 
 import pytest
 
@@ -144,6 +145,49 @@ def test_using_on_a_tag_reads_it_and_writes_nothing(lake):
             lake.sql("using duckdb insert into demo.t values (99)")
     finally:
         lake.on("main")
+
+
+def test_each_catalog_is_attached_by_its_own_name(lake):
+    """Each of the lake's catalogs, as Spark and Flink are given them (I7): `tienda.eu.t` is the lake's on DuckDB too,
+    made after DuckDB first ran, and `"default".demo.t` the `demo.t` a name without its catalog is (`default` is a word
+    of DuckDB's: first in a name, it is quoted)."""
+    lake.sql("create catalog tienda")
+    lake.sql("create schema tienda.eu; create table tienda.eu.t (k int); insert into tienda.eu.t values (7)")
+    assert one(lake.sql("using duckdb select k from tienda.eu.t")) == {"k": 7}
+    bare = one(lake.sql("using duckdb select count(*) as n from demo.t"))
+    assert one(lake.sql('using duckdb select count(*) as n from "default".demo.t')) == bare
+    assert bare == one(lake.sql("select count(*) as n from default.demo.t")), "the same table on both engines"
+
+
+@pytest.fixture(scope="module")
+def without_default(tmp_path_factory):
+    """A lake whose catalog `default` was dropped, as a lake's owner may: its schema `default` dropped through the
+    lake's Iceberg server, as an engine drops a namespace, then the catalog; and a catalog `test` with a table."""
+    directory = tmp_path_factory.mktemp("without_default")
+    lake = metalake.init(directory / "lake")
+    profile = lake.iceberg.profile("pyiceberg")
+    dropped = urllib.request.Request(
+        f"{profile.uri}/v1/namespaces/default",
+        method="DELETE",
+        headers={"Authorization": f"Bearer {profile.properties['token']}"},
+    )
+    urllib.request.urlopen(dropped).close()
+    lake.sql("drop catalog default")
+    lake.sql("create catalog test")
+    lake.sql(
+        "create schema test.default; create table test.default.events (k int); "
+        "insert into test.default.events values (1), (2)"
+    )
+    yield lake
+    metalake._cli(["metalake", "--lake", str(directory / "lake"), "stop"])
+
+
+def test_a_lake_without_default_reads_its_other_catalogs(without_default):
+    assert one(without_default.sql("using duckdb select sum(k) as s from test.default.events")) == {"s": 3}
+    # A name without its catalog is `default.default`'s, which this lake has none of: not there, as on the lake's own
+    # engine.
+    with pytest.raises(metalake.MetaLakeError, match="duckdb: "):
+        without_default.sql("using duckdb select * from events")
 
 
 def test_an_engine_the_lakes_file_names_is_refused_on_another_ref(on_a_branch):

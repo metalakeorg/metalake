@@ -563,7 +563,7 @@ mod tests {
         };
         let asked = [
             (Engine::PyIceberg, "warehouse: \"default@ventas_ana\""),
-            (Engine::DuckDb, "ATTACH 'default@ventas_ana' AS lake ("),
+            (Engine::DuckDb, "ATTACH 'default@ventas_ana' AS \"lake\" ("),
             (Engine::Spark, "spark.sql.catalog.lake.warehouse default@ventas_ana"),
             (Engine::Flink, "'warehouse' = 'default@ventas_ana'"),
             (Engine::Trino, "iceberg.rest-catalog.warehouse=default@ventas_ana"),
@@ -581,7 +581,7 @@ mod tests {
             );
         }
         let quoted = profile(Engine::DuckDb, "lake", &target.on("ana's")).unwrap().render();
-        assert!(quoted.contains("ATTACH 'default@ana''s' AS lake"), "{quoted}");
+        assert!(quoted.contains("ATTACH 'default@ana''s' AS \"lake\""), "{quoted}");
     }
 
     /// A catalog other than `default` is asked for with the ref, or alone on `main` (I7).
@@ -611,7 +611,7 @@ mod tests {
         let duckdb = profile(Engine::DuckDb, "lake", &target.in_catalog("ventas"))
             .unwrap()
             .render();
-        assert!(duckdb.contains("ATTACH 'ventas' AS lake ("), "{duckdb}");
+        assert!(duckdb.contains("ATTACH 'ventas' AS \"lake\" ("), "{duckdb}");
     }
 
     /// Following a session, each engine asks for `session:<id>` as its warehouse, and those whose catalog keeps the
@@ -633,7 +633,7 @@ mod tests {
         assert!(target.follows_a_session());
         let asked = [
             (Engine::PyIceberg, "warehouse: \"default@session:k1\""),
-            (Engine::DuckDb, "ATTACH 'default@session:k1' AS lake ("),
+            (Engine::DuckDb, "ATTACH 'default@session:k1' AS \"lake\" ("),
             (Engine::Spark, "spark.sql.catalog.lake.warehouse default@session:k1"),
             (Engine::Flink, "'warehouse' = 'default@session:k1'"),
             (Engine::Trino, "iceberg.rest-catalog.warehouse=default@session:k1"),

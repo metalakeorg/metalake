@@ -3,8 +3,9 @@
 //! `lake.iceberg.duckdb()`, in a process of its own, so that an engine that fails as native code fails ends that
 //! process and not this one ([`LocalFailure::Stopped`]). A `metalake` built alone has no Python, and says so.
 //!
-//! The lake reaches the engine as a notebook's does: its Iceberg server on this machine, started if it is not, and the
-//! engine's profile, which attaches the lake as `lake`; then `USE lake.default`, so that `demo.t` is the lake's `demo.t`.
+//! The lake reaches the engine as a notebook's does: its Iceberg server on this machine, started if it is not. Each of
+//! the lake's catalogs is attached by its own name, as Spark and Flink are given them; then `USE "default"."default"`,
+//! so that `ventas.eu.t`, `demo.t` and `t` are the same tables they are on the lake's own engine.
 
 use std::sync::{Arc, OnceLock};
 
@@ -89,17 +90,29 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
         ))
     })?;
     // On the session's ref: its namespaces and tables, as the selector of whatever face runs it says (I6). The
-    // worker keeps a connection per setup, and the ref is part of it, so that one ref's connection is never another's.
-    // The lake's catalog `default`, whose schemas are DuckDB's (I7): `demo.t` there is `default.demo.t` here.
-    let catalog = metalake::path::DEFAULT_CATALOG;
-    let profile = lake
-        .iceberg()
-        .profile_on(Engine::DuckDb, crate::CATALOG, on, catalog)
-        .await?;
-    let mut setup = profile.statements();
-    // `USE lake` alone means its schema `main`, which a lake has none of: `default`, which every catalog of a new lake
-    // has, so that a bare `t` is `default.default.t`, and `demo.t` the schema `demo`'s.
-    setup.push(format!("USE {}.{}", crate::CATALOG, metalake::path::DEFAULT_NAMESPACE));
+    // worker keeps a connection per setup, and the ref and its catalogs are part of it, so that one ref's connection is
+    // never another's, and a catalog made since is attached by the next statement.
+    // Each of the lake's catalogs under its own name, as Spark and Flink are given them (I7): `ventas.eu.t` is the
+    // lake's `ventas.eu.t` here too. Only the catalogs the ref has: a lake whose `default` was dropped attaches none.
+    let namespaces = lake.find_ref(on).await?.namespaces().await?;
+    let names = crate::catalogs_sql::catalogs_in(&namespaces);
+    let target = lake.iceberg().target().await?;
+    let mut setup: Vec<String> = Vec::new();
+    for (_, profile) in super::catalog_profiles(Engine::DuckDb, &target, on, names)? {
+        // Each profile loads the extension first: once is enough.
+        for statement in profile.statements() {
+            if !setup.contains(&statement) {
+                setup.push(statement);
+            }
+        }
+    }
+    // A name without its catalog is in `default.default`, as on the lake's own engine (I7): a bare `t` is
+    // `default.default.t`, and `demo.t` the schema `demo`'s. A ref without that schema has no such names: DuckDB
+    // says the table is not there, as the lake's own engine does.
+    let (catalog, schema) = (metalake::path::DEFAULT_CATALOG, metalake::path::DEFAULT_NAMESPACE);
+    if namespaces.iter().any(|row| row.namespace == [catalog, schema]) {
+        setup.push(format!("USE \"{catalog}\".\"{schema}\""));
+    }
     let (engine, sql) = (using.engine.clone(), using.sql.clone());
     let answered = tokio::task::spawn_blocking(move || runner(&engine, &setup, &sql))
         .await

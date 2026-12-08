@@ -520,6 +520,18 @@ async fn lake_catalogs(
     if !names.iter().any(|c| c == metalake::path::DEFAULT_CATALOG) {
         names.insert(0, metalake::path::DEFAULT_CATALOG.to_string());
     }
+    catalog_profiles(engine, &target, on, names)
+}
+
+/// Each catalog of `names`, with `engine`'s profile asking `target`'s server for that catalog on `on`, under the
+/// catalog's own name: what the engines MetaLake connects are given, here or elsewhere, so that `ventas.eu.t` is the
+/// same table in each of them.
+fn catalog_profiles(
+    engine: crate::iceberg::Engine,
+    target: &crate::iceberg::Target,
+    on: &str,
+    names: Vec<String>,
+) -> Result<Vec<(String, crate::iceberg::Profile)>> {
     names
         .into_iter()
         .map(|catalog| {
