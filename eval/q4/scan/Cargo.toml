@@ -1,0 +1,24 @@
+[package]
+name = "q1-scan"
+version = "0.1.0"
+description = "Q1's two cases in one process: the floor (DataFusion on the file list) and MetaLake 0.9.0 (plan() in PostgreSQL)"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+# A workspace of its own: the lake's workspace holds crates/* only.
+[workspace]
+
+# MetaLake at the tag PyPI's 0.9.0 was built from; DataFusion and object_store as its Cargo.lock has them. The
+# lockfile starts as 0.9.0's, and test_scan.py checks the versions it resolved (cargo tree).
+[dependencies]
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.9.0", features = ["s3"] }
+metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.9.0" }
+metalake-datafusion = { git = "https://github.com/metalakeorg/metalake", tag = "v0.9.0" }
+datafusion = "=55.2.0"
+object_store = "=0.13.2"
+async-trait = "0.1"
+futures = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util"] }

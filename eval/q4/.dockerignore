@@ -1,0 +1,3 @@
+scan/target/
+__pycache__/
+*.pyc
