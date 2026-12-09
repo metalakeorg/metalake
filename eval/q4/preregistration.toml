@@ -6,11 +6,12 @@
 id = "q4"
 title = "Control plane off the data path, 1 GB to 1 TB"
 question = "Does PostgreSQL stay off the data path when an engine scans a MetaLake table, from 1 GB to 1 TB?"
-status = "draft"                     # draft | frozen
+status = "frozen"                    # draft | frozen
 registered = "2026-12-09"
 metalake = "0.9.0"                   # Q1's: its q1-scan, Cargo.lock and wheel, unchanged
 replicates = "q1"
-harness_commit = ""                  # the harness frozen with this file; set in the commit that freezes it
+harness_commit = "aebb42b8842633a11fb24280960a3660c1160400"  # the harness frozen with this file
+frozen = "2026-12-09"
 
 [replication]
 from_q1 = [
