@@ -8,6 +8,8 @@
 //! bundle and no header: Hadoop's client reads it, with the cluster's configuration Flink takes from `HADOOP_CONF_DIR`
 //! and its own Kerberos identity.
 
+use metalake_errors::{Cause, InvalidArtifactPath};
+
 use super::jars;
 use super::profile::{Artifact, DELEGATION, Engine, FLINK, NO_QUOTA_PROJECT, Profile, Store, Target};
 use crate::{Error, Result};
@@ -35,7 +37,8 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
         .artifacts
         .iter()
         .map(|artifact| jars::path(&directory, artifact));
-    let classpath = std::env::join_paths(paths).map_err(|e| Error::failed(format!("the jars as a classpath: {e}")))?;
+    let classpath = std::env::join_paths(paths)
+        .map_err(|e| Error::condition(InvalidArtifactPath::new(directory.display().to_string(), Cause::of(e))))?;
     profile
         .startup
         .insert(HADOOP_CLASSPATH.into(), classpath.to_string_lossy().into_owned());

@@ -18,6 +18,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use metalake::environment;
 use url::Url;
 
+use metalake_errors::{
+    Cause, InternalErrorTask, InvalidPipelineOption, PipelineAlreadyExists, PipelineHostMismatch,
+    PipelineTargetNotEmpty,
+};
 pub use runner::{ARROYO, ARROYO_IMAGE};
 pub use sql::{Verb, rows, state_name, verb_of};
 pub use statement::{Names, names_of};
@@ -109,12 +113,12 @@ impl Lake {
     ) -> Result<Pipeline> {
         check_name(name)?;
         if options.parallelism == 0 {
-            return Err(Error::usage("a pipeline runs with a parallelism of 1 or more"));
+            return Err(Error::condition(InvalidPipelineOption::new(name).invalid_value()));
         }
         let records = self.records()?;
         // Its name first: a taken one is the answer, whatever else the query says.
         if records.has(name).await? {
-            return Err(Error::usage(format!("a pipeline {name} exists")));
+            return Err(Error::condition(PipelineAlreadyExists::new(name)));
         }
         let names = names_of(query, on)?;
         for path in names.reads.iter().chain(&names.writes) {
@@ -126,10 +130,7 @@ impl Lake {
             session.on_ref(on);
             for path in &names.writes {
                 if session.has_rows(&format!("select 1 from {}", path.quoted())).await? {
-                    return Err(Error::usage(format!(
-                        "{path} has rows: a new pipeline starts from what its sources hold, so what it writes into \
-                         starts empty; `empty_target` empties it first"
-                    )));
+                    return Err(Error::condition(PipelineTargetNotEmpty::new(name, path.to_string())));
                 }
             }
         }
@@ -384,9 +385,10 @@ fn here(handle: &Handle, name: &str) -> Result<()> {
     if handle.here() {
         return Ok(());
     }
-    Err(Error::usage(format!(
-        "the pipeline {name} runs on {}: it is stopped and started there",
-        handle.host
+    Err(Error::condition(PipelineHostMismatch::new(
+        name,
+        handle.host.to_string(),
+        "this machine",
     )))
 }
 
@@ -397,5 +399,5 @@ async fn stopped(handle: Handle) -> Result<()> {
     }
     tokio::task::spawn_blocking(move || handle.stop())
         .await
-        .map_err(|e| Error::failed(e.to_string()))?
+        .map_err(|e| Error::condition(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?
 }

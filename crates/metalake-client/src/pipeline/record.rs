@@ -6,6 +6,10 @@ use std::future::Future;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use metalake::Storage;
+use metalake_errors::{
+    Cause, InternalErrorPipeline, InvalidPipelineName, PipelineAlreadyExists, PipelineLockNotAvailable,
+    PipelineNotFound, PipelineRecordWriteFailed,
+};
 use object_store::{ObjectStore, ObjectStoreExt, PutMode, PutOptions, PutPayload, UpdateVersion};
 use serde::{Deserialize, Serialize};
 
@@ -83,9 +87,7 @@ pub fn check_name(name: &str) -> Result<()> {
     if first && rest && name.len() <= 63 {
         return Ok(());
     }
-    Err(Error::usage(format!(
-        "{name:?} is not a pipeline's name: a lowercase letter, then lowercase letters, digits, `_` or `-`, at most 63"
-    )))
+    Err(Error::condition(InvalidPipelineName::new(name)))
 }
 
 /// The pipelines of a lake, in its warehouse.
@@ -129,17 +131,18 @@ impl Records {
         match self.storage.store().put_opts(&path, payload(record)?, options).await {
             Ok(_) => Ok(()),
             Err(object_store::Error::AlreadyExists { .. }) => {
-                Err(Error::usage(format!("a pipeline {} exists", record.name)))
+                Err(Error::condition(PipelineAlreadyExists::new(record.name.to_string())))
             }
-            Err(e) => Err(Error::failed(format!(
-                "the pipeline {} could not be kept: {e}",
-                record.name
+            Err(e) => Err(Error::condition(PipelineRecordWriteFailed::new(
+                record.name.to_string(),
+                Cause::of(e),
             ))),
         }
     }
 
     pub async fn put(&self, record: &Record) -> Result<()> {
-        let bytes = serde_json::to_vec_pretty(record).map_err(|e| Error::failed(e.to_string()))?;
+        let bytes = serde_json::to_vec_pretty(record)
+            .map_err(|e| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
         Ok(self.storage.put(&self.url(&record.name), bytes.into()).await?)
     }
 
@@ -151,10 +154,11 @@ impl Records {
     pub async fn get(&self, name: &str) -> Result<Record> {
         let url = self.url(name);
         if !self.storage.exists(&url).await? {
-            return Err(Error::usage(format!("there is no pipeline {name}")));
+            return Err(Error::condition(PipelineNotFound::new(name)));
         }
         let bytes = self.storage.get(&url).await?;
-        serde_json::from_slice(&bytes).map_err(|e| Error::failed(format!("the pipeline {name} is unreadable: {e}")))
+        serde_json::from_slice(&bytes)
+            .map_err(|e| Error::condition(InternalErrorPipeline::malformed_record(Cause::of(e))))
     }
 
     /// Every pipeline, by name.
@@ -221,7 +225,7 @@ impl Records {
                 format!("the pipeline {name} is being changed by {host}: try again once it is done"),
             )
         };
-        let failed = |e: object_store::Error| Error::failed(format!("the pipeline {name} could not be locked: {e}"));
+        let failed = |e: object_store::Error| Error::condition(PipelineLockNotAvailable::new(name, Cause::of(e)));
         let lock = Lock {
             store: store.clone(),
             path: path.clone(),
@@ -322,7 +326,8 @@ async fn release(store: std::sync::Arc<dyn ObjectStore>, path: object_store::pat
 }
 
 fn payload(record: &Record) -> Result<PutPayload> {
-    let bytes = serde_json::to_vec_pretty(record).map_err(|e| Error::failed(e.to_string()))?;
+    let bytes = serde_json::to_vec_pretty(record)
+        .map_err(|e| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
     Ok(PutPayload::from(bytes))
 }
 

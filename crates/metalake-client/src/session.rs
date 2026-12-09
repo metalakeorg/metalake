@@ -21,6 +21,11 @@ use datafusion::prelude::SessionContext;
 use datafusion::sql::parser::{DFParser, Statement};
 use futures_util::{StreamExt, TryStreamExt};
 use metalake_datafusion::{MetaLake, MetaLakeOptions, Source, WrittenRow};
+use metalake_errors::{
+    BuildFeatureNotEnabled, CannotDropSessionRef, Cause, ChangeFeedRowsNotAvailable, InternalErrorClient,
+    InternalErrorPlan, InvalidDeleteFilter, MissingStatement, RefNotFound, SessionPointReadOnly,
+};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::write::{Details, TablePath, Written};
 use crate::{Error, Lake, Result};
@@ -132,9 +137,9 @@ async fn distributed(engine: &MetaLake, url: &str) -> Result<SessionContext> {
 
 #[cfg(not(feature = "distributed"))]
 async fn distributed(_: &MetaLake, url: &str) -> Result<SessionContext> {
-    Err(Error::usage(format!(
-        "{url}: this build runs statements in its own process only, without the `distributed` feature"
-    )))
+    Err(Error::condition(
+        BuildFeatureNotEnabled::new("distributed").path(url).distributed(),
+    ))
 }
 
 /// A statement ready to read: a read at the point it was prepared, or what a statement that already ran answered.
@@ -227,10 +232,10 @@ impl Session {
         if self.current_ref() == self.current_ref_name() {
             return Ok(());
         }
-        Err(Error::usage(format!(
-            "{what} is on a branch as it is now, and this session reads {} at a point: USE BRANCH {} first",
+        Err(Error::condition(SessionPointReadOnly::new(
+            self.current_ref(),
+            what,
             self.current_ref_name(),
-            self.current_ref_name()
         )))
     }
 
@@ -244,7 +249,7 @@ impl Session {
     pub fn parse(text: &str) -> Result<Vec<Statement>> {
         let statements = DFParser::parse_sql(text)?;
         if statements.is_empty() {
-            return Err(Error::usage("no statement to run"));
+            return Err(Error::condition(MissingStatement::new().empty_text()));
         }
         Ok(statements.into())
     }
@@ -268,7 +273,7 @@ impl Session {
     /// Prepares one statement of text on the ref `on`, whatever ref the session is on: a table's own reads.
     pub async fn prepare_on(&self, text: &str, on: &str) -> Result<Prepared> {
         let [statement] = <[Statement; 1]>::try_from(Self::parse(text)?)
-            .map_err(|_| Error::failed("one statement is prepared on a ref"))?;
+            .map_err(|_| Error::condition(InternalErrorPlan::generated_statement_mismatch()))?;
         self.prepare_in(&self.context_on(on)?, statement).await
     }
 
@@ -290,15 +295,16 @@ impl Session {
     /// makes is looked at and not its text: one `delete`, of this table, and nothing else.
     pub async fn delete(&self, path: &TablePath, filter: &str, details: Details) -> Result<Written> {
         let text = format!("delete from {} where {filter}", path.quoted());
-        let statements = Self::parse(&text).map_err(|e| Error::usage(format!("{filter}: {e}")))?;
+        let statements = Self::parse(&text)
+            .map_err(|e| Error::condition(InvalidDeleteFilter::new(filter).cause(Cause::of(e)).malformed()))?;
         let [statement] = <[Statement; 1]>::try_from(statements)
-            .map_err(|_| Error::usage(format!("{filter}: a filter is one expression")))?;
+            .map_err(|_| Error::condition(InvalidDeleteFilter::new(filter).not_single_delete()))?;
         let frame = self.engine.execute(&self.context_on(&path.on)?, statement).await?;
         let LogicalPlan::Dml(delete) = frame.logical_plan() else {
-            return Err(Error::usage(format!("{filter}: a filter is one expression")));
+            return Err(Error::condition(InvalidDeleteFilter::new(filter).not_single_delete()));
         };
         if delete.op != WriteOp::Delete || delete.table_name.table() != path.name {
-            return Err(Error::usage(format!("{filter}: a filter is one expression")));
+            return Err(Error::condition(InvalidDeleteFilter::new(filter).not_single_delete()));
         }
         let row = self.run_with(frame, details).await?;
         Ok(Written::of_statement(row.outcome, row.count))
@@ -316,7 +322,7 @@ impl Session {
         let batch = batches
             .iter()
             .find(|b| b.num_rows() > 0)
-            .ok_or_else(|| Error::failed("a write answered no row"))?;
+            .ok_or_else(|| Error::condition(InternalErrorClient::unexpected_write_response()))?;
         Ok(WrittenRow::of(batch)?)
     }
 
@@ -333,8 +339,8 @@ impl Session {
 
     /// Runs one `merge into` on the ref `on`, and says how many rows it inserted and updated.
     pub(crate) async fn merge(&self, text: &str, on: &str, details: Details) -> Result<Written> {
-        let [statement] =
-            <[Statement; 1]>::try_from(Self::parse(text)?).map_err(|_| Error::failed("a merge is one statement"))?;
+        let [statement] = <[Statement; 1]>::try_from(Self::parse(text)?)
+            .map_err(|_| Error::condition(InternalErrorPlan::generated_statement_mismatch()))?;
         let frame = self.engine.execute(&self.context_on(on)?, statement).await?;
         let row = self.run_with(frame, details).await?;
         Ok(Written::of_statement(row.outcome, row.count).merged(row.inserted, row.updated))
@@ -490,9 +496,7 @@ impl Session {
             }
             RefVerb::Drop { kind, name, if_exists } => {
                 if name == self.current_ref_name() {
-                    return Err(Error::usage(format!(
-                        "{name} is the ref this session is on: USE another before dropping it"
-                    )));
+                    return Err(Error::condition(CannotDropSessionRef::new(name)));
                 }
                 if if_exists && named(lake.refs(Some(kind)).await?, &name).is_empty() {
                     return dropped_rows(None);
@@ -520,7 +524,7 @@ impl Session {
                         crate::refs::RefKind::Branch => "branch",
                         crate::refs::RefKind::Tag => "tag",
                     };
-                    return Err(Error::usage(format!("no {kind} {name}")));
+                    return Err(Error::condition(RefNotFound::new(name).kind(kind).session()));
                 }
                 // At a point, the ref is read as it was then: `name@point`, as the engine finds it.
                 match at {
@@ -550,7 +554,7 @@ impl Session {
         for step in Self::steps(text)? {
             last = Some(self.step(step).await?);
         }
-        last.ok_or_else(|| Error::usage("no statement to run"))
+        last.ok_or_else(|| Error::condition(MissingStatement::new().empty_text()))
     }
 
     /// Takes a new picture of what `information_schema` shows, for what others changed. A table or a ref named in a
@@ -581,10 +585,8 @@ impl PartitionStream for Once {
         let rows = self.rows.lock().expect("rows are only taken").take();
         let rows: futures_util::stream::BoxStream<'static, datafusion::error::Result<RecordBatch>> = match rows {
             Some(rows) => rows.map_err(|e| DataFusionError::External(Box::new(e))).boxed(),
-            None => futures_util::stream::once(async {
-                Err(DataFusionError::Execution("the rows of a step are read once".into()))
-            })
-            .boxed(),
+            None => futures_util::stream::once(async { Err(tunnel(Report::new(ChangeFeedRowsNotAvailable::new(0)))) })
+                .boxed(),
         };
         Box::pin(RecordBatchStreamAdapter::new(self.schema.clone(), rows))
     }

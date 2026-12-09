@@ -10,6 +10,13 @@ use std::path::{Path, PathBuf};
 use metalake::environment::{self, has_password, storage_options, without_password};
 use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE};
 use metalake::{Auth, Catalog, CatalogConfig, Storage};
+use metalake_errors::{
+    AmbiguousPostgresCredential, CannotUseCloudCredentialOnLocalPostgres, Cause, EngineAlreadyExists, EngineNotFound,
+    InternalErrorClient, InvalidLakeFile, InvalidLakePath, InvalidWarehousePath, LakeFileAlreadyExists,
+    LakeFileNotFound, LakeFileParseFailed, LakeFileReadFailed, LakeFileWriteFailed, LakeNotFound,
+    LocalPostgresNotFound, MissingWarehouse, UnexpectedConnectionStringCredential, WarehouseNotConfigured,
+    WarehouseProbeFailed,
+};
 use metalake_local::{Binaries, Cluster};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -90,20 +97,20 @@ impl Location {
         let connection = match (&self.postgres, &self.local, auth) {
             (Some(postgres), None, Auth::Password) => with_password(postgres),
             (Some(_), None, auth) if env::var_os(environment::PASSWORD).is_some() => {
-                return Err(Error::usage(format!(
-                    "auth `{}` signs in with a token: unset PGPASSWORD",
-                    auth.name()
-                )));
+                return Err(Error::condition(AmbiguousPostgresCredential::new(auth.name())));
             }
             (Some(postgres), None, _) => postgres.clone(),
             (None, Some(_), Auth::Password) => self.cluster()?.ensure()?,
             (None, Some(_), auth) => {
-                return Err(Error::usage(format!(
-                    "a lake's own Postgres signs in by its own password, not auth `{}`",
-                    auth.name()
+                return Err(Error::condition(CannotUseCloudCredentialOnLocalPostgres::new(
+                    self.directory
+                        .as_deref()
+                        .map(|d| d.display().to_string())
+                        .unwrap_or_default(),
+                    auth.name(),
                 )));
             }
-            _ => return Err(Error::failed(format!("{FILE} must say either postgres or local"))),
+            _ => return Err(Error::condition(InvalidLakeFile::new(FILE).ambiguous_postgres())),
         };
         let mut config = CatalogConfig::new(connection, self.schema()).auth(auth);
         if let Some(connections) = connections {
@@ -122,10 +129,14 @@ impl Location {
     }
 
     fn cluster(&self) -> Result<Cluster> {
-        let local = self
-            .local
-            .as_ref()
-            .ok_or_else(|| Error::failed("this lake has no Postgres of its own"))?;
+        let local = self.local.as_ref().ok_or_else(|| {
+            Error::condition(LocalPostgresNotFound::new(
+                self.directory
+                    .as_deref()
+                    .map(|d| d.display().to_string())
+                    .unwrap_or_default(),
+            ))
+        })?;
         Ok(Cluster::open(local, Binaries::find()?)?)
     }
 
@@ -150,9 +161,7 @@ impl Location {
         let here = env::current_dir()?;
         match here.ancestors().map(|d| d.join(FILE)).find(|f| f.is_file()) {
             Some(file) => Self::read(&file),
-            None => Err(Error::failed(format!(
-                "no {FILE} here or above: run `metalake init`, or set METALAKE_POSTGRES"
-            ))),
+            None => Err(Error::condition(LakeNotFound::new(here.display().to_string()).search())),
         }
     }
 
@@ -184,10 +193,11 @@ impl Location {
                         directory: None,
                     },
                     _ => {
-                        return Err(Error::failed(format!(
-                            "{}: neither a {FILE} nor a lake is there",
-                            directory.display()
-                        )));
+                        return Err(Error::condition(
+                            LakeNotFound::new(directory.display().to_string())
+                                .path(directory.display().to_string())
+                                .at_path(),
+                        ));
                     }
                 }
             }
@@ -197,9 +207,10 @@ impl Location {
     }
 
     fn read(file: &Path) -> Result<Self> {
-        let text = fs::read_to_string(file).map_err(|e| Error::failed(format!("{}: {e}", file.display())))?;
-        let mut location: Self =
-            toml::from_str(&text).map_err(|e| Error::failed(format!("{}: {e}", file.display())))?;
+        let text = fs::read_to_string(file)
+            .map_err(|e| Error::condition(LakeFileReadFailed::new(file.display().to_string(), Cause::of(e))))?;
+        let mut location: Self = toml::from_str(&text)
+            .map_err(|e| Error::condition(LakeFileParseFailed::new(file.display().to_string(), Cause::of(e))))?;
         let directory = file.parent().unwrap_or(Path::new("."));
         location.local = location.local.map(|local| within(directory, &local));
         location.directory = Some(std::path::absolute(directory)?);
@@ -210,10 +221,11 @@ impl Location {
 /// The engines a lake's file names, edited in place: what else the file holds, comments too, is kept. Written whole to a
 /// file beside it, then renamed over it, so that a reader never sees half of it.
 fn edit_engines<T>(file: &Path, edit: impl FnOnce(&mut toml_edit::Table) -> Result<T>) -> Result<T> {
-    let text = fs::read_to_string(file).map_err(|e| Error::failed(format!("{}: {e}", file.display())))?;
+    let text = fs::read_to_string(file)
+        .map_err(|e| Error::condition(LakeFileReadFailed::new(file.display().to_string(), Cause::of(e))))?;
     let mut document: toml_edit::DocumentMut = text
         .parse()
-        .map_err(|e| Error::failed(format!("{}: {e}", file.display())))?;
+        .map_err(|e| Error::condition(LakeFileParseFailed::new(file.display().to_string(), Cause::of(e))))?;
     let engines = document
         .entry("engines")
         .or_insert_with(|| {
@@ -222,11 +234,17 @@ fn edit_engines<T>(file: &Path, edit: impl FnOnce(&mut toml_edit::Table) -> Resu
             toml_edit::Item::Table(table)
         })
         .as_table_mut()
-        .ok_or_else(|| Error::failed(format!("{}: `engines` is not a table", file.display())))?;
+        .ok_or_else(|| {
+            Error::condition(
+                InvalidLakeFile::new(file.display().to_string())
+                    .file(file.display().to_string())
+                    .malformed_engines(),
+            )
+        })?;
     let answer = edit(engines)?;
     let written = file.with_extension("toml.writing");
-    fs::write(&written, document.to_string()).map_err(|e| Error::failed(format!("{}: {e}", written.display())))?;
-    fs::rename(&written, file).map_err(|e| Error::failed(format!("{}: {e}", file.display())))?;
+    fs::write(&written, document.to_string()).map_err(|e| Error::condition(LakeFileWriteFailed::new(Cause::of(e))))?;
+    fs::rename(&written, file).map_err(|e| Error::condition(LakeFileWriteFailed::new(Cause::of(e))))?;
     Ok(answer)
 }
 
@@ -263,11 +281,9 @@ impl LakeFile {
     /// The file a command in `dir` means: there, or the nearest above it.
     pub fn find(dir: Option<&Path>) -> Result<Self> {
         let location = Location::find(dir)?;
-        let directory = location.directory.ok_or_else(|| {
-            Error::usage(format!(
-                "the lake is named by the environment, with no {FILE}: an engine is named in one"
-            ))
-        })?;
+        let directory = location
+            .directory
+            .ok_or_else(|| Error::condition(LakeFileNotFound::new(FILE)))?;
         Ok(Self {
             path: directory.join(FILE),
         })
@@ -303,10 +319,7 @@ impl LakeFile {
 pub(crate) fn named_engine(mut engines: Engines, name: &str) -> Result<EngineConfig> {
     engines.remove(name).ok_or_else(|| {
         let named: Vec<&str> = engines.keys().map(String::as_str).collect();
-        Error::usage(match named.as_slice() {
-            [] => format!("no engine `{name}`: none is named; `metalake engine add` names one"),
-            named => format!("no engine `{name}`: the engines are {}", named.join(", ")),
-        })
+        Error::condition(EngineNotFound::new(name).engines(engines.iter().map(|(name, _)| name.to_string())))
     })
 }
 
@@ -315,9 +328,7 @@ fn add_engine_in(file: &Path, name: &str, config: &EngineConfig, replace: bool) 
     config.validate()?;
     edit_engines(file, |engines| {
         if engines.contains_key(name) && !replace {
-            return Err(Error::usage(format!(
-                "an engine `{name}` is named already: --replace replaces it"
-            )));
+            return Err(Error::condition(EngineAlreadyExists::new(name)));
         }
         engines.insert(name, toml_edit::Item::Table(engine_table(config)));
         Ok(())
@@ -327,7 +338,9 @@ fn add_engine_in(file: &Path, name: &str, config: &EngineConfig, replace: bool) 
 fn remove_engine_in(file: &Path, name: &str) -> Result<()> {
     edit_engines(file, |engines| match engines.remove(name) {
         Some(_) => Ok(()),
-        None => Err(Error::usage(format!("no engine `{name}`"))),
+        None => Err(Error::condition(
+            EngineNotFound::new(name).engines(engines.iter().map(|(name, _)| name.to_string())),
+        )),
     })
 }
 
@@ -357,11 +370,11 @@ impl Lake {
 
     /// The file that names this lake: where its engines are named.
     fn file(&self) -> Result<PathBuf> {
-        let directory = self.location.directory.as_ref().ok_or_else(|| {
-            Error::usage(format!(
-                "this lake was named by its catalog, with no {FILE}: an engine is named in one"
-            ))
-        })?;
+        let directory = self
+            .location
+            .directory
+            .as_ref()
+            .ok_or_else(|| Error::condition(LakeFileNotFound::new(FILE)))?;
         Ok(directory.join(FILE))
     }
 
@@ -464,14 +477,17 @@ impl Lake {
             return Self::create_with(catalog, warehouse, schema, None, None, auth).await;
         }
         if auth != Auth::Password {
-            return Err(Error::usage(format!(
-                "a lake's own Postgres signs in by its own password, not auth `{}`",
-                auth.name()
+            return Err(Error::condition(CannotUseCloudCredentialOnLocalPostgres::new(
+                catalog,
+                auth.name(),
             )));
         }
         let path = std::path::absolute(catalog)?;
         let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
-            return Err(Error::usage(format!("{catalog}: a lake is a directory inside another")));
+            return Err(Error::condition(InvalidLakePath::new(
+                path.display().to_string().to_string(),
+                catalog,
+            )));
         };
         Self::create(name, warehouse, schema, Some(parent), None).await
     }
@@ -499,9 +515,7 @@ impl Lake {
         auth: Auth,
     ) -> Result<Self> {
         if has_password(catalog) {
-            return Err(Error::usage(
-                "a password does not go in the command line or in a file: set PGPASSWORD",
-            ));
+            return Err(Error::condition(UnexpectedConnectionStringCredential::new("password")));
         }
         let dir = dir.unwrap_or(Path::new("."));
         let own = !is_postgres(catalog);
@@ -511,7 +525,7 @@ impl Lake {
                 let data = dir.join(catalog).join("data");
                 warehouse_url(&data.to_string_lossy())?
             }
-            None => return Err(Error::usage("a lake on an existing Postgres needs a warehouse")),
+            None => return Err(Error::condition(MissingWarehouse::new())),
         };
         let mut location = Location {
             postgres: (!own).then(|| catalog.to_string()),
@@ -525,22 +539,25 @@ impl Lake {
         // A lake's own Postgres is refused a cloud's auth before anything is written.
         location.auth()?;
         if own && auth != Auth::Password {
-            return Err(Error::usage(format!(
-                "a lake's own Postgres signs in by its own password, not auth `{}`",
-                auth.name()
+            return Err(Error::condition(CannotUseCloudCredentialOnLocalPostgres::new(
+                dir.display().to_string().to_string(),
+                auth.name(),
             )));
         }
         fs::create_dir_all(dir)?;
         let file = dir.join(FILE);
-        let text = toml::to_string(&location).map_err(|e| Error::failed(e.to_string()))?;
+        let text = toml::to_string(&location)
+            .map_err(|e| Error::condition(InternalErrorClient::state_file_serialize_failed()))?;
         OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&file)
             .and_then(|mut f| f.write_all(text.as_bytes()))
             .map_err(|e| match e.kind() {
-                ErrorKind::AlreadyExists => Error::failed(format!("{} already exists", file.display())),
-                _ => Error::failed(format!("{}: {e}", file.display())),
+                ErrorKind::AlreadyExists => {
+                    Error::condition(LakeFileAlreadyExists::new(FILE, file.display().to_string().to_string()))
+                }
+                _ => Error::condition(LakeFileWriteFailed::new(Cause::of(e))),
             })?;
         location.local = location.local.map(|local| within(dir, &local));
         // The lake just made is named by the file just written, as the next command finds it.
@@ -570,10 +587,11 @@ impl Lake {
     /// The store of the catalog's warehouse, with the credentials of the environment. Only a verb that moves bytes
     /// asks for it.
     pub fn storage(&self) -> Result<Storage> {
-        let warehouse = self
-            .catalog
-            .warehouse()
-            .ok_or_else(|| Error::failed("the catalog has no warehouse"))?;
+        let warehouse = self.catalog.warehouse().ok_or_else(|| {
+            Error::condition(WarehouseNotConfigured::new(
+                self.location.schema.clone().unwrap_or_default(),
+            ))
+        })?;
         Ok(Storage::new(warehouse, storage_options(env::vars_os()))?)
     }
 
@@ -599,10 +617,11 @@ impl Lake {
 
     /// The warehouse's URL, where the lake's files are.
     pub(crate) fn warehouse(&self) -> Result<String> {
-        self.catalog
-            .warehouse()
-            .map(str::to_string)
-            .ok_or_else(|| Error::failed("the catalog has no warehouse"))
+        self.catalog.warehouse().map(str::to_string).ok_or_else(|| {
+            Error::condition(WarehouseNotConfigured::new(
+                self.location.schema.clone().unwrap_or_default(),
+            ))
+        })
     }
 
     /// How to reach the catalog's Postgres, with its password: what a pipeline's process is given, never printed.
@@ -629,7 +648,7 @@ impl Lake {
 /// Writes and deletes an object in a new warehouse, so that a store that cannot be reached or credentials that do not
 /// serve are said now, and not at the first write large enough to leave the catalog.
 async fn check_warehouse(warehouse: &str) -> Result<()> {
-    let failed = |e: metalake::Error| Error::failed(format!("the warehouse {warehouse} cannot be written: {e}"));
+    let failed = |e: metalake::Error| Error::condition(WarehouseProbeFailed::new(warehouse, Cause::of(e)));
     let storage = Storage::new(warehouse, storage_options(env::vars_os())).map_err(failed)?;
     let probe = format!(
         "{}/.metalake-{}",
@@ -656,7 +675,7 @@ fn warehouse_url(warehouse: &str) -> Result<String> {
     fs::create_dir_all(warehouse)?;
     let path: PathBuf = std::path::absolute(warehouse)?;
     let url = Url::from_directory_path(&path)
-        .map_err(|()| Error::failed(format!("{} is not a directory", path.display())))?;
+        .map_err(|()| Error::condition(InvalidWarehousePath::new(path.display().to_string())))?;
     Ok(url.to_string())
 }
 

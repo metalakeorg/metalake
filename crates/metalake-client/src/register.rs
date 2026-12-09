@@ -2,6 +2,7 @@
 //! The table is named as SQL names one (I7), on a branch, `main` unless told.
 
 use metalake::register::{self, BATCH, Register, RegisterSchema, Report, SchemaReport};
+use metalake_errors::InvalidRegisterPartitionField;
 
 use crate::{Error, Lake, Result};
 
@@ -29,7 +30,7 @@ impl RegisterRequest {
         let (column, ty) = text
             .split_once(':')
             .filter(|(c, t)| !c.is_empty() && !t.is_empty())
-            .ok_or_else(|| Error::usage(format!("a partition column is column:type, as dt:date, not {text}")))?;
+            .ok_or_else(|| Error::condition(InvalidRegisterPartitionField::new(text).value(text).malformed()))?;
         Ok((column.to_string(), ty.to_lowercase()))
     }
 }

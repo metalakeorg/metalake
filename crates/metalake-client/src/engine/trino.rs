@@ -8,6 +8,10 @@ use std::time::Duration;
 use datafusion::arrow::array::{ArrayRef, RecordBatch, StringArray};
 use datafusion::arrow::compute::{CastOptions, cast_with_options};
 use datafusion::arrow::datatypes::{DataType, Field, Schema, SchemaRef, TimeUnit};
+use metalake_errors::{
+    Cause, EngineAccessDenied, EngineCredentialNotFound, EngineStatementFailed, EngineTlsSetupFailed,
+    EngineUnavailable, InvalidEngineHeaderValue,
+};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use serde::Deserialize;
 use serde_json::Value;
@@ -59,13 +63,12 @@ impl Trino {
     /// before anything is sent.
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         let secret = |variable: &str| {
-            std::env::var(variable)
-                .map_err(|_| Error::usage(format!("the engine `{name}` signs in by ${variable}, which is not set")))
+            std::env::var(variable).map_err(|_| Error::condition(EngineCredentialNotFound::new(name, variable)))
         };
         let mut headers = HeaderMap::new();
         let mut set = |key: &'static str, value: &str| -> Result<()> {
             let value = HeaderValue::from_str(value)
-                .map_err(|_| Error::usage(format!("the engine `{name}`: {key} cannot be `{value}`")))?;
+                .map_err(|_| Error::condition(InvalidEngineHeaderValue::new(name).header(key).value(value)))?;
             headers.insert(key, value);
             Ok(())
         };
@@ -89,7 +92,7 @@ impl Trino {
         let http = reqwest::Client::builder()
             .timeout(PAGE)
             .build()
-            .map_err(|e| Error::failed(format!("a client of Trino: {e}")))?;
+            .map_err(|e| Error::condition(EngineTlsSetupFailed::new(Cause::of(e))))?;
         Ok(Self {
             url: config.url.trim_end_matches('/').to_string(),
             catalog: config.catalog().to_string(),
@@ -117,7 +120,9 @@ impl Trino {
         loop {
             if let Some(failed) = page.error {
                 let name = failed.error_name.map(|n| format!("{n}: ")).unwrap_or_default();
-                return Err(Error::failed(format!("trino: {name}{}", failed.message)));
+                return Err(Error::condition(
+                    EngineStatementFailed::new(failed.message.to_string()).engine(name),
+                ));
             }
             if columns.is_none() {
                 columns = page.columns;
@@ -133,7 +138,13 @@ impl Trino {
 
     /// One page, asked again while Trino says it is busy.
     async fn page(&self, request: reqwest::RequestBuilder) -> Result<Page> {
-        let reach = |e: reqwest::Error| Error::failed(format!("trino at {}: {e}", self.url));
+        let reach = |e: reqwest::Error| {
+            Error::condition(
+                EngineUnavailable::new("trino", self.url.to_string())
+                    .cause(Cause::of(e))
+                    .connection_failed(),
+            )
+        };
         for again in 0..=AGAIN {
             let asked = request
                 .try_clone()
@@ -148,11 +159,17 @@ impl Trino {
                 continue;
             }
             if status.as_u16() == 401 {
-                return Err(Error::usage(format!("trino at {} refuses who asks: 401", self.url)));
+                return Err(Error::condition(
+                    EngineAccessDenied::new("trino", self.url.to_string()).status(i64::from(status.as_u16())),
+                ));
             }
             if !status.is_success() {
                 let said = asked.text().await.unwrap_or_default();
-                return Err(Error::failed(format!("trino at {}: {status}: {said}", self.url)));
+                return Err(Error::condition(
+                    EngineStatementFailed::new(said.to_string())
+                        .url(self.url.to_string())
+                        .status(i64::from(status.as_u16())),
+                ));
             }
             return asked.json::<Page>().await.map_err(reach);
         }

@@ -13,6 +13,9 @@ use crate::{Error, Lake, Result, Session};
 
 /// Where a table is, as SQL says it: the core's rule, which every face reads names by.
 pub use metalake::TablePath;
+use metalake_errors::{
+    ArrowWriteFailed, Cause, ColumnNotFound, ColumnTypeMismatch, MissingRowKey, RowKeyViolation, WriteColumnsMismatch,
+};
 
 /// A name as a statement says it, whatever it holds.
 fn quoted(name: &str) -> String {
@@ -175,9 +178,9 @@ impl Adapter {
         let missing: Vec<&String> = want.iter().filter(|n| !have.contains(n)).collect();
         let extra: Vec<&String> = have.iter().filter(|n| !want.contains(n)).collect();
         if !missing.is_empty() || !extra.is_empty() {
-            return Err(Error::usage(format!(
-                "the columns are not the table's: missing {missing:?}, extra {extra:?}"
-            )));
+            return Err(Error::condition(
+                WriteColumnsMismatch::new(format!("{extra:?}"), format!("{missing:?}")).table(table.to_string()),
+            ));
         }
         let mut columns = Vec::with_capacity(want.len());
         for field in table.fields() {
@@ -187,11 +190,10 @@ impl Adapter {
                     true => "; a pandas column of integers with nulls is double: use the Int64 dtype",
                     false => "",
                 };
-                return Err(Error::usage(format!(
-                    "{} is {} and the table has {}{hint}",
+                return Err(Error::condition(ColumnTypeMismatch::new(
                     field.name(),
-                    column.data_type(),
-                    field.data_type()
+                    column.data_type().to_string().to_string(),
+                    field.data_type().to_string(),
                 )));
             }
             columns.push(at);
@@ -216,10 +218,11 @@ impl Adapter {
             .map(|(field, at)| {
                 let column = batch.column(*at);
                 cast_with_options(column, field.data_type(), &strict)
-                    .map_err(|e| Error::usage(format!("{}: {e}", field.name())))
+                    .map_err(|e| Error::condition(ArrowWriteFailed::new(Cause::of(e))))
             })
             .collect::<Result<Vec<ArrayRef>>>()?;
-        RecordBatch::try_new(self.schema.clone(), columns).map_err(|e| Error::usage(e.to_string()))
+        RecordBatch::try_new(self.schema.clone(), columns)
+            .map_err(|e| Error::condition(ArrowWriteFailed::new(Cause::of(e))))
     }
 }
 
@@ -295,13 +298,15 @@ impl Lake {
         S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
     {
         if on.is_empty() {
-            return Err(Error::usage("an upsert needs the columns of its key"));
+            return Err(Error::condition(MissingRowKey::new(path.to_string())));
         }
         let (branch, table) = self.table(path).await?;
         branch.writable()?;
         let schema = table.schema().clone();
         if let Some(unknown) = on.iter().find(|k| schema.column_with_name(k).is_none()) {
-            return Err(Error::usage(format!("{unknown} is not a column of the table")));
+            return Err(Error::condition(
+                ColumnNotFound::new(unknown, schema.to_string()).path(path.to_string()),
+            ));
         }
         let adapter = Adapter::new(given, &schema)?;
         let mut rows = Vec::new();
@@ -318,7 +323,15 @@ impl Lake {
                 .iter()
                 .any(|b| b.column_by_name(key).is_some_and(|c| c.null_count() > 0))
             {
-                return Err(Error::usage(format!("{key} is part of the key and has nulls")));
+                return Err(Error::condition(
+                    RowKeyViolation::new(
+                        rows.iter()
+                            .map(|b| i64::try_from(b.num_rows()).unwrap_or(i64::MAX))
+                            .sum::<i64>(),
+                    )
+                    .key(std::iter::once(key.to_string()))
+                    .nulls(),
+                ));
             }
         }
 
@@ -330,7 +343,9 @@ impl Lake {
             keys.join(", ")
         );
         if session.has_rows(&repeated).await? {
-            return Err(Error::usage(format!("a key of {on:?} is there more than once")));
+            return Err(Error::condition(
+                RowKeyViolation::new(0).key(on.iter().cloned()).duplicates(),
+            ));
         }
         let text = merge_text(&path.quoted(), &source.name(), &schema, on);
         session.merge(&text, &path.on, details).await

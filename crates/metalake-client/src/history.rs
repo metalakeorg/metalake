@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use metalake::{CommitEntry, Retention, SnapshotEntry};
+use metalake_errors::{MalformedDuration, MissingRetentionCriterion};
 
 use crate::{Error, Lake, Result, table};
 
@@ -21,7 +22,7 @@ pub fn duration(text: &str) -> Result<Duration> {
         .and_then(|n| n.parse::<u64>().ok());
     match (number, unit) {
         (Some(number), Some(unit)) => Ok(Duration::from_secs(number * unit)),
-        _ => Err(Error::usage(format!("{text}: a number and d, h, m or s"))),
+        _ => Err(Error::condition(MalformedDuration::new(text))),
     }
 }
 
@@ -42,9 +43,7 @@ impl Lake {
     /// nothing keeps everything, so it must say something.
     pub async fn retain(&self, on: &str, retention: &Retention) -> Result<()> {
         if retention.max_age.is_none() && retention.min_snapshots.is_none() && retention.min_seq.is_none() {
-            return Err(Error::usage(
-                "a ref needs what to keep: an age, a number of snapshots or a sequence",
-            ));
+            return Err(Error::condition(MissingRetentionCriterion::new(on)));
         }
         Ok(self.find_ref(on).await?.set_retention(retention).await?)
     }

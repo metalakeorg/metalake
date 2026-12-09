@@ -15,6 +15,9 @@ use std::sync::Arc;
 use datafusion::arrow::array::{ArrayRef, RecordBatch, StringArray};
 use datafusion::arrow::datatypes::{DataType, Field, Schema};
 use metalake::{NamespaceRow, Ref};
+use metalake_errors::{
+    CatalogAlreadyExists, CatalogNotEmpty, CatalogNotFound, InvalidCatalogName, InvalidStatementSyntax,
+};
 use serde_json::json;
 
 use crate::words::Words;
@@ -39,7 +42,7 @@ pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
         (Some("CREATE"), Some("CATALOG")) => {
             let if_not_exists = words.take("IF");
             if if_not_exists && !(words.take("NOT") && words.take("EXISTS")) {
-                return Err(Error::usage("CREATE CATALOG [IF NOT EXISTS] name"));
+                return Err(Error::condition(InvalidStatementSyntax::new(text)));
             }
             CatalogVerb::Create {
                 name: words.name("a catalog")?,
@@ -49,7 +52,7 @@ pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
         (Some("DROP"), Some("CATALOG")) => {
             let if_exists = words.take("IF");
             if if_exists && !words.take("EXISTS") {
-                return Err(Error::usage("DROP CATALOG [IF EXISTS] name"));
+                return Err(Error::condition(InvalidStatementSyntax::new(text)));
             }
             CatalogVerb::Drop {
                 name: words.name("a catalog")?,
@@ -90,7 +93,7 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
                 if if_not_exists {
                     return rows("name", vec![name]);
                 }
-                return Err(Error::usage(format!("a catalog {name} exists")));
+                return Err(Error::condition(CatalogAlreadyExists::new(name, on.name().to_string())));
             }
             on.writable()?;
             on.transaction().create_namespace(&[&name]).commit().await?;
@@ -101,7 +104,7 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
                 if if_exists {
                     return rows("deleted", Vec::new());
                 }
-                return Err(Error::usage(format!("no catalog {name}")));
+                return Err(Error::condition(CatalogNotFound::new(name, on.name().to_string())));
             }
             let inside = on
                 .namespaces()
@@ -109,9 +112,7 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
                 .into_iter()
                 .any(|row| row.namespace.len() > 1 && row.namespace[0] == name);
             if inside {
-                return Err(Error::usage(format!(
-                    "{name} holds schemas: drop them first, DROP CATALOG drops an empty one"
-                )));
+                return Err(Error::condition(CatalogNotEmpty::new(name)));
             }
             on.writable()?;
             let change = json!({"namespace": [name], "drop": true});
@@ -124,9 +125,7 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
 /// A catalog's name holds no `@`, which an Iceberg warehouse puts between it and its ref (`ventas@dev`).
 pub(crate) fn check_name(name: &str) -> Result<()> {
     if name.contains('@') {
-        return Err(Error::usage(format!(
-            "{name}: a catalog's name holds no @, which an Iceberg warehouse puts between a catalog and its ref"
-        )));
+        return Err(Error::condition(InvalidCatalogName::new(name)));
     }
     Ok(())
 }

@@ -42,6 +42,10 @@ mod errors;
 #[cfg(test)]
 mod fake;
 
+use metalake_errors::{
+    Cause, EngineCredentialNotFound, EngineSessionExpired, EngineTlsSetupFailed, EngineUnavailable,
+    InternalErrorEngine, InvalidEngineHeaderValue, InvalidEngineUrl, UnexpectedEngineUrlPart,
+};
 use proto::execute_plan_request::{RequestOption, request_option};
 use proto::execute_plan_response::ResponseType;
 use proto::spark_connect_service_client::SparkConnectServiceClient;
@@ -72,21 +76,20 @@ pub(crate) struct Endpoint {
 impl Endpoint {
     /// Refuses what is not Spark Connect's url, or holds what never goes in one here: a token is in `token_env`.
     pub(crate) fn parse(url: &str) -> Result<Self> {
-        let parsed = Url::parse(url).map_err(|e| Error::usage(format!("a Spark engine's url {url}: {e}")))?;
+        let parsed = Url::parse(url)
+            .map_err(|e| Error::condition(InvalidEngineUrl::new("spark").url(url).cause(Cause::of(e)).malformed()))?;
         if parsed.scheme() != "sc" {
-            return Err(Error::usage(format!(
-                "a Spark engine's url is Spark Connect's, sc://host:{PORT}, not {url}"
-            )));
+            return Err(Error::condition(
+                InvalidEngineUrl::new("spark").url(url).unsupported_scheme(),
+            ));
         }
         let host = parsed
             .host_str()
             .filter(|h| !h.is_empty())
-            .ok_or_else(|| Error::usage(format!("a Spark engine's url names no host: {url}")))?
+            .ok_or_else(|| Error::condition(InvalidEngineUrl::new("spark").url(url).missing_host()))?
             .to_string();
         if parsed.query().is_some() || parsed.fragment().is_some() || !parsed.username().is_empty() {
-            return Err(Error::usage(
-                "a Spark engine's url is sc://host:port[/;use_ssl=true], nothing else: a token is never in it, but in                  the variable token_env names",
-            ));
+            return Err(Error::condition(UnexpectedEngineUrlPart::new("path or parameters")));
         }
         let mut tls = false;
         let path = parsed.path().trim_start_matches('/');
@@ -94,18 +97,24 @@ impl Endpoint {
             match parameter.split_once('=') {
                 Some(("use_ssl", value)) => {
                     tls = value.parse().map_err(|_| {
-                        Error::usage(format!("a Spark engine's url: use_ssl is true or false, not {value}"))
+                        Error::condition(
+                            InvalidEngineUrl::new("spark")
+                                .url(url)
+                                .value(value)
+                                .unsupported_parameter(),
+                        )
                     })?
                 }
                 Some(("token", _)) => {
-                    return Err(Error::usage(
-                        "a Spark engine's token is never in its url: name the variable that holds it, token_env",
-                    ));
+                    return Err(Error::condition(UnexpectedEngineUrlPart::new("token")));
                 }
                 _ => {
-                    return Err(Error::usage(format!(
-                        "a Spark engine's url takes use_ssl alone, not `{parameter}`"
-                    )));
+                    return Err(Error::condition(
+                        InvalidEngineUrl::new("spark")
+                            .url(url)
+                            .part(parameter)
+                            .unsupported_parameter(),
+                    ));
                 }
             }
         }
@@ -193,22 +202,27 @@ impl Spark {
         let endpoint = Endpoint::parse(&config.url)?;
         let bearer = match &config.token_env {
             Some(variable) => {
-                let token = std::env::var(variable).map_err(|_| {
-                    Error::usage(format!("the engine `{name}` signs in by ${variable}, which is not set"))
-                })?;
+                let token = std::env::var(variable)
+                    .map_err(|_| Error::condition(EngineCredentialNotFound::new(name, variable)))?;
                 let value = format!("Bearer {token}")
                     .parse()
-                    .map_err(|_| Error::usage(format!("the engine `{name}`: its token is not a header's value")))?;
+                    .map_err(|_| Error::condition(InvalidEngineHeaderValue::new(name)))?;
                 Bearer(Some(value))
             }
             None => Bearer(None),
         };
-        let mut channel =
-            Channel::from_shared(endpoint.uri()).map_err(|e| Error::usage(format!("spark at {}: {e}", config.url)))?;
+        let mut channel = Channel::from_shared(endpoint.uri()).map_err(|e| {
+            Error::condition(
+                InvalidEngineUrl::new(name)
+                    .url(config.url.to_string())
+                    .cause(Cause::of(e))
+                    .malformed(),
+            )
+        })?;
         if endpoint.tls {
             channel = channel
                 .tls_config(ClientTlsConfig::new().with_native_roots())
-                .map_err(|e| Error::failed(format!("spark at {}: {e}", config.url)))?;
+                .map_err(|e| Error::condition(EngineTlsSetupFailed::new(Cause::of(e))))?;
         }
         Ok(Self {
             inner: Arc::new(Inner {
@@ -297,10 +311,9 @@ impl Spark {
                 match self.attempt(on, catalogs, text).await {
                     Ok(rows) => Ok(rows),
                     Err(Failed::Error(e)) => Err(e),
-                    Err(Failed::SessionChanged) => Err(Error::failed(format!(
-                        "spark at {}: its session changed twice under one statement",
-                        self.inner.url
-                    ))),
+                    Err(Failed::SessionChanged) => {
+                        Err(Error::condition(EngineSessionExpired::new("spark", &self.inner.url)))
+                    }
                 }
             }
         }
@@ -345,11 +358,7 @@ impl Spark {
                 };
                 match self.execute(&session.id, root).await? {
                     Answer::Rows(schema, batches) => Ok((schema, batches)),
-                    Answer::Relation(_) => Err(Error::failed(format!(
-                        "spark at {}: a query answered a query to run",
-                        self.inner.url
-                    ))
-                    .into()),
+                    Answer::Relation(_) => Err(Error::condition(InternalErrorEngine::malformed_response()).into()),
                 }
             }
         }
@@ -502,10 +511,11 @@ impl Spark {
                     }
                     taken_up += 1;
                     if taken_up > errors::AGAIN * 4 {
-                        return Err(Error::failed(format!(
-                            "spark at {}: its answer ended {taken_up} times before it was all there",
-                            self.inner.url
-                        ))
+                        return Err(Error::condition(
+                            EngineUnavailable::new("spark", &self.inner.url)
+                                .count(i64::try_from(taken_up).unwrap_or(i64::MAX))
+                                .truncated_response(),
+                        )
                         .into());
                     }
                     let request = ReattachExecuteRequest {
@@ -700,11 +710,11 @@ impl Collected {
 /// An Arrow IPC stream, as Spark answers each batch: its schema, then its batches.
 fn arrow(data: &[u8]) -> Result<(SchemaRef, Vec<RecordBatch>)> {
     let reader = StreamReader::try_new(Cursor::new(data), None)
-        .map_err(|e| Error::failed(format!("spark's answer is not Arrow: {e}")))?;
+        .map_err(|e| Error::condition(InternalErrorEngine::malformed_response_with(|s| s.cause(Cause::of(e)))))?;
     let schema = reader.schema();
     let batches = reader
         .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|e| Error::failed(format!("spark's answer is not Arrow: {e}")))?;
+        .map_err(|e| Error::condition(InternalErrorEngine::malformed_response()))?;
     Ok((schema, batches))
 }
 

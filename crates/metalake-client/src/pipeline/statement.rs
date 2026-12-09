@@ -9,6 +9,7 @@ use datafusion::sql::resolve::resolve_table_references;
 use datafusion::sql::sqlparser::ast::{Statement, TableObject};
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::parser::Parser;
+use metalake_errors::{CannotWritePipelineSource, Cause, MalformedPipelineStatement, UnsupportedPipelineStatement};
 
 use crate::{Error, Result, TablePath};
 
@@ -26,7 +27,7 @@ pub struct Names {
 /// the lake's tables, and never reads one it writes, since it would feed itself.
 pub fn names_of(query: &str, on: &str) -> Result<Names> {
     let statements = Parser::parse_sql(&GenericDialect {}, query)
-        .map_err(|e| Error::usage(format!("the pipeline's query does not parse: {e}")))?;
+        .map_err(|e| Error::condition(MalformedPipelineStatement::new(query, Cause::of(e))))?;
     let mut reads: Vec<TablePath> = Vec::new();
     let mut writes: Vec<TablePath> = Vec::new();
     let add = |into: &mut Vec<TablePath>, path: TablePath| {
@@ -38,7 +39,9 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
         match statement {
             Statement::Insert(insert) => {
                 let TableObject::TableName(name) = &insert.table else {
-                    return Err(Error::usage("a pipeline inserts into a table of the lake, by its name"));
+                    return Err(Error::condition(
+                        UnsupportedPipelineStatement::new(query).missing_target_table(),
+                    ));
                 };
                 let reference = object_name_to_table_reference(name.clone(), NORMALIZE)?;
                 add(&mut writes, path_of(&reference, on));
@@ -49,32 +52,31 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
                 }
             }
             Statement::CreateTable(_) => {
-                return Err(Error::usage(
-                    "a pipeline names the lake's tables and declares none: create a table with `sql` first",
+                return Err(Error::condition(
+                    UnsupportedPipelineStatement::new(statement.to_string()).table_declaration(),
                 ));
             }
             other => {
-                return Err(Error::usage(format!(
-                    "a pipeline is made of `INSERT INTO t SELECT …`, not {}",
-                    other
-                        .to_string()
-                        .split_whitespace()
-                        .take(2)
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )));
+                return Err(Error::condition(
+                    UnsupportedPipelineStatement::new(statement.to_string())
+                        .cause(
+                            other
+                                .to_string()
+                                .split_whitespace()
+                                .take(2)
+                                .collect::<Vec<_>>()
+                                .join(" "),
+                        )
+                        .not_insert(),
+                ));
             }
         }
     }
     if writes.is_empty() {
-        return Err(Error::usage(
-            "a pipeline writes into a table: `INSERT INTO t SELECT … FROM s`",
-        ));
+        return Err(Error::condition(UnsupportedPipelineStatement::new(query).not_insert()));
     }
     if let Some(both) = reads.iter().find(|read| writes.contains(read)) {
-        return Err(Error::usage(format!(
-            "{both} is both read and written by this pipeline: it would feed itself"
-        )));
+        return Err(Error::condition(CannotWritePipelineSource::new(both.to_string())));
     }
     Ok(Names { reads, writes })
 }

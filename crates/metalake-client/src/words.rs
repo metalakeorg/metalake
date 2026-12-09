@@ -3,6 +3,7 @@
 
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer, Whitespace};
+use metalake_errors::InvalidClauseSyntax;
 
 use crate::{Error, Result};
 
@@ -74,7 +75,9 @@ impl Words {
         match self.next() {
             Some(Token::Word(w)) if w.quote_style.is_none() => Ok(w.value.to_ascii_lowercase()),
             Some(Token::Word(w)) => Ok(w.value),
-            _ => Err(Error::usage(format!("{what}'s name is missing"))),
+            _ => Err(Error::condition(
+                InvalidClauseSyntax::new(self.text()).clause(what).missing_name(),
+            )),
         }
     }
 
@@ -95,13 +98,20 @@ impl Words {
     /// A whole number, after the clause `what`.
     pub(crate) fn number(&mut self, what: &str) -> Result<i64> {
         match self.next() {
-            Some(Token::Number(n, _)) => n
-                .parse()
-                .map_err(|_| Error::usage(format!("{what} takes a whole number, not {n}"))),
-            other => Err(Error::usage(format!(
-                "{what} takes a whole number, not {}",
-                other.map_or("nothing".to_string(), |t| t.to_string())
-            ))),
+            Some(Token::Number(n, _)) => n.parse().map_err(|_| {
+                Error::condition(
+                    InvalidClauseSyntax::new(self.text())
+                        .clause(what)
+                        .value(n)
+                        .expected_integer(),
+                )
+            }),
+            other => Err(Error::condition(
+                InvalidClauseSyntax::new(self.text())
+                    .clause(what)
+                    .value((format!("{other:?}")).to_string())
+                    .expected_integer(),
+            )),
         }
     }
 
@@ -109,7 +119,9 @@ impl Words {
     pub(crate) fn string(&mut self, what: &str) -> Result<String> {
         match self.next() {
             Some(Token::SingleQuotedString(s)) => Ok(s),
-            _ => Err(Error::usage(format!("{what} takes a string, '…'"))),
+            _ => Err(Error::condition(
+                InvalidClauseSyntax::new(self.text()).clause(what).expected_string(),
+            )),
         }
     }
 
@@ -139,7 +151,13 @@ impl Words {
                 None => return Ok(()),
                 Some(Token::SemiColon) => continue,
                 Some(Token::Whitespace(Whitespace::Newline)) => continue,
-                Some(other) => return Err(Error::usage(format!("{other} where the statement ends"))),
+                Some(other) => {
+                    return Err(Error::condition(
+                        InvalidClauseSyntax::new(self.text())
+                            .value(other.to_string())
+                            .trailing_text(),
+                    ));
+                }
             }
         }
     }

@@ -13,6 +13,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use metalake::environment;
+use metalake_errors::{
+    BinaryNotFound, Cause, HomeDirectoryNotFound, IcebergServerNotStopped, IcebergServerStartFailed,
+    InternalErrorClient,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::hash::fnv;
@@ -46,12 +50,9 @@ fn launcher() -> Result<Vec<OsString>> {
         return Ok(command.clone());
     }
     let found = resolve(std::env::var_os(METALAKE_BIN), std::env::var_os("PATH"));
-    found.map(|path| vec![path.into_os_string()]).ok_or_else(|| {
-        Error::failed(format!(
-            "the lake's Iceberg server runs as `metalake iceberg serve`, and no metalake was found: install it on the \
-             PATH, or set {METALAKE_BIN} to it"
-        ))
-    })
+    found
+        .map(|path| vec![path.into_os_string()])
+        .ok_or_else(|| Error::condition(BinaryNotFound::new("metalake").variable(METALAKE_BIN)))
 }
 
 /// MetaLake's command line: the file `bin` names, else `metalake` in a directory of `path`.
@@ -197,9 +198,9 @@ fn shut(runtime: &Runtime, path: &Path) -> Result<()> {
     while still() {
         if since.elapsed() > STOPPING {
             if answers(runtime.port) {
-                return Err(Error::failed(format!(
-                    "the lake's server at {} did not stop within {STOPPING:?}",
-                    runtime.url
+                return Err(Error::condition(IcebergServerNotStopped::new(
+                    runtime.url.to_string(),
+                    runtime.url.to_string(),
                 )));
             }
             break;
@@ -265,7 +266,7 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
     let command = launcher()?;
     let (program, prefix) = command
         .split_first()
-        .ok_or_else(|| Error::failed("no command to run MetaLake with"))?;
+        .ok_or_else(|| Error::condition(InternalErrorClient::empty_launch_command()))?;
     let log = fs::File::create(&files.log)?;
     let mut serve = Command::new(program);
     serve
@@ -301,7 +302,11 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
         let _held = StdHandlesKept::now();
         serve.spawn()
     };
-    let mut child = spawned.map_err(|e| Error::failed(format!("the lake's server could not start: {e}")))?;
+    let mut child = spawned.map_err(|e| {
+        Error::condition(
+            IcebergServerStartFailed::new(-1, files.log.display().to_string(), Cause::of(e)).spawn_failed(),
+        )
+    })?;
     let since = Instant::now();
     loop {
         // Its start, new each time, names it: not its pid, which is another process's where the command run is a
@@ -317,17 +322,22 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
             return Ok(runtime);
         }
         if let Some(exit) = child.try_wait()? {
-            return Err(Error::failed(format!(
-                "the lake's server stopped as it started ({exit}):\n{}",
-                files.tail()
-            )));
+            return Err(Error::condition(
+                IcebergServerStartFailed::new(
+                    i64::from(exit.code().unwrap_or(-1)),
+                    files.log.display().to_string(),
+                    format!("{}", files.tail()),
+                )
+                .exited(),
+            ));
         }
         if since.elapsed() > STARTING {
             let _ = child.kill();
-            return Err(Error::failed(format!(
-                "the lake's server did not start within {STARTING:?}:\n{}",
-                files.tail()
-            )));
+            return Err(Error::condition(
+                IcebergServerStartFailed::new(-1, files.log.display().to_string(), format!("{}", files.tail()))
+                    .wait(STARTING)
+                    .timeout(),
+            ));
         }
         thread::sleep(Duration::from_millis(100));
     }
@@ -441,7 +451,10 @@ impl Runtime {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let mut file = options.open(&partial)?;
-        file.write_all(&serde_json::to_vec_pretty(self).map_err(|e| Error::failed(e.to_string()))?)?;
+        file.write_all(
+            &serde_json::to_vec_pretty(self)
+                .map_err(|e| Error::condition(InternalErrorClient::state_file_serialize_failed()))?,
+        )?;
         file.sync_all()?;
         drop(file);
         fs::rename(&partial, path)?;
@@ -466,7 +479,7 @@ pub fn remove_if_mine(path: &Path, pid: u32) {
 pub fn directory() -> Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or_else(|| Error::failed("no home directory for the lake's server: set HOME"))?;
+        .ok_or_else(|| Error::condition(HomeDirectoryNotFound::new("HOME")))?;
     Ok(PathBuf::from(home).join(".metalake").join("iceberg"))
 }
 

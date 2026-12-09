@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use metalake::path::{check_ref_name, split_point};
 use metalake::{Marks, Ref, RefRow, Table, TableName, Watch};
+use metalake_errors::{InternalErrorLake, InvalidRefName, InvalidRefStart, RefNotFound};
 use serde::Serialize;
 
 use crate::{Error, Lake, Result};
@@ -61,7 +62,7 @@ impl Lake {
     /// The tables `on` sees at its head, each by its namespace and name.
     pub async fn tables(&self, on: &str) -> Result<Vec<TableName>> {
         let found = self.catalog.refs().await?.into_iter().find(|r| r.name() == on);
-        let named = found.ok_or_else(|| Error::usage(format!("no ref {on}")))?;
+        let named = found.ok_or_else(|| Error::condition(RefNotFound::new(on)))?;
         Ok(named.tables().await?)
     }
 
@@ -97,20 +98,20 @@ impl Lake {
             // As the engine reads the point `AS OF` gives.
             return Ok(metalake_datafusion::ref_at(found, at)?);
         }
-        Err(Error::failed(format!("no ref {name}")))
+        Err(Error::condition(RefNotFound::new(name)))
     }
 
     /// A new ref, from `main` unless it says otherwise.
     pub async fn create_ref(&self, kind: RefKind, name: &str, from: Option<&str>) -> Result<RefInfo> {
         // BR-4, before the protocol refuses it: a wrong use, with nothing tried.
-        check_ref_name(name).map_err(|e| Error::usage(e.to_string()))?;
+        check_ref_name(name).map_err(|e| Error::condition(InvalidRefName::new(name)))?;
         let from = self.source(from.unwrap_or("main")).await?;
         match kind {
             RefKind::Branch => from.create_branch(name).await?,
             RefKind::Tag => from.create_tag(name).await?,
         };
         let created = self.refs(None).await?.into_iter().find(|r| r.name == name);
-        created.ok_or_else(|| Error::failed(format!("no ref {name}")))
+        created.ok_or_else(|| Error::condition(InternalErrorLake::new_ref_not_found()))
     }
 
     /// Deletes a ref. Its name is never used again.
@@ -130,13 +131,11 @@ impl Lake {
         if let Some(on) = named(from) {
             return Ok(on.clone());
         }
-        let (name, at) = split_point(from).ok_or_else(|| Error::failed(format!("no ref {from}")))?;
-        let on = named(name).ok_or_else(|| Error::failed(format!("no ref {name}")))?;
-        let seq = at.parse().map_err(|_| {
-            Error::usage(format!(
-                "{from}: a ref starts from a sequence, which `metalake log` shows"
-            ))
-        })?;
+        let (name, at) = split_point(from).ok_or_else(|| Error::condition(RefNotFound::new(from).from(from)))?;
+        let on = named(name).ok_or_else(|| Error::condition(RefNotFound::new(name).from(from)))?;
+        let seq = at
+            .parse()
+            .map_err(|_| Error::condition(InvalidRefStart::new(from).point(at).from(from)))?;
         Ok(on.at(seq))
     }
 }

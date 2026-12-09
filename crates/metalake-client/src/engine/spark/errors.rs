@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use metalake_errors::{EngineAccessDenied, EngineStatementFailed, EngineUnavailable};
 use prost::Message;
 use tonic::{Code, Status};
 
@@ -82,11 +83,21 @@ pub(super) fn said(url: &str, status: &Status) -> Error {
         }
     }
     match status.code() {
-        Code::Unauthenticated | Code::PermissionDenied => {
-            Error::usage(format!("spark at {url} does not let this side in: {message}"))
-        }
-        Code::Unavailable => Error::failed(format!("spark at {url} is not reached: {message}")),
-        _ => Error::failed(format!("spark at {url}: {message}")),
+        Code::Unauthenticated | Code::PermissionDenied => Error::condition(
+            EngineAccessDenied::new("spark", url)
+                .status(i64::from(status.code() as i32))
+                .cause(message.to_string()),
+        ),
+        Code::Unavailable => Error::condition(
+            EngineUnavailable::new("spark", url)
+                .cause(message.to_string())
+                .connection_failed(),
+        ),
+        _ => Error::condition(
+            EngineStatementFailed::new(message.to_string())
+                .url(url)
+                .status(i64::from(status.code() as i32)),
+        ),
     }
 }
 

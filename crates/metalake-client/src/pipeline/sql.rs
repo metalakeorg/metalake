@@ -18,6 +18,7 @@ use datafusion::arrow::array::{ArrayRef, Int64Array, RecordBatch, StringArray, T
 use datafusion::arrow::datatypes::{DataType, Field, Schema, SchemaRef, TimeUnit};
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer};
+use metalake_errors::InvalidPipelineOption;
 
 use super::{Pipeline, PipelineOptions, PipelineState};
 use crate::words::Words;
@@ -136,22 +137,35 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
         };
         match key.as_str() {
             "PARALLELISM" => {
-                options.parallelism = value
-                    .parse()
-                    .map_err(|_| Error::usage(format!("parallelism is a whole number, not {value}")))?;
+                options.parallelism = value.parse().map_err(|_| {
+                    Error::condition(
+                        InvalidPipelineOption::new(words.text())
+                            .option("parallelism")
+                            .value(value)
+                            .invalid_value(),
+                    )
+                })?;
             }
             "EMPTY_TARGET" => {
                 options.empty_target = match value.as_str() {
                     "true" => true,
                     "false" => false,
-                    _ => return Err(Error::usage(format!("empty_target is true or false, not {value}"))),
+                    _ => {
+                        return Err(Error::condition(
+                            InvalidPipelineOption::new(words.text())
+                                .option("empty_target")
+                                .value(value)
+                                .invalid_value(),
+                        ));
+                    }
                 };
             }
             other => {
-                return Err(Error::usage(format!(
-                    "a pipeline has no option {}: parallelism, empty_target",
-                    other.to_ascii_lowercase()
-                )));
+                return Err(Error::condition(
+                    InvalidPipelineOption::new(words.text().to_string())
+                        .option(other.to_ascii_lowercase().to_string())
+                        .not_found(),
+                ));
             }
         }
         match words.next() {

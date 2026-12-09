@@ -9,6 +9,7 @@ use base64::Engine as _;
 use datafusion::arrow::array::{ArrayRef, BinaryArray, RecordBatch, StringArray};
 use datafusion::arrow::compute::{CastOptions, cast_with_options};
 use datafusion::arrow::datatypes::{DataType, Field, Schema, SchemaRef, TimeUnit};
+use metalake_errors::{Cause, InternalErrorEngine};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
@@ -171,7 +172,9 @@ pub(super) fn arrow_of(columns: &[Column], rows: &[Row], with_kind: bool) -> Res
                             .transpose()
                     })
                     .collect::<std::result::Result<_, _>>()
-                    .map_err(|e| Error::failed(format!("flink's answer: a binary value is not base64: {e}")))?;
+                    .map_err(|e| {
+                        Error::condition(InternalErrorEngine::malformed_response_with(|s| s.cause(Cause::of(e))))
+                    })?;
                 Arc::new(BinaryArray::from_iter(decoded))
             }
             _ => {

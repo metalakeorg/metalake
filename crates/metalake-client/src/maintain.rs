@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use metalake::{Ref, Storage, Table, TableName};
+use metalake_errors::{InvalidMaintenanceScope, InvalidMaintenanceTask, RefNotFound, TableNotFound};
 use serde::Serialize;
 
 use crate::{Error, Lake, Result, table};
@@ -43,7 +44,7 @@ impl Task {
         let tasks = ORDER.into_iter().chain([Task::Strays]);
         tasks.clone().find(|task| task.name() == name).ok_or_else(|| {
             let names: Vec<&str> = tasks.map(Task::name).collect();
-            Error::usage(format!("{name} is not a task: {}", names.join(", ")))
+            Error::condition(InvalidMaintenanceTask::new(name, names.iter().map(ToString::to_string)))
         })
     }
 
@@ -97,12 +98,14 @@ impl Lake {
         let scoped = request.on.is_some() || request.table.is_some();
         let strays = matches!(request.task, Some(Task::Strays));
         if scoped && !strays && !request.task.is_some_and(Task::by_table) {
-            return Err(Error::usage(
-                "a ref or a table is for flush, compact, footers and strays",
+            return Err(Error::condition(
+                InvalidMaintenanceScope::new(request.table.clone().unwrap_or_default()).unsupported_task(),
             ));
         }
         if strays && request.table.is_none() {
-            return Err(Error::usage("strays lists a table's location: name the table"));
+            return Err(Error::condition(
+                InvalidMaintenanceScope::new(request.table.clone().unwrap_or_default()).missing_table(),
+            ));
         }
         let tasks = request.task.as_ref().map_or(&ORDER[..], std::slice::from_ref);
 
@@ -145,7 +148,9 @@ impl Lake {
                     }
                 }
                 let name = request.table.as_deref().unwrap_or_default();
-                return Err(Error::failed(format!("no branch has the table {name}")));
+                return Err(Error::condition(
+                    TableNotFound::new(name, request.on.clone().unwrap_or_default()).in_any_branch(),
+                ));
             }
             Task::Flush | Task::Compact | Task::Footers => {
                 let storage = self.storage()?;
@@ -163,7 +168,9 @@ impl Lake {
                     }
                 }
                 if let (false, Some(name)) = (found, &request.table) {
-                    return Err(Error::failed(format!("no branch has the table {name}")));
+                    return Err(Error::condition(
+                        TableNotFound::new(name, request.on.clone().unwrap_or_default()).in_any_branch(),
+                    ));
                 }
             }
         }
@@ -188,7 +195,7 @@ impl Lake {
         if let Some(name) = &request.on {
             refs.retain(|r| r.name() == name);
             if refs.is_empty() {
-                return Err(Error::failed(format!("no branch {name}")));
+                return Err(Error::condition(RefNotFound::new(name)));
             }
         }
         Ok(refs)

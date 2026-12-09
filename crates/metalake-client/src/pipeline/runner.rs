@@ -12,6 +12,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use metalake_errors::{
+    Cause, CertificateCopyFailed, HomeDirectoryNotFound, MalformedConnectionStringTls, PipelineRunnerCommandFailed,
+    PipelineRunnerNotFound, PipelineRunnerStartFailed, UnsupportedPipelineOnLocalPostgres,
+    UnsupportedPipelineRunnerPlatform,
+};
+
 use crate::hash::fnv;
 use crate::pipeline::record::{Handle, RunnerKind};
 use crate::{Error, Result};
@@ -68,9 +74,7 @@ impl Runner {
             let image = env::var(ARROYO_IMAGE).unwrap_or_else(|_| DEFAULT_IMAGE.to_string());
             return Ok(Self::Docker { image });
         }
-        Err(Error::failed(format!(
-            "a pipeline runs in Arroyo: install it (or set {ARROYO}), or install Docker to run its image"
-        )))
+        Err(Error::condition(PipelineRunnerNotFound::new("arroyo")))
     }
 
     pub fn start(&self, launch: &Launch<'_>) -> Result<Handle> {
@@ -92,9 +96,7 @@ impl Runner {
         match self {
             Self::Process { binary } => {
                 if cfg!(windows) {
-                    return Err(Error::failed(format!(
-                        "Arroyo runs as a process on Linux and macOS; on Windows, unset {ARROYO} to run its image in Docker"
-                    )));
+                    return Err(Error::condition(UnsupportedPipelineRunnerPlatform::new("arroyo")));
                 }
                 let log = fs::File::create(launch.home.join(LOG))?;
                 let mut command = Command::new(binary);
@@ -107,9 +109,13 @@ impl Runner {
                 // Its own group, so that a terminal's Ctrl-C does not stop it with the command that started it.
                 #[cfg(unix)]
                 std::os::unix::process::CommandExt::process_group(&mut command, 0);
-                let child = command
-                    .spawn()
-                    .map_err(|e| Error::failed(format!("Arroyo could not start ({}): {e}", binary.display())))?;
+                let child = command.spawn().map_err(|e| {
+                    Error::condition(
+                        PipelineRunnerStartFailed::new(Cause::of(e))
+                            .binary(binary.display().to_string())
+                            .process(),
+                    )
+                })?;
                 Ok(Handle {
                     kind: RunnerKind::Process,
                     id: child.id().to_string(),
@@ -129,11 +135,7 @@ impl Runner {
                     (false, _) => None,
                     (true, Some(socket)) if cfg!(target_os = "linux") => Some(socket),
                     (true, _) => {
-                        return Err(Error::usage(format!(
-                            "this lake's own Postgres is reached only from this machine, and Arroyo's container cannot \
-                             reach it here: install Arroyo and set {ARROYO} to run its pipelines as processes, or keep \
-                             the lake on a Postgres reached over the network"
-                        )));
+                        return Err(Error::condition(UnsupportedPipelineOnLocalPostgres::new("arroyo")));
                     }
                 };
                 let container = container(launch.name, launch.state);
@@ -175,7 +177,7 @@ impl Runner {
                 command.args(arguments(launch, "/pipeline/query.sql"));
                 let output = command
                     .output()
-                    .map_err(|e| Error::failed(format!("Docker could not start Arroyo: {e}")))?;
+                    .map_err(|e| Error::condition(PipelineRunnerStartFailed::new(Cause::of(e)).container_command()))?;
                 check(&output, "Docker could not start Arroyo")?;
                 Ok(Handle {
                     kind: RunnerKind::Docker,
@@ -349,7 +351,7 @@ pub fn container(name: &str, state: &str) -> String {
 pub fn home(state: &str) -> Result<PathBuf> {
     let home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
-        .ok_or_else(|| Error::failed("no home directory for a pipeline's files: set HOME"))?;
+        .ok_or_else(|| Error::condition(HomeDirectoryNotFound::new("HOME").pipeline()))?;
     Ok(PathBuf::from(home)
         .join(".metalake")
         .join("pipelines")
@@ -422,13 +424,18 @@ const ROOTS: &str = "root.crt";
 /// The catalog's connection string as a pipeline is given it: roots that are a file of this machine, which a container
 /// does not see, copied into its home, and named where the pipeline sees that home, `seen`.
 fn rooted(postgres: &str, home: &Path, seen: &str) -> Result<String> {
-    let invalid = |e: metalake_pg::Error| Error::usage(format!("the catalog's connection string: {e}"));
+    let invalid = |e: metalake_pg::Error| {
+        Error::condition(MalformedConnectionStringTls::new(
+            "the catalog's connection string",
+            Cause::of(e),
+        ))
+    };
     let (rest, mut tls) = metalake_pg::tls::split(postgres).map_err(invalid)?;
     let metalake_pg::tls::Roots::File(file) = &tls.roots else {
         return Ok(postgres.to_string());
     };
     fs::copy(file, home.join(ROOTS))
-        .map_err(|e| Error::usage(format!("the catalog's sslrootcert, {}: {e}", file.display())))?;
+        .map_err(|e| Error::condition(CertificateCopyFailed::new(file.display().to_string(), Cause::of(e))))?;
     tls.roots = metalake_pg::tls::Roots::File(PathBuf::from(format!("{}/{ROOTS}", seen.trim_end_matches('/'))));
     Ok(tls.written(&rest))
 }
@@ -513,7 +520,7 @@ fn docker(args: &[&str]) -> Result<Output> {
     Command::new("docker")
         .args(args)
         .output()
-        .map_err(|e| Error::failed(format!("Docker: {e}")))
+        .map_err(|e| Error::condition(PipelineRunnerCommandFailed::new(Cause::of(e))))
 }
 
 fn check(output: &Output, what: &str) -> Result<()> {

@@ -3,6 +3,8 @@
 //! default, and renews an expiring one through `loadCredentials`. DuckDB has no file system for HDFS: a lake there is
 //! refused, rather than attached and then unread.
 
+use metalake_errors::UnsupportedEngineStorage;
+
 use super::profile::{Engine, Profile, Store, Target};
 use crate::{Error, Result};
 
@@ -11,9 +13,9 @@ const TYPE: &str = "TYPE";
 
 pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
     if target.store == Store::Hdfs {
-        return Err(Error::usage(format!(
-            "DuckDB reads no HDFS, where the lake's files are ({}): connect Spark, Trino, Flink or PyIceberg",
-            target.warehouse
+        return Err(Error::condition(UnsupportedEngineStorage::new(
+            name,
+            target.warehouse.to_string(),
         )));
     }
     let mut profile = Profile::new(Engine::DuckDb, name, target);

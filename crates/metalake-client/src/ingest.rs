@@ -16,6 +16,10 @@ use datafusion::arrow::compute::{concat_batches, take_record_batch};
 use datafusion::arrow::datatypes::SchemaRef;
 use datafusion::arrow::row::{RowConverter, SortField};
 use futures_util::stream;
+use metalake_errors::{
+    ColumnNotFound, IdempotencyVersionMismatch, MissingRowKey, StaleIdempotencyVersion, WriterColumnNotFound,
+    WriterColumnsMismatch,
+};
 
 use crate::write::{Details, TablePath, Written};
 use crate::{Error, Kind, Lake, Result, Session};
@@ -91,10 +95,13 @@ impl Lake {
             Mode::Append => None,
             Mode::Upsert(keys) => {
                 if keys.is_empty() {
-                    return Err(Error::usage("an upsert needs the columns of its key"));
+                    return Err(Error::condition(MissingRowKey::new(path.to_string())));
                 }
                 if let Some(unknown) = keys.iter().find(|k| table.schema().column_with_name(k).is_none()) {
-                    return Err(Error::usage(format!("{unknown} is not a column of {path}")));
+                    return Err(Error::condition(ColumnNotFound::new(
+                        unknown,
+                        path.to_string().to_string(),
+                    )));
                 }
                 Some(Session::new(self).await?)
             }
@@ -130,13 +137,21 @@ impl Writer {
     /// that what it commits is whole.
     pub async fn write(&mut self, batch: RecordBatch, version: Option<i64>) -> Result<Wrote> {
         match (&self.options.app_id, version) {
-            (Some(_), None) => return Err(Error::usage("a writer with a key needs the version of each write")),
-            (None, Some(_)) => return Err(Error::usage("a version means nothing to a writer without a key")),
+            (Some(_), None) => {
+                return Err(Error::condition(
+                    IdempotencyVersionMismatch::new(format!("{version:?}"), "a version").missing_version(),
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(Error::condition(
+                    IdempotencyVersionMismatch::new(format!("{version:?}"), "no version").unexpected_version(),
+                ));
+            }
             (Some(_), Some(v)) if self.version.is_some_and(|stored| v <= stored) => return Ok(Wrote::Skipped),
             (Some(_), Some(v)) if self.pending.is_some_and(|held| v < held) => {
-                return Err(Error::usage(format!(
-                    "version {v} after {}: the versions of a writer do not go back",
-                    self.pending.unwrap_or_default()
+                return Err(Error::condition(StaleIdempotencyVersion::new(
+                    v.to_string(),
+                    self.pending.unwrap_or_default().to_string(),
                 )));
             }
             _ => {}
@@ -144,7 +159,22 @@ impl Writer {
         if let Some(first) = self.held.first()
             && first.schema() != batch.schema()
         {
-            return Err(Error::usage("the rows of one writer have one schema"));
+            return Err(Error::condition(WriterColumnsMismatch::new(
+                batch
+                    .schema()
+                    .fields()
+                    .iter()
+                    .map(|f| f.name().as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                first
+                    .schema()
+                    .fields()
+                    .iter()
+                    .map(|f| f.name().as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )));
         }
         // No rows give no version: an empty write must not lend its version to rows it holds of an earlier one. It still
         // lets the cadence commit what is held, as a heartbeat of a quiet producer: without a key, or with a version
@@ -294,7 +324,7 @@ fn last_of_each_key(schema: &SchemaRef, held: &[RecordBatch], keys: &[String]) -
         .map(|k| {
             all.column_by_name(k)
                 .cloned()
-                .ok_or_else(|| Error::usage(format!("{k} is not a column of the rows")))
+                .ok_or_else(|| Error::condition(WriterColumnNotFound::new(k, schema.to_string())))
         })
         .collect::<Result<Vec<_>>>()?;
     let fields = columns.iter().map(|c| SortField::new(c.data_type().clone())).collect();

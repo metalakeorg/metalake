@@ -11,6 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use datafusion::arrow::array::RecordBatch;
 use datafusion::arrow::datatypes::SchemaRef;
+use metalake_errors::{Cause, EngineStatementFailed, InternalErrorTask, LocalEngineNotFound, LocalEngineProcessFailed};
 
 use super::Using;
 use crate::iceberg::Engine;
@@ -83,12 +84,10 @@ pub fn set_local_runner(runner: LocalRunner) {
 
 /// One statement `USING` a local engine, on `lake`, the session reading `on`.
 pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Prepared> {
-    let runner = RUNNER.get().cloned().ok_or_else(|| {
-        Error::usage(format!(
-            "USING {} runs in the Python metalake is installed in: pip install \"metalake[{}]\", and run it from there",
-            using.engine, using.engine
-        ))
-    })?;
+    let runner = RUNNER
+        .get()
+        .cloned()
+        .ok_or_else(|| Error::condition(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()))?;
     // On the session's ref: its namespaces and tables, as the selector of whatever face runs it says (I6). The
     // worker keeps a connection per setup, and the ref and its catalogs are part of it, so that one ref's connection is
     // never another's, and a catalog made since is attached by the next statement.
@@ -116,14 +115,17 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
     let (engine, sql) = (using.engine.clone(), using.sql.clone());
     let answered = tokio::task::spawn_blocking(move || runner(&engine, &setup, &sql))
         .await
-        .map_err(|e| Error::failed(format!("USING {}: {e}", using.engine)))?;
+        .map_err(|e| Error::condition(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
     let (schema, batches) = answered.map_err(|failure| match failure {
-        LocalFailure::Missing(said) => Error::usage(said),
-        LocalFailure::Failed(said) => Error::failed(format!("{}: {said}", using.engine)),
-        LocalFailure::Stopped(how) => Error::failed(format!(
-            "{engine} stopped: {how}; the next USING {engine} starts it again",
-            engine = using.engine
-        )),
+        LocalFailure::Missing(said) => {
+            Error::condition(LocalEngineNotFound::new(using.engine.to_string()).package_not_found())
+        }
+        LocalFailure::Failed(said) => {
+            Error::condition(EngineStatementFailed::new(said.to_string()).engine(&using.engine))
+        }
+        LocalFailure::Stopped(how) => {
+            Error::condition(LocalEngineProcessFailed::new(using.engine.to_string(), how.to_string()))
+        }
     })?;
     Prepared::from_batches(schema, batches)
 }

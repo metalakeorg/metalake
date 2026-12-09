@@ -17,6 +17,7 @@
 use datafusion::sql::sqlparser::ast::Ident;
 use datafusion::sql::sqlparser::tokenizer::Token;
 use metalake::{PartitionTerm, TableChange};
+use metalake_errors::{Cause, InvalidPartitionFieldSyntax, InvalidPartitionTransform};
 
 use crate::words::Words;
 use crate::{Error, Result};
@@ -103,12 +104,14 @@ pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
         _ => {
             let field = term(&mut words)?;
             if !words.take("WITH") {
-                return Err(Error::usage(GRAMMAR));
+                return Err(Error::condition(InvalidPartitionFieldSyntax::new(text).found(text)));
             }
             Action::Replace(field, named(&mut words)?)
         }
     };
-    words.end().map_err(|e| Error::usage(format!("{e}: {GRAMMAR}")))?;
+    words
+        .end()
+        .map_err(|e| Error::condition(InvalidPartitionFieldSyntax::new(text).found(text).cause(Cause::of(e))))?;
     Ok(Some(PartitionVerb { table, action }))
 }
 
@@ -147,9 +150,9 @@ fn named(words: &mut Words) -> Result<Term> {
 fn term(words: &mut Words) -> Result<Term> {
     let first = ident(words, "the partition field's column")?;
     if words.peek() == Some(Token::Period) {
-        return Err(Error::usage(format!(
-            "{first}.…: a partition field's source is a column of the table"
-        )));
+        return Err(Error::condition(
+            InvalidPartitionFieldSyntax::new(first.to_string()).found(first.to_string()),
+        ));
     }
     if words.peek() != Some(Token::LParen) {
         return Ok(Term {
@@ -160,7 +163,8 @@ fn term(words: &mut Words) -> Result<Term> {
     }
     words.next();
     let function = first.value.to_ascii_lowercase();
-    let usage = || Error::usage(format!("{function}(…) takes a column{}", arity(&function)));
+    let usage =
+        || Error::condition(InvalidPartitionFieldSyntax::new(function.to_string()).function(function.to_string()));
     let (mut column, mut width) = (None, None);
     loop {
         match words.peek() {
@@ -187,9 +191,9 @@ fn term(words: &mut Words) -> Result<Term> {
             _,
         ) => return Err(usage()),
         (other, _) => {
-            return Err(Error::usage(format!(
-                "{other} is not a partition transform: bucket, truncate, years, months, days or hours"
-            )));
+            return Err(Error::condition(
+                InvalidPartitionTransform::new(function.to_string()).value(other),
+            ));
         }
     };
     Ok(Term {
