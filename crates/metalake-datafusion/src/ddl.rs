@@ -184,7 +184,8 @@ pub(crate) async fn alter_table(
                         ColumnOption::NotNull => required = true,
                         ColumnOption::Null => required = false,
                         ColumnOption::Default(expr) => {
-                            default = Some(default_of(context, expr, &column_def.data_type).await?)
+                            default =
+                                Some(default_of(context, &column_def.name.value, expr, &column_def.data_type).await?)
                         }
                         other => return Err(refused(&format!("a column's {other}"))),
                     }
@@ -289,8 +290,8 @@ async fn arrow_type(context: &SessionContext, ty: &DataType) -> DataFusionResult
     Ok(plan.schema().field(0).data_type().clone())
 }
 
-/// A column's default, a constant of its type, in Iceberg's single-value JSON (TYP-5).
-async fn default_of(context: &SessionContext, expr: &Expr, ty: &DataType) -> DataFusionResult<Value> {
+/// The default of `column`, a constant of its type, in Iceberg's single-value JSON (TYP-5).
+async fn default_of(context: &SessionContext, column: &str, expr: &Expr, ty: &DataType) -> DataFusionResult<Value> {
     let rows = context
         .sql(&format!("select cast({expr} as {ty}) as v"))
         .await?
