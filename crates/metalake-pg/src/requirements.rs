@@ -2,6 +2,7 @@
 //! where they are off has no time, and never will: a time is not invented. Postgres changes the setting only when it
 //! restarts, which ends every connection, so what a connection sees when it opens holds for as long as it lives.
 
+use metalake_errors::CommitTimeNotTracked;
 use metalake_errors_transport::report::FrameKind;
 use tokio_postgres::GenericClient;
 
@@ -45,16 +46,9 @@ const REMEDY: &str = "turn track_commit_timestamp on and restart the server, the
 
 /// The refusal of the Postgres `postgres` names, which keeps no commit timestamps, saying how to turn them on (TT-1).
 pub fn no_commit_time(postgres: &str) -> Error {
-    Error::new(
-        ErrorKind::Unsupported,
-        "this Postgres keeps no commit timestamps (track_commit_timestamp is off), and a commit's time is its \
-         transaction's: turn it on and restart the server, then run this again. Cloud SQL: `gcloud sql instances patch \
-         <instance> --database-flags track_commit_timestamp=on`, naming the instance's other flags too, as it replaces \
-         them all; RDS and Aurora: in the instance's parameter group; Azure Database for PostgreSQL: in the server's \
-         parameters; any other: in postgresql.conf",
-    )
-    .with_rule("TT-1")
-    .attach(FrameKind::operation(REMEDY))
+    Error::condition(CommitTimeNotTracked::new(postgres))
+        .with_rule("TT-1")
+        .attach(FrameKind::operation(REMEDY))
 }
 
 #[cfg(test)]

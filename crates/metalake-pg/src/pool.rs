@@ -13,6 +13,9 @@ use std::time::{Duration, Instant};
 use deadpool_postgres::{ClientWrapper, Connect, Hook, HookError, Manager, ManagerConfig, RecyclingMethod, Runtime};
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
+use metalake_errors::{
+    Cause, InvalidConnectionString, PostgresConnectFailed, PostgresConnectionStringParseFailed, PostgresPoolTimeout,
+};
 use tokio::sync::{Mutex, mpsc};
 use tokio_postgres::{AsyncMessage, Client};
 use tokio_postgres_rustls::MakeRustlsConnect;
@@ -119,10 +122,9 @@ impl Target {
     /// The target of a libpq connection string or URL.
     pub fn of(url: &str) -> Result<Self> {
         let (rest, tls) = tls::split(url)?;
-        let config: tokio_postgres::Config = tls
-            .driver_string(&rest)
-            .parse()
-            .map_err(|e: tokio_postgres::Error| Error::new(ErrorKind::Postgres, e.to_string()))?;
+        let config: tokio_postgres::Config = tls.driver_string(&rest).parse().map_err(|e: tokio_postgres::Error| {
+            Error::condition(PostgresConnectionStringParseFailed::new(Cause::of(e)))
+        })?;
         // A socket is a host only on Unix, so that elsewhere every host is one by name or address.
         #[allow(clippy::unnecessary_find_map)]
         let host = config.get_hosts().iter().find_map(|host| match host {
@@ -130,10 +132,22 @@ impl Target {
             #[cfg(unix)]
             tokio_postgres::config::Host::Unix(_) => None,
         });
-        let host = host.ok_or_else(|| Error::new(ErrorKind::Postgres, "the connection string names no host"))?;
+        let host = host.ok_or_else(|| {
+            Error::condition(
+                InvalidConnectionString::new(crate::tls::redacted(url))
+                    .part("host")
+                    .missing_part(),
+            )
+        })?;
         let user = config
             .get_user()
-            .ok_or_else(|| Error::new(ErrorKind::Postgres, "the connection string names no user"))?
+            .ok_or_else(|| {
+                Error::condition(
+                    InvalidConnectionString::new(crate::tls::redacted(url))
+                        .part("user")
+                        .missing_part(),
+                )
+            })?
             .to_string();
         let port = config.get_ports().first().copied().unwrap_or(5432);
         Ok(Self { host, port, user })
@@ -171,10 +185,9 @@ impl Pool {
     /// The same, connecting with `credential`'s password, when one is given, in place of any the string names.
     pub fn connecting(url: &str, size: usize, wait: Duration, credential: Option<Arc<dyn Credential>>) -> Result<Self> {
         let (rest, tls) = tls::split(url)?;
-        let config: tokio_postgres::Config = tls
-            .driver_string(&rest)
-            .parse()
-            .map_err(|e: tokio_postgres::Error| Error::new(ErrorKind::Postgres, e.to_string()))?;
+        let config: tokio_postgres::Config = tls.driver_string(&rest).parse().map_err(|e: tokio_postgres::Error| {
+            Error::condition(PostgresConnectionStringParseFailed::new(Cause::of(e)))
+        })?;
         let settings = ManagerConfig {
             recycling_method: RecyclingMethod::Fast,
         };
@@ -206,7 +219,7 @@ impl Pool {
             }))
             .wait_timeout(Some(wait))
             .build()
-            .map_err(|e| Error::new(ErrorKind::Postgres, e.to_string()))?;
+            .map_err(|e| Error::condition(PostgresConnectFailed::new(Cause::of(e))))?;
         Ok(Self(pool, wait, fresh, opener))
     }
 
@@ -286,12 +299,13 @@ impl Pool {
             deadpool_postgres::PoolError::Backend(e) => Error::from(e),
             deadpool_postgres::PoolError::Timeout(_) => {
                 let (wait, size) = (self.1.as_secs_f64(), self.0.status().max_size);
-                Error::new(
-                    ErrorKind::Postgres,
-                    format!("no connection of {size} came free in {wait}s"),
-                )
+                Error::condition(PostgresPoolTimeout::new(
+                    self.postgres(),
+                    i64::try_from(size).unwrap_or(i64::MAX),
+                    self.1,
+                ))
             }
-            e => Error::new(ErrorKind::Unknown, e.to_string()),
+            e => Error::condition(PostgresConnectFailed::new(Cause::of(e))),
         }
     }
 }

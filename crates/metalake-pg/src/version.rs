@@ -1,6 +1,7 @@
 //! What a catalog says of itself in `meta` (LAY-2): its versions, whether this SDK may read or write it (LAY-3,
 //! LAY-5), and its warehouse.
 
+use metalake_errors::{ProtocolVersionMismatch, UnsupportedFormatVersion};
 use tokio_postgres::GenericClient;
 
 use crate::{Error, ErrorKind, Result, Session, quote_ident};
@@ -63,13 +64,10 @@ pub async fn warehouse(session: &impl Session, schema: &str) -> Result<Option<St
 pub async fn check_versions(session: &impl Session, schema: &str) -> Result<Versions> {
     let found = versions(session, schema).await?;
     if !FORMAT_VERSIONS.contains(&found.format_version.as_str()) {
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "format_version {} is none of {}",
-                found.format_version,
-                FORMAT_VERSIONS.join(", ")
-            ),
+        return Err(Error::condition(
+            UnsupportedFormatVersion::new(schema)
+                .format_version(&found.format_version)
+                .known(FORMAT_VERSIONS.iter().map(|v| (*v).to_owned()).collect::<Vec<_>>()),
         ));
     }
     if found.protocol_version.as_deref() != Some(PROTOCOL_VERSION) {
@@ -77,12 +75,9 @@ pub async fn check_versions(session: &impl Session, schema: &str) -> Result<Vers
             true => "the catalog is ahead of this client: upgrade it",
             false => "run `metalake migrate`",
         };
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "protocol_version {:?} is not {PROTOCOL_VERSION}: {action}",
-                found.protocol_version
-            ),
+        return Err(Error::condition(
+            ProtocolVersionMismatch::new(action, found.protocol_version.clone().unwrap_or_default())
+                .protocol_version(PROTOCOL_VERSION),
         ));
     }
     Ok(found)

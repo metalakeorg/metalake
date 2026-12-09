@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use metalake_errors::{Cause, CertificateNotFound, InvalidConnectionString, PostgresTlsSetupFailed};
 use rustls::client::WebPkiServerVerifier;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -43,9 +44,11 @@ impl SslMode {
             "verify-ca" => Self::VerifyCa,
             "verify-full" => Self::VerifyFull,
             other => {
-                return Err(Error::new(
-                    ErrorKind::Postgres,
-                    format!("sslmode `{other}` is none of disable, prefer, require, verify-ca and verify-full"),
+                return Err(Error::condition(
+                    InvalidConnectionString::new(shown)
+                        .part("sslmode")
+                        .value(other)
+                        .invalid_sslmode(),
                 ));
             }
         })
@@ -155,7 +158,7 @@ impl Tls {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let builder = ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
-            .map_err(|e| Error::new(ErrorKind::Postgres, format!("TLS: {e}")))?;
+            .map_err(|e| Error::condition(PostgresTlsSetupFailed::new(Cause::of(e))))?;
         let config = match self.mode {
             SslMode::Disable | SslMode::Prefer | SslMode::Require => builder
                 .dangerous()
@@ -164,7 +167,7 @@ impl Tls {
             SslMode::VerifyCa => {
                 let chain = WebPkiServerVerifier::builder_with_provider(Arc::new(self.roots()?), provider)
                     .build()
-                    .map_err(|e| Error::new(ErrorKind::Postgres, format!("TLS: {e}")))?;
+                    .map_err(|e| Error::condition(PostgresTlsSetupFailed::new(Cause::of(e))))?;
                 builder
                     .dangerous()
                     .with_custom_certificate_verifier(Arc::new(ChainOnly(chain)))
@@ -182,15 +185,16 @@ impl Tls {
                 let found = rustls_native_certs::load_native_certs();
                 store.add_parsable_certificates(found.certs);
                 if store.is_empty() {
-                    return Err(Error::new(
-                        ErrorKind::Postgres,
-                        "TLS: the system has no root certificates to check the server by: name a file as sslrootcert",
-                    ));
+                    return Err(Error::condition(CertificateNotFound::new("system").system_roots()));
                 }
             }
             Roots::File(path) => {
                 let unreadable = |e: &dyn std::fmt::Display| {
-                    Error::new(ErrorKind::Postgres, format!("TLS: sslrootcert {}: {e}", path.display()))
+                    Error::condition(
+                        CertificateNotFound::new(path.display().to_string())
+                            .cause(e.to_string())
+                            .root_file(),
+                    )
                 };
                 for cert in CertificateDer::pem_file_iter(path).map_err(|e| unreadable(&e))? {
                     store
@@ -344,12 +348,8 @@ fn decode(value: &str, shown: &str) -> Result<String> {
         match bytes[i] {
             b'%' => {
                 let hex = value.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
-                let byte = hex.ok_or_else(|| {
-                    Error::new(
-                        ErrorKind::Postgres,
-                        format!("the connection URL's `{value}` is not percent-encoded"),
-                    )
-                })?;
+                let byte =
+                    hex.ok_or_else(|| Error::condition(InvalidConnectionString::new(shown).value(value).malformed()))?;
                 out.push(byte);
                 i += 3;
             }
@@ -363,7 +363,7 @@ fn decode(value: &str, shown: &str) -> Result<String> {
             }
         }
     }
-    String::from_utf8(out).map_err(|_| Error::new(ErrorKind::Postgres, "the connection URL is not UTF-8"))
+    String::from_utf8(out).map_err(|_| Error::condition(InvalidConnectionString::new(shown).value(value).malformed()))
 }
 
 /// libpq's `key=value` pairs without `sslmode` and `sslrootcert`, and their values. Each kept value is written again
@@ -383,12 +383,7 @@ fn split_pairs(pairs: &str, shown: &str) -> Result<Parts> {
 /// libpq's `key = value` pairs: a value is quoted with `'`, in which `\` escapes the next character, or runs to the
 /// next whitespace.
 fn parse_pairs(text: &str, shown: &str) -> Result<Vec<(String, String)>> {
-    let malformed = || {
-        Error::new(
-            ErrorKind::Postgres,
-            "the connection string is not libpq's `key=value` pairs",
-        )
-    };
+    let malformed = || Error::condition(InvalidConnectionString::new(shown).malformed());
     let mut chars = text.chars().peekable();
     let mut pairs = Vec::new();
     loop {

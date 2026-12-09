@@ -1,6 +1,7 @@
 //! `metalake init` and `metalake migrate` (ADR 0003 §2.1): the protocol installed in Postgres, and upgraded there.
 //! Both run in one transaction of their own, so a catalog is complete or untouched.
 
+use metalake_errors::{ProtocolVersionMismatch, UnsupportedFormatVersion};
 use tokio_postgres::Client;
 
 use crate::sources::{Kind, created, sources};
@@ -72,13 +73,20 @@ pub async fn migrate(client: &mut Client, schema: &str) -> Result<Option<i64>> {
     };
     let format = meta("format_version").await?;
     if !format.as_deref().is_some_and(|f| FORMAT_VERSIONS.contains(&f)) {
-        return Err(Error::new(ErrorKind::Unsupported, format!("format_version {format:?}")));
+        return Err(Error::condition(
+            UnsupportedFormatVersion::new(schema)
+                .format_version(format.unwrap_or_default())
+                .known(FORMAT_VERSIONS.iter().map(|v| (*v).to_owned()).collect::<Vec<_>>()),
+        ));
     }
     let protocol = meta("protocol_version").await?;
     if newer(protocol.as_deref()) {
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!("protocol_version {protocol:?} is newer"),
+        return Err(Error::condition(
+            ProtocolVersionMismatch::new(
+                "the catalog is ahead of this client: upgrade it",
+                protocol.unwrap_or_default(),
+            )
+            .protocol_version(crate::version::PROTOCOL_VERSION),
         ));
     }
 
