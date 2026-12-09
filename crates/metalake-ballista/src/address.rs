@@ -1,7 +1,7 @@
 //! A scheduler's address, as a client and an executor are given it: `df://host:port`, `host:port` or a host alone, an
 //! IPv6 host in brackets (`df://[::1]:50050`). Ballista's port when it names none.
 
-use datafusion::error::{DataFusionError, Result};
+use datafusion::error::Result;
 use metalake_errors::InvalidEngineVariable;
 use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
@@ -55,10 +55,6 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
         None => DEFAULT_PORT,
     };
     Ok((host, port))
-}
-
-fn invalid(url: &str, why: &str) -> DataFusionError {
-    DataFusionError::Configuration(format!("scheduler address {url}: {why}"))
 }
 
 #[cfg(test)]

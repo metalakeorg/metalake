@@ -64,7 +64,7 @@ fn codec() -> Codec {
     Codec::Deflate(DeflateSettings::default())
 }
 
-fn avro_failed(error: apache_avro::Error) -> Error {
+fn avro_failed(_error: apache_avro::Error) -> Error {
     Error::condition(InternalErrorIcebergServer::malformed_manifest())
 }
 
@@ -339,7 +339,7 @@ pub struct Inherited {
 
 impl Inherited {
     fn of(row: Value) -> Result<Self> {
-        let corrupt = |name: &str| Error::condition(InternalErrorIcebergServer::malformed_manifest());
+        let corrupt = |_name: &str| Error::condition(InternalErrorIcebergServer::malformed_manifest());
         let Value::Record(fields) = &row else {
             return Err(corrupt("record"));
         };

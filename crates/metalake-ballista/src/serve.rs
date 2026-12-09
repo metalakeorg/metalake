@@ -237,10 +237,6 @@ where
     })
 }
 
-fn missing(name: &str, why: &str) -> DataFusionError {
-    DataFusionError::Configuration(format!("{name} is not set: {why}"))
-}
-
 fn external(e: impl std::error::Error + Send + Sync + 'static) -> DataFusionError {
     tunnel(Report::new(BallistaStartFailed::new(Cause::of(e))))
 }
