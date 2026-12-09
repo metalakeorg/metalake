@@ -4,7 +4,7 @@
 use std::fmt;
 
 use metalake_errors::Kind;
-use metalake_errors_transport::report::Report;
+use metalake_errors_transport::report::{FrameKind, Report};
 
 /// What went wrong, as far as the caller must act on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +74,16 @@ impl Error {
             source: None,
             report: Some(report),
         }
+    }
+
+    /// Adds what this layer knows: a frame of the condition's report, and a line of the message that the legacy faces
+    /// show until they project the report.
+    #[must_use]
+    #[track_caller]
+    pub fn attach(mut self, frame: FrameKind) -> Self {
+        self.message = format!("{}\n{frame}", self.message);
+        self.report = self.report.map(|report| report.attach(frame));
+        self
     }
 
     /// The report of the condition it was raised as, if it was.

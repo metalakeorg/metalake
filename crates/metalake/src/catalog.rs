@@ -108,9 +108,9 @@ struct Inner {
     schema: String,
     versions: Versions,
     warehouse: Option<String>,
-    /// Whether its Postgres keeps commit timestamps (TT-1): without them it is read, and no commit is made. Postgres
-    /// changes this only when it restarts, which ends every connection of the pool.
-    commit_time: bool,
+    /// Its Postgres, as the server names itself, when it keeps no commit timestamps (TT-1): without them it is read,
+    /// and no commit is made. Postgres changes this only when it restarts, which ends every connection of the pool.
+    untimed: Option<String>,
     /// The watch its followers share ([`Catalog::marks`]), while any follows.
     marks: crate::watch::Shared,
 }
@@ -122,7 +122,10 @@ impl Catalog {
         let pool = reach.pool(config.connections, WAIT)?;
         let session = pool.get().await?;
         let versions = metalake_pg::check_versions(&session, &config.schema).await?;
-        let commit_time = metalake_pg::requirements::commit_time_kept(session.client()).await?;
+        let untimed = match metalake_pg::requirements::commit_time_kept(session.client()).await? {
+            true => None,
+            false => Some(metalake_pg::requirements::server(session.client()).await?),
+        };
         let warehouse = match config.warehouse {
             Some(w) => Some(w),
             None => metalake_pg::warehouse(&session, &config.schema).await?,
@@ -136,7 +139,7 @@ impl Catalog {
                 schema: config.schema.clone(),
                 versions,
                 warehouse,
-                commit_time,
+                untimed,
                 marks: crate::watch::Shared::default(),
             }),
         })
@@ -167,7 +170,7 @@ impl Catalog {
 
     /// Whether its Postgres keeps commit timestamps (TT-1): a catalog without them is read, and never written.
     pub fn keeps_commit_time(&self) -> bool {
-        self.inner.commit_time
+        self.inner.untimed.is_none()
     }
 
     /// The versions of the catalog; whether the core may write it is `versions().writable()`.
@@ -746,8 +749,8 @@ impl Ref {
     /// (TT-1), which a commit made without it would never have.
     pub fn committable(&self) -> Result<()> {
         self.writable()?;
-        if !self.catalog.keeps_commit_time() {
-            return Err(metalake_pg::requirements::no_commit_time().into());
+        if let Some(postgres) = &self.catalog.inner.untimed {
+            return Err(metalake_pg::requirements::no_commit_time(postgres).into());
         }
         Ok(())
     }

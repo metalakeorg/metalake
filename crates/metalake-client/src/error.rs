@@ -75,7 +75,11 @@ impl Error {
                 metalake_errors::Kind::Failed => Kind::Failed,
                 metalake_errors::Kind::Unknown => Kind::Unknown,
             },
-            message: c.message(),
+            // What each layer knew, its frames, as lines after the condition's message, until the faces project it.
+            message: std::iter::once(c.message())
+                .chain(report.frames().iter().map(|frame| frame.kind().to_string()))
+                .collect::<Vec<_>>()
+                .join("\n"),
             rule: None,
             code: Some(c.sqlstate().to_owned()),
             retryable: c.retry() != Retry::Never,
