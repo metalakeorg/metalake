@@ -223,6 +223,7 @@ fn merge(words: &mut Words) -> Result<MergeRequest> {
         branch: words.name("a branch")?,
         ..MergeRequest::default()
     };
+    let statement = words.text().to_owned();
     let usage = || Error::usage("MERGE BRANCH name [DRY RUN] [TABLES a, b] [SPLIT] [MESSAGE '…'] [AUTHOR '…']");
     while !words.at_end() {
         match words.keyword().as_deref() {
