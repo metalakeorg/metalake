@@ -6,6 +6,7 @@ use std::sync::Arc;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema};
 use metalake::{Error, Result};
+use metalake_errors::InternalErrorIcebergServer;
 use parquet::arrow::ArrowWriter;
 
 /// The ids Iceberg reserves for a position delete file's columns.
@@ -29,7 +30,9 @@ pub fn position_deletes(path: &str, positions: impl Iterator<Item = u64>) -> Res
         Arc::new(StringArray::from(paths)),
         Arc::new(Int64Array::from(positions)),
     ];
-    let failed = |e: &dyn std::fmt::Display| Error::Corrupt(format!("a delete file could not be written: {e}"));
+    let failed = |e: &dyn std::fmt::Display| {
+        Error::condition(InternalErrorIcebergServer::delete_file_write_failed(e.to_string()))
+    };
     let batch = RecordBatch::try_new(schema.clone(), columns).map_err(|e| failed(&e))?;
     let mut bytes = Vec::new();
     let mut writer = ArrowWriter::try_new(&mut bytes, schema, None).map_err(|e| failed(&e))?;

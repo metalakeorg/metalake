@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use metalake::{Auth, Catalog, CatalogConfig, Error, Ref, Result, Storage, Table};
+use metalake_errors::WarehouseNotConfigured;
 use uuid::Uuid;
 
 use crate::footers::{Footers, Job, QUEUE};
@@ -202,7 +203,7 @@ fn warehouse(catalog: &Catalog) -> Result<Storage> {
     const CREDENTIALS: [&str; 3] = ["AWS_", "GOOGLE_", "AZURE_"];
     let warehouse = catalog
         .warehouse()
-        .ok_or_else(|| Error::Location("the catalog has no warehouse".into()))?;
+        .ok_or_else(|| Error::condition(WarehouseNotConfigured::new(catalog.schema_name().to_string())))?;
     let options =
         std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
     let options = options

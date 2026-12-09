@@ -18,6 +18,10 @@ use datafusion::error::{DataFusionError, Result};
 use metalake::environment::{self, storage_options, with_password};
 use metalake::{Catalog, CatalogConfig, Storage};
 use metalake_datafusion::MetaLake;
+use metalake_errors::{
+    BallistaStartFailed, Cause, InvalidEngineVariable, MissingEngineVariable, WarehouseNotConfigured,
+};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::{address, executor, scheduler};
 
@@ -64,7 +68,13 @@ impl SchedulerSettings {
         let bind = var(SCHEDULER_BIND).unwrap_or_else(|| DEFAULT_SCHEDULER_BIND.into());
         let bind: SocketAddr = parsed(SCHEDULER_BIND, &bind)?;
         Ok(Self {
-            catalog: catalog().ok_or_else(|| missing(environment::POSTGRES, "the scheduler plans with the catalog"))?,
+            catalog: catalog().ok_or_else(|| {
+                tunnel(Report::new(
+                    MissingEngineVariable::new(("ballista").to_string())
+                        .variable(environment::POSTGRES)
+                        .usage("the scheduler plans with the catalog"),
+                ))
+            })?,
             bind,
             host: var(SCHEDULER_HOST).unwrap_or_else(|| "localhost".into()),
         })
@@ -92,14 +102,21 @@ impl ExecutorSettings {
     /// From the environment: `METALAKE_SCHEDULER`, `METALAKE_WAREHOUSE` or `METALAKE_POSTGRES` (both when it writes),
     /// where it listens, the name it is reached by, its slots and work directory.
     pub fn from_env() -> Result<Self> {
-        let scheduler = var(SCHEDULER).ok_or_else(|| missing(SCHEDULER, "an executor registers with the scheduler"))?;
+        let scheduler = var(SCHEDULER).ok_or_else(|| {
+            tunnel(Report::new(
+                MissingEngineVariable::new("ballista")
+                    .variable(SCHEDULER)
+                    .usage("an executor registers with the scheduler"),
+            ))
+        })?;
         let catalog = catalog();
         let warehouse = var(WAREHOUSE);
         if warehouse.is_none() && catalog.is_none() {
-            return Err(missing(
-                WAREHOUSE,
-                "an executor without Postgres reads the warehouse it names",
-            ));
+            return Err(tunnel(Report::new(
+                MissingEngineVariable::new("ballista")
+                    .variable(WAREHOUSE)
+                    .usage("an executor without Postgres reads the warehouse it names"),
+            )));
         }
         let number = |name: &str, default: usize| match var(name) {
             Some(value) => parsed::<usize>(name, &value),
@@ -129,7 +146,11 @@ pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
     let catalog = Catalog::connect(settings.catalog).await.map_err(external)?;
     let warehouse = catalog
         .warehouse()
-        .ok_or_else(|| DataFusionError::Configuration("the catalog has no warehouse".into()))?
+        .ok_or_else(|| {
+            tunnel(Report::new(
+                WarehouseNotConfigured::new(catalog.schema_name().to_string()).distributed_engine(),
+            ))
+        })?
         .to_string();
     let storage = storage(&warehouse)?;
     let lake = MetaLake::new(catalog, storage).await.map_err(external)?;
@@ -159,7 +180,11 @@ pub async fn run_executor(settings: ExecutorSettings) -> Result<()> {
         (Some(warehouse), _) => warehouse.clone(),
         (None, Some(catalog)) => catalog
             .warehouse()
-            .ok_or_else(|| DataFusionError::Configuration("the catalog has no warehouse".into()))?
+            .ok_or_else(|| {
+                tunnel(Report::new(
+                    WarehouseNotConfigured::new(catalog.schema_name()).distributed_engine(),
+                ))
+            })?
             .to_string(),
         (None, None) => unreachable!("settings name a warehouse or a catalog"),
     };
@@ -202,9 +227,14 @@ fn parsed<T: std::str::FromStr>(name: &str, value: &str) -> Result<T>
 where
     T::Err: std::fmt::Display,
 {
-    value
-        .parse()
-        .map_err(|e: T::Err| DataFusionError::Configuration(format!("{name} {value}: {e}")))
+    value.parse().map_err(|e: T::Err| {
+        tunnel(Report::new(
+            InvalidEngineVariable::new("ballista")
+                .variable(name)
+                .value(value)
+                .cause(e.to_string()),
+        ))
+    })
 }
 
 fn missing(name: &str, why: &str) -> DataFusionError {
@@ -212,5 +242,5 @@ fn missing(name: &str, why: &str) -> DataFusionError {
 }
 
 fn external(e: impl std::error::Error + Send + Sync + 'static) -> DataFusionError {
-    DataFusionError::External(Box::new(e))
+    tunnel(Report::new(BallistaStartFailed::new(Cause::of(e))))
 }

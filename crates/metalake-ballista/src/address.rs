@@ -2,6 +2,8 @@
 //! IPv6 host in brackets (`df://[::1]:50050`). Ballista's port when it names none.
 
 use datafusion::error::{DataFusionError, Result};
+use metalake_errors::InvalidEngineVariable;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 /// Ballista's scheduler port.
 pub(crate) const DEFAULT_PORT: u16 = 50050;
@@ -13,16 +15,22 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
     let (host, port) = match authority.strip_prefix('[') {
         // An IPv6 host: the port, if any, follows its closing bracket.
         Some(inside) => {
-            let (address, after) = inside
-                .split_once(']')
-                .ok_or_else(|| invalid(url, "an IPv6 host without its closing bracket"))?;
+            let (address, after) = inside.split_once(']').ok_or_else(|| {
+                tunnel(Report::new(
+                    InvalidEngineVariable::new("ballista")
+                        .value(url)
+                        .cause("an IPv6 host without its closing bracket"),
+                ))
+            })?;
             let port = match after {
                 "" => None,
-                after => Some(
-                    after
-                        .strip_prefix(':')
-                        .ok_or_else(|| invalid(url, "text after the IPv6 host"))?,
-                ),
+                after => Some(after.strip_prefix(':').ok_or_else(|| {
+                    tunnel(Report::new(
+                        InvalidEngineVariable::new("ballista")
+                            .value(url)
+                            .cause("text after the IPv6 host"),
+                    ))
+                })?),
             };
             (format!("[{address}]"), port)
         }
@@ -32,10 +40,18 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
         },
     };
     if host.is_empty() || host == "[]" {
-        return Err(invalid(url, "no host"));
+        return Err(tunnel(Report::new(
+            InvalidEngineVariable::new("ballista").value(url).cause("no host"),
+        )));
     }
     let port = match port {
-        Some(port) => port.parse().map_err(|e| invalid(url, &format!("port {port}: {e}")))?,
+        Some(port) => port.parse().map_err(|e| {
+            tunnel(Report::new(
+                InvalidEngineVariable::new("ballista")
+                    .value(url)
+                    .cause(format!("port {port}: {e}")),
+            ))
+        })?,
         None => DEFAULT_PORT,
     };
     Ok((host, port))
