@@ -80,7 +80,7 @@ pub(crate) async fn provider(
 ) -> Result<Arc<dyn TableProvider>, DataFusionError> {
     let url = storage
         .url_of(path)
-        .map_err(|e| tunnel(Report::new(WarehousePathMismatch::new(path, storage.base()))))?;
+        .map_err(|_| tunnel(Report::new(WarehousePathMismatch::new(path, storage.base()))))?;
     let listed = storage
         .listed(&url)
         .await
