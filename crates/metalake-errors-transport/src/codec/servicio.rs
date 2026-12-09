@@ -1,0 +1,64 @@
+//! The codec of a foreign service, written by hand: a failed answer back into a report (CT1). The form of Trino,
+//! Flink and the cloud's credential endpoints: the status and the body choose the condition through the generated
+//! table; the engine, the URL, the status and what the service said fill its parameters.
+
+use serde_json::Value;
+
+use crate::codec::Undecoded;
+use crate::codec::entrada::{Inbound, Value as Slot, build, decide, unforeseen};
+use crate::generado::trino::MATCH;
+
+/// A failed answer of a service.
+#[derive(Debug)]
+pub struct Answer<'a> {
+    /// The engine it belongs to.
+    pub engine: &'a str,
+    /// The URL that was asked.
+    pub url: &'a str,
+    /// The HTTP status, or none when the service was not reached.
+    pub status: Option<u16>,
+    /// The body of the answer, or what the transport said when there was no answer.
+    pub body: &'a str,
+}
+
+/// The report of a failed answer.
+///
+/// The name Trino gives its error (`errorName`) has no parameter yet (H6): it stays in the cause, as the service's
+/// own words.
+///
+/// # Errors
+///
+/// [`Undecoded`] when the table names a condition the values do not fill.
+pub fn decode(answer: &Answer<'_>) -> Result<Inbound, Undecoded> {
+    let status = answer.status.map(|s| Slot::Integer(s.into()));
+    let target =
+        decide(&MATCH, |slot| if slot == "status-http" { status } else { None }).ok_or_else(|| unforeseen("trino"))?;
+    let mut values = vec![
+        ("engine", answer.engine.to_owned()),
+        ("url", answer.url.to_owned()),
+        ("cause", said(answer.body)),
+    ];
+    if let Some(status) = answer.status {
+        values.push(("status", status.to_string()));
+    }
+    build(target, &values)
+}
+
+/// What the service said: Trino's `error.message` (with its `errorName`) when the body is Trino's error, the body
+/// as it came otherwise.
+fn said(body: &str) -> String {
+    let error = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").cloned());
+    match error {
+        Some(e) => match (
+            e.get("errorName").and_then(Value::as_str),
+            e.get("message").and_then(Value::as_str),
+        ) {
+            (Some(name), Some(message)) => format!("{name}: {message}"),
+            (None, Some(message)) => message.to_owned(),
+            _ => body.trim().to_owned(),
+        },
+        None => body.trim().to_owned(),
+    }
+}

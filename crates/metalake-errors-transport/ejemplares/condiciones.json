@@ -1,0 +1,5 @@
+{
+ "what": "G9: las condiciones de los ejemplares de cada lenguaje. Las 13 EXEMPLARS del catálogo (metalake-errors-gen), que cubren todas sus formas, y las 3 que usan las pruebas de las fronteras.",
+ "catalogo": ["BUILD_FEATURE_NOT_ENABLED", "COLUMN_NOT_FOUND", "ENGINE_UNAVAILABLE", "FIELD_TYPE_CONFLICT", "INTERNAL_ERROR_COMMIT", "INTERNAL_ERROR_ICEBERG_SERVER", "INTERNAL_ERROR_LAKE", "INVALID_ENGINE_TYPE", "LAKE_CORRUPTED", "MISSING_STATEMENT", "PARQUET_READ_FAILED", "TABLE_ALREADY_EXISTS", "TABLE_NOT_FOUND"],
+ "pruebas": ["SEQUENCE_OUT_OF_RANGE", "STORAGE_LIST_FAILED", "TABLE_SNAPSHOT_CONFLICT"]
+}

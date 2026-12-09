@@ -1,0 +1,174 @@
+# Esquema de transport.toml: sus tablas, sus claves primarias y foráneas, el tipo de cada campo y las enumeraciones
+# cerradas. La meta-estructura usa el vocabulario de Frictionless Table Schema (primary_key, foreign_keys, categories);
+# todo lo que nombra el contrato es una palabra del glosario del transporte (K12).
+#
+# Cómo se lee una tabla:
+#   path         dónde están sus filas en transport.toml; `*` es un segmento que es clave de la fila
+#   primary_key  las claves de la fila, en el orden de los `*` de path; la unicidad la da el parser de TOML (K5)
+#   fields       campo = tipo. Tipos: text, integer, `category:<nombre>`, `ref:<tabla>`, `list<…>`, `map<…, …>`
+#   required     campos obligatorios
+#   foreign_keys qué referencia cada campo `ref:` y cada clave `map<ref:…, …>`; `scope` limita la referencia a las
+#                filas de la misma frontera (la ranura de un códec es una ranura del estándar de su frontera)
+#
+# El validador (metalake-errors-gen, transport::validate) comprueba: claves y unicidad; categorías;
+# claves foráneas en los dos sentidos (lo citado existe; lo definido se cita) y contra conditions.toml; y las reglas
+# que no son de una tabla (rules, abajo).
+
+[schema]
+version = 1
+vocabulary = "glossary.toml"
+
+# ── Tablas ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+[table.root]
+path = ""
+fields = { version = "integer" }
+required = ["version"]
+
+[table.standard]
+path = "standard.*"
+primary_key = ["standard"]
+fields = { name = "text", version = "text", media = "text" }
+required = ["name", "version"]
+
+[table.slot]
+path = "standard.*.slot.*"
+primary_key = ["standard", "slot"]
+fields = { shape = "category:shape", cardinality = "category:cardinality", budget = "integer" }
+required = ["shape", "cardinality"]
+foreign_keys = [{ fields = ["standard"], reference = "standard" }]
+
+[table.part]
+path = "part.*"
+primary_key = ["part"]
+fields = { shape = "category:shape" }
+required = ["shape"]
+
+[table.boundary]
+path = "boundary.*"
+primary_key = ["boundary"]
+fields = { system = "text", medium = "category:medium", direction = "category:direction", control = "category:control", fidelity = "category:fidelity", standard = "ref:standard", loss = "list<ref:part>", discriminator = "list<ref:slot>", condition = "list<ref:condition>" }
+required = ["system", "medium", "direction", "control", "fidelity", "standard"]
+foreign_keys = [
+  { fields = ["standard"], reference = "standard" },
+  { fields = ["loss"], reference = "part" },
+  { fields = ["discriminator"], reference = "slot", scope = "standard" },
+  { fields = ["condition"], reference = "condition" },
+]
+
+# Un códec es la correspondencia de una frontera en un sentido: cada parte de la cápsula a una ranura de su estándar.
+# La parte es la clave del mapa: el parser impide enlazar una parte dos veces en el mismo códec (K2, exclusiva).
+[table.codec]
+path = "boundary.*.{verb}"
+primary_key = ["boundary", "verb"]
+fields = { part = "map<ref:part, ref:slot | list<ref:slot>>" }
+foreign_keys = [
+  { fields = ["boundary"], reference = "boundary" },
+  { fields = ["part.key"], reference = "part" },
+  { fields = ["part.value"], reference = "slot", scope = "standard" },
+]
+
+# Al decodificar algo que no es Raw: qué condición recibe cada valor ajeno, o qué hueco lo espera.
+# La entrada de una frontera: filas ordenadas; gana el primer match que se cumple (CT11). Un match prueba una ranura
+# del discriminator con un predicado (is, mark, present) o es el último (otherwise); su destino es una condición o un
+# hueco. Si ninguno se cumple, el códec devuelve Undecoded: decodificar no adivina (CT10).
+[table.match]
+path = "boundary.*.match[]"
+primary_key = ["boundary", "#"]
+fields = { slot = "ref:slot", is = "list<text|integer>", mark = "text", present = "boolean", otherwise = "boolean", condition = "ref:condition", gap = "ref:gap" }
+one_of = [["is", "mark", "present", "otherwise"], ["condition", "gap"]]
+foreign_keys = [
+  { fields = ["slot"], reference = "slot", scope = "discriminator" },
+  { fields = ["condition"], reference = "condition" },
+  { fields = ["gap"], reference = "gap" },
+]
+
+# La salida de una frontera, cuando una ranura toma un valor de un conjunto cerrado del estándar ajeno (el código de
+# salida, la excepción de Iceberg, el dominio de Arroyo, la clase base de Python): filas ordenadas que prueban una parte
+# de la cápsula y dan el valor de la ranura. La clave del valor es la ranura misma (K12). Por cada ranura gana la
+# primera fila que se cumple, y la proyección es total: codificar no falla (K13).
+[table.project]
+path = "boundary.*.project[]"
+primary_key = ["boundary", "#"]
+fields = { part = "ref:part", is = "list<text|integer>", otherwise = "boolean", "<slot>" = "text|integer" }
+one_of = [["is", "otherwise"]]
+foreign_keys = [
+  { fields = ["part"], reference = "part", scope = "encode" },
+  { fields = ["<slot>"], reference = "slot", scope = "encode" },
+]
+
+# La marca de una ranura: el texto con que empieza su valor. El códec la escribe al codificar y la comprueba al
+# decodificar (el type de la API, la línea metalake-raw de Arroyo).
+[table.mark]
+path = "boundary.*.mark"
+primary_key = ["boundary"]
+fields = { mark = "map<ref:slot, text>" }
+foreign_keys = [{ fields = ["mark.key"], reference = "slot", scope = "standard" }]
+
+# Lo que trae una ranura y la cápsula aún no tiene: el hueco que lo espera. La clave es una ranura o un camino dentro
+# de ella (`cuerpo.errorName`).
+[table.boundary_gap]
+path = "boundary.*.gap"
+primary_key = ["boundary"]
+fields = { gap = "map<ref:slot, ref:gap>" }
+foreign_keys = [{ fields = ["gap.key"], reference = "slot", scope = "standard" }, { fields = ["gap.value"], reference = "gap" }]
+
+[table.gap]
+path = "gap.*"
+primary_key = ["gap"]
+fields = { message = "text" }
+required = ["message"]
+
+[table.vector]
+path = "vector.*"
+primary_key = ["vector"]
+fields = { boundary = "ref:boundary", condition = "ref:condition", codec = "list<category:verb>", params = "map<text, text>", slot = "map<ref:slot, text>" }
+required = ["boundary", "condition", "codec", "slot"]
+foreign_keys = [
+  { fields = ["boundary"], reference = "boundary" },
+  { fields = ["condition"], reference = "condition" },
+  { fields = ["slot.key"], reference = "slot", scope = "standard" },
+]
+
+# conditions.toml, fuera de este fichero: el destino de las referencias a una condición (K1, K6).
+[table.condition]
+path = "../metalake-errors/conditions.toml#conditions.*"
+primary_key = ["condition"]
+external = true
+
+# ── Enumeraciones cerradas: los valores del glosario ───────────────────────────────────────────────────────────
+
+[category]
+shape = ["text", "identifier", "integer", "json", "list", "exception"]
+cardinality = ["one", "many"]
+medium = ["wire", "process", "language", "terminal", "tunnel", "library"]
+direction = ["inbound", "outbound", "round_trip"]
+control = ["both_ours", "ours_only", "foreign_spec", "foreign_container", "foreign_type"]
+fidelity = ["lossless", "projection", "none", "not_applicable"]
+verb = ["encode", "decode"]
+# (los valores de is: el shape de su ranura; un entero en una ranura integer, un texto en las demás)
+
+# Qué shape de parte admite cada shape de ranura (K4). Al codificar, la ranura admite la parte; al decodificar, la
+# parte admite la ranura. Texto, JSON y lista admiten cualquier cosa (se renderiza, se serializa o se añade); un
+# entero admite un identificador de una enumeración cerrada que una tabla generada traduce (el código de salida del
+# kind, el tipo de Iceberg). Al decodificar, una ranura json es un contenedor: cualquier parte se extrae de ella por clave.
+[admits]
+text = ["text", "identifier", "integer", "json", "list"]
+json = ["text", "identifier", "integer", "json", "list", "exception"]
+list = ["text", "identifier", "integer", "json", "list"]
+identifier = ["identifier"]
+integer = ["integer", "identifier"]
+exception = ["identifier"]
+
+# ── Reglas que no son de una tabla ─────────────────────────────────────────────────────────────────────────────
+
+[rules]
+K2 = "en una frontera de salida, cada parte está en exactamente uno de: su códec encode, o su loss; si su fidelity es lossless, su loss está vacío"
+K3 = "toda frontera con un códec decode o encode declara su discriminator, y cada ranura del discriminator está enlazada en uno de sus códecs o la prueba uno de sus match"
+K4 = "una parte solo va a una ranura cuya shape la admite; una ranura de cardinality one recibe como mucho una parte por códec, salvo que su valor lo den filas project, que combinan sus partes en uno solo"
+K7 = "toda fila definida se cita: cada standard lo usa una frontera; cada slot, un códec, un discriminator, un match o un vector; cada gap, un match o el gap de una frontera; cada part, un códec o un loss"
+K11 = "los match de una frontera son predicados, no prosa: cada uno tiene exactamente un predicado (is, mark, present u otherwise) y un destino (condition o gap); prueba una ranura de su discriminator; los valores de is tienen el shape de la ranura; mark solo en una ranura de texto; otherwise es el último y no hay dos match iguales"
+K13 = "una proyección de salida es total y cerrada: cada fila da exactamente una ranura de su estándar que su códec encode escribe; prueba una parte que el códec lleva, de las cinco que tienen valores cerrados (condition.name, condition.kind, condition.retry, condition.class, condition.http), con valores de esa parte; el valor tiene el shape de la ranura; por cada ranura, otherwise es la última fila, o los is de una parte cerrada cubren todos sus valores; no hay dos filas iguales"
+K14 = "en un códec, una parte va a una ranura o, si la ranura es json (un contenedor), a un miembro suyo: «ranura.miembro»; el orden de las filas de un códec es el orden del cable (G4)"
+K15 = "budget es un número positivo de bytes, solo en una ranura de texto, json o lista que escribe algún códec encode (G2)"
+K12 = "cada clave del fichero es una palabra del glosario, el id de una ranura de un estándar, el id de una frontera o de un hueco o el nombre de una condición"

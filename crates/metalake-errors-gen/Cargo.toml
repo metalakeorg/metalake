@@ -12,6 +12,7 @@ publish.workspace = true
 toml_edit = "0.25"
 
 [dev-dependencies]
+regex = "1"
 serde_json.workspace = true
 
 [lints.rust]

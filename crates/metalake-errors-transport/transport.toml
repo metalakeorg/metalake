@@ -1,0 +1,1059 @@
+# The contract of MetaLake's condition transport: its standards and slots, the parts of the capsule, and each
+# boundary with its codecs, its rows (match, project) and its vectors. Its schema is esquema.toml; every key is a
+# word of glossary.toml. metalake-errors-gen validates it (K1–K15) and writes what the codecs read.
+
+version = 1
+
+[standard.arrow-error]
+name = "ArrowError"
+version = "arrow-schema 59.3.2"
+
+[standard.arrow-error.slot]
+ExternalError = { shape = "json", cardinality = "one" }
+variantes = { shape = "text", cardinality = "one" }
+tipo = { shape = "json", cardinality = "one" }
+
+[standard.arroyo]
+name = "Arroyo: DataflowError del conector, TaskError al controlador, JobLogMessage por REST, y el log del proceso"
+version = "describeloai/arroyo@b02c16daa739361275e7c8cf76a4032e4a3ee79e"
+
+[standard.arroyo.slot]
+"DataflowError.domain" = { shape = "identifier", cardinality = "one" }
+"DataflowError.retry" = { shape = "identifier", cardinality = "one" }
+"DataflowError.error" = { shape = "text", cardinality = "many", budget = 8192 }
+"DataflowError.source" = { shape = "json", cardinality = "one" }
+anyhow = { shape = "text", cardinality = "many" }
+JobLogMessage = { shape = "json", cardinality = "one" }
+log = { shape = "text", cardinality = "many" }
+
+[standard.cli-terminal]
+name = "Proceso de línea de órdenes: código de salida y flujos"
+version = "sysexits.h"
+
+[standard.cli-terminal.slot]
+salida = { shape = "integer", cardinality = "many" }
+stderr-texto = { shape = "text", cardinality = "many" }
+stderr-json = { shape = "json", cardinality = "many" }
+stdout = { shape = "text", cardinality = "many" }
+
+[standard.datafusion-error]
+name = "DataFusionError"
+version = "datafusion-common 55.2.0"
+
+[standard.datafusion-error.slot]
+External = { shape = "json", cardinality = "one" }
+Context = { shape = "text", cardinality = "many" }
+Diagnostic = { shape = "json", cardinality = "one" }
+Shared = { shape = "json", cardinality = "one" }
+Collection = { shape = "list", cardinality = "many" }
+ArrowError = { shape = "json", cardinality = "one" }
+variantes-propias = { shape = "text", cardinality = "one" }
+source = { shape = "json", cardinality = "one" }
+
+[standard.http-cliente]
+name = "Respuesta de error de un servicio HTTP ajeno (REST de Flink, Trino; endpoints de credenciales de nube)"
+version = "el de cada servicio: Flink SQL Gateway, Trino, STS de cada nube (por fijar por servicio)"
+
+[standard.http-cliente.slot]
+status-http = { shape = "integer", cardinality = "one" }
+cuerpo = { shape = "text", cardinality = "one" }
+transporte = { shape = "text", cardinality = "one" }
+
+[standard.iceberg-errormodel]
+name = "Iceberg REST catalog: IcebergErrorResponse{error: ErrorModel}"
+version = "rest-catalog-open-api.yaml, por fijar a la versión de Iceberg que sirve metalake-iceberg"
+
+[standard.iceberg-errormodel.slot]
+status-http = { shape = "integer", cardinality = "one" }
+message = { shape = "text", cardinality = "many" }
+type = { shape = "identifier", cardinality = "one" }
+code = { shape = "integer", cardinality = "one" }
+stack = { shape = "list", cardinality = "many" }
+
+[standard.object-store]
+name = "object_store::Error"
+version = "object_store 0.13.2"
+
+[standard.object-store.slot]
+variante = { shape = "identifier", cardinality = "one" }
+path = { shape = "text", cardinality = "one" }
+source = { shape = "json", cardinality = "one" }
+tipo = { shape = "json", cardinality = "one" }
+
+[standard.parquet-error]
+name = "ParquetError"
+version = "parquet 59.3.2"
+
+[standard.parquet-error.slot]
+External = { shape = "json", cardinality = "one" }
+variantes = { shape = "text", cardinality = "one" }
+
+[standard.postgres-errorresponse]
+name = "PostgreSQL ErrorResponse y RAISE … USING de PL/pgSQL"
+version = "tokio-postgres 0.7.18"
+
+[standard.postgres-errorresponse.slot]
+S = { shape = "identifier", cardinality = "one" }
+V = { shape = "identifier", cardinality = "one" }
+C = { shape = "identifier", cardinality = "one" }
+M = { shape = "text", cardinality = "one" }
+D = { shape = "text", cardinality = "one" }
+H = { shape = "text", cardinality = "one" }
+P = { shape = "integer", cardinality = "one" }
+p = { shape = "integer", cardinality = "one" }
+q = { shape = "text", cardinality = "one" }
+W = { shape = "text", cardinality = "one" }
+s = { shape = "identifier", cardinality = "one" }
+t = { shape = "identifier", cardinality = "one" }
+c = { shape = "identifier", cardinality = "one" }
+d = { shape = "identifier", cardinality = "one" }
+n = { shape = "identifier", cardinality = "one" }
+F = { shape = "text", cardinality = "one" }
+L = { shape = "integer", cardinality = "one" }
+R = { shape = "identifier", cardinality = "one" }
+
+[standard.proceso-hijo]
+name = "Proceso que lanzamos nosotros (Postgres propio, motor local)"
+version = "el sistema operativo"
+
+[standard.proceso-hijo.slot]
+estado-de-salida = { shape = "integer", cardinality = "one" }
+stderr = { shape = "text", cardinality = "one" }
+stdout = { shape = "text", cardinality = "one" }
+lanzamiento = { shape = "json", cardinality = "one" }
+
+[standard.python-excepcion]
+name = "Excepción de Python"
+version = "pyo3 0.30.1"
+
+[standard.python-excepcion.slot]
+clase = { shape = "exception", cardinality = "many" }
+args = { shape = "list", cardinality = "many" }
+atributos = { shape = "json", cardinality = "many" }
+__notes__ = { shape = "list", cardinality = "many" }
+__cause__ = { shape = "json", cardinality = "one" }
+ExceptionGroup = { shape = "list", cardinality = "many" }
+
+[standard.rfc9457]
+name = "RFC 9457 Problem Details (application/problem+json) sobre HTTP"
+version = "RFC 9457"
+media = "application/problem+json"
+
+[standard.rfc9457.slot]
+status-http = { shape = "integer", cardinality = "one" }
+type = { shape = "identifier", cardinality = "one" }
+title = { shape = "text", cardinality = "one" }
+status = { shape = "integer", cardinality = "one" }
+detail = { shape = "text", cardinality = "one" }
+instance = { shape = "identifier", cardinality = "one" }
+extensiones = { shape = "json", cardinality = "many" }
+
+[standard.rust-error]
+name = "Un error de biblioteca de Rust"
+version = "Rust std"
+
+[standard.rust-error.slot]
+tipo = { shape = "json", cardinality = "one" }
+variante = { shape = "identifier", cardinality = "one" }
+Display = { shape = "text", cardinality = "one" }
+source = { shape = "json", cardinality = "one" }
+
+[standard.spark-connect]
+name = "Spark Connect: Status INTERNAL + ErrorInfo de Spark, y la RPC FetchErrorDetails"
+version = "por fijar a la versión de Spark Connect que usa metalake-client"
+
+[standard.spark-connect.slot]
+code = { shape = "integer", cardinality = "one" }
+message = { shape = "text", cardinality = "one" }
+"ErrorInfo.reason" = { shape = "identifier", cardinality = "one" }
+classes = { shape = "json", cardinality = "one" }
+errorClass = { shape = "identifier", cardinality = "one" }
+messageParameters = { shape = "json", cardinality = "one" }
+sqlState = { shape = "identifier", cardinality = "one" }
+errorId = { shape = "identifier", cardinality = "one" }
+stackTrace = { shape = "text", cardinality = "one" }
+FetchErrorDetails = { shape = "json", cardinality = "one" }
+
+[standard.std-io]
+name = "std::io::Error"
+version = "Rust std"
+
+[standard.std-io.slot]
+kind = { shape = "identifier", cardinality = "one" }
+raw_os_error = { shape = "integer", cardinality = "one" }
+get_ref = { shape = "json", cardinality = "one" }
+Display = { shape = "text", cardinality = "one" }
+tipo = { shape = "json", cardinality = "one" }
+
+[standard.typescript-error]
+name = "Error de JavaScript/TypeScript en la consola"
+version = "ES2022"
+
+[standard.typescript-error.slot]
+name = { shape = "identifier", cardinality = "one" }
+message = { shape = "text", cardinality = "one" }
+cause = { shape = "json", cardinality = "one" }
+campos = { shape = "json", cardinality = "many" }
+tipo-generado = { shape = "json", cardinality = "one" }
+
+[part]
+"condition.name" = { shape = "identifier" }
+"condition.reason" = { shape = "identifier" }
+"condition.params" = { shape = "json" }
+"condition.sqlstate" = { shape = "identifier" }
+"condition.kind" = { shape = "identifier" }
+"condition.retry" = { shape = "identifier" }
+"condition.http" = { shape = "integer" }
+"condition.class" = { shape = "identifier" }
+"condition.message" = { shape = "text" }
+"condition.hint" = { shape = "text" }
+"condition.rule" = { shape = "identifier" }
+raw = { shape = "json" }
+"frames.object" = { shape = "list" }
+"frames.operation" = { shape = "list" }
+"frames.span" = { shape = "list" }
+"frames.site" = { shape = "list" }
+cause = { shape = "json" }
+site = { shape = "text" }
+instance = { shape = "identifier" }
+
+[boundary.arroyo]
+system = "un pipeline: el conector en el proceso de Arroyo, leído desde MetaLake"
+medium = "process"
+direction = "inbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "arroyo"
+discriminator = ["DataflowError.error", "log"]
+loss = []
+
+[boundary.arroyo.encode]
+raw = "DataflowError.error"
+"condition.message" = "DataflowError.error"
+"condition.class" = "DataflowError.domain"
+"condition.kind" = "DataflowError.domain"
+"condition.retry" = "DataflowError.retry"
+cause = "DataflowError.source"
+
+[boundary.arroyo.decode]
+raw = "log"
+
+[boundary.arroyo.mark]
+"DataflowError.error" = "metalake-raw "
+
+[[boundary.arroyo.match]]
+otherwise = true
+gap = "H9"
+
+[[boundary.arroyo.project]]
+part = "condition.class"
+is = ["internal"]
+"DataflowError.domain" = "Internal"
+
+[[boundary.arroyo.project]]
+part = "condition.kind"
+is = ["usage"]
+"DataflowError.domain" = "User"
+
+[[boundary.arroyo.project]]
+otherwise = true
+"DataflowError.domain" = "External"
+
+[[boundary.arroyo.project]]
+part = "condition.retry"
+is = ["never"]
+"DataflowError.retry" = "NoRetry"
+
+[[boundary.arroyo.project]]
+otherwise = true
+"DataflowError.retry" = "WithBackoff"
+
+[boundary.ballista]
+system = "Ballista: el planificador y los ejecutores distribuidos"
+medium = "process"
+direction = "inbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "datafusion-error"
+discriminator = ["External"]
+loss = []
+
+[boundary.ballista.encode]
+raw = "External"
+
+[boundary.ballista.decode]
+raw = "External"
+
+[boundary.cli]
+system = "la línea de órdenes"
+medium = "terminal"
+direction = "outbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "cli-terminal"
+discriminator = ["stderr-json", "salida"]
+loss = []
+
+[boundary.cli.encode]
+"condition.kind" = "salida"
+"condition.retry" = "salida"
+raw = "stderr-json"
+"condition.name" = "stderr-json"
+"condition.message" = "stderr-texto"
+"condition.params" = "stderr-json"
+"condition.sqlstate" = "stderr-json"
+"condition.reason" = "stderr-json"
+"condition.http" = "stderr-json"
+"condition.class" = "stderr-json"
+"condition.rule" = "stderr-json"
+"condition.hint" = "stderr-texto"
+"frames.object" = "stderr-texto"
+"frames.operation" = "stderr-texto"
+"frames.span" = "stderr-texto"
+"frames.site" = "stderr-json"
+cause = "stderr-json"
+site = "stderr-json"
+instance = "stderr-json"
+
+[[boundary.cli.project]]
+part = "condition.kind"
+is = ["failed"]
+salida = 1
+
+[[boundary.cli.project]]
+part = "condition.kind"
+is = ["usage"]
+salida = 2
+
+[[boundary.cli.project]]
+part = "condition.kind"
+is = ["conflict"]
+salida = 3
+
+[[boundary.cli.project]]
+part = "condition.kind"
+is = ["unknown"]
+salida = 4
+
+[boundary.consola]
+system = "la consola de Paladio (TypeScript)"
+medium = "language"
+direction = "inbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "typescript-error"
+discriminator = ["tipo-generado"]
+loss = []
+
+[boundary.consola.decode]
+raw = "tipo-generado"
+"condition.message" = "message"
+"condition.name" = "name"
+cause = "cause"
+"frames.object" = "campos"
+instance = "campos"
+
+[boundary.credenciales-nube]
+system = "la identidad y las credenciales de nube: STS de S3, GCS y Azure para los ficheros (vend) y los tokens de AWS, GCP y Azure para el catálogo (credential)"
+medium = "wire"
+direction = "inbound"
+control = "foreign_spec"
+fidelity = "projection"
+standard = "http-cliente"
+discriminator = ["status-http"]
+loss = []
+
+[boundary.credenciales-nube.decode]
+cause = "cuerpo"
+"condition.params" = "status-http"
+
+[[boundary.credenciales-nube.match]]
+otherwise = true
+gap = "H7"
+
+[boundary.datafusion]
+system = "DataFusion, dentro del proceso"
+medium = "tunnel"
+direction = "round_trip"
+control = "foreign_container"
+fidelity = "lossless"
+standard = "datafusion-error"
+discriminator = ["External", "variantes-propias"]
+loss = []
+
+[boundary.datafusion.encode]
+raw = "External"
+
+[boundary.datafusion.decode]
+raw = "External"
+"frames.span" = "Diagnostic"
+
+[[boundary.datafusion.match]]
+slot = "variantes-propias"
+is = ["SchemaError::FieldNotFound"]
+condition = "COLUMN_NOT_FOUND"
+
+[[boundary.datafusion.match]]
+slot = "variantes-propias"
+is = ["SQL::ParserError"]
+condition = "INVALID_STATEMENT_SYNTAX"
+
+[[boundary.datafusion.match]]
+otherwise = true
+gap = "H3"
+
+[boundary.flink]
+system = "Flink SQL Gateway (REST), un motor remoto"
+medium = "wire"
+direction = "inbound"
+control = "foreign_spec"
+fidelity = "projection"
+standard = "http-cliente"
+discriminator = ["status-http"]
+loss = []
+
+[boundary.flink.decode]
+cause = "cuerpo"
+"condition.params" = "status-http"
+
+[[boundary.flink.match]]
+slot = "status-http"
+present = false
+condition = "ENGINE_UNAVAILABLE"
+
+[[boundary.flink.match]]
+otherwise = true
+condition = "ENGINE_STATEMENT_FAILED"
+
+[boundary.iceberg-rest]
+system = "el servidor Iceberg REST"
+medium = "wire"
+direction = "outbound"
+control = "foreign_spec"
+fidelity = "projection"
+standard = "iceberg-errormodel"
+discriminator = ["status-http", "type"]
+loss = ["condition.params", "condition.sqlstate", "condition.retry", "condition.class", "condition.reason", "condition.rule", "condition.hint", "raw", "frames.site", "cause", "site", "instance"]
+
+[boundary.iceberg-rest.encode]
+"condition.http" = ["status-http", "code"]
+"condition.name" = "message"
+"condition.message" = "message"
+"condition.kind" = "type"
+"frames.object" = "stack"
+"frames.operation" = "stack"
+"frames.span" = "stack"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["COLUMN_NOT_FOUND"]
+type = "NotFoundException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["TABLE_NOT_FOUND"]
+type = "NoSuchTableException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.kind"
+is = ["unknown"]
+type = "CommitStateUnknownException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.kind"
+is = ["conflict"]
+type = "CommitFailedException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [400]
+type = "BadRequestException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [401]
+type = "NotAuthorizedException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [403]
+type = "ForbiddenException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [404]
+type = "NotFoundException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [409]
+type = "AlreadyExistsException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [501]
+type = "UnsupportedOperationException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.http"
+is = [503]
+type = "ServiceUnavailableException"
+
+[[boundary.iceberg-rest.project]]
+otherwise = true
+type = "ServerErrorException"
+
+[boundary.motor-local]
+system = "un motor que corre en local (proceso hijo)"
+medium = "process"
+direction = "inbound"
+control = "ours_only"
+fidelity = "projection"
+standard = "proceso-hijo"
+discriminator = ["estado-de-salida"]
+loss = []
+
+[boundary.motor-local.decode]
+cause = "stderr"
+"condition.params" = "estado-de-salida"
+
+[[boundary.motor-local.match]]
+slot = "estado-de-salida"
+present = true
+condition = "ENGINE_STATEMENT_FAILED"
+
+[boundary.parquet]
+system = "el escritor y el lector de Parquet"
+medium = "tunnel"
+direction = "round_trip"
+control = "foreign_container"
+fidelity = "lossless"
+standard = "parquet-error"
+discriminator = ["External"]
+loss = []
+condition = ["PARQUET_READ_FAILED", "PARQUET_WRITE_FAILED"]
+
+[boundary.parquet.encode]
+raw = "External"
+
+[boundary.parquet.decode]
+raw = "External"
+
+[boundary.postgres]
+system = "Postgres: las funciones del protocolo (sql/v0) y el driver"
+medium = "wire"
+direction = "inbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "postgres-errorresponse"
+discriminator = ["D", "C"]
+loss = []
+
+[boundary.postgres.encode]
+"condition.sqlstate" = "C"
+"condition.message" = "M"
+raw = "D"
+"condition.hint" = "H"
+
+[boundary.postgres.decode]
+raw = "D"
+
+[[boundary.postgres.match]]
+slot = "C"
+is = ["40001", "40P01"]
+gap = "H4"
+
+[[boundary.postgres.match]]
+slot = "C"
+present = true
+gap = "H4"
+
+[[boundary.postgres.match]]
+slot = "C"
+present = false
+gap = "H5"
+
+[boundary.postgres-local]
+system = "el Postgres propio de un lago local (proceso hijo)"
+medium = "process"
+direction = "inbound"
+control = "ours_only"
+fidelity = "projection"
+standard = "proceso-hijo"
+discriminator = ["estado-de-salida", "lanzamiento"]
+loss = []
+
+[boundary.postgres-local.decode]
+cause = "stderr"
+"condition.params" = "estado-de-salida"
+
+[[boundary.postgres-local.match]]
+slot = "lanzamiento"
+present = true
+condition = "POSTGRES_BINARY_RUN_FAILED"
+
+[[boundary.postgres-local.match]]
+slot = "estado-de-salida"
+present = true
+condition = "POSTGRES_BINARY_RUN_FAILED"
+
+[boundary.python]
+system = "Python (metalake-py)"
+medium = "language"
+direction = "outbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "python-excepcion"
+discriminator = ["clase"]
+loss = []
+
+[boundary.python.encode]
+"condition.name" = "clase"
+"condition.kind" = "clase"
+"condition.message" = "args"
+"condition.params" = "atributos"
+"condition.sqlstate" = "atributos"
+"condition.retry" = "atributos"
+"condition.class" = "atributos"
+"condition.rule" = "atributos"
+"condition.hint" = "__notes__"
+raw = "atributos"
+instance = "atributos"
+"frames.object" = "__notes__"
+"frames.operation" = "__notes__"
+"frames.span" = "__notes__"
+"frames.site" = "__notes__"
+cause = "__cause__"
+"condition.reason" = "clase"
+"condition.http" = "atributos"
+site = "atributos"
+
+[[boundary.python.project]]
+part = "condition.kind"
+is = ["usage"]
+clase = "UsageError"
+
+[[boundary.python.project]]
+part = "condition.kind"
+is = ["conflict"]
+clase = "ConflictError"
+
+[[boundary.python.project]]
+part = "condition.kind"
+is = ["failed"]
+clase = "MetaLakeError"
+
+[[boundary.python.project]]
+part = "condition.kind"
+is = ["unknown"]
+clase = "UnknownOutcomeError"
+
+[boundary.spark-connect]
+system = "Spark Connect (gRPC), un motor remoto"
+medium = "wire"
+direction = "inbound"
+control = "foreign_spec"
+fidelity = "projection"
+standard = "spark-connect"
+discriminator = ["errorClass", "code"]
+loss = []
+
+[boundary.spark-connect.decode]
+cause = "message"
+"condition.params" = "errorClass"
+
+[boundary.spark-connect.gap]
+errorClass = "H6"
+sqlState = "H6"
+messageParameters = "H6"
+
+[[boundary.spark-connect.match]]
+slot = "code"
+is = [14]
+condition = "ENGINE_UNAVAILABLE"
+
+[[boundary.spark-connect.match]]
+slot = "code"
+is = [7, 16]
+condition = "ENGINE_ACCESS_DENIED"
+
+[[boundary.spark-connect.match]]
+slot = "errorClass"
+mark = "INVALID_HANDLE."
+condition = "ENGINE_SESSION_EXPIRED"
+
+[[boundary.spark-connect.match]]
+otherwise = true
+condition = "ENGINE_STATEMENT_FAILED"
+
+[boundary.trino]
+system = "Trino (REST), un motor remoto"
+medium = "wire"
+direction = "inbound"
+control = "foreign_spec"
+fidelity = "projection"
+standard = "http-cliente"
+discriminator = ["cuerpo", "status-http"]
+loss = []
+
+[boundary.trino.decode]
+cause = "cuerpo"
+"condition.params" = "status-http"
+
+[boundary.trino.gap]
+"cuerpo.errorName" = "H6"
+
+[[boundary.trino.match]]
+slot = "status-http"
+is = [401, 403]
+condition = "ENGINE_ACCESS_DENIED"
+
+[[boundary.trino.match]]
+slot = "status-http"
+present = false
+condition = "ENGINE_UNAVAILABLE"
+
+[[boundary.trino.match]]
+otherwise = true
+condition = "ENGINE_STATEMENT_FAILED"
+
+[boundary.ui-api]
+system = "la API HTTP de metalake-ui"
+medium = "wire"
+direction = "outbound"
+control = "both_ours"
+fidelity = "lossless"
+standard = "rfc9457"
+discriminator = ["type"]
+loss = []
+
+[boundary.ui-api.encode]
+"condition.http" = "status-http"
+"condition.name" = "type"
+"condition.message" = "detail"
+instance = "instance"
+raw = ["extensiones.condition", "extensiones.params"]
+"condition.reason" = "extensiones.condition"
+"condition.params" = "extensiones.params"
+"condition.sqlstate" = "extensiones.sqlstate"
+"condition.kind" = "extensiones.kind"
+"condition.retry" = "extensiones.retry"
+"condition.class" = "extensiones.class"
+"condition.rule" = "extensiones.rule"
+"condition.hint" = "extensiones.hint"
+"frames.object" = "extensiones.frames"
+"frames.operation" = "extensiones.frames"
+"frames.span" = "extensiones.frames"
+"frames.site" = "extensiones.frames"
+site = "extensiones.site"
+cause = "extensiones.causes"
+
+[boundary.ui-api.mark]
+type = "urn:metalake:condition:"
+
+[boundary."lib:apache_avro"]
+system = "la biblioteca apache_avro"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["INTERNAL_ERROR_ICEBERG_SERVER"]
+
+[boundary."lib:apache_avro".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:arrow"]
+system = "la biblioteca arrow"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "arrow-error"
+discriminator = ["tipo"]
+condition = ["ARROW_BATCH_BUILD_FAILED", "ARROW_CAST_FAILED", "ARROW_READ_FAILED", "ARROW_WRITE_FAILED"]
+
+[boundary."lib:arrow".decode]
+cause = "tipo"
+"condition.params" = "variantes"
+
+[boundary."lib:object_store"]
+system = "la biblioteca object_store"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "object-store"
+discriminator = ["tipo"]
+condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND"]
+
+[boundary."lib:object_store".decode]
+cause = "tipo"
+"condition.params" = "path"
+
+[boundary."lib:reqwest"]
+system = "la biblioteca reqwest"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["ENGINE_STATEMENT_FAILED"]
+
+[boundary."lib:reqwest".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:serde"]
+system = "la biblioteca serde"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["LAKE_FILE_PARSE_FAILED"]
+
+[boundary."lib:serde".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:serde_json"]
+system = "la biblioteca serde_json"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["LAKE_FILE_PARSE_FAILED"]
+
+[boundary."lib:serde_json".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:std"]
+system = "la biblioteca std"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["INVALID_CLAUSE_SYNTAX"]
+
+[boundary."lib:std".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:std-io"]
+system = "la biblioteca std-io"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "std-io"
+discriminator = ["tipo"]
+condition = ["LAKE_FILE_READ_FAILED", "LAKE_FILE_WRITE_FAILED", "STATEMENT_FILE_READ_FAILED", "CURSOR_FILE_READ_FAILED"]
+
+[boundary."lib:std-io".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:tokio"]
+system = "la biblioteca tokio"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["INTERNAL_ERROR_CLIENT"]
+
+[boundary."lib:tokio".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:tokio_postgres"]
+system = "la biblioteca tokio-postgres, al conectar"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["POSTGRES_CONNECT_FAILED"]
+
+[boundary."lib:tokio_postgres".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:toml"]
+system = "la biblioteca toml"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["LAKE_FILE_PARSE_FAILED"]
+
+[boundary."lib:toml".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:toml_edit"]
+system = "la biblioteca toml_edit"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["LAKE_FILE_WRITE_FAILED"]
+
+[boundary."lib:toml_edit".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:url"]
+system = "la biblioteca url"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["URL_PARSE_FAILED", "STORAGE_PATH_PARSE_FAILED"]
+
+[boundary."lib:url".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[boundary."lib:uuid"]
+system = "la biblioteca uuid"
+medium = "library"
+direction = "inbound"
+control = "foreign_type"
+fidelity = "not_applicable"
+standard = "rust-error"
+discriminator = ["tipo"]
+condition = ["INTERNAL_ERROR_CLIENT"]
+
+[boundary."lib:uuid".decode]
+cause = "tipo"
+"condition.params" = "Display"
+
+[gap.H1]
+message = "rule: la regla de la especificación no está en conditions.toml"
+
+[gap.H2]
+message = "hint: el remedio no está en conditions.toml"
+
+[gap.H3]
+message = "DataFusion: un error propio sin traducción no tiene condición"
+
+[gap.H4]
+message = "Postgres: un SQLSTATE propio de Postgres sin traducción (23505, 42P06…) no tiene condición"
+
+[gap.H5]
+message = "Postgres: la conexión perdida (kind unknown) no tiene condición"
+
+[gap.H6]
+message = "motores remotos: ENGINE_STATEMENT_FAILED no recibe la condición ni el SQLSTATE del motor (errorClass, sqlState, errorName)"
+
+[gap.H7]
+message = "credenciales de nube: sus errores son String, no hay condiciones"
+
+[gap.H8]
+message = "decodificación: un nombre desconocido (versión cruzada) no tiene condición de reserva"
+
+[gap.H9]
+message = "Arroyo: un error del propio Arroyo (sin línea metalake-raw) no tiene condición"
+
+[vector.cannot-drop-ref-postgres]
+boundary = "postgres"
+condition = "CANNOT_DROP_REF"
+codec = ["encode", "decode"]
+params = { ref = "main" }
+slot = { C = "55000", M = "cannot drop ref main", D = "{\"condition\": \"CANNOT_DROP_REF\", \"params\": {\"ref\": \"main\"}}" }
+
+[vector.sequence-out-of-range-arroyo]
+boundary = "arroyo"
+condition = "SEQUENCE_OUT_OF_RANGE"
+codec = ["encode"]
+params = { table = "demo.t", seq = "999999", stable = "4", value = "999999" }
+slot = { "DataflowError.domain" = "User", "DataflowError.retry" = "NoRetry" }
+
+[vector.sequence-out-of-range-cli]
+boundary = "cli"
+condition = "SEQUENCE_OUT_OF_RANGE"
+codec = ["encode"]
+params = { table = "demo.t", seq = "999999", stable = "4", value = "999999" }
+slot = { salida = "2" }
+
+[vector.sequence-out-of-range-iceberg-rest]
+boundary = "iceberg-rest"
+condition = "SEQUENCE_OUT_OF_RANGE"
+codec = ["encode"]
+params = { table = "demo.t", seq = "999999", stable = "4", value = "999999" }
+slot = { status-http = "400", code = "400", type = "BadRequestException" }
+
+[vector.sequence-out-of-range-postgres]
+boundary = "postgres"
+condition = "SEQUENCE_OUT_OF_RANGE"
+codec = ["encode", "decode"]
+params = { table = "demo.t", seq = "999999", stable = "4", value = "999999" }
+slot = { C = "22023", M = "sequence out of range: table demo.t, seq 999999, stable 4, value 999999", D = "{\"condition\": \"SEQUENCE_OUT_OF_RANGE\", \"params\": {\"table\": \"demo.t\", \"seq\": \"999999\", \"stable\": \"4\", \"value\": \"999999\"}}" }
+
+[vector.sequence-out-of-range-python]
+boundary = "python"
+condition = "SEQUENCE_OUT_OF_RANGE"
+codec = ["encode"]
+params = { table = "demo.t", seq = "999999", stable = "4", value = "999999" }
+slot = { clase = "SequenceOutOfRange(UsageError)" }
+
+[vector.sequence-out-of-range-ui-api]
+boundary = "ui-api"
+condition = "SEQUENCE_OUT_OF_RANGE"
+codec = ["encode"]
+params = { table = "demo.t", seq = "999999", stable = "4", value = "999999" }
+slot = { status-http = "400", type = "urn:metalake:condition:SEQUENCE_OUT_OF_RANGE", detail = "sequence out of range: table demo.t, seq 999999, stable 4, value 999999" }
+
+[vector.table-snapshot-conflict-arroyo]
+boundary = "arroyo"
+condition = "TABLE_SNAPSHOT_CONFLICT"
+codec = ["encode"]
+params = { table = "demo.t" }
+slot = { "DataflowError.domain" = "External", "DataflowError.retry" = "WithBackoff" }
+
+[vector.table-snapshot-conflict-cli]
+boundary = "cli"
+condition = "TABLE_SNAPSHOT_CONFLICT"
+codec = ["encode"]
+params = { table = "demo.t" }
+slot = { salida = "3" }
+
+[vector.table-snapshot-conflict-iceberg-rest]
+boundary = "iceberg-rest"
+condition = "TABLE_SNAPSHOT_CONFLICT"
+codec = ["encode"]
+params = { table = "demo.t" }
+slot = { status-http = "409", code = "409", type = "CommitFailedException" }
+
+[vector.table-snapshot-conflict-postgres]
+boundary = "postgres"
+condition = "TABLE_SNAPSHOT_CONFLICT"
+codec = ["encode", "decode"]
+params = { table = "demo.t" }
+slot = { C = "40001", M = "table demo.t snapshot conflict", D = "{\"condition\": \"TABLE_SNAPSHOT_CONFLICT\", \"params\": {\"table\": \"demo.t\"}}" }
+
+[vector.table-snapshot-conflict-python]
+boundary = "python"
+condition = "TABLE_SNAPSHOT_CONFLICT"
+codec = ["encode"]
+params = { table = "demo.t" }
+slot = { clase = "TableSnapshotConflict(ConflictError)" }

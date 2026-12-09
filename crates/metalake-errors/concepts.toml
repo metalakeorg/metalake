@@ -1,0 +1,352 @@
+# The concepts of the catalog's glossary: what an object frame can name. metalake-errors-gen writes
+# metalake-errors-transport's `Concept` from here.
+
+[concept.ARTIFACT]
+parameter = "artifact"
+type = "url"
+definition = "algo que MetaLake descarga para un motor, como un jar de Maven Central"
+
+[concept.BINARY]
+parameter = "binary"
+type = "path"
+definition = "un ejecutable que MetaLake trae o busca (el Postgres propio de un lago local)"
+
+[concept.BRANCH]
+parameter = "branch"
+type = "ref_name"
+definition = "una ref que admite commits y se fusiona en su padre"
+
+[concept.CATALOG]
+parameter = "catalog"
+type = "identifier"
+definition = "el primer nivel del nombre de una tabla (regla I7): agrupa schemas"
+
+[concept.CERTIFICATE]
+parameter = "certificate"
+type = "path"
+definition = "un certificado TLS, o la raíz que lo verifica"
+
+[concept.CHANGE_FEED]
+parameter = "change_feed"
+type = "commit_seq"
+definition = "los cambios de una tabla en una ref entre dos lecturas retenidas (CHG): table_changes, follow"
+
+[concept.CLUSTER_KEY]
+parameter = "cluster_key"
+type = "list"
+definition = "la clave de agrupación de una tabla (TBL-5)"
+
+[concept.COLUMN]
+parameter = "column"
+type = "identifier"
+definition = "una columna de primer nivel de una tabla, como la ve el SQL"
+
+[concept.COMMIT]
+parameter = "commit"
+type = "commit_seq"
+definition = "una transacción del protocolo que confirma cambios en una ref, con su secuencia"
+
+[concept.CONNECTION_STRING]
+parameter = "connection_string"
+type = "value"
+definition = "la cadena que dice cómo conectar con el Postgres del lago"
+
+[concept.CREDENTIAL]
+parameter = "credential"
+type = "identifier"
+definition = "con qué se autentica algo: contraseña, token, identidad de la nube, el token de una ejecución de la UI"
+
+[concept.CURSOR]
+parameter = "position"
+type = "commit_seq"
+definition = "la posición de quien sigue los cambios de una tabla, y su fichero de posición"
+
+[concept.DELETE_FILE]
+parameter = "delete_file"
+type = "path"
+definition = "un fichero de borrado de Iceberg que llega por la proyección (rechazado en v0)"
+
+[concept.DELETION_QUEUE]
+parameter = "deletion_queue"
+type = "path"
+definition = "la cola de lo que se borrará del almacén (RET-8)"
+
+[concept.DELETION_VECTOR]
+parameter = "deletion_vector"
+type = "path"
+definition = "las posiciones borradas de un fichero (DV), en un fichero Puffin"
+
+[concept.ENGINE]
+parameter = "engine"
+type = "identifier"
+definition = "un motor al que se mandan enunciados con USING: uno local (DuckDB) o uno externo que nombra metalake.toml (Trino, Spark, Flink)"
+
+[concept.ENGINE_TYPE]
+parameter = "engine_type"
+type = "identifier"
+definition = "la clase de un motor: duckdb, trino, spark, flink"
+
+[concept.ENVIRONMENT]
+parameter = "variable"
+type = "identifier"
+definition = "el entorno del proceso: sus variables (METALAKE_POSTGRES…), HOME, lo que está instalado"
+
+[concept.FIELD]
+parameter = "field"
+type = "identifier"
+definition = "un nodo del esquema de una tabla, también anidado, identificado por su field id (reglas TYP)"
+
+[concept.FILE]
+parameter = "file"
+type = "path"
+definition = "un fichero de datos de una tabla (una fila de data_file: Parquet o inline)"
+
+[concept.FOOTER]
+parameter = "footer"
+type = "size"
+definition = "el pie Parquet de un fichero guardado en el catálogo (FTR)"
+
+[concept.FORMAT_VERSION]
+parameter = "format_version"
+type = "version"
+definition = "la versión del formato del catálogo (LAY)"
+
+[concept.FUNCTION]
+parameter = "function"
+type = "identifier"
+definition = "una función de SQL, como las funciones de tabla (table_changes, read_orc)"
+
+[concept.GRACE]
+parameter = "grace"
+type = "duration"
+definition = "el plazo que espera el barrido antes de borrar del almacén (ALTER LAKE GRACE)"
+
+[concept.ICEBERG_SERVER]
+parameter = "server"
+type = "url"
+definition = "el servidor Iceberg REST del lago, que proyecta sus tablas para otros motores"
+
+[concept.INLINE_FILE]
+parameter = "inline_file"
+type = "path"
+definition = "un fichero de datos guardado en el propio catálogo (INL)"
+
+[concept.INTENT]
+parameter = "intent"
+type = "path"
+definition = "el aviso de que un fichero se va a escribir, con su caducidad (RET-7)"
+
+[concept.LAKE]
+parameter = "lake"
+type = "path"
+definition = "un lago: su catálogo en Postgres, su warehouse y su metalake.toml; el «Catalog» de la spec §1"
+
+[concept.LAKE_FILE]
+parameter = "lake_file"
+type = "path"
+definition = "metalake.toml: el fichero que nombra un lago y sus motores"
+
+[concept.MANIFEST]
+parameter = "manifest"
+type = "path"
+definition = "un manifiesto Iceberg de la proyección"
+
+[concept.MERGE]
+parameter = "merge"
+type = "ref_name"
+definition = "la fusión de una rama en su padre (MRG)"
+
+[concept.NAMESPACE]
+parameter = "namespace"
+type = "qualified_name"
+definition = "un nivel del nombre de una tabla, catálogo o schema: lo que gobiernan las reglas NS"
+
+[concept.NAME_MAPPING]
+parameter = "name_mapping"
+type = "value"
+definition = "la correspondencia entre nombres de columnas y field ids de los ficheros registrados"
+
+[concept.NOTEBOOK]
+parameter = "notebook"
+type = "identifier"
+definition = "el Notebook de MetaLake UI (JupyterLab)"
+
+[concept.OPTION]
+parameter = "option"
+type = "identifier"
+definition = "una opción con valor: de una sesión (SET), de un WITH, de un conector o de una llamada"
+
+[concept.OWNED_PREFIX]
+parameter = "prefix"
+type = "path"
+definition = "un prefijo del almacén que una tabla adopta como suyo (OWN)"
+
+[concept.PARTITION_FIELD]
+parameter = "partition_field"
+type = "identifier"
+definition = "un campo de partición: un término (columna o transformación) de la partition spec"
+
+[concept.PARTITION_SPEC]
+parameter = "partition_spec"
+type = "number"
+definition = "cómo se particiona una tabla: su lista de campos de partición (TBL-3)"
+
+[concept.PARTITION_VALUE]
+parameter = "partition_value"
+type = "value"
+definition = "el valor de partición de un fichero (PAR)"
+
+[concept.PATH]
+parameter = "path"
+type = "path"
+definition = "una ruta o una URL del almacén o del disco, sea de lo que sea"
+
+[concept.PIPELINE]
+parameter = "pipeline"
+type = "identifier"
+definition = "una consulta continua INSERT INTO … SELECT que Arroyo mantiene sobre cada commit de lo que lee"
+
+[concept.PIPELINE_RUNNER]
+parameter = "runner"
+type = "identifier"
+definition = "lo que ejecuta una pipeline: el proceso de Arroyo o su contenedor de Docker"
+
+[concept.PLAN]
+parameter = "plan"
+type = "value"
+definition = "un plan de ejecución de DataFusion o Ballista, y su codificación (interno)"
+
+[concept.POINT]
+parameter = "point"
+type = "point"
+definition = "una ref en una secuencia (main@1234): un estado del lago que se lee"
+
+[concept.POSTGRES]
+parameter = "postgres"
+type = "url"
+definition = "el Postgres donde vive el catálogo de un lago"
+
+[concept.PROTOCOL_VERSION]
+parameter = "protocol_version"
+type = "version"
+definition = "la versión del protocolo SQL instalado en el catálogo"
+
+[concept.PYTHON]
+parameter = "python"
+type = "path"
+definition = "el Python donde está instalado metalake, que ejecuta los motores locales"
+
+[concept.REF]
+parameter = "ref"
+type = "ref_name"
+definition = "una rama o una etiqueta (spec §1)"
+
+[concept.RETENTION]
+parameter = "retention"
+type = "duration"
+definition = "lo que una ref conserva: su suelo de retención, por edad, número de snapshots o secuencia (RET)"
+
+[concept.ROW]
+parameter = "row"
+type = "number"
+definition = "una fila de una tabla"
+
+[concept.ROW_KEY]
+parameter = "key"
+type = "list"
+definition = "la clave de una fila: la de una tabla versionada (VIS-9) o la de un upsert"
+
+[concept.SCHEMA]
+parameter = "schema"
+type = "qualified_name"
+definition = "el segundo nivel del nombre de una tabla, bajo un catálogo: agrupa tablas"
+
+[concept.SELECTION]
+parameter = "selection"
+type = "list"
+definition = "lo que una fusión nombra: tablas y namespaces (MRG-6); lo demás que cambió la rama es el resto (rest)"
+
+[concept.SEQUENCE]
+parameter = "seq"
+type = "commit_seq"
+definition = "un valor de commit_seq: el número de un commit; «en la secuencia s» es el estado que incluye todo commit hasta s"
+
+[concept.SESSION]
+parameter = "session"
+type = "identifier"
+definition = "una sesión de SQL: la ref que lee y lo que USE ha fijado"
+
+[concept.SNAPSHOT]
+parameter = "snapshot"
+type = "commit_seq"
+definition = "el estado de una tabla tras un commit que la escribe (spec §9.1)"
+
+[concept.SORT_ORDER]
+parameter = "sort_order"
+type = "number"
+definition = "el orden de clasificación de una tabla (TBL-4)"
+
+[concept.STATEMENT]
+parameter = "statement"
+type = "sql"
+definition = "un enunciado de SQL, o un trozo de él (un verbo, una cláusula)"
+
+[concept.STATISTICS]
+parameter = "statistics"
+type = "value"
+definition = "las estadísticas que lleva un fichero: recuentos y límites por campo (STA)"
+
+[concept.STORAGE]
+parameter = "storage"
+type = "url"
+definition = "el almacén de objetos o el disco donde viven los ficheros (S3, GCS, Azure, HDFS, local)"
+
+[concept.TABLE]
+parameter = "table"
+type = "qualified_name"
+definition = "una tabla del lago, con su nombre completo"
+
+[concept.TABLE_METADATA]
+parameter = "metadata"
+type = "path"
+definition = "el metadata.json de una tabla en la proyección Iceberg"
+
+[concept.TAG]
+parameter = "tag"
+type = "ref_name"
+definition = "una ref fija: un nombre para un estado del lago, que no admite commits"
+
+[concept.TASK]
+parameter = "task"
+type = "identifier"
+definition = "una tarea en segundo plano del proceso (interno)"
+
+[concept.TIME]
+parameter = "time"
+type = "timestamp"
+definition = "un instante pedido (AS OF un tiempo; TT)"
+
+[concept.TYPE]
+parameter = "type"
+type = "type_name"
+definition = "el tipo de datos de un campo o de un valor"
+
+[concept.UI]
+parameter = "ui"
+type = "url"
+definition = "el servidor de MetaLake UI y su API"
+
+[concept.VIEW]
+parameter = "view"
+type = "qualified_name"
+definition = "una vista: reservada, fuera de v0 (spec §19)"
+
+[concept.WAREHOUSE]
+parameter = "warehouse"
+type = "path"
+definition = "la raíz del almacén donde el lago guarda sus ficheros"
+
+[concept.WRITER_VERSION]
+parameter = "writer_version"
+type = "version"
+definition = "la versión de escritor que el catálogo exige (LAY-5)"

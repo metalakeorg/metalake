@@ -3442,6 +3442,20 @@ dependencies = [
 name = "metalake-errors-gen"
 version = "0.0.0"
 dependencies = [
+ "regex",
+ "serde_json",
+ "toml_edit",
+]
+
+[[package]]
+name = "metalake-errors-transport"
+version = "0.0.0"
+dependencies = [
+ "arrow-schema",
+ "datafusion-common",
+ "metalake-errors",
+ "metalake-errors-gen",
+ "pyo3",
  "serde_json",
  "toml_edit",
 ]

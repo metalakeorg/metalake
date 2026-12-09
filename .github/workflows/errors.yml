@@ -1,5 +1,6 @@
-# MetaLake's error conditions: the catalog (conditions.toml), its registry, the generator and the generated crate.
-# No Postgres: the generator and the crate are pure code.
+# MetaLake's error conditions: the catalog (conditions.toml), its registry, the generator and the generated crate;
+# and their transport (metalake-errors-transport): its contract, its codecs, its vectors and the legacy probes.
+# Postgres runs in Docker for the SQL the transport generates.
 name: errors
 
 on:
@@ -8,11 +9,13 @@ on:
     paths:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
+      - crates/metalake-errors-transport/**
       - .github/workflows/errors.yml
   pull_request:
     paths:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
+      - crates/metalake-errors-transport/**
       - .github/workflows/errors.yml
   workflow_dispatch:
 
@@ -36,20 +39,47 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
       # The crate's generated tests follow the catalog: a change to conditions.toml regenerates them in the same PR.
       - name: Tests generated from conditions.toml
         run: |
           python crates/metalake-errors/tests/vectores.py
           cargo fmt -p metalake-errors
           git diff --exit-code crates/metalake-errors/tests
+      # The transport's committed outputs are what its contract gives (a contract with an error stops it).
+      - name: Transport outputs from transport.toml
+        run: |
+          T=crates/metalake-errors-transport
+          cargo run -q -p metalake-errors-gen -- transport --check \
+            --conditions crates/metalake-errors/conditions.toml --vocabulary crates/metalake-errors/vocabulary.toml \
+            --concepts crates/metalake-errors/concepts.toml --transport $T/transport.toml --glossary $T/glossary.toml \
+            --python $T/generated/_conditions.py --ts $T/generated/conditions.ts --sql $T/generated/raise.sql \
+            --vectors $T/vectores.json
       - name: Format
-        run: cargo fmt -p metalake-errors -p metalake-errors-gen --check
+        run: cargo fmt -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport --check
       - name: Clippy
-        run: cargo clippy -p metalake-errors -p metalake-errors-gen --all-targets -- -D warnings
-      # The generator against its canon (byte for byte), the catalog against its registry, and the generated code.
+        run: >-
+          cargo clippy -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport
+          --features metalake-errors-transport/python --all-targets -- -D warnings
+      # The generator against its canon (byte for byte), the catalog against its registry, the generated code, and the
+      # transport: its rules and their mutations, its codecs, its vectors, the legacy probes.
       - name: Tests
-        run: cargo test -p metalake-errors-gen -p metalake-errors
+        run: >-
+          cargo test -p metalake-errors-gen -p metalake-errors -p metalake-errors-transport
+          --features metalake-errors-transport/python
+      - name: Transport in Python, TypeScript and SQL
+        run: |
+          E=crates/metalake-errors-transport/ejemplares
+          python $E/python/test_errors.py
+          python $E/python/test_vectors.py
+          node $E/ts/test.ts
+          python $E/sql/probar.py
+          python $E/sql/probar_vectores.py crates/metalake-errors-transport/generated/raise.sql
+          python $E/sql/probar_todas.py crates/metalake-errors-transport/generated/raise.sql $E/sql/render.sql \
+            crates/metalake-errors/conditions.toml
       - name: Documentation
-        run: cargo doc --no-deps -p metalake-errors -p metalake-errors-gen
+        run: cargo doc --no-deps -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport
         env:
           RUSTDOCFLAGS: -D warnings

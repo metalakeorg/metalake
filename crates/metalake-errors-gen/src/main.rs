@@ -1,4 +1,5 @@
-//! `metalake-errors-gen <conditions.toml> <vocabulary.toml> [--out FILE] [--census]`
+//! `metalake-errors-gen <conditions.toml> <vocabulary.toml> [--out FILE] [--census]`, or
+//! `metalake-errors-gen transport --write|--check …` (the transport's outputs: see `transport::cli`).
 //!
 //! Writes the generated Rust (to `--out`, or stdout), or with `--census` prints the shape of every condition and
 //! which features no exemplar covers. Exit code 1 on any problem.
@@ -9,6 +10,10 @@ use std::process::ExitCode;
 use metalake_errors_gen::{census, generate, model};
 
 fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("transport") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        return metalake_errors_gen::transport::cli::run(&args);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(cond), Some(voc)) = (args.first(), args.get(1)) else {
         eprintln!("usage: metalake-errors-gen <conditions.toml> <vocabulary.toml> [--out FILE] [--census]");
