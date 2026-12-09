@@ -265,6 +265,22 @@ impl Pool {
         })
     }
 
+    /// The Postgres the pool connects to, as an error names it: its user, first host and port, and database; never a
+    /// password.
+    fn postgres(&self) -> String {
+        let config = &self.3.config;
+        let host = match config.get_hosts().first() {
+            Some(tokio_postgres::config::Host::Tcp(name)) => name.clone(),
+            #[cfg(unix)]
+            Some(tokio_postgres::config::Host::Unix(path)) => path.display().to_string(),
+            None => String::new(),
+        };
+        let port = config.get_ports().first().copied().unwrap_or(5432);
+        let user = config.get_user().map(|u| format!("{u}@")).unwrap_or_default();
+        let database = config.get_dbname().unwrap_or_default();
+        format!("postgres://{user}{host}:{port}/{database}")
+    }
+
     fn failure(&self, e: deadpool_postgres::PoolError) -> Error {
         match e {
             deadpool_postgres::PoolError::Backend(e) => Error::from(e),
