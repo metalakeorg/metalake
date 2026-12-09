@@ -304,7 +304,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     let table = match existing {
         Some(table) => table,
         None => {
-            let schema = merged.schema(&partition)?;
+            let schema = merged.schema(&partition, source)?;
             let fields = spec_fields(&schema)?;
             let mapping = NameMapping::of_fields(&fields).to_json();
             let partitioning: Vec<(&str, &str)> = partition.iter().map(|(c, _)| (*c, "identity")).collect();
@@ -850,8 +850,8 @@ impl Merged {
     }
 
     /// The table's schema: the files' columns, each optional unless every file has it as required, then the partition
-    /// columns no file holds, of their declared types.
-    fn schema(&self, partition: &[(&str, &str)]) -> Result<Schema> {
+    /// columns no file holds, of their declared types. `source` is where the files are, which a refusal names.
+    fn schema(&self, partition: &[(&str, &str)], source: &str) -> Result<Schema> {
         let mut fields: Vec<ArrowField> = self
             .columns
             .values()
@@ -972,7 +972,7 @@ mod tests {
         let mut merged = Merged::default();
         merged.add(&a).unwrap();
         merged.add(&b).unwrap();
-        let schema = merged.schema(&[("dt", "date")]).unwrap();
+        let schema = merged.schema(&[("dt", "date")], "memory:///s").unwrap();
         let shape: Vec<(&str, bool)> = schema
             .fields()
             .iter()

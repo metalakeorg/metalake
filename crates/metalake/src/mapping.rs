@@ -35,8 +35,8 @@ pub struct MappedField {
 }
 
 impl NameMapping {
-    /// A mapping in Iceberg's JSON.
-    pub fn parse(json: &str) -> Result<Self> {
+    /// A mapping in Iceberg's JSON, the property of `table`, which a refusal names.
+    pub fn parse(json: &str, table: &str) -> Result<Self> {
         serde_json::from_str(json)
             .map(Self)
             .map_err(|e| Error::Schema(format!("{PROPERTY}: {e}")))
@@ -73,7 +73,7 @@ impl NameMapping {
         table
             .properties()
             .get(PROPERTY)
-            .map(|json| Self::parse(json))
+            .map(|json| Self::parse(json, table.name()))
             .transpose()
     }
 
@@ -204,14 +204,14 @@ mod tests {
 
     #[test]
     fn eng4_iceberg_json_round_trip() {
-        let mapping = NameMapping::parse(ICEBERG).unwrap();
+        let mapping = NameMapping::parse(ICEBERG, "t").unwrap();
         assert_eq!(mapping.fields().len(), 3);
         assert_eq!(mapping.fields()[2].fields[1].names, ["longitude", "long"]);
-        assert_eq!(NameMapping::parse(&mapping.to_json()).unwrap(), mapping);
-        let unnamed = NameMapping::parse(r#"[{"names": ["gone"]}]"#).unwrap();
+        assert_eq!(NameMapping::parse(&mapping.to_json(), "t").unwrap(), mapping);
+        let unnamed = NameMapping::parse(r#"[{"names": ["gone"]}]"#, "t").unwrap();
         assert_eq!(unnamed.fields()[0].field_id, None);
         assert_eq!(unnamed.to_json(), r#"[{"names":["gone"]}]"#);
-        assert!(NameMapping::parse(r#"{"field-id": 1}"#).is_err());
+        assert!(NameMapping::parse(r#"{"field-id": 1}"#, "t").is_err());
     }
 
     #[test]
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn eng3_apply_gives_ids_by_name_and_keeps_the_file_s() {
-        let mapping = NameMapping::parse(ICEBERG).unwrap();
+        let mapping = NameMapping::parse(ICEBERG, "t").unwrap();
         let point = Fields::from(vec![
             ArrowField::new("lat", DataType::Float64, true),
             ArrowField::new("long", DataType::Float64, true),

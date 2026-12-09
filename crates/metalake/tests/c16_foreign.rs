@@ -59,7 +59,7 @@ async fn c16_hive_file_reads_in_place() -> Result<(), Box<dyn std::error::Error>
     ]);
     let mapping = r#"[{"field-id": 1, "names": ["k"]}, {"field-id": 2, "names": ["v", "value"]},
                       {"field-id": 3, "names": ["dt"]}]"#;
-    NameMapping::parse(mapping)?;
+    NameMapping::parse(mapping, "db.t")?;
     let (tx, _) = main.transaction().create_namespace(&["db"]).create_table(NewTable {
         namespace: &["db"],
         name: "ventas",

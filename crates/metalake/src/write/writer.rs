@@ -139,7 +139,10 @@ impl TableWriter {
                     .find(|x| x.field_id == source_id)
                     .map(|x| x.ty.clone())
                     .ok_or_else(|| Error::Schema(format!("partition source {source_id} is not a field")))?;
-                let transform = Transform::parse(f["transform"].as_str().unwrap_or_default())?;
+                let transform = Transform::parse(
+                    f["transform"].as_str().unwrap_or_default(),
+                    f["name"].as_str().unwrap_or_default(),
+                )?;
                 Ok(PartitionField {
                     source_id,
                     ty,

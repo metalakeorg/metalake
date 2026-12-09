@@ -125,7 +125,7 @@ where
                 default,
                 doc,
             } => {
-                if column(&fields, name).is_ok() {
+                if column(&fields, table.name(), name).is_ok() {
                     return Err(Error::Invalid(format!("a column named {name} exists")));
                 }
                 if *required && default.as_ref().is_none_or(Value::is_null) {
@@ -159,7 +159,7 @@ where
                 added.insert(id);
             }
             TableChange::DropColumn(name) => {
-                let id = column(&fields, name)?;
+                let id = column(&fields, table.name(), name)?;
                 // The files written with a spec over it read its type to read their partition (STA-4). Specs are the
                 // table's, on every ref (ID-5): a merge brings another branch's files, and their spec, to this one.
                 if let Some(spec_id) = spec_over(table, id) {
@@ -175,15 +175,15 @@ where
                 }
             }
             TableChange::RenameColumn { from, to } => {
-                let id = column(&fields, from)?;
-                if column(&fields, to).is_ok() {
+                let id = column(&fields, table.name(), from)?;
+                if column(&fields, table.name(), to).is_ok() {
                     return Err(Error::Invalid(format!("a column named {to} exists")));
                 }
                 fields.get_mut(&id).expect("found").name = to.clone();
                 changed.insert(id);
             }
             TableChange::Widen { column: name, ty } => {
-                let id = column(&fields, name)?;
+                let id = column(&fields, table.name(), name)?;
                 let to = spec_type(ty).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
                 let field = fields.get_mut(&id).expect("found");
                 if !widens(&field.ty, &to) {
@@ -196,7 +196,7 @@ where
                 changed.insert(id);
             }
             TableChange::DropNotNull(name) => {
-                let id = column(&fields, name)?;
+                let id = column(&fields, table.name(), name)?;
                 fields.get_mut(&id).expect("found").required = false;
                 changed.insert(id);
             }
@@ -205,22 +205,22 @@ where
             }
             TableChange::AddPartitionField(term) => {
                 let spec = spec.as_mut().expect("read");
-                add(spec, resolve(&fields, term)?, &fields)?;
+                add(spec, resolve(&fields, table.name(), term)?, &fields, table.name())?;
             }
             TableChange::DropPartitionField(term) => {
                 let spec = spec.as_mut().expect("read");
-                spec.remove(find(spec, term, &fields)?);
+                spec.remove(find(spec, term, &fields, table.name())?);
             }
             TableChange::ReplacePartitionField { field, with } => {
                 let spec = spec.as_mut().expect("read");
-                spec.remove(find(spec, field, &fields)?);
-                add(spec, resolve(&fields, with)?, &fields)?;
+                spec.remove(find(spec, field, &fields, table.name())?);
+                add(spec, resolve(&fields, table.name(), with)?, &fields, table.name())?;
             }
             TableChange::SetPartitioning(terms) => {
                 let spec = spec.as_mut().expect("read");
                 spec.clear();
                 for term in terms {
-                    add(spec, resolve(&fields, term)?, &fields)?;
+                    add(spec, resolve(&fields, table.name(), term)?, &fields, table.name())?;
                 }
             }
         }
@@ -245,7 +245,7 @@ where
 }
 
 /// The id of the column `name`.
-fn column(fields: &BTreeMap<i32, Field>, name: &str) -> Result<i32> {
+fn column(fields: &BTreeMap<i32, Field>, table: &str, name: &str) -> Result<i32> {
     fields
         .values()
         .find(|f| f.parent_field_id.is_none() && f.name == name)
@@ -268,7 +268,10 @@ impl SpecField {
         let int = |v: &Value| v.as_i64().and_then(|v| i32::try_from(v).ok());
         Ok(Self {
             source_id: int(&value["source_ids"][0]).ok_or_else(malformed)?,
-            transform: Transform::parse(value["transform"].as_str().ok_or_else(malformed)?)?,
+            transform: Transform::parse(
+                value["transform"].as_str().ok_or_else(malformed)?,
+                value["name"].as_str().unwrap_or_default(),
+            )?,
             name: value["name"].as_str().ok_or_else(malformed)?.to_string(),
             field_id: Some(int(&value["field_id"]).ok_or_else(malformed)?),
         })
@@ -292,14 +295,15 @@ fn default_spec(table: &Table) -> Result<Vec<SpecField>> {
 }
 
 /// The partition field a term asks for, over the fields as the changes leave them, with no id yet.
-fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecField> {
+fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> Result<SpecField> {
     let source_id = match &term.source {
-        PartitionSource::Column(name) => column(fields, name)?,
+        PartitionSource::Column(name) => column(fields, table, name)?,
         PartitionSource::FieldId(id) if fields.contains_key(id) => *id,
         PartitionSource::FieldId(id) => return Err(Error::NotFound(format!("field {id}"))),
     };
     let source = &fields[&source_id];
-    let transform = Transform::parse(&term.transform).map_err(|e| Error::Invalid(e.to_string()))?;
+    let transform = Transform::parse(&term.transform, term.name.as_deref().unwrap_or(&term.transform))
+        .map_err(|e| Error::Invalid(e.to_string()))?;
     if !usable_source(fields, source) {
         return Err(Error::Invalid(format!(
             "{}: a partition's source is a primitive field outside lists and maps (TBL-3)",
@@ -360,7 +364,7 @@ fn usable_source(fields: &BTreeMap<i32, Field>, field: &Field) -> bool {
 
 /// Adds a field to the spec, last, if Iceberg would: not one it has, by its term or its name; not a second time
 /// transform of one source; and not under the name of a column, unless it is that column's identity.
-fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>) -> Result<()> {
+fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>, table: &str) -> Result<()> {
     let source = &fields[&new.source_id];
     if let Some(same) = spec.iter().find(|f| f.same_term(&new)) {
         return Err(Error::Invalid(format!(
@@ -397,7 +401,7 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>)
 
 /// The position in the spec of the field a term names: by its name when the term is a bare column (`identity`, no
 /// name), as Iceberg's engines read one; else by its source and transform.
-fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>) -> Result<usize> {
+fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>, table: &str) -> Result<usize> {
     if let (PartitionSource::Column(name), "identity", None) = (&term.source, term.transform.as_str(), &term.name)
         && let Some(at) = spec.iter().position(|f| &f.name == name)
     {
@@ -410,7 +414,7 @@ fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>)
         };
         Error::NotFound(format!("partition field {}({source})", term.transform))
     };
-    let wanted = resolve(fields, term).map_err(|_| missing())?;
+    let wanted = resolve(fields, table, term).map_err(|_| missing())?;
     spec.iter().position(|f| f.same_term(&wanted)).ok_or_else(missing)
 }
 

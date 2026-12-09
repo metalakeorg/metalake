@@ -189,7 +189,7 @@ impl Transaction {
             .iter()
             .enumerate()
             .map(|(i, (name, transform))| {
-                let parsed = Transform::parse(transform)?;
+                let parsed = Transform::parse(transform, name)?;
                 Ok(
                     json!({"source_ids": [column(name, "partition spec")?], "field_id": 1000 + i,
                           "name": parsed.field_name(name), "transform": transform}),

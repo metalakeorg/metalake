@@ -34,8 +34,8 @@ pub enum Transform {
 
 impl Transform {
     /// The transform a partition spec names: `identity`, `bucket[N]`, `truncate[W]`, `year`, `month`, `day`,
-    /// `hour` or `void`.
-    pub fn parse(s: &str) -> Result<Self> {
+    /// `hour` or `void`. `field` is the partition field it is the transform of, which a refusal names.
+    pub fn parse(s: &str, field: &str) -> Result<Self> {
         let width = |prefix: &str| {
             s.strip_prefix(prefix)?
                 .strip_suffix(']')?
@@ -340,9 +340,9 @@ mod tests {
 
     #[test]
     fn transform_parse_and_field_name() {
-        assert_eq!(Transform::parse("bucket[16]").unwrap(), Transform::Bucket(16));
-        assert_eq!(Transform::parse("truncate[4]").unwrap(), Transform::Truncate(4));
-        assert!(Transform::parse("bucket[0]").is_err() && Transform::parse("hours").is_err());
+        assert_eq!(Transform::parse("bucket[16]", "f").unwrap(), Transform::Bucket(16));
+        assert_eq!(Transform::parse("truncate[4]", "f").unwrap(), Transform::Truncate(4));
+        assert!(Transform::parse("bucket[0]", "f").is_err() && Transform::parse("hours", "f").is_err());
         assert_eq!(Transform::Day.field_name("at"), "at_day");
         assert!(Transform::Month.applies("timestamptz") && Transform::Day.applies("date"));
         assert!(!Transform::Hour.applies("date") && !Transform::Truncate(4).applies("uuid"));
