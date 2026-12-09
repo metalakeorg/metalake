@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use arrow_array::RecordBatch;
 use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
+use metalake_errors::{DeletionVectorCorrupted, MissingRowPositionColumns, RowPositionOutOfRange};
 use parquet::arrow::arrow_reader::{RowSelection, RowSelector};
 use roaring::RoaringTreemap;
 
@@ -35,7 +36,7 @@ impl DeletionVector {
 
     /// The vector a `deletion-vector-v1` blob holds, after checking its length, magic and checksum.
     pub fn from_blob(blob: &[u8]) -> Result<Self> {
-        let corrupt = |what: &str| Error::Corrupt(format!("a deletion vector {what}"));
+        let corrupt = |what: &str| Error::condition(DeletionVectorCorrupted::malformed_content());
         if blob.len() < 20 {
             return Err(corrupt("is too short"));
         }
@@ -175,11 +176,12 @@ impl Deletes {
             batch
                 .column_by_name(name)
                 .and_then(|c| c.as_primitive_opt::<Int64Type>())
-                .ok_or_else(|| Error::Schema(format!("the batch has no {name}: read it with_positions")))
+                .ok_or_else(|| Error::condition(MissingRowPositionColumns::new(name)))
         };
         let (files, positions) = (column(FILE_ID)?, column(POSITION)?);
         for (file, position) in files.values().iter().zip(positions.values()) {
-            let position = u64::try_from(*position).map_err(|_| Error::Schema(format!("a position {position}")))?;
+            let position = u64::try_from(*position)
+                .map_err(|_| Error::condition(RowPositionOutOfRange::new(i64::MAX, *position).negative()))?;
             self.insert(*file, position);
         }
         Ok(())

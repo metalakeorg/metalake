@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
+use metalake_errors::EpochFileNotFound;
 use metalake_pg::records::FileAdd;
 use object_store::ObjectStoreExt;
 use uuid::Uuid;
@@ -63,9 +64,7 @@ impl Ref {
 async fn check(storage: &Storage, path: String) -> Result<()> {
     match storage.store().head(&storage.path(&path)?).await {
         Ok(_) => Ok(()),
-        Err(object_store::Error::NotFound { .. }) => Err(Error::NotFound(format!(
-            "{path}, prepared and not committed: that epoch has to be written again"
-        ))),
+        Err(object_store::Error::NotFound { .. }) => Err(Error::condition(EpochFileNotFound::new(path))),
         Err(e) => Err(e.into()),
     }
 }

@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
+use metalake_errors::{DependentRefNotFound, StorageListingFileNotFound};
 use metalake_pg::BATCH;
 use parquet::file::metadata::ParquetMetaDataReader;
 use uuid::Uuid;
@@ -119,9 +120,9 @@ impl Maintenance {
         for task in self.files(table).await? {
             let path = task.path.filter(|p| under(p));
             if let Some(path) = path.filter(|p| !spelled.contains(p.as_str())) {
-                return Err(Error::Location(format!(
-                    "{path} is not among what {} lists",
-                    prefixes.join(", ")
+                return Err(Error::condition(StorageListingFileNotFound::new(
+                    path,
+                    prefixes.iter().map(ToString::to_string),
                 )));
             }
         }
@@ -224,7 +225,9 @@ impl Maintenance {
             .await?
             .into_iter()
             .find(|r| r.id() == table.ref_id());
-        let on = on.ok_or_else(|| Error::NotFound(format!("the ref of {}", table.name())))?;
+        let on = on.ok_or_else(|| {
+            Error::condition(DependentRefNotFound::new(table.ref_id().to_string()).table(table.name()))
+        })?;
         let options = WriteOptions {
             stored: true,
             ..Default::default()

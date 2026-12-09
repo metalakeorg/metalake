@@ -7,6 +7,8 @@
 
 use std::fmt;
 
+use metalake_errors::InvalidRefName;
+
 /// The ref a session is on until it says another.
 pub const MAIN: &str = "main";
 /// The catalog a name without one is in: the first level of its namespace.
@@ -27,9 +29,7 @@ pub fn split_point(name: &str) -> Option<(&str, &str)> {
 /// Refuses a new ref's name that holds `@` (BR-4), as the protocol does, with the same words.
 pub fn check_ref_name(name: &str) -> crate::Result<()> {
     if name.contains(POINT_SEPARATOR) {
-        return Err(crate::Error::Invalid(format!(
-            "{name} is not a valid ref name: @ separates a ref from a point, as in main@1234"
-        )));
+        return Err(crate::Error::condition(InvalidRefName::new(name).core()));
     }
     Ok(())
 }

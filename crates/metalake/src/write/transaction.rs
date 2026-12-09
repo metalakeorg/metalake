@@ -3,6 +3,7 @@
 
 use arrow_schema::Schema;
 use futures_util::TryStreamExt;
+use metalake_errors::{ColumnNotFound, InvalidNewTableId, UnsupportedPartitionedWriteOnCreate};
 use metalake_pg::records::{FileAdd, FileRef, TableExpect};
 use metalake_pg::{Commit, ErrorKind};
 use serde_json::{Map, Value, json};
@@ -176,7 +177,11 @@ impl Transaction {
                 .iter()
                 .find(|f| f.parent_field_id.is_none() && f.name == name)
                 .map(|f| f.field_id)
-                .ok_or_else(|| Error::Schema(format!("the {what} names {name}, which is not a column")))
+                .ok_or_else(|| {
+                    Error::condition(
+                        ColumnNotFound::new(name, format!("{}.{}", new.namespace.join("."), new.name)).usage(what),
+                    )
+                })
         };
         let cluster_key = new
             .cluster_key
@@ -234,11 +239,11 @@ impl Transaction {
             .changes
             .get(&id.to_string())
             .filter(|d| d.get("create").is_some())
-            .ok_or_else(|| Error::Invalid(format!("this transaction creates no table {id}")))?;
+            .ok_or_else(|| Error::condition(InvalidNewTableId::new(id.to_string())))?;
         if definition.get("partition_spec").is_some() {
-            return Err(Error::Unsupported(
-                "writing a partitioned table in the commit that creates it".to_string(),
-            ));
+            return Err(Error::condition(UnsupportedPartitionedWriteOnCreate::new(
+                id.to_string(),
+            )));
         }
         let create = &definition["create"];
         // A field as `describe` has it: no mark of being new.

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use arrow_schema::{Schema, SchemaRef};
+use metalake_errors::{Cause, InternalErrorLake};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
@@ -73,8 +74,11 @@ impl TryFrom<Described> for Table {
     type Error = Error;
 
     fn try_from(described: Described) -> Result<Self> {
-        let definition: Value = serde_json::from_str(&described.definition)
-            .map_err(|e| Error::Schema(format!("a table's definition is not JSON: {e}")))?;
+        let definition: Value = serde_json::from_str(&described.definition).map_err(|e| {
+            Error::condition(InternalErrorLake::malformed_table_definition_with(|s| {
+                s.cause(Cause::of(e))
+            }))
+        })?;
         Self::from_definition(described.ref_id, described.seq, &definition)
     }
 }
@@ -82,7 +86,11 @@ impl TryFrom<Described> for Table {
 impl Table {
     /// The table `describe` answered for a read of `ref_id` at `seq`.
     pub(crate) fn from_definition(ref_id: i32, seq: i64, d: &Value) -> Result<Self> {
-        let malformed = |what: &str| Error::Schema(format!("describe answered a definition without {what}: {d}"));
+        let malformed = |what: &str| {
+            Error::condition(InternalErrorLake::malformed_table_definition_with(|s| {
+                s.cause(format!("describe answered a definition without {what}"))
+            }))
+        };
         let fields: Vec<Field> = d["fields"]
             .as_array()
             .ok_or_else(|| malformed("fields"))?

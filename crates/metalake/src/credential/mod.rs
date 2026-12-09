@@ -5,6 +5,10 @@
 
 use std::sync::Arc;
 
+use metalake_errors::{
+    AmbiguousPostgresCredential, BuildFeatureNotEnabled, CannotSendCredentialToUnverifiedPostgres,
+    InvalidCredentialMethod,
+};
 use metalake_pg::tls::SslMode;
 use metalake_pg::{Credential, ErrorKind};
 
@@ -49,7 +53,7 @@ impl Auth {
             "gcp-iam" => Self::GcpIam,
             "azure-entra" => Self::AzureEntra,
             other => {
-                return Err(error(format!("auth `{other}` is none of {}", Self::NAMES.join(", "))).into());
+                return Err(metalake_pg::Error::condition(InvalidCredentialMethod::new(name, other)).into());
             }
         })
     }
@@ -80,12 +84,8 @@ impl Auth {
     #[cfg_attr(not(feature = "s3"), allow(unused_variables))]
     pub fn credential(self, postgres: &str) -> crate::Result<Option<Arc<dyn Credential>>> {
         #[allow(unused_variables)]
-        let unbuilt = |cloud: &str| {
-            error(format!(
-                "auth `{}` needs this build's {cloud} support, which it was built without",
-                self.name()
-            ))
-        };
+        let unbuilt =
+            |cloud: &str| metalake_pg::Error::condition(BuildFeatureNotEnabled::new(cloud).cloud_credential());
         match self {
             Self::Password => Ok(None),
             #[cfg(feature = "s3")]
@@ -113,9 +113,9 @@ impl Auth {
         }
         let name = self.name();
         if crate::environment::has_password(postgres) {
-            return Err(error(format!(
-                "auth `{name}` signs in with a token: the connection string names a password"
-            ))
+            return Err(metalake_pg::Error::condition(
+                AmbiguousPostgresCredential::new(name).connection_string_credential(),
+            )
             .into());
         }
         let (_, tls) = metalake_pg::tls::split(postgres)?;
@@ -123,12 +123,7 @@ impl Auth {
             (false, _) => with_mode(postgres, "verify-full"),
             (true, mode) if mode >= SslMode::VerifyCa => postgres.to_string(),
             (true, _) => {
-                return Err(error(format!(
-                    "auth `{name}` sends a token, which goes only to a server whose certificate is checked: \
-                     sslmode verify-full or verify-ca, with sslrootcert naming the server's CA (RDS's bundle, \
-                     a Cloud SQL instance's) unless the system's roots hold it"
-                ))
-                .into());
+                return Err(metalake_pg::Error::condition(CannotSendCredentialToUnverifiedPostgres::new(name)).into());
             }
         };
         let credential = self.credential(&postgres)?;

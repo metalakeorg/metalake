@@ -2,6 +2,7 @@
 //! value in Iceberg's JSON single-value serialization, as `data_file.partition` holds it. The reference's
 //! `transform_value` is the oracle these are tested against.
 
+use metalake_errors::{InternalErrorWrite, InvalidPartitionTransform};
 use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
@@ -53,7 +54,7 @@ impl Transform {
             _ => match (width("bucket["), width("truncate[")) {
                 (Some(n), _) => Self::Bucket(n),
                 (_, Some(w)) => Self::Truncate(w),
-                _ => return Err(Error::Schema(format!("{s} is not a partition transform"))),
+                _ => return Err(Error::condition(InvalidPartitionTransform::new(field).value(s))),
             },
         })
     }
@@ -103,7 +104,12 @@ impl Transform {
     /// serialization of the transform's result type: the source type for `identity` and `truncate`, `int` for the
     /// others. A null maps to null.
     pub fn apply(&self, ty: &str, value: Scalar<'_>) -> Result<Value> {
-        let refuse = || Error::Schema(format!("{self:?} does not apply to a {ty} value {value:?}"));
+        let refuse = || {
+            Error::condition(InternalErrorWrite::partition_transform_type_mismatch(
+                ty.to_string(),
+                format!("{value:?}"),
+            ))
+        };
         if matches!(value, Scalar::Null) || *self == Self::Void {
             return Ok(Value::Null);
         }

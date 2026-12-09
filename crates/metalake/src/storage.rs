@@ -9,6 +9,9 @@ use std::time::SystemTime;
 
 use bytes::Bytes;
 use futures_util::{StreamExt, TryStreamExt, stream};
+use metalake_errors::{
+    BuildFeatureNotEnabled, Cause, MissingViewfsFallback, StoragePathParseFailed, UrlParseFailed, WarehousePathMismatch,
+};
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
 
@@ -40,7 +43,7 @@ impl Storage {
         K: AsRef<str>,
         V: Into<String>,
     {
-        let url = url::Url::parse(location).map_err(|e| Error::Location(format!("{location}: {e}")))?;
+        let url = url::Url::parse(location).map_err(|e| Error::condition(UrlParseFailed::new(Cause::of(e))))?;
         let base = format!("{}://{}", url.scheme(), url.authority());
         let store = match url.scheme() {
             // The whole file system is the store, as a bucket is: its keys are absolute paths from its root. The
@@ -53,7 +56,7 @@ impl Storage {
 
     /// A store the engine already has, for the paths under `location`, a URL.
     pub fn from_store(location: &str, store: Arc<dyn ObjectStore>) -> Result<Self> {
-        let url = url::Url::parse(location).map_err(|e| Error::Location(format!("{location}: {e}")))?;
+        let url = url::Url::parse(location).map_err(|e| Error::condition(UrlParseFailed::new(Cause::of(e))))?;
         Ok(Self {
             store,
             base: format!("{}://{}", url.scheme(), url.authority()),
@@ -79,10 +82,11 @@ impl Storage {
             format!("{}/{}", self.base, given.trim_start_matches('/'))
         };
         if self.path(&url).is_err() {
-            return Err(Error::Location(format!(
-                "{url} is not on the lake's store, {}: give a path in it, or a URL spelled as the warehouse is",
-                self.base
-            )));
+            return Err(Error::condition(
+                WarehousePathMismatch::new(given, given)
+                    .url(url)
+                    .warehouse(self.base.to_string()),
+            ));
         }
         Ok(url)
     }
@@ -99,11 +103,11 @@ impl Storage {
 
     /// The path in the store of `url`, which must be on this store's scheme and authority.
     pub fn path(&self, url: &str) -> Result<Path> {
-        let parsed = url::Url::parse(url).map_err(|e| Error::Location(format!("{url}: {e}")))?;
+        let parsed = url::Url::parse(url).map_err(|e| Error::condition(UrlParseFailed::new(Cause::of(e))))?;
         if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
-            return Err(Error::Location(format!("{url} is not in {}", self.base)));
+            return Err(Error::condition(WarehousePathMismatch::new(url, &self.base)));
         }
-        Path::from_url_path(parsed.path()).map_err(|e| Error::Location(format!("{url}: {e}")))
+        Path::from_url_path(parsed.path()).map_err(|e| Error::condition(StoragePathParseFailed::new(url, Cause::of(e))))
     }
 
     pub async fn put(&self, url: &str, bytes: Bytes) -> Result<()> {
@@ -218,11 +222,7 @@ fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
         Ok(store) => Ok(Arc::new(store)),
         Err(e) if base.starts_with("viewfs://") && e.to_string().contains("No viewfs fallback mount found") => {
             let cluster = base.trim_start_matches("viewfs://");
-            Err(Error::Location(format!(
-                "{base}: its mount table has no fs.viewfs.mounttable.{cluster}.linkFallback, which MetaLake's HDFS \
-                 client needs even when a link covers the warehouse: add one, or name the warehouse by the hdfs:// \
-                 of the namespace its link leads to"
-            )))
+            Err(Error::condition(MissingViewfsFallback::new(base, cluster)))
         }
         Err(e) => Err(e.into()),
     }
@@ -230,9 +230,7 @@ fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
 
 #[cfg(not(feature = "hdfs"))]
 fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
-    Err(Error::Location(format!(
-        "{base}: HDFS is reached with the feature `hdfs` of metalake, which this build does not have"
-    )))
+    Err(Error::condition(BuildFeatureNotEnabled::new("hdfs").path(base).hdfs()))
 }
 
 #[cfg(test)]

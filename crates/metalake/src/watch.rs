@@ -10,6 +10,7 @@
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
+use metalake_errors::InternalErrorTask;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -170,7 +171,7 @@ impl Marks {
             self.marks
                 .changed()
                 .await
-                .map_err(|_| Error::Invalid("the catalog's shared watch stopped".into()))?;
+                .map_err(|_| Error::condition(InternalErrorTask::background()))?;
             if let Some(mark) = *self.marks.borrow_and_update() {
                 return Ok(mark);
             }

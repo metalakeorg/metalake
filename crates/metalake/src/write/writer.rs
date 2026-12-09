@@ -15,6 +15,10 @@ use arrow_schema::{DataType, Field as ArrowField, SchemaRef};
 use arrow_select::take::take_record_batch;
 use bytes::Bytes;
 use futures_util::future::BoxFuture;
+use metalake_errors::{
+    ArrowWriteFailed, Cause, ColumnTypeMismatch, InternalErrorLake, InternalErrorWrite, NotNullViolation,
+    ParquetWriteFailed, WriteColumnsMismatch,
+};
 use metalake_pg::records::FileAdd;
 use object_store::{ObjectStoreExt, WriteMultipart};
 use parquet::arrow::AsyncArrowWriter;
@@ -132,13 +136,13 @@ impl TableWriter {
                 let source_id = f["source_ids"][0]
                     .as_i64()
                     .and_then(|v| i32::try_from(v).ok())
-                    .ok_or_else(|| Error::Schema(format!("a partition field without a source: {f}")))?;
+                    .ok_or_else(|| Error::condition(InternalErrorLake::malformed_partition_field()))?;
                 let ty = table
                     .fields()
                     .iter()
                     .find(|x| x.field_id == source_id)
                     .map(|x| x.ty.clone())
-                    .ok_or_else(|| Error::Schema(format!("partition source {source_id} is not a field")))?;
+                    .ok_or_else(|| Error::condition(InternalErrorLake::partition_source_not_found()))?;
                 let transform = Transform::parse(
                     f["transform"].as_str().unwrap_or_default(),
                     f["name"].as_str().unwrap_or_default(),
@@ -239,7 +243,7 @@ impl TableWriter {
             .iter()
             .map(|f| {
                 column_of(self.table.schema().fields(), batch.columns(), f.source_id)
-                    .ok_or_else(|| Error::Schema(format!("partition source {} is not a column", f.source_id)))
+                    .ok_or_else(|| Error::condition(InternalErrorLake::partition_source_not_found()))
             })
             .collect::<Result<Vec<_>>>()?;
         let mut groups: Vec<(Value, Vec<u32>)> = Vec::new();
@@ -262,7 +266,7 @@ impl TableWriter {
             .into_iter()
             .map(|(value, indices)| {
                 let rows = take_record_batch(batch, &UInt32Array::from(indices.clone()))
-                    .map_err(|e| Error::Schema(e.to_string()))?;
+                    .map_err(|e| Error::condition(ArrowWriteFailed::new(Cause::of(e))))?;
                 Ok((value, indices, rows))
             })
             .collect()
@@ -310,8 +314,8 @@ impl TableWriter {
         let spill = open.writer.into_inner();
         // The footer's length is in the file's last 8 bytes: the page indexes come before it, so it cannot be told
         // from what was written before closing.
-        let footer_size = stats::footer_size(&spill.tail)
-            .ok_or_else(|| Error::Schema("the writer ended a file without a Parquet tail".into()))?;
+        let footer_size =
+            stats::footer_size(&spill.tail).ok_or_else(|| Error::condition(InternalErrorWrite::malformed_footer()))?;
         let file_size = spill.written as i64;
         // An inline file's footer is in its content: the commit carries the footer of an uploaded one.
         let (path, content, footer) = match spill.state {
@@ -362,7 +366,12 @@ fn scalar_at<'a>(column: &'a ArrayRef, ty: &str, row: usize) -> Result<Scalar<'a
     if column.is_null(row) {
         return Ok(Scalar::Null);
     }
-    let wrong = || Error::Schema(format!("a {ty} column holds {}", column.data_type()));
+    let wrong = || {
+        Error::condition(InternalErrorWrite::column_type_mismatch(
+            column.data_type().to_string(),
+            column.data_type().to_string(),
+        ))
+    };
     let base = ty.split(['(', '[']).next().unwrap_or(ty);
     Ok(match base {
         "boolean" => Scalar::Boolean(column.as_boolean_opt().ok_or_else(wrong)?.value(row)),
@@ -498,9 +507,9 @@ fn parquet_error(e: ParquetError) -> Error {
     match e {
         ParquetError::External(inner) => match inner.downcast::<Error>() {
             Ok(e) => *e,
-            Err(other) => Error::Schema(other.to_string()),
+            Err(other) => Error::condition(ParquetWriteFailed::new(other.to_string())),
         },
-        other => Error::Schema(format!("writing Parquet: {other}")),
+        other => Error::condition(ParquetWriteFailed::new(Cause::of(other))),
     }
 }
 
@@ -510,10 +519,9 @@ fn conform(schema: &SchemaRef, batch: &RecordBatch) -> Result<RecordBatch> {
     let given = batch.schema();
     let names = |s: &arrow_schema::Schema| s.fields().iter().map(|f| f.name().clone()).collect::<Vec<_>>();
     if names(&given) != names(schema) {
-        return Err(Error::Schema(format!(
-            "the batch's columns {:?} are not the table's {:?}",
-            names(&given),
-            names(schema)
+        return Err(Error::condition(WriteColumnsMismatch::new(
+            names(&given).join(", "),
+            names(schema).join(", "),
         )));
     }
     let columns = schema
@@ -522,15 +530,21 @@ fn conform(schema: &SchemaRef, batch: &RecordBatch) -> Result<RecordBatch> {
         .zip(batch.columns())
         .map(|(field, column)| {
             if !field.is_nullable() && column.null_count() > 0 {
-                return Err(Error::Schema(format!(
-                    "{} is required and the batch has nulls in it",
-                    field.name()
-                )));
+                return Err(Error::condition(NotNullViolation::new(field.name())));
             }
-            schema::retype(column, field.data_type()).map_err(|e| Error::Schema(format!("{}: {e}", field.name())))
+            schema::retype(column, field.data_type()).map_err(|e| {
+                Error::condition(
+                    ColumnTypeMismatch::new(
+                        field.name(),
+                        column.data_type().to_string(),
+                        field.data_type().to_string(),
+                    )
+                    .cause(Cause::of(e)),
+                )
+            })
         })
         .collect::<Result<Vec<_>>>()?;
-    RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::Schema(e.to_string()))
+    RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::condition(ArrowWriteFailed::new(Cause::of(e))))
 }
 
 /// Adds the NaN of each `float` or `double` column to its field's count: a footer has none (STA-2).

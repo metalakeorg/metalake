@@ -12,6 +12,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_schema::{Field as ArrowField, Schema};
 use futures_util::{StreamExt, TryStreamExt, stream};
+use metalake_errors::{
+    InternalErrorWrite, InvalidRegisterPartitionField, InvalidRegisterSchemaSource, MissingRegisterSource,
+    NameMappingNotFound, RegisterFilesNotFound, RegisterPartitionConflict, UnsupportedRegisterPartition,
+};
 use parquet::arrow::parquet_to_arrow_schema;
 use parquet::file::metadata::{ParquetMetaData, ParquetMetaDataReader};
 use serde::Serialize;
@@ -141,10 +145,12 @@ struct Candidate {
 pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<Report> {
     for (column, ty) in &r.partition {
         if !PARTITION_TYPES.contains(ty) {
-            return Err(Error::Invalid(format!(
-                "partition {column}: {ty} is none of {}",
-                PARTITION_TYPES.join(", ")
-            )));
+            return Err(Error::condition(
+                InvalidRegisterPartitionField::new(column.to_string())
+                    .column(column.to_string())
+                    .r#type(ty.to_string())
+                    .unsupported_type(),
+            ));
         }
     }
     let existing = match on.table(r.namespace, r.name).await {
@@ -155,15 +161,15 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     let name = format!("{}.{}", r.namespace.join("."), r.name);
     let source = match (r.source, &existing) {
         (Some(source), _) => resolved(storage, source)?,
-        (None, Some(table)) => table.properties().get(SOURCE_PROPERTY).cloned().ok_or_else(|| {
-            Error::Invalid(format!(
-                "{name} keeps no source ({SOURCE_PROPERTY}): say where its files are"
-            ))
-        })?,
+        (None, Some(table)) => table
+            .properties()
+            .get(SOURCE_PROPERTY)
+            .cloned()
+            .ok_or_else(|| Error::condition(MissingRegisterSource::new(name.to_string(), on.name()).no_source()))?,
         (None, None) => {
-            return Err(Error::Invalid(format!(
-                "{name} does not exist: say where its files are"
-            )));
+            return Err(Error::condition(
+                MissingRegisterSource::new(name.to_string(), on.name()).table_not_found(),
+            ));
         }
     };
     let source = source.as_str();
@@ -190,13 +196,10 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
             .collect(),
     };
     let mapping = match &existing {
-        Some(table) => Some(NameMapping::of_table(table)?.ok_or_else(|| {
-            Error::Invalid(format!(
-                "{} has no name mapping ({}): it holds files MetaLake wrote, not registered ones",
-                report.table,
-                mapping::PROPERTY
-            ))
-        })?),
+        Some(table) => Some(
+            NameMapping::of_table(table)?
+                .ok_or_else(|| Error::condition(NameMappingNotFound::new(&report.table, on.name())))?,
+        ),
         None => None,
     };
     let held: HashSet<String> = match &existing {
@@ -434,9 +437,14 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
         let relative = object.url[source.len()..].trim_start_matches('/');
         let Some((first, _)) = relative.split_once('/') else {
             if !(relative.starts_with('_') || relative.starts_with('.')) {
-                return Err(Error::Invalid(format!(
-                    "{source} holds files of its own, as {relative}: it is a table, which REGISTER TABLE takes"
-                )));
+                return Err(Error::condition(
+                    InvalidRegisterSchemaSource::new(
+                        r.namespace.join("."),
+                        source.to_string(),
+                        "it holds files of its own: it is a table, which REGISTER TABLE takes",
+                    )
+                    .path(relative),
+                ));
             }
             continue;
         };
@@ -444,9 +452,14 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
             continue;
         }
         if first.contains('=') {
-            return Err(Error::Invalid(format!(
-                "{source} is partitioned, as {first} is: it is a table, which REGISTER TABLE takes"
-            )));
+            return Err(Error::condition(
+                InvalidRegisterSchemaSource::new(
+                    r.namespace.join("."),
+                    source.to_string(),
+                    "it is partitioned: it is a table, which REGISTER TABLE takes",
+                )
+                .path(first),
+            ));
         }
         names.push(first.to_string());
     }
@@ -536,7 +549,7 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
     };
     let (metadata, footer_size) = footer(storage, &listed)
         .await?
-        .map_err(|why| Error::Corrupt(format!("{}: {why}", c.url)))?;
+        .map_err(|why| Error::condition(InternalErrorWrite::malformed_registered_footer(&c.url, why.to_string())))?;
     let statistics = stats::of_footer(table, &metadata, &HashMap::new());
     Ok(statistics.into_file_add(
         table.id(),
@@ -675,10 +688,10 @@ fn partitioning_of(table: &Table) -> Result<Vec<(String, String)>> {
                 (Some((name, ty)), Some("identity")) if PARTITION_TYPES.contains(ty) => {
                     Ok((name.to_string(), ty.to_string()))
                 }
-                _ => Err(Error::Invalid(format!(
-                    "{} is partitioned by {f}, which no directory says: only identity partitions of {} are registered",
+                _ => Err(Error::condition(UnsupportedRegisterPartition::new(
+                    (f["name"].as_str().unwrap_or_default()).to_string(),
                     table.name(),
-                    PARTITION_TYPES.join(", ")
+                    (column.map_or("", |(name, _)| *name)).to_string(),
                 ))),
             }
         })
@@ -776,9 +789,11 @@ fn check_partitioning(table: &Table, declared: &[(&str, &str)]) -> Result<()> {
         .map(|(c, _)| (c.to_string(), "identity".into()))
         .collect();
     if has != wanted {
-        return Err(Error::Invalid(format!(
-            "{} is partitioned by {has:?}, not by {wanted:?} as declared",
-            table.name()
+        return Err(Error::condition(RegisterPartitionConflict::new(
+            wanted.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>().join(", "),
+            table.name(),
+            format!("{wanted:?}"),
+            format!("{has:?}"),
         )));
     }
     Ok(())
@@ -866,7 +881,7 @@ impl Merged {
             }
         }
         if fields.is_empty() {
-            return Err(Error::Invalid("the source holds no Parquet file to register".into()));
+            return Err(Error::condition(RegisterFilesNotFound::new(source)));
         }
         Ok(Schema::new(fields))
     }

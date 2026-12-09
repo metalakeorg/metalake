@@ -21,6 +21,7 @@ use crate::error::{Error, Result};
 use crate::mapping::{self, NameMapping};
 use crate::schema::{self, FIELD_ID};
 use crate::table::{Field, Table};
+use metalake_errors::{ArrowCastFailed, Cause};
 use parquet::schema::types::SchemaDescriptor;
 
 type Arrow<T> = std::result::Result<T, ArrowError>;
@@ -110,7 +111,7 @@ impl Evolve {
                 .ok_or_else(|| ArrowError::SchemaError(format!("its partition value {value} is not a {}", spec.ty))),
             _ => self.of(field, file, rows),
         };
-        column.map_err(|e| Error::Schema(format!("{}: {e}", field.name())))
+        column.map_err(|e| Error::condition(ArrowCastFailed::new(field.name(), Cause::of(e))))
     }
 
     fn of(&self, field: &ArrowField, file: Option<&ArrayRef>, rows: usize) -> Arrow<ArrayRef> {

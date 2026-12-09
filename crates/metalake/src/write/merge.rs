@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use futures_util::TryStreamExt;
+use metalake_errors::DependentRefNotFound;
 use metalake_pg::Merge as Call;
 use metalake_pg::records::{PlannedFile, VectorSet};
 use serde_json::Value;
@@ -144,7 +145,7 @@ impl Merge {
         let parent = rows
             .iter()
             .find(|r| r.name == parent)
-            .ok_or_else(|| Error::NotFound(format!("ref {parent}")))?
+            .ok_or_else(|| Error::condition(DependentRefNotFound::new(parent)))?
             .ref_id;
         let mut sets = Vec::new();
         for name in self.branch.tables().await? {

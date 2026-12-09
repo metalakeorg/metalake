@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::TryStreamExt;
+use metalake_errors::{ConcurrentFileRemove, RowPositionOutOfRange};
 use metalake_pg::records::{FileAdd, PlannedFile, VectorSet};
 use serde_json::json;
 use uuid::Uuid;
@@ -72,7 +73,7 @@ impl TableDeletes {
         for (file_id, deletes) in wanted {
             let file = planned
                 .get(file_id)
-                .ok_or_else(|| Error::NotFound(format!("file {file_id} of {}", t.name())))?;
+                .ok_or_else(|| Error::condition(ConcurrentFileRemove::new(file_id.to_string()).table(t.name())))?;
             check_positions(*file_id, file.record_count, deletes)?;
             paths.extend(file.path.clone().map(|p| (*file_id, p)));
             let current = file.vector.clone().map(TaskVector::from);
@@ -92,9 +93,11 @@ impl TableDeletes {
 /// Refuses a position past a file's rows.
 fn check_positions(file_id: i64, record_count: i64, deletes: &DeletionVector) -> Result<()> {
     match deletes.max() {
-        Some(p) if p >= record_count as u64 => Err(Error::Invalid(format!(
-            "file {file_id} has {record_count} rows, and position {p} is not one"
-        ))),
+        Some(p) if p >= record_count as u64 => Err(Error::condition(
+            RowPositionOutOfRange::new(record_count, record_count)
+                .file(file_id.to_string())
+                .path(p.to_string()),
+        )),
         _ => Ok(()),
     }
 }

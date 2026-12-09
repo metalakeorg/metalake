@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use arrow_schema::{DataType, Field as ArrowField, FieldRef, Fields, Schema};
+use metalake_errors::{Cause, InvalidNameMapping};
 use parquet::schema::types::SchemaDescriptor;
 use serde::{Deserialize, Serialize};
 
@@ -39,7 +40,7 @@ impl NameMapping {
     pub fn parse(json: &str, table: &str) -> Result<Self> {
         serde_json::from_str(json)
             .map(Self)
-            .map_err(|e| Error::Schema(format!("{PROPERTY}: {e}")))
+            .map_err(|e| Error::condition(InvalidNameMapping::new(table, Cause::of(e))))
     }
 
     /// Iceberg's JSON of the mapping.

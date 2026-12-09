@@ -5,6 +5,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use futures_util::TryStreamExt;
+use metalake_errors::{
+    AmbiguousTimePoint, InternalErrorLake, InvalidRefStart, MissingTableLocation, RefNotFound, RefReadOnly,
+    TableNotFound,
+};
 use metalake_pg::records::{CommitEntry, ListedFile, NamespaceRow, RefRow, SnapshotEntry, TableName, TableSnapshot};
 use metalake_pg::{CreateRef, Credential, Pool, PooledSession, Protocol, Retention, Roles, Session, Versions};
 use serde::{Deserialize, Serialize};
@@ -293,7 +297,7 @@ impl Catalog {
             .await?
             .into_iter()
             .find(|r| r.name == name && r.kind == kind)
-            .ok_or_else(|| Error::NotFound(format!("{kind} {name}")))
+            .ok_or_else(|| Error::condition(RefNotFound::new(name).kind(kind)))
     }
 
     fn handle(&self, row: RefRow) -> Ref {
@@ -357,7 +361,7 @@ impl Catalog {
     pub fn default_location(&self, namespace: &[&str], name: &str, table_id: uuid::Uuid) -> Result<String> {
         let warehouse = self
             .warehouse()
-            .ok_or_else(|| Error::Location(format!("{name} needs a location: the catalog has no warehouse")))?;
+            .ok_or_else(|| Error::condition(MissingTableLocation::new(name).table(table_id.to_string())))?;
         let mut location = warehouse.trim_end_matches('/').to_string();
         for part in namespace.iter().chain([&name]) {
             location = format!("{location}/{part}");
@@ -411,7 +415,7 @@ impl Ref {
         let found = p
             .describe(&self.catalog.session().await?, self.id, table.id(), at)
             .await?;
-        found.ok_or_else(|| Error::NotFound(format!("table {} on {}", table.name(), self.name)))
+        found.ok_or_else(|| Error::condition(TableNotFound::new(table.name(), &self.name)))
     }
 
     /// The files commit `at` added to `table` on this ref, with no vectors. Its cost is what it returns, not the table.
@@ -522,10 +526,7 @@ impl Ref {
         match self.at {
             Point::Seq(seq) => Ok(seq),
             Point::Latest => self.stable().await,
-            Point::Time(_) => Err(Error::Invalid(format!(
-                "a read of {} as of a time reads each table at its own sequence",
-                self.name
-            ))),
+            Point::Time(_) => Err(Error::condition(AmbiguousTimePoint::new(self.name.to_string()))),
         }
     }
 
@@ -590,7 +591,12 @@ impl Ref {
     /// A table by its name, as this ref sees it at its read point. At the latest or at a sequence, it is found by its
     /// name alone, so that its cost does not grow with the ref's other tables; as of a time, among those the ref saw.
     pub async fn table(&self, namespace: &[&str], name: &str) -> Result<Table> {
-        let missing = || Error::NotFound(format!("table {}.{name} on {}", namespace.join("."), self.name));
+        let missing = || {
+            Error::condition(TableNotFound::new(
+                format!("{}.{name}", namespace.join(".")),
+                &self.name,
+            ))
+        };
         let p = self.catalog.protocol();
         // One session at a time: a read that held one while it asked for another would wait on the pool, and as many
         // reads at once as the pool has connections would each hold one and wait for ever.
@@ -620,7 +626,7 @@ impl Ref {
         let definition = p
             .describe(&session, self.id, table_id, Some(seq))
             .await?
-            .ok_or_else(|| Error::NotFound(format!("table {table_id} on {}", self.name)))?;
+            .ok_or_else(|| Error::condition(InternalErrorLake::table_definition_not_found()))?;
         Table::from_definition(self.id, seq, &definition)
     }
 
@@ -628,7 +634,7 @@ impl Ref {
     /// then the table of that name, which is the one a read by name opens. Not found if this ref does not see it, or
     /// if its name came to be another table's meanwhile.
     pub async fn table_with_id(&self, id: Uuid) -> Result<Table> {
-        let missing = || Error::NotFound(format!("table {id} on {}", self.name));
+        let missing = || Error::condition(TableNotFound::new(id.to_string(), &self.name));
         let p = self.catalog.protocol();
         let definition = p
             .describe(&self.catalog.session().await?, self.id, id, None)
@@ -654,7 +660,13 @@ impl Ref {
         let definition = p
             .describe(&self.catalog.session().await?, self.id, table.id(), Some(seq))
             .await?
-            .ok_or_else(|| Error::NotFound(format!("table {} on {} at {seq}", table.name(), self.name)))?;
+            .ok_or_else(|| {
+                Error::condition(
+                    TableNotFound::new(table.name(), self.name.to_string())
+                        .seq(seq)
+                        .at_sequence(),
+                )
+            })?;
         Table::from_definition(self.id, seq, &definition)
     }
 
@@ -673,10 +685,7 @@ impl Ref {
             Point::Latest => None,
             Point::Seq(seq) => Some(seq),
             Point::Time(_) => {
-                return Err(Error::Invalid(format!(
-                    "a ref of {} as of a time has no one sequence to start from: give it one with at",
-                    self.name
-                )));
+                return Err(Error::condition(InvalidRefStart::new(self.name.to_string())));
             }
         };
         let p = self.catalog.protocol();
@@ -758,16 +767,14 @@ impl Ref {
     /// Whether a commit may write this ref: a branch, at its latest state.
     pub fn writable(&self) -> Result<()> {
         if self.kind != "branch" {
-            return Err(Error::Invalid(format!(
-                "{} is a {}, which no commit writes",
-                self.name, self.kind
-            )));
+            return Err(Error::condition(
+                RefReadOnly::new(self.name.to_string())
+                    .kind(self.kind.to_string())
+                    .tag(),
+            ));
         }
         if !matches!(self.at, Point::Latest) {
-            return Err(Error::Invalid(format!(
-                "{} is read in the past here, and a commit writes its latest state",
-                self.name
-            )));
+            return Err(Error::condition(RefReadOnly::new(self.name.to_string()).past_point()));
         }
         Ok(())
     }
