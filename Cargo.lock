@@ -3431,6 +3431,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "metalake-errors"
+version = "0.0.0"
+dependencies = [
+ "metalake-errors-gen",
+ "serde_json",
+]
+
+[[package]]
+name = "metalake-errors-gen"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "toml_edit",
+]
+
+[[package]]
 name = "metalake-iceberg"
 version = "0.0.0"
 dependencies = [

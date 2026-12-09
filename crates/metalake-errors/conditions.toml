@@ -1,0 +1,4589 @@
+# MetaLake's error conditions: name, SQLSTATE, kind, retry, HTTP, message and parameters of every error MetaLake
+# raises. The source of truth: metalake-errors-gen turns it into the Rust of every condition (build.rs).
+#
+# Edit it in a pull request, together with registry.json: a name is never renamed or reused (an old name becomes an
+# alias), keeps its SQLSTATE, and a frozen signature does not change; the tests of metalake-errors-gen check it.
+# Then regenerate the crate's tests with `python crates/metalake-errors/tests/vectores.py` and `cargo fmt`.
+# The messages are provisional (mechanical and dry), as are the signatures of the internal and boundary conditions.
+schema = 1
+status = "provisional"
+
+[aliases]
+"INTERNAL_ERROR_LAKE.REF_PARENT_CYCLE" = "LAKE_CORRUPTED.REF_PARENT_CYCLE"
+"INTERNAL_ERROR_READ.CORRUPTED_DELETION_VECTOR" = "DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT"
+"LAKE_NOT_FOUND.PATH" = "LAKE_NOT_FOUND.AT_PATH"
+"UI_ACCESS_DENIED.HOST" = "UI_ACCESS_DENIED.UNEXPECTED_HOST"
+
+[conditions.AMBIGUOUS_CHANGE_FEED_START]
+class = "condition"
+area = "change_feed"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "ambiguous change feed start: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.AMBIGUOUS_POSTGRES_CREDENTIAL]
+class = "condition"
+area = "lake_connection"
+sqlstate = "28000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ambiguous postgres credential <credential>"
+params = [
+  { name = "credential", type = "identifier" },
+]
+
+[conditions.AMBIGUOUS_POSTGRES_CREDENTIAL.sub.CONNECTION_STRING_CREDENTIAL]
+message = "ambiguous postgres credential <credential> (connection string credential)"
+params = []
+
+[conditions.AMBIGUOUS_TIME_POINT]
+class = "condition"
+area = "catalogs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "ambiguous time point: ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.ARROW_BATCH_BUILD_FAILED]
+class = "boundary"
+area = "arrow"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "arrow batch build failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ARROW_CAST_FAILED]
+class = "boundary"
+area = "arrow"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "arrow cast failed: field <field>: <cause>"
+params = [
+  { name = "field", type = "identifier" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ARROW_READ_FAILED]
+class = "boundary"
+area = "arrow"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "arrow read failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ARROW_WRITE_FAILED]
+class = "boundary"
+area = "arrow"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "arrow write failed[, field <field>]: <cause>"
+params = [
+  { name = "field", type = "identifier", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ARTIFACT_CHECKSUM_MISMATCH]
+class = "condition"
+area = "iceberg"
+sqlstate = "58M04"
+kind = "failed"
+retry = "never"
+http = 500
+message = "artifact <artifact> checksum mismatch: value <value>, expected <expected>[, url <url>]"
+params = [
+  { name = "artifact", type = "url" },
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "url", type = "url", optional = true },
+]
+
+[conditions.ARTIFACT_CLIENT_BUILD_FAILED]
+class = "boundary"
+area = "object_store"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "artifact client build failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ARTIFACT_DOWNLOAD_FAILED]
+class = "condition"
+area = "iceberg"
+sqlstate = "58030"
+kind = "failed"
+retry = "call"
+http = 500
+message = "artifact <artifact> download failed[, url <url>]: <cause>"
+params = [
+  { name = "artifact", type = "url" },
+  { name = "url", type = "url", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.BALLISTA_START_FAILED]
+class = "boundary"
+area = "ballista"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ballista start failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.BINARY_NOT_FOUND]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42704"
+kind = "failed"
+retry = "never"
+http = 500
+message = "binary <binary> not found[, variable <variable>]"
+params = [
+  { name = "binary", type = "path" },
+  { name = "variable", type = "identifier", optional = true },
+]
+
+[conditions.BUILD_FEATURE_NOT_ENABLED]
+class = "condition"
+area = "storage"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "build feature <feature> not enabled[, path <path>][, credential <credential>]"
+params = [
+  { name = "feature", type = "identifier" },
+  { name = "path", type = "path", optional = true },
+  { name = "credential", type = "identifier", optional = true },
+]
+
+[conditions.BUILD_FEATURE_NOT_ENABLED.sub.HDFS]
+message = "build feature <feature> not enabled (hdfs)[, path <path>][, credential <credential>]"
+params = []
+
+[conditions.BUILD_FEATURE_NOT_ENABLED.sub.DISTRIBUTED]
+message = "build feature <feature> not enabled (distributed)[, path <path>][, credential <credential>][, url <url>]"
+params = [
+  { name = "url", type = "url", optional = true },
+]
+
+[conditions.BUILD_FEATURE_NOT_ENABLED.sub.CLOUD_CREDENTIAL]
+message = "build feature <feature> not enabled (cloud credential)[, path <path>][, credential <credential>]"
+params = []
+
+[conditions.CANNOT_CHANGE_COLUMN_TYPE]
+class = "condition"
+area = "writes"
+sqlstate = "42804"
+kind = "usage"
+retry = "never"
+http = 400
+message = "cannot change column <column> type: to <to>, engine type <engine_type>[, from <from>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "to", type = "value" },
+  { name = "engine_type", type = "identifier" },
+  { name = "from", type = "value", optional = true },
+]
+
+[conditions.CANNOT_COMMIT_TO_REF]
+class = "condition"
+area = "writes"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot commit to ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.CANNOT_DROP_PARTITION_SOURCE_COLUMN]
+class = "condition"
+area = "writes"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot drop partition source column <column>: partition spec <partition_spec>"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "partition_spec", type = "number" },
+]
+
+[conditions.CANNOT_DROP_REF]
+class = "condition"
+area = "refs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot drop ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.CANNOT_DROP_SESSION_REF]
+class = "condition"
+area = "sql_session"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot drop session ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.CANNOT_MERGE_PARTIAL_COMMIT]
+class = "condition"
+area = "refs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot merge partial commit <commit>: seq <seq>"
+params = [
+  { name = "commit", type = "commit_seq" },
+  { name = "seq", type = "commit_seq" },
+]
+
+[conditions.CANNOT_MERGE_REF]
+class = "condition"
+area = "refs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot merge ref <ref>[, branch <branch>][, parent <parent>][, path <path>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "branch", type = "ref_name", optional = true },
+  { name = "parent", type = "ref_name", optional = true },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.CANNOT_MERGE_REF.sub.NO_PARENT]
+message = "cannot merge ref <ref> (no parent)[, branch <branch>][, parent <parent>][, path <path>]"
+params = []
+
+[conditions.CANNOT_MERGE_REF.sub.PARENT_NOT_MERGEABLE]
+message = "cannot merge ref <ref> (parent not mergeable)[, branch <branch>][, parent <parent>][, path <path>]"
+params = []
+
+[conditions.CANNOT_MERGE_REF.sub.NOT_CHILD_BRANCH]
+message = "cannot merge ref <ref> (not child branch)[, branch <branch>][, parent <parent>][, path <path>]"
+params = []
+
+[conditions.CANNOT_MOVE_TO_POINT_WITH_ENGINES]
+class = "condition"
+area = "python"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot move to point with engines: ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.CANNOT_REGISTER_REJECTED_FILES]
+class = "condition"
+area = "register"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot register rejected files: count <count>, file <file>[, problems <problems>]"
+params = [
+  { name = "file", type = "path" },
+  { name = "count", type = "number" },
+  { name = "problems", type = "list", optional = true },
+]
+
+[conditions.CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES]
+class = "condition"
+area = "lake_connection"
+sqlstate = "28000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "cannot send credential <credential> to unverified postgres"
+params = [
+  { name = "credential", type = "identifier" },
+]
+
+[conditions.CANNOT_SEND_CREDENTIAL_UNENCRYPTED]
+class = "condition"
+area = "engines"
+sqlstate = "55006"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot send credential unencrypted: engine <engine>[, engine type <engine_type>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "engine_type", type = "identifier", optional = true },
+]
+
+[conditions.CANNOT_SET_COLUMN_NOT_NULL]
+class = "condition"
+area = "engine_internals"
+sqlstate = "23502"
+kind = "usage"
+retry = "never"
+http = 400
+message = "cannot set column <column> not null"
+params = [
+  { name = "column", type = "identifier" },
+]
+
+[conditions.CANNOT_USE_CLOUD_CREDENTIAL_ON_LOCAL_POSTGRES]
+class = "condition"
+area = "lake_connection"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot use cloud credential on local postgres: credential <credential>, lake <lake>"
+params = [
+  { name = "lake", type = "path" },
+  { name = "credential", type = "identifier" },
+]
+
+[conditions.CANNOT_WRITE_PIPELINE_SOURCE]
+class = "condition"
+area = "pipelines"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "cannot write pipeline source: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.CATALOG_ALREADY_EXISTS]
+class = "condition"
+area = "catalogs"
+sqlstate = "42P04"
+kind = "usage"
+retry = "never"
+http = 400
+message = "catalog <catalog> already exists: ref <ref>"
+params = [
+  { name = "catalog", type = "identifier" },
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.CATALOG_NOT_EMPTY]
+class = "condition"
+area = "catalogs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "catalog <catalog> not empty"
+params = [
+  { name = "catalog", type = "identifier" },
+]
+
+[conditions.CATALOG_NOT_FOUND]
+class = "condition"
+area = "catalogs"
+sqlstate = "3D000"
+kind = "usage"
+retry = "never"
+http = 404
+aligned = "spark:CATALOG_NOT_FOUND"
+message = "catalog <catalog> not found: ref <ref>"
+params = [
+  { name = "catalog", type = "identifier" },
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.CERTIFICATE_COPY_FAILED]
+class = "condition"
+area = "pipelines"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "certificate copy failed: path <path>: <cause>"
+params = [
+  { name = "path", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.CERTIFICATE_NOT_FOUND]
+class = "condition"
+area = "postgres"
+sqlstate = "08001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "certificate <certificate> not found[, file <file>][: <cause>]"
+params = [
+  { name = "certificate", type = "path" },
+  { name = "file", type = "path", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.CERTIFICATE_NOT_FOUND.sub.SYSTEM_ROOTS]
+message = "certificate <certificate> not found (system roots)[, file <file>][: <cause>]"
+params = []
+
+[conditions.CERTIFICATE_NOT_FOUND.sub.ROOT_FILE]
+message = "certificate <certificate> not found (root file)[, file <file>][: <cause>]"
+params = []
+
+[conditions.CHANGE_FEED_ROWS_NOT_AVAILABLE]
+class = "condition"
+area = "sql_session"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "change feed rows not available: row <row>"
+params = [
+  { name = "row", type = "number" },
+]
+
+[conditions.COLUMN_ALREADY_EXISTS]
+class = "condition"
+area = "writes"
+sqlstate = "42701"
+kind = "usage"
+retry = "never"
+http = 400
+aligned = "spark:COLUMN_ALREADY_EXISTS"
+message = "column <column> already exists: table <table>[, to <to>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+  { name = "to", type = "value", optional = true },
+]
+
+[conditions.COLUMN_NOT_FOUND]
+class = "condition"
+area = "writes"
+sqlstate = "42703"
+kind = "usage"
+retry = "never"
+http = 404
+aligned = "spark:COLUMN_NOT_FOUND"
+message = "column <column> not found: table <table>[, usage <usage>][, path <path>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+  { name = "usage", type = "identifier", optional = true },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.COLUMN_NOT_FOUND.sub.FIELD_ID]
+message = "column <column> not found (field id): table <table>[, usage <usage>][, path <path>]"
+params = []
+
+[conditions.COLUMN_TYPE_MISMATCH]
+class = "condition"
+area = "writes"
+sqlstate = "42804"
+kind = "usage"
+retry = "never"
+http = 400
+message = "column <column> type mismatch: given type <given_type>, expected type <expected_type>[: <cause>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "given_type", type = "type_name" },
+  { name = "expected_type", type = "type_name" },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.COMMIT_TIME_NOT_TRACKED]
+class = "condition"
+area = "postgres"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "commit time not tracked: postgres <postgres>[, seq <seq>]"
+params = [
+  { name = "postgres", type = "url" },
+  { name = "seq", type = "commit_seq", optional = true },
+]
+
+[conditions.CONCURRENT_FILE_ADD]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "concurrent file <file> add[, path <path>]"
+params = [
+  { name = "file", type = "path" },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.CONCURRENT_FILE_REMOVE]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "concurrent file <file> remove[, table <table>]"
+params = [
+  { name = "file", type = "path" },
+  { name = "table", type = "qualified_name", optional = true },
+]
+
+[conditions.CONCURRENT_RESULT_READ]
+class = "condition"
+area = "python"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "concurrent result read: row <row>"
+params = [
+  { name = "row", type = "number" },
+]
+
+[conditions.CONCURRENT_TABLE_DROP]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "concurrent table <table> drop[, ref <ref>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "ref", type = "ref_name", optional = true },
+]
+
+[conditions.CURSOR_FILE_READ_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "cursor file read failed: file <file>: <cause>"
+params = [
+  { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.DELETION_VECTOR_CONFLICT]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "deletion vector conflict: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.DELETION_VECTOR_CORRUPTED]
+class = "internal"
+area = "internal"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "deletion vector corrupted"
+params = []
+
+[conditions.DELETION_VECTOR_CORRUPTED.sub.MALFORMED_CONTENT]
+message = "deletion vector corrupted (malformed content)"
+params = []
+
+[conditions.DELETION_VECTOR_INTENT_EXPIRED]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "deletion vector <deletion_vector> intent expired"
+params = [
+  { name = "deletion_vector", type = "path" },
+]
+
+[conditions.DEPENDENT_REF_NOT_FOUND]
+class = "condition"
+area = "retention"
+sqlstate = "42704"
+kind = "usage"
+retry = "call"
+http = 404
+message = "dependent ref <ref> not found[, table <table>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "table", type = "qualified_name", optional = true },
+]
+
+[conditions.DUPLICATE_PARTITION_FIELD]
+class = "condition"
+area = "writes"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 400
+message = "duplicate partition field <partition_field>: field <field>[, column <column>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "field", type = "identifier" },
+  { name = "column", type = "identifier", optional = true },
+]
+
+[conditions.DUPLICATE_TIME_TRANSFORM]
+class = "condition"
+area = "writes"
+sqlstate = "42P16"
+kind = "usage"
+retry = "never"
+http = 400
+message = "duplicate time transform: partition field <partition_field>, column <column>[, expected <expected>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "column", type = "identifier" },
+  { name = "expected", type = "value", optional = true },
+]
+
+[conditions.EMPTY_MERGE_SELECTION]
+class = "condition"
+area = "refs"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "empty merge selection"
+params = []
+
+[conditions.ENGINE_ACCESS_DENIED]
+class = "condition"
+area = "engines"
+sqlstate = "28000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "engine <engine> access denied: url <url>[, engine type <engine_type>][, status <status>][: <cause>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "engine_type", type = "identifier", optional = true },
+  { name = "status", type = "number", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.ENGINE_ALREADY_EXISTS]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 400
+message = "engine <engine> already exists"
+params = [
+  { name = "engine", type = "identifier" },
+]
+
+[conditions.ENGINE_CHECK_FAILED]
+class = "condition"
+area = "cli"
+sqlstate = "58M01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "engine <engine> check failed: <cause>"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ENGINE_CREDENTIAL_NOT_FOUND]
+class = "condition"
+area = "engines"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "engine <engine> credential not found: variable <variable>"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "variable", type = "identifier" },
+]
+
+[conditions.ENGINE_LAKE_NOT_CONFIGURED]
+class = "condition"
+area = "engine_internals"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "engine <engine> lake not configured"
+params = [
+  { name = "engine", type = "identifier" },
+]
+
+[conditions.ENGINE_NOT_FOUND]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "engine <engine> not found[, engines <engines>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "engines", type = "list", optional = true },
+]
+
+[conditions.ENGINE_NOT_FOUND.sub.USING]
+message = "engine <engine> not found (using)[, engines <engines>]"
+params = []
+
+[conditions.ENGINE_REF_MISMATCH]
+class = "condition"
+area = "engines"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "engine ref <ref> mismatch: engine <engine>, value <value>, expected <expected>"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "engine", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.ENGINE_SESSION_EXPIRED]
+class = "condition"
+area = "engines"
+sqlstate = "08003"
+kind = "unknown"
+retry = "call"
+http = 503
+message = "engine <engine> session expired: url <url>[, engine type <engine_type>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "engine_type", type = "identifier", optional = true },
+]
+
+[conditions.ENGINE_STATEMENT_FAILED]
+class = "condition"
+area = "engines"
+sqlstate = "58M01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "engine statement failed[, engine <engine>][, url <url>][, status <status>]: <cause>"
+params = [
+  { name = "engine", type = "identifier", optional = true },
+  { name = "url", type = "url", optional = true },
+  { name = "status", type = "number", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ENGINE_TLS_SETUP_FAILED]
+class = "boundary"
+area = "tls"
+sqlstate = "08006"
+kind = "failed"
+retry = "never"
+http = 500
+message = "engine tls setup failed[, url <url>]: <cause>"
+params = [
+  { name = "url", type = "url", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ENGINE_UNAVAILABLE]
+class = "condition"
+area = "engines"
+sqlstate = "08006"
+kind = "unknown"
+retry = "call"
+http = 503
+message = "engine <engine> unavailable: url <url>[, engine type <engine_type>][, count <count>][: <cause>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "engine_type", type = "identifier", optional = true },
+  { name = "count", type = "number", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.ENGINE_UNAVAILABLE.sub.CONNECTION_FAILED]
+message = "engine <engine> unavailable (connection failed): url <url>[, engine type <engine_type>][, count <count>][: <cause>]"
+params = []
+
+[conditions.ENGINE_UNAVAILABLE.sub.BUSY]
+message = "engine <engine> unavailable (busy): url <url>[, engine type <engine_type>][, count <count>][: <cause>]"
+params = []
+
+[conditions.ENGINE_UNAVAILABLE.sub.TIMEOUT]
+message = "engine <engine> unavailable (timeout): url <url>[, engine type <engine_type>][, count <count>][: <cause>]"
+params = []
+
+[conditions.ENGINE_UNAVAILABLE.sub.TRUNCATED_RESPONSE]
+message = "engine <engine> unavailable (truncated response): url <url>[, engine type <engine_type>][, count <count>][: <cause>]"
+params = []
+
+[conditions.EPOCH_FILE_NOT_FOUND]
+class = "condition"
+area = "writes"
+sqlstate = "58P01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "epoch file not found: path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
+[conditions.FIELD_CONFLICT]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "field <field> conflict[, table <table>]"
+params = [
+  { name = "field", type = "identifier" },
+  { name = "table", type = "qualified_name", optional = true },
+]
+
+[conditions.FIELD_CONFLICT.sub.NAME_ALREADY_EXISTS]
+message = "field <field> conflict (name already exists)[, table <table>]"
+params = []
+
+[conditions.FIELD_CONFLICT.sub.NOT_VISIBLE]
+message = "field <field> conflict (not visible)[, table <table>]"
+params = []
+
+[conditions.FIELD_PARENT_NOT_FOUND]
+class = "condition"
+area = "protocol"
+sqlstate = "42703"
+kind = "usage"
+retry = "never"
+http = 404
+message = "field <field> parent not found: table <table>[, type <type>][, known <known>]"
+params = [
+  { name = "field", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+  { name = "type", type = "type_name", optional = true },
+  { name = "known", type = "list", optional = true },
+]
+
+[conditions.FIELD_TYPE_CONFLICT]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "field <field> type conflict: type <type>[, from <from>][, to <to>]"
+params = [
+  { name = "field", type = "identifier" },
+  { name = "type", type = "type_name" },
+  { name = "from", type = "value", optional = true },
+  { name = "to", type = "value", optional = true },
+]
+
+[conditions.FILTER_VALUE_TYPE_MISMATCH]
+class = "condition"
+area = "reads"
+sqlstate = "42804"
+kind = "usage"
+retry = "never"
+http = 400
+message = "filter value type mismatch: value <value>, column <column>, type <type>, expected <expected>"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "type", type = "type_name" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.HISTORY_LIMIT_OUT_OF_RANGE]
+class = "condition"
+area = "ui_api"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "history limit out of range: value <value>, max <max>"
+params = [
+  { name = "value", type = "value" },
+  { name = "max", type = "number" },
+]
+
+[conditions.HOME_DIRECTORY_NOT_FOUND]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42704"
+kind = "failed"
+retry = "never"
+http = 500
+message = "home directory not found: variable <variable>"
+params = [
+  { name = "variable", type = "identifier" },
+]
+
+[conditions.HOME_DIRECTORY_NOT_FOUND.sub.PIPELINE]
+message = "home directory not found (pipeline): variable <variable>"
+params = []
+
+[conditions.HOME_DIRECTORY_NOT_FOUND.sub.BINARY]
+message = "home directory not found (binary): variable <variable>"
+params = []
+
+[conditions.ICEBERG_SERVER_NOT_STOPPED]
+class = "condition"
+area = "lake_connection"
+sqlstate = "55006"
+kind = "usage"
+retry = "call"
+http = 409
+message = "iceberg server <server> not stopped: url <url>[, wait <wait>]"
+params = [
+  { name = "server", type = "url" },
+  { name = "url", type = "url" },
+  { name = "wait", type = "duration", optional = true },
+]
+
+[conditions.ICEBERG_SERVER_REF_UPDATE_FAILED]
+class = "condition"
+area = "iceberg"
+sqlstate = "08006"
+kind = "failed"
+retry = "never"
+http = 500
+message = "iceberg server ref update failed: ref <ref>, status <status>, pipeline <pipeline>[, session <session>]: <cause>"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "status", type = "number" },
+  { name = "pipeline", type = "identifier" },
+  { name = "session", type = "identifier", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ICEBERG_SERVER_REF_UPDATE_FAILED.sub.NO_RESPONSE]
+message = "iceberg server ref update failed (no response): ref <ref>, status <status>, pipeline <pipeline>[, session <session>]: <cause>"
+params = []
+
+[conditions.ICEBERG_SERVER_START_FAILED]
+class = "condition"
+area = "lake_connection"
+sqlstate = "08001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "iceberg server start failed: exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+params = [
+  { name = "exit_code", type = "number" },
+  { name = "log", type = "path" },
+  { name = "wait", type = "duration", optional = true },
+  { name = "files", type = "list", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.ICEBERG_SERVER_START_FAILED.sub.SPAWN_FAILED]
+message = "iceberg server start failed (spawn failed): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+params = []
+
+[conditions.ICEBERG_SERVER_START_FAILED.sub.EXITED]
+message = "iceberg server start failed (exited): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+params = []
+
+[conditions.ICEBERG_SERVER_START_FAILED.sub.TIMEOUT]
+message = "iceberg server start failed (timeout): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+params = []
+
+[conditions.IDEMPOTENCY_VERSION_MISMATCH]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "idempotency version mismatch: value <value>, expected <expected>"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.IDEMPOTENCY_VERSION_MISMATCH.sub.MISSING_VERSION]
+message = "idempotency version mismatch (missing version): value <value>, expected <expected>"
+params = []
+
+[conditions.IDEMPOTENCY_VERSION_MISMATCH.sub.UNEXPECTED_VERSION]
+message = "idempotency version mismatch (unexpected version): value <value>, expected <expected>"
+params = []
+
+[conditions.INTERNAL_ERROR_CLIENT]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (client)"
+params = []
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.MISSING_ARTIFACT_CHECKSUM]
+message = "internal error (client): missing artifact checksum: artifact <artifact>"
+params = [
+  { name = "artifact", type = "url" },
+]
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.INVALID_ICEBERG_SERVER_URL]
+message = "internal error (client): invalid iceberg server url[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.STATE_FILE_SERIALIZE_FAILED]
+message = "internal error (client): state file serialize failed"
+params = []
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.EMPTY_LAUNCH_COMMAND]
+message = "internal error (client): empty launch command"
+params = []
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.UNEXPECTED_WRITE_RESPONSE]
+message = "internal error (client): unexpected write response"
+params = []
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.JSON_OUTPUT_SERIALIZE_FAILED]
+message = "internal error (client): json output serialize failed"
+params = []
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.ARROW_STREAM_WRITE_FAILED]
+message = "internal error (client): arrow stream write failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (commit)"
+params = []
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.DUPLICATE_TABLE_ID]
+message = "internal error (commit): duplicate table id"
+params = []
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.INVALID_FIELD_ID]
+message = "internal error (commit): invalid field id: field <field>"
+params = [
+  { name = "field", type = "identifier" },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.INVALID_PARTITION_FIELD_ID]
+message = "internal error (commit): invalid partition field id: field <field>"
+params = [
+  { name = "field", type = "identifier" },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.INVALID_STATISTICS]
+message = "internal error (commit): invalid statistics[, field <field>][, column <column>][, file <file>]"
+params = [
+  { name = "field", type = "identifier", optional = true },
+  { name = "column", type = "identifier", optional = true },
+  { name = "file", type = "path", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.PARTITION_VALUE_STATISTICS_MISMATCH]
+message = "internal error (commit): partition value statistics mismatch[, file <file>][, seq <seq>]"
+params = [
+  { name = "file", type = "path", optional = true },
+  { name = "seq", type = "commit_seq", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.INVALID_INLINE_FILE]
+message = "internal error (commit): invalid inline file[, file <file>][, seq <seq>]"
+params = [
+  { name = "file", type = "path", optional = true },
+  { name = "seq", type = "commit_seq", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.FOOTER_SIZE_MISMATCH]
+message = "internal error (commit): footer size mismatch: seq <seq>, footer <footer>[, file <file>]"
+params = [
+  { name = "seq", type = "commit_seq" },
+  { name = "footer", type = "size" },
+  { name = "file", type = "path", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.INVALID_OWNED_PREFIX]
+message = "internal error (commit): invalid owned prefix[, prefix <prefix>]"
+params = [
+  { name = "prefix", type = "path", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.DELETION_VECTOR_OUT_OF_RANGE]
+message = "internal error (commit): deletion vector out of range: file <file>[, seq <seq>][, path <path>]"
+params = [
+  { name = "file", type = "path" },
+  { name = "seq", type = "commit_seq", optional = true },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.INVALID_ID_CLASS]
+message = "internal error (commit): invalid id class: kind <kind>"
+params = [
+  { name = "kind", type = "identifier" },
+]
+
+[conditions.INTERNAL_ERROR_COMMIT.sub.TABLE_NOT_FOUND]
+message = "internal error (commit): table not found"
+params = []
+
+[conditions.INTERNAL_ERROR_ENGINE]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (engine)"
+params = []
+
+[conditions.INTERNAL_ERROR_ENGINE.sub.MALFORMED_RESPONSE]
+message = "internal error (engine): malformed response[, url <url>][: <cause>]"
+params = [
+  { name = "url", type = "url", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (iceberg server)"
+params = []
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.MALFORMED_MANIFEST]
+message = "internal error (iceberg server): malformed manifest[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.DELETE_FILE_WRITE_FAILED]
+message = "internal error (iceberg server): delete file write failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.TABLE_METADATA_SERIALIZE_FAILED]
+message = "internal error (iceberg server): table metadata serialize failed: path <path>: <cause>"
+params = [
+  { name = "path", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.PARTITION_SOURCE_NOT_FOUND]
+message = "internal error (iceberg server): partition source not found: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.PARTITION_VALUE_TYPE_MISMATCH]
+message = "internal error (iceberg server): partition value type mismatch: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.MISSING_FILE_CONTENT]
+message = "internal error (iceberg server): missing file content: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.SNAPSHOT_DEFINITION_NOT_FOUND]
+message = "internal error (iceberg server): snapshot definition not found: seq <seq>"
+params = [
+  { name = "seq", type = "commit_seq" },
+]
+
+[conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.REF_UPDATE_FAILED]
+message = "internal error (iceberg server): ref update failed: pipeline <pipeline>, ref <ref>, status <status>"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "ref", type = "ref_name" },
+  { name = "status", type = "number" },
+]
+
+[conditions.INTERNAL_ERROR_LAKE]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (lake)"
+params = []
+
+[conditions.INTERNAL_ERROR_LAKE.sub.MALFORMED_PARTITION_FIELD]
+message = "internal error (lake): malformed partition field[, value <value>][, field <field>]"
+params = [
+  { name = "value", type = "value", optional = true },
+  { name = "field", type = "identifier", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_LAKE.sub.PARTITION_SOURCE_NOT_FOUND]
+message = "internal error (lake): partition source not found"
+params = []
+
+[conditions.INTERNAL_ERROR_LAKE.sub.MISSING_NESTED_FIELD]
+message = "internal error (lake): missing nested field: engine type <engine_type>"
+params = [
+  { name = "engine_type", type = "identifier" },
+]
+
+[conditions.INTERNAL_ERROR_LAKE.sub.MALFORMED_COMMIT_CHANGE]
+message = "internal error (lake): malformed commit change[, value <value>][, key <key>][, point <point>]"
+params = [
+  { name = "value", type = "value", optional = true },
+  { name = "key", type = "list", optional = true },
+  { name = "point", type = "point", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_LAKE.sub.COMMIT_TIME_OUT_OF_RANGE]
+message = "internal error (lake): commit time out of range: seq <seq>"
+params = [
+  { name = "seq", type = "commit_seq" },
+]
+
+[conditions.INTERNAL_ERROR_LAKE.sub.TABLE_SNAPSHOT_NOT_FOUND]
+message = "internal error (lake): table snapshot not found: table <table>, snapshot <snapshot>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "snapshot", type = "commit_seq" },
+]
+
+[conditions.INTERNAL_ERROR_LAKE.sub.TABLE_DEFINITION_NOT_FOUND]
+message = "internal error (lake): table definition not found"
+params = []
+
+[conditions.INTERNAL_ERROR_LAKE.sub.NEW_REF_NOT_FOUND]
+message = "internal error (lake): new ref not found"
+params = []
+
+[conditions.INTERNAL_ERROR_LAKE.sub.MALFORMED_TABLE_DEFINITION]
+message = "internal error (lake): malformed table definition[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_PIPELINE]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (pipeline)"
+params = []
+
+[conditions.INTERNAL_ERROR_PIPELINE.sub.RECORD_SERIALIZE_FAILED]
+message = "internal error (pipeline): record serialize failed"
+params = []
+
+[conditions.INTERNAL_ERROR_PIPELINE.sub.MALFORMED_RECORD]
+message = "internal error (pipeline): malformed record: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_PIPELINE.sub.CONNECTOR_ROLE_MISMATCH]
+message = "internal error (pipeline): connector role mismatch: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.INTERNAL_ERROR_PLAN]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (plan)"
+params = []
+
+[conditions.INTERNAL_ERROR_PLAN.sub.MALFORMED_GENERATED_NAME]
+message = "internal error (plan): malformed generated name: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_PLAN.sub.DECODE_FAILED]
+message = "internal error (plan): decode failed[, kind <kind>][, found <found>][: <cause>]"
+params = [
+  { name = "kind", type = "identifier", optional = true },
+  { name = "found", type = "sql", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_PLAN.sub.ENCODE_FAILED]
+message = "internal error (plan): encode failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_PLAN.sub.INVALID_NODE_INPUTS]
+message = "internal error (plan): invalid node inputs"
+params = []
+
+[conditions.INTERNAL_ERROR_PLAN.sub.MERGE_COLUMNS_ENCODE_FAILED]
+message = "internal error (plan): merge columns encode failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_PLAN.sub.UNEXPECTED_SCAN]
+message = "internal error (plan): unexpected scan"
+params = []
+
+[conditions.INTERNAL_ERROR_PLAN.sub.MISSING_FILE_TASK]
+message = "internal error (plan): missing file task: path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_PLAN.sub.TABLE_COLUMNS_MISMATCH]
+message = "internal error (plan): table columns mismatch"
+params = []
+
+[conditions.INTERNAL_ERROR_PLAN.sub.MALFORMED_PARTITION_VALUE]
+message = "internal error (plan): malformed partition value: file <file>: <cause>"
+params = [
+  { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_PLAN.sub.GENERATED_STATEMENT_MISMATCH]
+message = "internal error (plan): generated statement mismatch"
+params = []
+
+[conditions.INTERNAL_ERROR_READ]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (read)"
+params = []
+
+[conditions.INTERNAL_ERROR_READ.sub.MISSING_ROW_POSITION_COLUMN]
+message = "internal error (read): missing row position column"
+params = []
+
+[conditions.INTERNAL_ERROR_READ.sub.MISSING_DELETION_VECTOR_CONTENT]
+message = "internal error (read): missing deletion vector content: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_READ.sub.DELETION_VECTOR_SIZE_MISMATCH]
+message = "internal error (read): deletion vector size mismatch: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_READ.sub.MISSING_FILE_CONTENT]
+message = "internal error (read): missing file content: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_READ.sub.MISSING_FILE_TASK]
+message = "internal error (read): missing file task: file <file>"
+params = [
+  { name = "file", type = "path" },
+]
+
+[conditions.INTERNAL_ERROR_TASK]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (task)"
+params = []
+
+[conditions.INTERNAL_ERROR_TASK.sub.ENGINE_OR_PIPELINE]
+message = "internal error (task): engine or pipeline[, engine <engine>][: <cause>]"
+params = [
+  { name = "engine", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INTERNAL_ERROR_TASK.sub.CLIENT]
+message = "internal error (task): client"
+params = []
+
+[conditions.INTERNAL_ERROR_TASK.sub.BACKGROUND]
+message = "internal error (task): background"
+params = []
+
+[conditions.INTERNAL_ERROR_WRITE]
+class = "internal"
+area = "internal"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "internal error (write)"
+params = []
+
+[conditions.INTERNAL_ERROR_WRITE.sub.COLUMN_TYPE_MISMATCH]
+message = "internal error (write): column type mismatch: engine type <engine_type>, column <column>"
+params = [
+  { name = "engine_type", type = "identifier" },
+  { name = "column", type = "identifier" },
+]
+
+[conditions.INTERNAL_ERROR_WRITE.sub.PARTITION_TRANSFORM_TYPE_MISMATCH]
+message = "internal error (write): partition transform type mismatch: engine type <engine_type>, value <value>"
+params = [
+  { name = "engine_type", type = "identifier" },
+  { name = "value", type = "value" },
+]
+
+[conditions.INTERNAL_ERROR_WRITE.sub.MALFORMED_FOOTER]
+message = "internal error (write): malformed footer"
+params = []
+
+[conditions.INTERNAL_ERROR_WRITE.sub.MALFORMED_REGISTERED_FOOTER]
+message = "internal error (write): malformed registered footer: url <url>: <cause>"
+params = [
+  { name = "url", type = "url" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INTERNAL_ERROR_WRITE.sub.INVALID_STATISTICS_VALUE]
+message = "internal error (write): invalid statistics value[, value <value>]"
+params = [
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_ARROW_MAP_TYPE]
+class = "condition"
+area = "schema"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid arrow map type <type>: column <column>"
+params = [
+  { name = "type", type = "type_name" },
+  { name = "column", type = "identifier" },
+]
+
+[conditions.INVALID_ARTIFACT_PATH]
+class = "condition"
+area = "iceberg"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "invalid artifact path <path>: <cause>"
+params = [
+  { name = "path", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INVALID_CATALOG_NAME]
+class = "condition"
+area = "catalogs"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid catalog <catalog> name[, namespace <namespace>]"
+params = [
+  { name = "catalog", type = "identifier" },
+  { name = "namespace", type = "qualified_name", optional = true },
+]
+
+[conditions.INVALID_CATALOG_NAME.sub.IN_SCHEMA_NAME]
+message = "invalid catalog <catalog> name (in schema name)[, namespace <namespace>]"
+params = []
+
+[conditions.INVALID_CHANGE_FEED_ARGUMENTS]
+class = "condition"
+area = "change_feed"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid change feed arguments: statement <statement>[, function <function>][, expected <expected>]: <cause>"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "function", type = "identifier", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INVALID_CHANGE_FEED_RANGE]
+class = "condition"
+area = "change_feed"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid change feed range: table <table>, after <after>, until <until>[, path <path>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "after", type = "commit_seq" },
+  { name = "until", type = "commit_seq" },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.INVALID_CHANGE_FEED_RANGE.sub.PYTHON]
+message = "invalid change feed range (python): table <table>, after <after>, until <until>[, path <path>]"
+params = []
+
+[conditions.INVALID_CHANGE_FEED_START]
+class = "condition"
+area = "python"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid change feed start: table <table>[, value <value>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_CHANGE_FEED_START.sub.AMBIGUOUS]
+message = "invalid change feed start (ambiguous): table <table>[, value <value>]"
+params = []
+
+[conditions.INVALID_CHANGE_FEED_START.sub.UNSUPPORTED_VALUE]
+message = "invalid change feed start (unsupported value): table <table>[, value <value>]"
+params = []
+
+[conditions.INVALID_CLAUSE_SYNTAX]
+class = "condition"
+area = "sql_session"
+sqlstate = "42601"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid clause syntax: statement <statement>[, clause <clause>][, found <found>][, count <count>][, value <value>][: <cause>]"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "clause", type = "sql", optional = true },
+  { name = "found", type = "sql", optional = true },
+  { name = "count", type = "number", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_CLAUSE_SYNTAX.sub.MISSING_NAME]
+message = "invalid clause syntax (missing name): statement <statement>[, clause <clause>][, found <found>][, count <count>][, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CLAUSE_SYNTAX.sub.EXPECTED_INTEGER]
+message = "invalid clause syntax (expected integer): statement <statement>[, clause <clause>][, found <found>][, count <count>][, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CLAUSE_SYNTAX.sub.EXPECTED_STRING]
+message = "invalid clause syntax (expected string): statement <statement>[, clause <clause>][, found <found>][, count <count>][, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CLAUSE_SYNTAX.sub.TRAILING_TEXT]
+message = "invalid clause syntax (trailing text): statement <statement>[, clause <clause>][, found <found>][, count <count>][, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CLUSTER_KEY]
+class = "condition"
+area = "protocol"
+sqlstate = "42P16"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid cluster key <cluster_key>"
+params = [
+  { name = "cluster_key", type = "list" },
+]
+
+[conditions.INVALID_COLUMN_DEFAULT]
+class = "condition"
+area = "engine_internals"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid column <column> default[, type <type>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "type", type = "type_name", optional = true },
+]
+
+[conditions.INVALID_COLUMN_DEFAULT.sub.NOT_CONSTANT]
+message = "invalid column <column> default (not constant)[, type <type>]"
+params = []
+
+[conditions.INVALID_COLUMN_DEFAULT.sub.UNSUPPORTED_TYPE]
+message = "invalid column <column> default (unsupported type)[, type <type>]"
+params = []
+
+[conditions.INVALID_COMMIT_SUMMARY]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid commit <commit> summary"
+params = [
+  { name = "commit", type = "commit_seq" },
+]
+
+[conditions.INVALID_CONNECTION_STRING]
+class = "condition"
+area = "postgres"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "invalid connection string <connection_string>[, part <part>][, value <value>]"
+params = [
+  { name = "connection_string", type = "value" },
+  { name = "part", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_CONNECTION_STRING.sub.MISSING_PART]
+message = "invalid connection string <connection_string> (missing part)[, part <part>][, value <value>]"
+params = []
+
+[conditions.INVALID_CONNECTION_STRING.sub.MALFORMED]
+message = "invalid connection string <connection_string> (malformed)[, part <part>][, value <value>]"
+params = []
+
+[conditions.INVALID_CONNECTION_STRING.sub.INVALID_SSLMODE]
+message = "invalid connection string <connection_string> (invalid sslmode)[, part <part>][, value <value>]"
+params = []
+
+[conditions.INVALID_CONNECTOR_COLUMNS]
+class = "condition"
+area = "pipelines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid connector columns: column <column>[, table <table>][: <cause>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "table", type = "qualified_name", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_CONNECTOR_COLUMNS.sub.MISSING_COLUMNS]
+message = "invalid connector columns (missing columns): column <column>[, table <table>][: <cause>]"
+params = []
+
+[conditions.INVALID_CONNECTOR_COLUMNS.sub.UNEXPECTED_FORMAT]
+message = "invalid connector columns (unexpected format): column <column>[, table <table>][: <cause>]"
+params = []
+
+[conditions.INVALID_CONNECTOR_COLUMNS.sub.COLUMNS_MISMATCH]
+message = "invalid connector columns (columns mismatch): column <column>[, table <table>][: <cause>]"
+params = []
+
+[conditions.INVALID_CONNECTOR_OPTION]
+class = "condition"
+area = "pipelines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid connector option <option>[, value <value>][: <cause>]"
+params = [
+  { name = "option", type = "identifier" },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_CONNECTOR_OPTION.sub.INVALID_ROLE]
+message = "invalid connector option <option> (invalid role)[, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CONNECTOR_OPTION.sub.MALFORMED_TIME]
+message = "invalid connector option <option> (malformed time)[, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CONNECTOR_OPTION.sub.INTENT_TTL_OUT_OF_RANGE]
+message = "invalid connector option <option> (intent ttl out of range)[, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_CREDENTIAL_METHOD]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42602"
+kind = "failed"
+retry = "never"
+http = 500
+message = "invalid credential <credential> method: value <value>[, known <known>]"
+params = [
+  { name = "credential", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "known", type = "list", optional = true },
+]
+
+[conditions.INVALID_DELETE_FILTER]
+class = "condition"
+area = "sql_session"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid delete filter: statement <statement>[, value <value>][: <cause>]"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_DELETE_FILTER.sub.MALFORMED]
+message = "invalid delete filter (malformed): statement <statement>[, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_DELETE_FILTER.sub.NOT_SINGLE_DELETE]
+message = "invalid delete filter (not single delete): statement <statement>[, value <value>][: <cause>]"
+params = []
+
+[conditions.INVALID_DURATION]
+class = "condition"
+area = "python"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid duration: table <table>[, argument <argument>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "argument", type = "identifier", optional = true },
+]
+
+[conditions.INVALID_ENGINE_CATALOG_NAME]
+class = "condition"
+area = "iceberg"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine catalog <catalog> name"
+params = [
+  { name = "catalog", type = "identifier" },
+]
+
+[conditions.INVALID_ENGINE_CREDENTIAL]
+class = "condition"
+area = "engines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine <engine> credential[, engine type <engine_type>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "engine_type", type = "identifier", optional = true },
+]
+
+[conditions.INVALID_ENGINE_CREDENTIAL.sub.AMBIGUOUS]
+message = "invalid engine <engine> credential (ambiguous)[, engine type <engine_type>]"
+params = []
+
+[conditions.INVALID_ENGINE_CREDENTIAL.sub.MISSING_USER]
+message = "invalid engine <engine> credential (missing user)[, engine type <engine_type>]"
+params = []
+
+[conditions.INVALID_ENGINE_HEADER_VALUE]
+class = "condition"
+area = "engines"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "invalid engine <engine> header value[, header <header>][, value <value>][, key <key>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "header", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "key", type = "list", optional = true },
+]
+
+[conditions.INVALID_ENGINE_ICEBERG_SERVER_URL]
+class = "condition"
+area = "engines"
+sqlstate = "22P02"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine iceberg server <server> url: url <url>[: <cause>]"
+params = [
+  { name = "server", type = "url" },
+  { name = "url", type = "url" },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_ENGINE_ICEBERG_SERVER_URL.sub.MALFORMED]
+message = "invalid engine iceberg server <server> url (malformed): url <url>[: <cause>]"
+params = []
+
+[conditions.INVALID_ENGINE_ICEBERG_SERVER_URL.sub.UNSUPPORTED_SCHEME]
+message = "invalid engine iceberg server <server> url (unsupported scheme): url <url>[: <cause>]"
+params = []
+
+[conditions.INVALID_ENGINE_NAME]
+class = "condition"
+area = "engines"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine <engine> name"
+params = [
+  { name = "engine", type = "identifier" },
+]
+
+[conditions.INVALID_ENGINE_NAME.sub.RESERVED]
+message = "invalid engine <engine> name (reserved)"
+params = []
+
+[conditions.INVALID_ENGINE_NAME.sub.MALFORMED]
+message = "invalid engine <engine> name (malformed)"
+params = []
+
+[conditions.INVALID_ENGINE_OPTION_VALUE]
+class = "condition"
+area = "engines"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine <engine> option value[, field <field>][, value <value>][, variable <variable>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "field", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "variable", type = "identifier", optional = true },
+]
+
+[conditions.INVALID_ENGINE_OPTION_VALUE.sub.UNSUPPORTED_VALUE]
+message = "invalid engine <engine> option value (unsupported value)[, field <field>][, value <value>][, variable <variable>]"
+params = []
+
+[conditions.INVALID_ENGINE_OPTION_VALUE.sub.INVALID_VARIABLE_NAME]
+message = "invalid engine <engine> option value (invalid variable name)[, field <field>][, value <value>][, variable <variable>]"
+params = []
+
+[conditions.INVALID_ENGINE_TYPE]
+class = "condition"
+area = "iceberg"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine type <engine_type>: known <known>"
+params = [
+  { name = "engine_type", type = "identifier" },
+  { name = "known", type = "list" },
+]
+
+[conditions.INVALID_ENGINE_URL]
+class = "condition"
+area = "engines"
+sqlstate = "22P02"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid engine <engine> url[, engine type <engine_type>][, url <url>][, value <value>][, part <part>][: <cause>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "engine_type", type = "identifier", optional = true },
+  { name = "url", type = "url", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "part", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_ENGINE_URL.sub.MALFORMED]
+message = "invalid engine <engine> url (malformed)[, engine type <engine_type>][, url <url>][, value <value>][, part <part>][: <cause>]"
+params = []
+
+[conditions.INVALID_ENGINE_URL.sub.UNSUPPORTED_SCHEME]
+message = "invalid engine <engine> url (unsupported scheme)[, engine type <engine_type>][, url <url>][, value <value>][, part <part>][: <cause>]"
+params = []
+
+[conditions.INVALID_ENGINE_URL.sub.MISSING_HOST]
+message = "invalid engine <engine> url (missing host)[, engine type <engine_type>][, url <url>][, value <value>][, part <part>][: <cause>]"
+params = []
+
+[conditions.INVALID_ENGINE_URL.sub.UNSUPPORTED_PARAMETER]
+message = "invalid engine <engine> url (unsupported parameter)[, engine type <engine_type>][, url <url>][, value <value>][, part <part>][: <cause>]"
+params = []
+
+[conditions.INVALID_ENGINE_VARIABLE]
+class = "condition"
+area = "engine_internals"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "invalid engine <engine> variable[, variable <variable>][, value <value>][: <cause>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "variable", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_FIELD_TYPE]
+class = "condition"
+area = "protocol"
+sqlstate = "42P16"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid field <field> type: type <type>"
+params = [
+  { name = "field", type = "identifier" },
+  { name = "type", type = "type_name" },
+]
+
+[conditions.INVALID_ICEBERG_SERVER_URL]
+class = "condition"
+area = "iceberg"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid iceberg server <server> url: url <url>"
+params = [
+  { name = "server", type = "url" },
+  { name = "url", type = "url" },
+]
+
+[conditions.INVALID_IDEMPOTENCY_VERSION]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid idempotency version: commit <commit>[, value <value>]"
+params = [
+  { name = "commit", type = "commit_seq" },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_IDEMPOTENCY_VERSION_COLUMN]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid idempotency version column <column>"
+params = [
+  { name = "column", type = "identifier" },
+]
+
+[conditions.INVALID_IDEMPOTENCY_VERSION_COLUMN.sub.TYPE_MISMATCH]
+message = "invalid idempotency version column <column> (type mismatch)"
+params = []
+
+[conditions.INVALID_IDEMPOTENCY_VERSION_COLUMN.sub.NULLS]
+message = "invalid idempotency version column <column> (nulls)"
+params = []
+
+[conditions.INVALID_LAKE_FILE]
+class = "condition"
+area = "lake_connection"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "invalid lake file <lake_file>[, file <file>]"
+params = [
+  { name = "lake_file", type = "path" },
+  { name = "file", type = "path", optional = true },
+]
+
+[conditions.INVALID_LAKE_FILE.sub.AMBIGUOUS_POSTGRES]
+message = "invalid lake file <lake_file> (ambiguous postgres)[, file <file>]"
+params = []
+
+[conditions.INVALID_LAKE_FILE.sub.MALFORMED_ENGINES]
+message = "invalid lake file <lake_file> (malformed engines)[, file <file>]"
+params = []
+
+[conditions.INVALID_LAKE_PATH]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid lake path <path>: catalog <catalog>"
+params = [
+  { name = "path", type = "path" },
+  { name = "catalog", type = "identifier" },
+]
+
+[conditions.INVALID_MAINTENANCE_SCOPE]
+class = "condition"
+area = "retention"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid maintenance scope: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.INVALID_MAINTENANCE_SCOPE.sub.UNSUPPORTED_TASK]
+message = "invalid maintenance scope (unsupported task): table <table>"
+params = []
+
+[conditions.INVALID_MAINTENANCE_SCOPE.sub.MISSING_TABLE]
+message = "invalid maintenance scope (missing table): table <table>"
+params = []
+
+[conditions.INVALID_MAINTENANCE_TASK]
+class = "condition"
+area = "retention"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid maintenance task <task>: known <known>"
+params = [
+  { name = "task", type = "identifier" },
+  { name = "known", type = "list" },
+]
+
+[conditions.INVALID_NAMESPACE]
+class = "condition"
+area = "writes"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid namespace <namespace>"
+params = [
+  { name = "namespace", type = "qualified_name" },
+]
+
+[conditions.INVALID_NAMESPACE.sub.DUPLICATE]
+message = "invalid namespace <namespace> (duplicate)"
+params = []
+
+[conditions.INVALID_NAMESPACE.sub.EMPTY_PART]
+message = "invalid namespace <namespace> (empty part)"
+params = []
+
+[conditions.INVALID_NAME_MAPPING]
+class = "condition"
+area = "core"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid name mapping: table <table>: <cause>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INVALID_NEW_TABLE_ID]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid new table <table> id"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.INVALID_ORC_ARGUMENTS]
+class = "condition"
+area = "reads"
+sqlstate = "42883"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid orc arguments: statement <statement>"
+params = [
+  { name = "statement", type = "sql" },
+]
+
+[conditions.INVALID_PARTITION_FIELD]
+class = "condition"
+area = "writes"
+sqlstate = "42P16"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "column", type = "identifier", optional = true },
+  { name = "type", type = "type_name", optional = true },
+  { name = "partition_spec", type = "number", optional = true },
+]
+
+[conditions.INVALID_PARTITION_FIELD.sub.SOURCE_NOT_PRIMITIVE]
+message = "invalid partition field <partition_field> (source not primitive)[, column <column>][, type <type>][, partition spec <partition_spec>]"
+params = []
+
+[conditions.INVALID_PARTITION_FIELD.sub.TRANSFORM_TYPE_MISMATCH]
+message = "invalid partition field <partition_field> (transform type mismatch)[, column <column>][, type <type>][, partition spec <partition_spec>]"
+params = []
+
+[conditions.INVALID_PARTITION_FIELD_SYNTAX]
+class = "condition"
+area = "partitions"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "found", type = "sql", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "function", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_PARTITION_TRANSFORM]
+class = "condition"
+area = "partitions"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid partition transform: partition field <partition_field>[, value <value>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_PIPELINE_NAME]
+class = "condition"
+area = "pipelines"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid pipeline <pipeline> name"
+params = [
+  { name = "pipeline", type = "identifier" },
+]
+
+[conditions.INVALID_PIPELINE_OPTION]
+class = "condition"
+area = "pipelines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid pipeline <pipeline> option[, option <option>][, value <value>]"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "option", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_PIPELINE_OPTION.sub.NOT_FOUND]
+message = "invalid pipeline <pipeline> option (not found)[, option <option>][, value <value>]"
+params = []
+
+[conditions.INVALID_PIPELINE_OPTION.sub.INVALID_VALUE]
+message = "invalid pipeline <pipeline> option (invalid value)[, option <option>][, value <value>]"
+params = []
+
+[conditions.INVALID_REF_NAME]
+class = "condition"
+area = "refs"
+sqlstate = "42602"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid ref <ref> name"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.INVALID_REF_NAME.sub.CORE]
+message = "invalid ref <ref> name (core)"
+params = []
+
+[conditions.INVALID_REF_START]
+class = "condition"
+area = "catalogs"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid ref <ref> start[, point <point>][, from <from>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "point", type = "point", optional = true },
+  { name = "from", type = "value", optional = true },
+]
+
+[conditions.INVALID_REGISTER_PARTITION_FIELD]
+class = "condition"
+area = "register"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid register partition field <partition_field>[, column <column>][, type <type>][, value <value>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "column", type = "identifier", optional = true },
+  { name = "type", type = "type_name", optional = true },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.INVALID_REGISTER_PARTITION_FIELD.sub.MALFORMED]
+message = "invalid register partition field <partition_field> (malformed)[, column <column>][, type <type>][, value <value>]"
+params = []
+
+[conditions.INVALID_REGISTER_PARTITION_FIELD.sub.UNSUPPORTED_TYPE]
+message = "invalid register partition field <partition_field> (unsupported type)[, column <column>][, type <type>][, value <value>]"
+params = []
+
+[conditions.INVALID_REGISTER_SCHEMA_SOURCE]
+class = "condition"
+area = "register"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>]: <cause>"
+params = [
+  { name = "schema", type = "qualified_name" },
+  { name = "value", type = "value" },
+  { name = "path", type = "path", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.INVALID_REGISTER_SYNTAX]
+class = "condition"
+area = "register"
+sqlstate = "42601"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid register syntax: statement <statement>[, clause <clause>]"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "clause", type = "sql", optional = true },
+]
+
+[conditions.INVALID_REGISTER_SYNTAX.sub.UNEXPECTED_CLAUSE]
+message = "invalid register syntax (unexpected clause): statement <statement>[, clause <clause>]"
+params = []
+
+[conditions.INVALID_REGISTER_SYNTAX.sub.DUPLICATE_CLAUSE]
+message = "invalid register syntax (duplicate clause): statement <statement>[, clause <clause>]"
+params = []
+
+[conditions.INVALID_REGISTER_SYNTAX.sub.MISSING_FROM]
+message = "invalid register syntax (missing from): statement <statement>[, clause <clause>]"
+params = []
+
+[conditions.INVALID_REPLACE_COMMIT]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
+params = [
+  { name = "commit", type = "commit_seq" },
+  { name = "table", type = "qualified_name", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "problems", type = "list", optional = true },
+]
+
+[conditions.INVALID_REPLACE_COMMIT.sub.UNEXPECTED_CHANGES]
+message = "invalid replace commit <commit> (unexpected changes)[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
+params = []
+
+[conditions.INVALID_REPLACE_COMMIT.sub.ROW_COUNT_MISMATCH]
+message = "invalid replace commit <commit> (row count mismatch)[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
+params = []
+
+[conditions.INVALID_RETENTION_SCOPE]
+class = "condition"
+area = "retention"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid retention <retention> scope"
+params = [
+  { name = "retention", type = "duration" },
+]
+
+[conditions.INVALID_RETENTION_SCOPE.sub.MISSING_CRITERION]
+message = "invalid retention <retention> scope (missing criterion)"
+params = []
+
+[conditions.INVALID_RETENTION_SCOPE.sub.MISSING_REF]
+message = "invalid retention <retention> scope (missing ref)"
+params = []
+
+[conditions.INVALID_SESSION_OPTION_VALUE]
+class = "condition"
+area = "engine_internals"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid session option <option> value: value <value>[: <cause>]"
+params = [
+  { name = "option", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_SESSION_OPTION_VALUE.sub.UNSUPPORTED_VALUE]
+message = "invalid session option <option> value (unsupported value): value <value>[: <cause>]"
+params = []
+
+[conditions.INVALID_SESSION_OPTION_VALUE.sub.VERSION_OUT_OF_RANGE]
+message = "invalid session option <option> value (version out of range): value <value>[: <cause>]"
+params = []
+
+[conditions.INVALID_SORT_ORDER]
+class = "condition"
+area = "protocol"
+sqlstate = "42P16"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid sort order <sort_order>[, field <field>]"
+params = [
+  { name = "sort_order", type = "number" },
+  { name = "field", type = "identifier", optional = true },
+]
+
+[conditions.INVALID_STATEMENT_SYNTAX]
+class = "condition"
+area = "refs"
+sqlstate = "42601"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "clause", type = "sql", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "kind", type = "identifier", optional = true },
+  { name = "key", type = "list", optional = true },
+]
+
+[conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE]
+message = "invalid statement <statement> syntax (pipeline)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+params = []
+
+[conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE_VERB]
+message = "invalid statement <statement> syntax (pipeline verb)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+params = []
+
+[conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE_OPTIONS]
+message = "invalid statement <statement> syntax (pipeline options)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+params = []
+
+[conditions.INVALID_TYPE_PARAMETER]
+class = "condition"
+area = "schema"
+sqlstate = "42804"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid type <type> parameter: value <value>"
+params = [
+  { name = "type", type = "type_name" },
+  { name = "value", type = "value" },
+]
+
+[conditions.INVALID_TYPE_PARAMETER.sub.DECIMAL_PRECISION]
+message = "invalid type <type> parameter (decimal precision): value <value>"
+params = []
+
+[conditions.INVALID_TYPE_PARAMETER.sub.FIXED_LENGTH]
+message = "invalid type <type> parameter (fixed length): value <value>"
+params = []
+
+[conditions.INVALID_USING_SYNTAX]
+class = "condition"
+area = "engines"
+sqlstate = "42601"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid using syntax: statement <statement>"
+params = [
+  { name = "statement", type = "sql" },
+]
+
+[conditions.INVALID_WAREHOUSE_PATH]
+class = "condition"
+area = "lake_connection"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid warehouse path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
+[conditions.LAKE_CORRUPTED]
+class = "internal"
+area = "internal"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "lake corrupted"
+params = []
+
+[conditions.LAKE_CORRUPTED.sub.REF_PARENT_CYCLE]
+message = "lake corrupted (ref parent cycle): seq <seq>"
+params = [
+  { name = "seq", type = "commit_seq" },
+]
+
+[conditions.LAKE_FILE_ALREADY_EXISTS]
+class = "condition"
+area = "lake_connection"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 400
+message = "lake file <lake_file> already exists: file <file>"
+params = [
+  { name = "lake_file", type = "path" },
+  { name = "file", type = "path" },
+]
+
+[conditions.LAKE_FILE_NOT_FOUND]
+class = "condition"
+area = "lake_connection"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "lake file <lake_file> not found"
+params = [
+  { name = "lake_file", type = "path" },
+]
+
+[conditions.LAKE_FILE_PARSE_FAILED]
+class = "boundary"
+area = "toml"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "lake file parse failed: file <file>: <cause>"
+params = [
+  { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.LAKE_FILE_READ_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "lake file read failed: file <file>: <cause>"
+params = [
+  { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.LAKE_FILE_WRITE_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "lake file write failed[, file <file>]: <cause>"
+params = [
+  { name = "file", type = "path", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.LAKE_NOT_FOUND]
+class = "condition"
+area = "lake_connection"
+sqlstate = "58P01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "lake <lake> not found[, path <path>]"
+params = [
+  { name = "lake", type = "path" },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.LAKE_NOT_FOUND.sub.SEARCH]
+message = "lake <lake> not found (search)[, path <path>]"
+params = []
+
+[conditions.LAKE_NOT_FOUND.sub.AT_PATH]
+message = "lake <lake> not found (at path)[, path <path>]"
+params = []
+
+[conditions.LAKE_NOT_OPEN]
+class = "condition"
+area = "python"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "lake <lake> not open[, object <object>]"
+params = [
+  { name = "lake", type = "path" },
+  { name = "object", type = "identifier", optional = true },
+]
+
+[conditions.LAKE_PROCESS_MISMATCH]
+class = "condition"
+area = "python"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "lake process mismatch: value <value>, expected <expected>[, object <object>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "object", type = "identifier", optional = true },
+]
+
+[conditions.LOCAL_ENGINE_NOT_FOUND]
+class = "condition"
+area = "engines"
+sqlstate = "42704"
+kind = "failed"
+retry = "never"
+http = 500
+message = "local engine <engine> not found"
+params = [
+  { name = "engine", type = "identifier" },
+]
+
+[conditions.LOCAL_ENGINE_NOT_FOUND.sub.PYTHON_NOT_FOUND]
+message = "local engine <engine> not found (python not found)"
+params = []
+
+[conditions.LOCAL_ENGINE_NOT_FOUND.sub.PACKAGE_NOT_FOUND]
+message = "local engine <engine> not found (package not found)"
+params = []
+
+[conditions.LOCAL_ENGINE_PROCESS_FAILED]
+class = "condition"
+area = "engines"
+sqlstate = "58M02"
+kind = "failed"
+retry = "call"
+http = 500
+message = "local engine <engine> process failed: <cause>"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.LOCAL_POSTGRES_NOT_FOUND]
+class = "condition"
+area = "lake_connection"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "local postgres not found: lake <lake>"
+params = [
+  { name = "lake", type = "path" },
+]
+
+[conditions.MALFORMED_CONNECTION_STRING_TLS]
+class = "condition"
+area = "pipelines"
+sqlstate = "22P02"
+kind = "failed"
+retry = "never"
+http = 500
+message = "malformed connection string tls: value <value>: <cause>"
+params = [
+  { name = "value", type = "value" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.MALFORMED_CURSOR_FILE]
+class = "condition"
+area = "change_feed"
+sqlstate = "22P02"
+kind = "usage"
+retry = "never"
+http = 400
+message = "malformed cursor file: path <path>, value <value>"
+params = [
+  { name = "path", type = "path" },
+  { name = "value", type = "value" },
+]
+
+[conditions.MALFORMED_DURATION]
+class = "condition"
+area = "cli"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "malformed duration: value <value>"
+params = [
+  { name = "value", type = "value" },
+]
+
+[conditions.MALFORMED_PIPELINE_STATEMENT]
+class = "condition"
+area = "pipelines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "malformed pipeline statement: value <value>: <cause>"
+params = [
+  { name = "value", type = "value" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.MALFORMED_POINT]
+class = "condition"
+area = "time_travel"
+sqlstate = "22007"
+kind = "usage"
+retry = "never"
+http = 400
+message = "malformed point: value <value>[, point <point>][: <cause>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "point", type = "point", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.MALFORMED_POINT.sub.REF_POINT]
+message = "malformed point (ref point): value <value>[, point <point>][: <cause>]"
+params = []
+
+[conditions.MALFORMED_POINT.sub.CHANGE_FEED_START]
+message = "malformed point (change feed start): value <value>[, point <point>][: <cause>]"
+params = []
+
+[conditions.MALFORMED_UI_REQUEST]
+class = "condition"
+area = "ui_api"
+sqlstate = "22032"
+kind = "usage"
+retry = "never"
+http = 400
+message = "malformed ui request: value <value>: <cause>"
+params = [
+  { name = "value", type = "value" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.MERGE_CARDINALITY_VIOLATION]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+aligned = "spark:MERGE_CARDINALITY_VIOLATION"
+message = "merge cardinality violation: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.MERGE_DELETION_VECTOR_CONFLICT]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge deletion vector <deletion_vector> conflict[, scope <scope>]"
+params = [
+  { name = "deletion_vector", type = "path" },
+  { name = "scope", type = "identifier", optional = true },
+]
+
+[conditions.MERGE_DELETION_VECTOR_CONFLICT.sub.MISSING_MERGED_VECTOR]
+message = "merge deletion vector <deletion_vector> conflict (missing merged vector)[, scope <scope>]"
+params = []
+
+[conditions.MERGE_DELETION_VECTOR_CONFLICT.sub.INCOMPLETE_MERGED_VECTOR]
+message = "merge deletion vector <deletion_vector> conflict (incomplete merged vector)[, scope <scope>]"
+params = []
+
+[conditions.MERGE_DELETION_VECTOR_CONFLICT.sub.RETRIES_EXHAUSTED]
+message = "merge deletion vector <deletion_vector> conflict (retries exhausted)[, scope <scope>]"
+params = []
+
+[conditions.MERGE_FILE_CONFLICT]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge file <file> conflict[, scope <scope>]"
+params = [
+  { name = "file", type = "path" },
+  { name = "scope", type = "identifier", optional = true },
+]
+
+[conditions.MERGE_FILE_CONFLICT.sub.REMOVED_ON_BOTH_SIDES]
+message = "merge file <file> conflict (removed on both sides)[, scope <scope>]"
+params = []
+
+[conditions.MERGE_FILE_CONFLICT.sub.REMOVED_AND_DELETED]
+message = "merge file <file> conflict (removed and deleted)[, scope <scope>]"
+params = []
+
+[conditions.MERGE_NAMESPACE_CONFLICT]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge namespace conflict: schema <schema>[, scope <scope>]"
+params = [
+  { name = "schema", type = "qualified_name" },
+  { name = "scope", type = "identifier", optional = true },
+]
+
+[conditions.MERGE_NAMESPACE_VIOLATION]
+class = "condition"
+area = "refs"
+sqlstate = "23000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "merge namespace violation: schema <schema>[, problems <problems>][, scope <scope>][, seq <seq>][, table <table>]"
+params = [
+  { name = "schema", type = "qualified_name" },
+  { name = "problems", type = "list", optional = true },
+  { name = "scope", type = "identifier", optional = true },
+  { name = "seq", type = "commit_seq", optional = true },
+  { name = "table", type = "qualified_name", optional = true },
+]
+
+[conditions.MERGE_TABLE_DEFINITION_CONFLICT]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge table <table> definition conflict[, part <part>][, scope <scope>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "part", type = "identifier", optional = true },
+  { name = "scope", type = "identifier", optional = true },
+]
+
+[conditions.MERGE_TABLE_DROP_CONFLICT]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge table <table> drop conflict: path <path>[, parent <parent>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "path", type = "path" },
+  { name = "parent", type = "ref_name", optional = true },
+]
+
+[conditions.MERGE_TABLE_NAME_CONFLICT]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge table <table> name conflict[, scope <scope>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "scope", type = "identifier", optional = true },
+]
+
+[conditions.MERGE_TABLE_VIOLATION]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "merge table <table> violation: problems <problems>[, scope <scope>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "problems", type = "list" },
+  { name = "scope", type = "identifier", optional = true },
+]
+
+[conditions.MISSING_COLUMN_DEFAULT]
+class = "condition"
+area = "writes"
+sqlstate = "23502"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing column default: table <table>[, column <column>][, type <type>]"
+params = [
+  { name = "column", type = "identifier", optional = true },
+  { name = "table", type = "qualified_name" },
+  { name = "type", type = "type_name", optional = true },
+]
+
+[conditions.MISSING_CSV_HEADER]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing csv header: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.MISSING_ENGINE_VARIABLE]
+class = "condition"
+area = "engine_internals"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "missing engine <engine> variable[, variable <variable>][, usage <usage>]"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "variable", type = "identifier", optional = true },
+  { name = "usage", type = "identifier", optional = true },
+]
+
+[conditions.MISSING_ICEBERG_SERVER_STOP_CREDENTIAL]
+class = "condition"
+area = "iceberg"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "missing iceberg server <server> stop credential[, variable <variable>]"
+params = [
+  { name = "server", type = "url" },
+  { name = "variable", type = "identifier", optional = true },
+]
+
+[conditions.MISSING_PIPELINE_STATEMENT]
+class = "condition"
+area = "pipelines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing pipeline <pipeline> statement"
+params = [
+  { name = "pipeline", type = "identifier" },
+]
+
+[conditions.MISSING_REGISTER_SOURCE]
+class = "condition"
+area = "register"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing register source: table <table>, ref <ref>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.MISSING_REGISTER_SOURCE.sub.TABLE_NOT_FOUND]
+message = "missing register source (table not found): table <table>, ref <ref>"
+params = []
+
+[conditions.MISSING_REGISTER_SOURCE.sub.NO_SOURCE]
+message = "missing register source (no source): table <table>, ref <ref>"
+params = []
+
+[conditions.MISSING_REGISTER_TABLE]
+class = "condition"
+area = "python"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing register table: ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.MISSING_RETENTION_CRITERION]
+class = "condition"
+area = "cli"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing retention criterion: ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.MISSING_ROW_KEY]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing row key: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.MISSING_ROW_POSITION_COLUMNS]
+class = "condition"
+area = "core"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "missing row position columns: table <table>[, column <column>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "column", type = "identifier", optional = true },
+]
+
+[conditions.MISSING_STATEMENT]
+class = "condition"
+area = "sql_session,ui_api"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing statement"
+params = []
+
+[conditions.MISSING_STATEMENT.sub.EMPTY_TEXT]
+message = "missing statement (empty text)"
+params = []
+
+[conditions.MISSING_STATEMENT.sub.NO_SOURCE]
+message = "missing statement (no source)"
+params = []
+
+[conditions.MISSING_TABLE_LIST]
+class = "condition"
+area = "iceberg"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing table list: ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.MISSING_TABLE_LOCATION]
+class = "condition"
+area = "catalogs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "missing table location: ref <ref>[, table <table>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "table", type = "qualified_name", optional = true },
+]
+
+[conditions.MISSING_VIEWFS_FALLBACK]
+class = "condition"
+area = "storage"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "missing viewfs fallback: path <path>, value <value>, storage <storage>"
+params = [
+  { name = "storage", type = "url" },
+  { name = "path", type = "path" },
+  { name = "value", type = "value" },
+]
+
+[conditions.MISSING_WAREHOUSE]
+class = "condition"
+area = "lake_connection"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "missing warehouse[, lake <lake>]"
+params = [
+  { name = "lake", type = "path", optional = true },
+]
+
+[conditions.NAMESPACE_NOT_EMPTY]
+class = "condition"
+area = "protocol"
+sqlstate = "2BP01"
+kind = "usage"
+retry = "never"
+http = 409
+message = "namespace not empty: schema <schema>"
+params = [
+  { name = "schema", type = "qualified_name" },
+]
+
+[conditions.NAMESPACE_STATE_MISMATCH]
+class = "condition"
+area = "writes"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "namespace <namespace> state mismatch: value <value>, expected <expected>[, table <table>]"
+params = [
+  { name = "namespace", type = "qualified_name" },
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "table", type = "qualified_name", optional = true },
+]
+
+[conditions.NAMESPACE_STATE_MISMATCH.sub.ALREADY_EXISTS]
+message = "namespace <namespace> state mismatch (already exists): value <value>, expected <expected>[, table <table>]"
+params = []
+
+[conditions.NAMESPACE_STATE_MISMATCH.sub.NOT_FOUND]
+message = "namespace <namespace> state mismatch (not found): value <value>, expected <expected>[, table <table>]"
+params = []
+
+[conditions.NAMESPACE_STATE_MISMATCH.sub.DROPPED]
+message = "namespace <namespace> state mismatch (dropped): value <value>, expected <expected>[, table <table>]"
+params = []
+
+[conditions.NAME_MAPPING_NOT_FOUND]
+class = "condition"
+area = "register"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "name mapping not found: table <table>, ref <ref>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.NOTEBOOK_START_FAILED]
+class = "boundary"
+area = "jupyterlab"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "notebook start failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.NOT_NULL_VIOLATION]
+class = "condition"
+area = "writes"
+sqlstate = "23502"
+kind = "usage"
+retry = "never"
+http = 400
+message = "not null violation: column <column>"
+params = [
+  { name = "column", type = "identifier" },
+]
+
+[conditions.PARENT_REF_NOT_FOUND]
+class = "condition"
+area = "refs"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "parent ref <ref> not found: parent <parent>"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "parent", type = "ref_name" },
+]
+
+[conditions.PARQUET_READ_FAILED]
+class = "boundary"
+area = "parquet"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "parquet read failed: value <value>: <cause>"
+params = [
+  { name = "value", type = "value" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PARQUET_WRITE_FAILED]
+class = "boundary"
+area = "parquet"
+sqlstate = "XX001"
+kind = "failed"
+retry = "never"
+http = 500
+message = "parquet write failed[, value <value>]: <cause>"
+params = [
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PARTITION_FIELD_ALREADY_EXISTS]
+class = "condition"
+area = "writes"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 400
+message = "partition field <partition_field> already exists: table <table>"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.PARTITION_FIELD_ALREADY_EXISTS.sub.PARTITION_FIELD]
+message = "partition field <partition_field> already exists (partition field): table <table>"
+params = []
+
+[conditions.PARTITION_FIELD_ALREADY_EXISTS.sub.COLUMN_NAME]
+message = "partition field <partition_field> already exists (column name): table <table>"
+params = []
+
+[conditions.PARTITION_FIELD_NOT_FOUND]
+class = "condition"
+area = "writes"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "partition field <partition_field> not found: table <table>[, column <column>]: <cause>"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+  { name = "column", type = "identifier", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PIPELINE_ALREADY_EXISTS]
+class = "condition"
+area = "pipelines"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 400
+message = "pipeline <pipeline> already exists"
+params = [
+  { name = "pipeline", type = "identifier" },
+]
+
+[conditions.PIPELINE_HOST_MISMATCH]
+class = "condition"
+area = "pipelines"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "pipeline <pipeline> host mismatch: host <host>, expected <expected>"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "host", type = "identifier" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.PIPELINE_LOCK_NOT_AVAILABLE]
+class = "condition"
+area = "pipelines"
+sqlstate = "55P03"
+kind = "usage"
+retry = "call"
+http = 409
+message = "pipeline <pipeline> lock not available: <cause>"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PIPELINE_NOT_FOUND]
+class = "condition"
+area = "pipelines"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "pipeline <pipeline> not found"
+params = [
+  { name = "pipeline", type = "identifier" },
+]
+
+[conditions.PIPELINE_RECORD_WRITE_FAILED]
+class = "condition"
+area = "pipelines"
+sqlstate = "58030"
+kind = "failed"
+retry = "call"
+http = 500
+message = "pipeline <pipeline> record write failed: <cause>"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PIPELINE_RUNNER_COMMAND_FAILED]
+class = "boundary"
+area = "docker"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "pipeline runner command failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PIPELINE_RUNNER_NOT_FOUND]
+class = "condition"
+area = "pipelines"
+sqlstate = "42704"
+kind = "failed"
+retry = "never"
+http = 500
+message = "pipeline <pipeline> runner not found[, variable <variable>]"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "variable", type = "identifier", optional = true },
+]
+
+[conditions.PIPELINE_RUNNER_START_FAILED]
+class = "condition"
+area = "pipelines"
+sqlstate = "58M03"
+kind = "failed"
+retry = "never"
+http = 500
+message = "pipeline runner start failed[, binary <binary>]: <cause>"
+params = [
+  { name = "binary", type = "path", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PIPELINE_RUNNER_START_FAILED.sub.PROCESS]
+message = "pipeline runner start failed (process)[, binary <binary>]: <cause>"
+params = []
+
+[conditions.PIPELINE_RUNNER_START_FAILED.sub.CONTAINER]
+message = "pipeline runner start failed (container)[, binary <binary>][, operation <operation>]: <cause>"
+params = [
+  { name = "operation", type = "identifier", optional = true },
+]
+
+[conditions.PIPELINE_RUNNER_START_FAILED.sub.CONTAINER_COMMAND]
+message = "pipeline runner start failed (container command)[, binary <binary>]: <cause>"
+params = []
+
+[conditions.PIPELINE_RUNNER_START_FAILED.sub.CONTAINER_EXITED]
+message = "pipeline runner start failed (container exited)[, binary <binary>]: <cause>"
+params = []
+
+[conditions.PIPELINE_RUNNER_STOP_FAILED]
+class = "condition"
+area = "pipelines"
+sqlstate = "58M03"
+kind = "failed"
+retry = "never"
+http = 500
+message = "pipeline runner stop failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PIPELINE_TARGET_NOT_EMPTY]
+class = "condition"
+area = "pipelines"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "pipeline target not empty: table <table>, path <path>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "path", type = "path" },
+]
+
+[conditions.PLAN_VERSION_MISMATCH]
+class = "condition"
+area = "engine_internals"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "plan version mismatch: value <value>, expected <expected>"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.POINT_EXPIRED]
+class = "condition"
+area = "time_travel"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "point expired: ref <ref>[, point <point>][, table <table>][, position <position>][, expected <expected>][, after <after>][, until <until>][, seq <seq>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "point", type = "point", optional = true },
+  { name = "table", type = "qualified_name", optional = true },
+  { name = "position", type = "commit_seq", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "after", type = "commit_seq", optional = true },
+  { name = "until", type = "commit_seq", optional = true },
+  { name = "seq", type = "commit_seq", optional = true },
+]
+
+[conditions.POINT_EXPIRED.sub.TIME_TRAVEL]
+message = "point expired (time travel): ref <ref>[, point <point>][, table <table>][, position <position>][, expected <expected>][, after <after>][, until <until>][, seq <seq>]"
+params = []
+
+[conditions.POINT_EXPIRED.sub.CURSOR]
+message = "point expired (cursor): ref <ref>[, point <point>][, table <table>][, position <position>][, expected <expected>][, after <after>][, until <until>][, seq <seq>]"
+params = []
+
+[conditions.POINT_EXPIRED.sub.CHANGE_FEED_RANGE]
+message = "point expired (change feed range): ref <ref>[, point <point>][, table <table>][, position <position>][, expected <expected>][, after <after>][, until <until>][, seq <seq>]"
+params = []
+
+[conditions.POSTGRES_BINARY_RUN_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "postgres binary run failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.POSTGRES_BINARY_VERSION_MISMATCH]
+class = "condition"
+area = "local"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "postgres binary version mismatch: path <path>, found <found>, expected <expected>"
+params = [
+  { name = "path", type = "path" },
+  { name = "found", type = "sql" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.POSTGRES_BINARY_VERSION_MISMATCH.sub.OTHER_MAJOR]
+message = "postgres binary version mismatch (other major): path <path>, found <found>, expected <expected>"
+params = []
+
+[conditions.POSTGRES_BINARY_VERSION_MISMATCH.sub.UNREADABLE]
+message = "postgres binary version mismatch (unreadable): path <path>, found <found>, expected <expected>"
+params = []
+
+[conditions.POSTGRES_CONNECTION_STRING_PARSE_FAILED]
+class = "boundary"
+area = "postgres"
+sqlstate = "F0000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "postgres connection string parse failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.POSTGRES_CONNECT_FAILED]
+class = "boundary"
+area = "postgres"
+sqlstate = "08006"
+kind = "failed"
+retry = "never"
+http = 500
+message = "postgres connect failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.POSTGRES_POOL_TIMEOUT]
+class = "condition"
+area = "postgres"
+sqlstate = "08006"
+kind = "unknown"
+retry = "call"
+http = 503
+message = "postgres <postgres> pool timeout: max <max>, wait <wait>"
+params = [
+  { name = "postgres", type = "url" },
+  { name = "max", type = "number" },
+  { name = "wait", type = "duration" },
+]
+
+[conditions.POSTGRES_TLS_SETUP_FAILED]
+class = "boundary"
+area = "tls"
+sqlstate = "08006"
+kind = "failed"
+retry = "never"
+http = 500
+message = "postgres tls setup failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PROTOCOL_VERSION_MISMATCH]
+class = "condition"
+area = "postgres"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "protocol version mismatch: action <action>, value <value>[, protocol version <protocol_version>]"
+params = [
+  { name = "action", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "protocol_version", type = "version", optional = true },
+]
+
+[conditions.PYTHON_EXCEPTION_BUILD_FAILED]
+class = "boundary"
+area = "python"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "python exception build failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.PYTHON_LIBRARY_NOT_INSTALLED]
+class = "condition"
+area = "python"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "python library <library> not installed[, operation <operation>][, extra <extra>][, expected <expected>][, value <value>]"
+params = [
+  { name = "library", type = "identifier" },
+  { name = "operation", type = "identifier", optional = true },
+  { name = "extra", type = "identifier", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.PYTHON_LIBRARY_NOT_INSTALLED.sub.MISSING]
+message = "python library <library> not installed (missing)[, operation <operation>][, extra <extra>][, expected <expected>][, value <value>]"
+params = []
+
+[conditions.PYTHON_LIBRARY_NOT_INSTALLED.sub.TOO_OLD]
+message = "python library <library> not installed (too old)[, operation <operation>][, extra <extra>][, expected <expected>][, value <value>]"
+params = []
+
+[conditions.REF_DROP_NOT_CONFIRMED]
+class = "condition"
+area = "refs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "ref <ref> drop not confirmed[, kind <kind>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "kind", type = "identifier", optional = true },
+]
+
+[conditions.REF_DROP_NOT_CONFIRMED.sub.SQL]
+message = "ref <ref> drop not confirmed (sql)[, kind <kind>]"
+params = []
+
+[conditions.REF_DROP_NOT_CONFIRMED.sub.CLI]
+message = "ref <ref> drop not confirmed (cli)[, kind <kind>]"
+params = []
+
+[conditions.REF_NOT_FOUND]
+class = "condition"
+area = "refs"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "ref <ref> not found[, kind <kind>][, from <from>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "kind", type = "identifier", optional = true },
+  { name = "from", type = "value", optional = true },
+]
+
+[conditions.REF_NOT_FOUND.sub.ICEBERG_SERVER]
+message = "ref <ref> not found (iceberg server)[, kind <kind>][, from <from>]"
+params = []
+
+[conditions.REF_NOT_FOUND.sub.SESSION]
+message = "ref <ref> not found (session)[, kind <kind>][, from <from>]"
+params = []
+
+[conditions.REF_READ_ONLY]
+class = "condition"
+area = "catalogs"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "ref <ref> read only[, kind <kind>]"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "kind", type = "identifier", optional = true },
+]
+
+[conditions.REF_READ_ONLY.sub.TAG]
+message = "ref <ref> read only (tag)[, kind <kind>]"
+params = []
+
+[conditions.REF_READ_ONLY.sub.PAST_POINT]
+message = "ref <ref> read only (past point)[, kind <kind>]"
+params = []
+
+[conditions.REF_START_NOT_RETAINED]
+class = "condition"
+area = "refs"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "ref <ref> start not retained: point <point>, parent <parent>"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "point", type = "point" },
+  { name = "parent", type = "ref_name" },
+]
+
+[conditions.REGISTER_FILES_NOT_FOUND]
+class = "condition"
+area = "register"
+sqlstate = "58P01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "register files not found: path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
+[conditions.REGISTER_PARTITION_CONFLICT]
+class = "condition"
+area = "register"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "register partition conflict: table <table>, expected <expected>, value <value>, partition field <partition_field>"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+  { name = "expected", type = "value" },
+  { name = "value", type = "value" },
+]
+
+[conditions.RETENTION_OUT_OF_RANGE]
+class = "condition"
+area = "refs"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "retention out of range: value <value>, expected <expected>, count <count>[, kind <kind>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "count", type = "number" },
+  { name = "kind", type = "identifier", optional = true },
+]
+
+[conditions.ROW_KEY_VIOLATION]
+class = "condition"
+area = "writes"
+sqlstate = "23000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "row <row> key violation[, key <key>][, ref <ref>]"
+params = [
+  { name = "row", type = "number" },
+  { name = "key", type = "list", optional = true },
+  { name = "ref", type = "ref_name", optional = true },
+]
+
+[conditions.ROW_KEY_VIOLATION.sub.NULLS]
+message = "row <row> key violation (nulls)[, key <key>][, ref <ref>]"
+params = []
+
+[conditions.ROW_KEY_VIOLATION.sub.DUPLICATES]
+message = "row <row> key violation (duplicates)[, key <key>][, ref <ref>]"
+params = []
+
+[conditions.ROW_POSITION_OUT_OF_RANGE]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "row position out of range: max <max>, row position <row_position>[, file <file>][, path <path>]"
+params = [
+  { name = "file", type = "path", optional = true },
+  { name = "max", type = "number" },
+  { name = "row_position", type = "number" },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.ROW_POSITION_OUT_OF_RANGE.sub.NEGATIVE]
+message = "row position out of range (negative): max <max>, row position <row_position>[, file <file>][, path <path>]"
+params = []
+
+[conditions.SCHEMA_NOT_FOUND]
+class = "condition"
+area = "cli"
+sqlstate = "3F000"
+kind = "usage"
+retry = "never"
+http = 404
+aligned = "spark:SCHEMA_NOT_FOUND"
+message = "schema <schema> not found: ref <ref>"
+params = [
+  { name = "schema", type = "qualified_name" },
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.SCHEMA_TABLES_NOT_REGISTERED]
+class = "condition"
+area = "register"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "schema <schema> tables not registered: count <count>, tables <tables>[, total <total>]"
+params = [
+  { name = "schema", type = "qualified_name" },
+  { name = "count", type = "number" },
+  { name = "tables", type = "list" },
+  { name = "total", type = "number", optional = true },
+]
+
+[conditions.SEQUENCE_OUT_OF_RANGE]
+class = "condition"
+area = "change_feed"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "sequence out of range: table <table>, seq <seq>, stable <stable>, value <value>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "seq", type = "commit_seq" },
+  { name = "stable", type = "commit_seq" },
+  { name = "value", type = "value" },
+]
+
+[conditions.SESSION_OPTION_NOT_FOUND]
+class = "condition"
+area = "engine_internals"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+message = "session option <option> not found"
+params = [
+  { name = "option", type = "identifier" },
+]
+
+[conditions.SESSION_POINT_READ_ONLY]
+class = "condition"
+area = "sql_session"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "session <session> point read only: operation <operation>, ref <ref>"
+params = [
+  { name = "session", type = "identifier" },
+  { name = "operation", type = "identifier" },
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.STALE_COMMIT_FILE]
+class = "condition"
+area = "writes"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
+params = [
+  { name = "path", type = "path", optional = true },
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "expires_at", type = "timestamp", optional = true },
+]
+
+[conditions.STALE_COMMIT_FILE.sub.INTENT_EXPIRED]
+message = "stale commit file (intent expired): value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
+params = []
+
+[conditions.STALE_COMMIT_FILE.sub.QUEUED_FOR_DELETION]
+message = "stale commit file (queued for deletion): value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
+params = []
+
+[conditions.STALE_IDEMPOTENCY_VERSION]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "stale idempotency version: value <value>, highest <highest>[, column <column>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "highest", type = "version" },
+  { name = "column", type = "identifier", optional = true },
+]
+
+[conditions.STATEMENT_FILE_READ_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "statement file read failed: file <file>: <cause>"
+params = [
+  { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.STORAGE_LISTING_FILE_NOT_FOUND]
+class = "condition"
+area = "retention"
+sqlstate = "58P01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "storage listing file not found: path <path>, prefixes <prefixes>"
+params = [
+  { name = "path", type = "path" },
+  { name = "prefixes", type = "list" },
+]
+
+[conditions.STORAGE_LIST_FAILED]
+class = "boundary"
+area = "object_store"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "storage list failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.STORAGE_PATH_PARSE_FAILED]
+class = "boundary"
+area = "object_store"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "storage path parse failed: url <url>: <cause>"
+params = [
+  { name = "url", type = "url" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.TABLE_ALREADY_EXISTS]
+class = "condition"
+area = "writes"
+sqlstate = "42P07"
+kind = "usage"
+retry = "never"
+http = 400
+message = "table <table> already exists: ref <ref>, operation <operation>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "ref", type = "ref_name" },
+  { name = "operation", type = "identifier" },
+]
+
+[conditions.TABLE_NOT_FOUND]
+class = "condition"
+area = "catalogs"
+sqlstate = "42P01"
+kind = "usage"
+retry = "never"
+http = 404
+message = "table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "ref", type = "ref_name" },
+  { name = "namespace", type = "qualified_name", optional = true },
+  { name = "pipeline", type = "identifier", optional = true },
+  { name = "seq", type = "commit_seq", optional = true },
+  { name = "tables", type = "list", optional = true },
+]
+
+[conditions.TABLE_NOT_FOUND.sub.AT_SEQUENCE]
+message = "table <table> not found (at sequence): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+params = []
+
+[conditions.TABLE_NOT_FOUND.sub.IN_ANY_BRANCH]
+message = "table <table> not found (in any branch): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+params = []
+
+[conditions.TABLE_NOT_FOUND.sub.AT_STATEMENT_START]
+message = "table <table> not found (at statement start): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+params = []
+
+[conditions.TABLE_NOT_FOUND.sub.IN_TABLE_LIST]
+message = "table <table> not found (in table list): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+params = []
+
+[conditions.TABLE_SNAPSHOT_CONFLICT]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "table <table> snapshot conflict"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.TABLE_SNAPSHOT_NOT_FOUND]
+class = "condition"
+area = "change_feed"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "table <table> snapshot not found: ref <ref>[, point <point>][, seq <seq>][, time <time>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "ref", type = "ref_name" },
+  { name = "point", type = "point", optional = true },
+  { name = "seq", type = "commit_seq", optional = true },
+  { name = "time", type = "timestamp", optional = true },
+]
+
+[conditions.TABLE_SNAPSHOT_NOT_FOUND.sub.NO_SNAPSHOT]
+message = "table <table> snapshot not found (no snapshot): ref <ref>[, point <point>][, seq <seq>][, time <time>]"
+params = []
+
+[conditions.TABLE_SNAPSHOT_NOT_FOUND.sub.BEFORE_CREATION]
+message = "table <table> snapshot not found (before creation): ref <ref>[, point <point>][, seq <seq>][, time <time>]"
+params = []
+
+[conditions.TIME_NOT_STABLE]
+class = "condition"
+area = "time_travel"
+sqlstate = "55M01"
+kind = "usage"
+retry = "call"
+http = 409
+message = "time <time> not stable[, ref <ref>]"
+params = [
+  { name = "time", type = "timestamp" },
+  { name = "ref", type = "ref_name", optional = true },
+]
+
+[conditions.UI_ACCESS_DENIED]
+class = "condition"
+area = "ui_api"
+sqlstate = "28000"
+kind = "usage"
+retry = "never"
+http = 403
+message = "ui <ui> access denied[, host <host>]"
+params = [
+  { name = "ui", type = "url" },
+  { name = "host", type = "identifier", optional = true },
+]
+
+[conditions.UI_ACCESS_DENIED.sub.UNEXPECTED_HOST]
+message = "ui <ui> access denied (unexpected host)[, host <host>]"
+params = []
+
+[conditions.UI_ACCESS_DENIED.sub.MISSING_CREDENTIAL]
+message = "ui <ui> access denied (missing credential)[, host <host>]"
+params = []
+
+[conditions.UI_ACCESS_DENIED.sub.ORIGIN]
+message = "ui <ui> access denied (origin)[, host <host>]"
+params = []
+
+[conditions.UI_CREDENTIAL_READ_FAILED]
+class = "boundary"
+area = "metalake_ui"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ui credential read failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.UI_LAKE_NOT_CONFIGURED]
+class = "condition"
+area = "ui_api"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "ui lake <lake> not configured"
+params = [
+  { name = "lake", type = "path" },
+]
+
+[conditions.UI_PORT_IN_USE]
+class = "condition"
+area = "cli"
+sqlstate = "55006"
+kind = "usage"
+retry = "never"
+http = 409
+message = "ui <ui> port in use: port <port>"
+params = [
+  { name = "ui", type = "url" },
+  { name = "port", type = "number" },
+]
+
+[conditions.UI_QUERY_PARSE_FAILED]
+class = "boundary"
+area = "http"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ui query parse failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
+[conditions.UI_ROUTE_NOT_FOUND]
+class = "condition"
+area = "ui_api"
+sqlstate = "58P01"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ui route not found: path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
+[conditions.UNEXPECTED_CONNECTION_STRING_CREDENTIAL]
+class = "condition"
+area = "lake_connection"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "unexpected connection string credential: value <value>"
+params = [
+  { name = "value", type = "value" },
+]
+
+[conditions.UNEXPECTED_ENGINE_OPTION]
+class = "condition"
+area = "engines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unexpected engine option: value <value>[, engine type <engine_type>][, field <field>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "engine_type", type = "identifier", optional = true },
+  { name = "field", type = "identifier", optional = true },
+]
+
+[conditions.UNEXPECTED_ENGINE_URL_PART]
+class = "condition"
+area = "engines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unexpected engine url part: value <value>[, engine type <engine_type>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "engine_type", type = "identifier", optional = true },
+]
+
+[conditions.UNSUPPORTED_ARROW_TYPE]
+class = "condition"
+area = "schema"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported arrow type <type>[, column <column>][, value <value>][: <cause>]"
+params = [
+  { name = "type", type = "type_name" },
+  { name = "column", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE]
+class = "condition"
+area = "change_feed"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported change feed column change: table <table>[, seq <seq>][, path <path>][, position <position>][, problems <problems>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "seq", type = "commit_seq", optional = true },
+  { name = "path", type = "path", optional = true },
+  { name = "position", type = "commit_seq", optional = true },
+  { name = "problems", type = "list", optional = true },
+]
+
+[conditions.UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.sub.CSV_OUTPUT]
+message = "unsupported change feed column change (csv output): table <table>[, seq <seq>][, path <path>][, position <position>][, problems <problems>]"
+params = []
+
+[conditions.UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.sub.NOT_ADDITIVE]
+message = "unsupported change feed column change (not additive): table <table>[, seq <seq>][, path <path>][, position <position>][, problems <problems>]"
+params = []
+
+[conditions.UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH]
+class = "condition"
+area = "change_feed"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported change feed on child branch: ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS]
+class = "condition"
+area = "engine_internals"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported distributed row positions: statement <statement>"
+params = [
+  { name = "statement", type = "sql" },
+]
+
+[conditions.UNSUPPORTED_ENGINE_POINT]
+class = "condition"
+area = "engines"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported engine point: engine <engine>, ref <ref>"
+params = [
+  { name = "ref", type = "ref_name" },
+  { name = "engine", type = "identifier" },
+]
+
+[conditions.UNSUPPORTED_ENGINE_STORAGE]
+class = "condition"
+area = "iceberg"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported engine <engine> storage: warehouse <warehouse>"
+params = [
+  { name = "engine", type = "identifier" },
+  { name = "warehouse", type = "path" },
+]
+
+[conditions.UNSUPPORTED_FORK]
+class = "condition"
+area = "python"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported fork: lake <lake>"
+params = [
+  { name = "lake", type = "path" },
+]
+
+[conditions.UNSUPPORTED_FORMAT_VERSION]
+class = "condition"
+area = "postgres"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "unsupported format version: catalog <catalog>[, format version <format_version>][, known <known>][, value <value>]"
+params = [
+  { name = "catalog", type = "identifier" },
+  { name = "format_version", type = "version", optional = true },
+  { name = "known", type = "list", optional = true },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.UNSUPPORTED_INSERT_REPLACE]
+class = "condition"
+area = "engine_internals"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported insert replace: operation <operation>, table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "operation", type = "identifier" },
+]
+
+[conditions.UNSUPPORTED_ORC_LAYOUT]
+class = "condition"
+area = "reads"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported orc layout: path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
+[conditions.UNSUPPORTED_ORC_LAYOUT.sub.HIVE_ACID]
+message = "unsupported orc layout (hive acid): path <path>"
+params = []
+
+[conditions.UNSUPPORTED_ORC_LAYOUT.sub.SUBDIRECTORIES]
+message = "unsupported orc layout (subdirectories): path <path>"
+params = []
+
+[conditions.UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE]
+class = "condition"
+area = "writes"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported partitioned write on create: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.UNSUPPORTED_PARTITION_SOURCE_TYPE]
+class = "condition"
+area = "writes"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported partition source type: partition field <partition_field>, column <column>, type <type>"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "column", type = "identifier" },
+  { name = "type", type = "type_name" },
+]
+
+[conditions.UNSUPPORTED_PIPELINE_COLUMN_TYPE]
+class = "condition"
+area = "pipelines"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported pipeline column <column> type: path <path>[, table <table>]: <cause>"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "path", type = "path" },
+  { name = "table", type = "qualified_name", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES]
+class = "condition"
+area = "pipelines"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "unsupported pipeline <pipeline> on local postgres[, variable <variable>]"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "variable", type = "identifier", optional = true },
+]
+
+[conditions.UNSUPPORTED_PIPELINE_RUNNER_PLATFORM]
+class = "condition"
+area = "pipelines"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "unsupported pipeline <pipeline> runner platform[, variable <variable>]"
+params = [
+  { name = "pipeline", type = "identifier" },
+  { name = "variable", type = "identifier", optional = true },
+]
+
+[conditions.UNSUPPORTED_PIPELINE_STATEMENT]
+class = "condition"
+area = "pipelines"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported pipeline statement <statement>[: <cause>]"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.UNSUPPORTED_PIPELINE_STATEMENT.sub.NOT_INSERT]
+message = "unsupported pipeline statement <statement> (not insert)[: <cause>]"
+params = []
+
+[conditions.UNSUPPORTED_PIPELINE_STATEMENT.sub.TABLE_DECLARATION]
+message = "unsupported pipeline statement <statement> (table declaration)[: <cause>]"
+params = []
+
+[conditions.UNSUPPORTED_PIPELINE_STATEMENT.sub.MISSING_TARGET_TABLE]
+message = "unsupported pipeline statement <statement> (missing target table)[: <cause>]"
+params = []
+
+[conditions.UNSUPPORTED_PROJECTED_PARTITION_TYPE]
+class = "condition"
+area = "iceberg"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported projected partition type: partition field <partition_field>, value <value>[, type <type>]"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "type", type = "type_name", optional = true },
+]
+
+[conditions.UNSUPPORTED_REGISTER_PARTITION]
+class = "condition"
+area = "register"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported register partition: table <table>, field <field>, partition field <partition_field>"
+params = [
+  { name = "partition_field", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+  { name = "field", type = "identifier" },
+]
+
+[conditions.UNSUPPORTED_STREAMING_SELECT]
+class = "condition"
+area = "engines"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported streaming select: url <url>, statement <statement>"
+params = [
+  { name = "statement", type = "sql" },
+  { name = "url", type = "url" },
+]
+
+[conditions.UNSUPPORTED_TABLE_CLAUSE]
+class = "condition"
+area = "engine_internals"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported table <table> clause[, clause <clause>]"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "clause", type = "sql", optional = true },
+]
+
+[conditions.UNSUPPORTED_TYPE]
+class = "condition"
+area = "schema"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported type <type>: value <value>"
+params = [
+  { name = "type", type = "type_name" },
+  { name = "value", type = "value" },
+]
+
+[conditions.UNSUPPORTED_WAREHOUSE_SCHEME]
+class = "condition"
+area = "iceberg"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "unsupported warehouse <warehouse> scheme: value <value>"
+params = [
+  { name = "warehouse", type = "path" },
+  { name = "value", type = "value" },
+]
+
+[conditions.UNSUPPORTED_WRITER_VERSION]
+class = "condition"
+area = "writes"
+sqlstate = "0A000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "unsupported writer version: catalog <catalog>[, writer version <writer_version>][, value <value>]"
+params = [
+  { name = "catalog", type = "identifier" },
+  { name = "writer_version", type = "version", optional = true },
+  { name = "value", type = "value", optional = true },
+]
+
+[conditions.URL_PARSE_FAILED]
+class = "boundary"
+area = "url"
+sqlstate = "58000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "url parse failed[, path <path>][, url <url>][, warehouse <warehouse>]: <cause>"
+params = [
+  { name = "path", type = "path", optional = true },
+  { name = "url", type = "url", optional = true },
+  { name = "warehouse", type = "path", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.WAREHOUSE_NOT_CONFIGURED]
+class = "condition"
+area = "lake_connection"
+sqlstate = "55000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "warehouse not configured: catalog <catalog>"
+params = [
+  { name = "catalog", type = "identifier" },
+]
+
+[conditions.WAREHOUSE_NOT_CONFIGURED.sub.DISTRIBUTED_ENGINE]
+message = "warehouse not configured (distributed engine): catalog <catalog>"
+params = []
+
+[conditions.WAREHOUSE_PATH_MISMATCH]
+class = "condition"
+area = "storage"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "warehouse path mismatch: value <value>, expected <expected>[, url <url>][, warehouse <warehouse>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "url", type = "url", optional = true },
+  { name = "warehouse", type = "path", optional = true },
+]
+
+[conditions.WAREHOUSE_PROBE_FAILED]
+class = "condition"
+area = "lake_connection"
+sqlstate = "28000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "warehouse <warehouse> probe failed: <cause>"
+params = [
+  { name = "warehouse", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.WRITER_COLUMNS_MISMATCH]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "writer columns mismatch: value <value>, expected <expected>"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+]
+
+[conditions.WRITER_COLUMN_NOT_FOUND]
+class = "condition"
+area = "writes"
+sqlstate = "42703"
+kind = "usage"
+retry = "never"
+http = 404
+message = "writer column <column> not found: table <table>"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.WRITER_INPUT_READ_FAILED]
+class = "condition"
+area = "writes"
+sqlstate = "38000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "writer input read failed: count <count>: <cause>"
+params = [
+  { name = "count", type = "number" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.WRITER_NOT_OPEN]
+class = "condition"
+area = "writes"
+sqlstate = "55000"
+kind = "usage"
+retry = "never"
+http = 409
+message = "writer not open: table <table>"
+params = [
+  { name = "table", type = "qualified_name" },
+]
+
+[conditions.WRITE_COLUMNS_MISMATCH]
+class = "condition"
+area = "writes"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "write columns mismatch: value <value>, expected <expected>[, table <table>]"
+params = [
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+  { name = "table", type = "qualified_name", optional = true },
+]
