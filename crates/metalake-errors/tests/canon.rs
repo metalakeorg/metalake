@@ -175,8 +175,15 @@ fn decoding_rejects_what_the_catalog_does_not_have() {
             "LAKE_CORRUPTED: seq: \"forty\" is not a commit_seq",
         ),
         (
-            raw("COLUMN_NOT_FOUND", &[("column", ""), ("table", "t")]),
-            "COLUMN_NOT_FOUND: column: \"\" is not a identifier",
+            raw("INVALID_CLUSTER_KEY", &[("cluster_key", "a, b")]),
+            "INVALID_CLUSTER_KEY: cluster_key: \"a, b\" is not a list",
+        ),
+        (
+            raw(
+                "POSTGRES_POOL_TIMEOUT",
+                &[("postgres", "p"), ("max", "4"), ("wait", "1.5h")],
+            ),
+            "POSTGRES_POOL_TIMEOUT: wait: \"1.5h\" is not a duration",
         ),
         (
             raw(

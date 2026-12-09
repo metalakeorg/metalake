@@ -95,9 +95,9 @@ fn conv(p: &Param) -> String {
 
 fn value(p: &Param, owner: &str) -> String {
     if p.optional {
-        format!("{owner}{}.as_ref().map(ParamValue::render)", p.ident)
+        format!("{owner}{}.as_ref().map(ParamValue::encode)", p.ident)
     } else {
-        format!("Some({owner}{}.render())", p.ident)
+        format!("Some({owner}{}.encode())", p.ident)
     }
 }
 

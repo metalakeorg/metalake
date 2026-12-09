@@ -22,6 +22,8 @@ MUESTRA = {
     "timestamp": "2026-12-08T10:00:00Z", "duration": "30s", "cause": "connection reset: retried, gave up",
     "point": "main@42",
 }
+# The wire form of a sample, where it is not its message text (a list travels as a JSON array).
+WIRE = {"list": '["a","b"]'}
 RUST_ARG = {"commit_seq": "42", "number": "3", "size": "1024_u64", "list": '["a", "b"]',
             "duration": "std::time::Duration::from_secs(30)"}
 KEYWORDS = {"as", "async", "await", "box", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
@@ -81,7 +83,7 @@ def vectores(cs):
              "type Case = (&'static str, &'static [(&'static str, &'static str)], &'static str);", "",
              "const CASES: &[Case] = &["]
     for full, _, _, ps, exp in cs:
-        pairs = ", ".join(f"({rs(p['name'])}, {rs(MUESTRA[p['type']])})" for p in ps)
+        pairs = ", ".join(f"({rs(p['name'])}, {rs(WIRE.get(p['type'], MUESTRA[p['type']]))})" for p in ps)
         lines.append(f"    ({rs(full)}, &[{pairs}], {rs(exp)}),")
     lines += ["];", "", "#[test]", "fn rust_renders_like_the_exporter_and_round_trips() {",
               "    for (name, params, expected) in CASES {",

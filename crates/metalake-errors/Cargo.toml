@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+serde_json.workspace = true
+
 [build-dependencies]
 metalake-errors-gen = { path = "../metalake-errors-gen" }
 

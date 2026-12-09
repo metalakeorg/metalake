@@ -235,12 +235,12 @@ impl Condition for BuildFeatureNotEnabled {
     }
     fn values(&self) -> Vec<Option<String>> {
         let mut v = vec![
-            Some(self.feature.render()),
-            self.path.as_ref().map(ParamValue::render),
-            self.credential.as_ref().map(ParamValue::render),
+            Some(self.feature.encode()),
+            self.path.as_ref().map(ParamValue::encode),
+            self.credential.as_ref().map(ParamValue::encode),
         ];
         if let Some(BuildFeatureNotEnabledSub::Distributed(s)) = &self.sub {
-            v.push(s.url.as_ref().map(ParamValue::render));
+            v.push(s.url.as_ref().map(ParamValue::encode));
         }
         v
     }
@@ -423,10 +423,10 @@ impl Condition for ColumnNotFound {
     }
     fn values(&self) -> Vec<Option<String>> {
         vec![
-            Some(self.column.render()),
-            Some(self.table.render()),
-            self.usage.as_ref().map(ParamValue::render),
-            self.path.as_ref().map(ParamValue::render),
+            Some(self.column.encode()),
+            Some(self.table.encode()),
+            self.usage.as_ref().map(ParamValue::encode),
+            self.path.as_ref().map(ParamValue::encode),
         ]
     }
     fn site(&self) -> Site {
@@ -700,11 +700,11 @@ impl Condition for EngineUnavailable {
     }
     fn values(&self) -> Vec<Option<String>> {
         vec![
-            Some(self.engine.render()),
-            Some(self.url.render()),
-            self.engine_type.as_ref().map(ParamValue::render),
-            self.count.as_ref().map(ParamValue::render),
-            self.cause.as_ref().map(ParamValue::render),
+            Some(self.engine.encode()),
+            Some(self.url.encode()),
+            self.engine_type.as_ref().map(ParamValue::encode),
+            self.count.as_ref().map(ParamValue::encode),
+            self.cause.as_ref().map(ParamValue::encode),
         ]
     }
     fn caused_by(&self) -> Option<&Cause> {
@@ -845,10 +845,10 @@ impl Condition for FieldTypeConflict {
     }
     fn values(&self) -> Vec<Option<String>> {
         vec![
-            Some(self.field.render()),
-            Some(self.r#type.render()),
-            self.from.as_ref().map(ParamValue::render),
-            self.to.as_ref().map(ParamValue::render),
+            Some(self.field.encode()),
+            Some(self.r#type.encode()),
+            self.from.as_ref().map(ParamValue::encode),
+            self.to.as_ref().map(ParamValue::encode),
         ]
     }
     fn site(&self) -> Site {
@@ -1552,33 +1552,33 @@ impl Condition for InternalErrorCommit {
     fn values(&self) -> Vec<Option<String>> {
         match &self.sub {
             InternalErrorCommitSub::DuplicateTableId | InternalErrorCommitSub::TableNotFound => vec![],
-            InternalErrorCommitSub::InvalidFieldId(s) => vec![Some(s.field.render())],
-            InternalErrorCommitSub::InvalidPartitionFieldId(s) => vec![Some(s.field.render())],
+            InternalErrorCommitSub::InvalidFieldId(s) => vec![Some(s.field.encode())],
+            InternalErrorCommitSub::InvalidPartitionFieldId(s) => vec![Some(s.field.encode())],
             InternalErrorCommitSub::InvalidStatistics(s) => vec![
-                s.field.as_ref().map(ParamValue::render),
-                s.column.as_ref().map(ParamValue::render),
-                s.file.as_ref().map(ParamValue::render),
+                s.field.as_ref().map(ParamValue::encode),
+                s.column.as_ref().map(ParamValue::encode),
+                s.file.as_ref().map(ParamValue::encode),
             ],
             InternalErrorCommitSub::PartitionValueStatisticsMismatch(s) => vec![
-                s.file.as_ref().map(ParamValue::render),
-                s.seq.as_ref().map(ParamValue::render),
+                s.file.as_ref().map(ParamValue::encode),
+                s.seq.as_ref().map(ParamValue::encode),
             ],
             InternalErrorCommitSub::InvalidInlineFile(s) => vec![
-                s.file.as_ref().map(ParamValue::render),
-                s.seq.as_ref().map(ParamValue::render),
+                s.file.as_ref().map(ParamValue::encode),
+                s.seq.as_ref().map(ParamValue::encode),
             ],
             InternalErrorCommitSub::FooterSizeMismatch(s) => vec![
-                Some(s.seq.render()),
-                Some(s.footer.render()),
-                s.file.as_ref().map(ParamValue::render),
+                Some(s.seq.encode()),
+                Some(s.footer.encode()),
+                s.file.as_ref().map(ParamValue::encode),
             ],
-            InternalErrorCommitSub::InvalidOwnedPrefix(s) => vec![s.prefix.as_ref().map(ParamValue::render)],
+            InternalErrorCommitSub::InvalidOwnedPrefix(s) => vec![s.prefix.as_ref().map(ParamValue::encode)],
             InternalErrorCommitSub::DeletionVectorOutOfRange(s) => vec![
-                Some(s.file.render()),
-                s.seq.as_ref().map(ParamValue::render),
-                s.path.as_ref().map(ParamValue::render),
+                Some(s.file.encode()),
+                s.seq.as_ref().map(ParamValue::encode),
+                s.path.as_ref().map(ParamValue::encode),
             ],
-            InternalErrorCommitSub::InvalidIdClass(s) => vec![Some(s.kind.render())],
+            InternalErrorCommitSub::InvalidIdClass(s) => vec![Some(s.kind.encode())],
         }
     }
     fn site(&self) -> Site {
@@ -2037,19 +2037,19 @@ impl Condition for InternalErrorIcebergServer {
     }
     fn values(&self) -> Vec<Option<String>> {
         match &self.sub {
-            InternalErrorIcebergServerSub::MalformedManifest(s) => vec![s.cause.as_ref().map(ParamValue::render)],
-            InternalErrorIcebergServerSub::DeleteFileWriteFailed(s) => vec![Some(s.cause.render())],
+            InternalErrorIcebergServerSub::MalformedManifest(s) => vec![s.cause.as_ref().map(ParamValue::encode)],
+            InternalErrorIcebergServerSub::DeleteFileWriteFailed(s) => vec![Some(s.cause.encode())],
             InternalErrorIcebergServerSub::TableMetadataSerializeFailed(s) => {
-                vec![Some(s.path.render()), Some(s.cause.render())]
+                vec![Some(s.path.encode()), Some(s.cause.encode())]
             }
-            InternalErrorIcebergServerSub::PartitionSourceNotFound(s) => vec![Some(s.cause.render())],
-            InternalErrorIcebergServerSub::PartitionValueTypeMismatch(s) => vec![Some(s.file.render())],
-            InternalErrorIcebergServerSub::MissingFileContent(s) => vec![Some(s.file.render())],
-            InternalErrorIcebergServerSub::SnapshotDefinitionNotFound(s) => vec![Some(s.seq.render())],
+            InternalErrorIcebergServerSub::PartitionSourceNotFound(s) => vec![Some(s.cause.encode())],
+            InternalErrorIcebergServerSub::PartitionValueTypeMismatch(s) => vec![Some(s.file.encode())],
+            InternalErrorIcebergServerSub::MissingFileContent(s) => vec![Some(s.file.encode())],
+            InternalErrorIcebergServerSub::SnapshotDefinitionNotFound(s) => vec![Some(s.seq.encode())],
             InternalErrorIcebergServerSub::RefUpdateFailed(s) => vec![
-                Some(s.pipeline.render()),
-                Some(s.r#ref.render()),
-                Some(s.status.render()),
+                Some(s.pipeline.encode()),
+                Some(s.r#ref.encode()),
+                Some(s.status.encode()),
             ],
         }
     }
@@ -2572,18 +2572,18 @@ impl Condition for InternalErrorLake {
             | InternalErrorLakeSub::TableDefinitionNotFound
             | InternalErrorLakeSub::NewRefNotFound => vec![],
             InternalErrorLakeSub::MalformedPartitionField(s) => vec![
-                s.value.as_ref().map(ParamValue::render),
-                s.field.as_ref().map(ParamValue::render),
+                s.value.as_ref().map(ParamValue::encode),
+                s.field.as_ref().map(ParamValue::encode),
             ],
-            InternalErrorLakeSub::MissingNestedField(s) => vec![Some(s.engine_type.render())],
+            InternalErrorLakeSub::MissingNestedField(s) => vec![Some(s.engine_type.encode())],
             InternalErrorLakeSub::MalformedCommitChange(s) => vec![
-                s.value.as_ref().map(ParamValue::render),
-                s.key.as_ref().map(ParamValue::render),
-                s.point.as_ref().map(ParamValue::render),
+                s.value.as_ref().map(ParamValue::encode),
+                s.key.as_ref().map(ParamValue::encode),
+                s.point.as_ref().map(ParamValue::encode),
             ],
-            InternalErrorLakeSub::CommitTimeOutOfRange(s) => vec![Some(s.seq.render())],
-            InternalErrorLakeSub::TableSnapshotNotFound(s) => vec![Some(s.table.render()), Some(s.snapshot.render())],
-            InternalErrorLakeSub::MalformedTableDefinition(s) => vec![s.cause.as_ref().map(ParamValue::render)],
+            InternalErrorLakeSub::CommitTimeOutOfRange(s) => vec![Some(s.seq.encode())],
+            InternalErrorLakeSub::TableSnapshotNotFound(s) => vec![Some(s.table.encode()), Some(s.snapshot.encode())],
+            InternalErrorLakeSub::MalformedTableDefinition(s) => vec![s.cause.as_ref().map(ParamValue::encode)],
         }
     }
     fn caused_by(&self) -> Option<&Cause> {
@@ -2694,7 +2694,7 @@ impl Condition for InvalidEngineType {
         None
     }
     fn values(&self) -> Vec<Option<String>> {
-        vec![Some(self.engine_type.render()), Some(self.known.render())]
+        vec![Some(self.engine_type.encode()), Some(self.known.encode())]
     }
     fn site(&self) -> Site {
         self.site
@@ -2828,7 +2828,7 @@ impl Condition for LakeCorrupted {
     }
     fn values(&self) -> Vec<Option<String>> {
         match &self.sub {
-            LakeCorruptedSub::RefParentCycle(s) => vec![Some(s.seq.render())],
+            LakeCorruptedSub::RefParentCycle(s) => vec![Some(s.seq.encode())],
         }
     }
     fn site(&self) -> Site {
@@ -3056,7 +3056,7 @@ impl Condition for ParquetReadFailed {
         None
     }
     fn values(&self) -> Vec<Option<String>> {
-        vec![Some(self.value.render()), Some(self.cause.render())]
+        vec![Some(self.value.encode()), Some(self.cause.encode())]
     }
     fn caused_by(&self) -> Option<&Cause> {
         Some(&self.cause)
@@ -3173,9 +3173,9 @@ impl Condition for TableAlreadyExists {
     }
     fn values(&self) -> Vec<Option<String>> {
         vec![
-            Some(self.table.render()),
-            Some(self.r#ref.render()),
-            Some(self.operation.render()),
+            Some(self.table.encode()),
+            Some(self.r#ref.encode()),
+            Some(self.operation.encode()),
         ]
     }
     fn site(&self) -> Site {
@@ -3470,12 +3470,12 @@ impl Condition for TableNotFound {
     }
     fn values(&self) -> Vec<Option<String>> {
         vec![
-            Some(self.table.render()),
-            Some(self.r#ref.render()),
-            self.namespace.as_ref().map(ParamValue::render),
-            self.pipeline.as_ref().map(ParamValue::render),
-            self.seq.as_ref().map(ParamValue::render),
-            self.tables.as_ref().map(ParamValue::render),
+            Some(self.table.encode()),
+            Some(self.r#ref.encode()),
+            self.namespace.as_ref().map(ParamValue::encode),
+            self.pipeline.as_ref().map(ParamValue::encode),
+            self.seq.as_ref().map(ParamValue::encode),
+            self.tables.as_ref().map(ParamValue::encode),
         ]
     }
     fn site(&self) -> Site {

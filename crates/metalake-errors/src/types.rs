@@ -15,18 +15,32 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// A value a condition parameter can hold: it renders as the text of the message and of the wire form, and
-/// parses back from that text.
+/// A value a condition parameter can hold. It has two texts: its wire form ([`encode`](Self::encode)), which
+/// [`parse`](Self::parse) reads back without loss, and the text it takes in a message ([`render`](Self::render)),
+/// which is for people and can lose what the wire form keeps (a list's item boundaries, say).
 pub trait ParamValue: Sized {
     /// The vocabulary type this value stands for.
     const TYPE: &'static str;
-    /// The text of the value, as it goes into the message and the wire form.
+    /// The text of the value in a message.
     fn render(&self) -> String;
-    /// Parses the wire text back.
+    /// The wire form of the value: what travels in Postgres' `detail`, the API and logs. `parse(encode(v)) == v`.
+    fn encode(&self) -> String {
+        self.render()
+    }
+    /// Parses the wire form back.
     ///
     /// # Errors
-    /// [`ParseError`] when the text is not a value of this type.
+    /// [`ParseError`] when the text is not the wire form of a value of this type.
     fn parse(text: &str) -> Result<Self, ParseError>;
+}
+
+/// The text a wire value takes in a message, by its vocabulary type: a list's items, separated by `, `; any other
+/// value as it is.
+pub(crate) fn display(ty: &str, wire: &str) -> String {
+    match ty {
+        "list" => <Vec<String> as ParamValue>::parse(wire).map_or_else(|_| wire.to_owned(), |v| v.render()),
+        _ => wire.to_owned(),
+    }
 }
 
 /// A text that is not a value of the vocabulary type it was read as.
@@ -89,12 +103,9 @@ macro_rules! text_type {
             fn render(&self) -> String {
                 self.0.clone()
             }
+            /// Any text, the empty one included: a value that breaks a rule is still the value given.
             fn parse(text: &str) -> Result<Self, ParseError> {
-                if text.is_empty() {
-                    Err(ParseError { ty: $ty, text: text.to_owned() })
-                } else {
-                    Ok(Self(text.to_owned()))
-                }
+                Ok(Self(text.to_owned()))
             }
         }
     };
@@ -202,40 +213,54 @@ impl ParamValue for u64 {
 
 impl ParamValue for Duration {
     const TYPE: &'static str = "duration";
-    /// Whole seconds as `30s`; otherwise milliseconds as `1500ms`.
+    /// Seconds, exact to the nanosecond: `30s`, `1.5s`, `0.0015s`.
     fn render(&self) -> String {
-        if self.subsec_nanos() == 0 {
+        let nanos = self.subsec_nanos();
+        if nanos == 0 {
             format!("{}s", self.as_secs())
         } else {
-            format!("{}ms", self.as_millis())
+            let frac = format!("{nanos:09}");
+            format!("{}.{}s", self.as_secs(), frac.trim_end_matches('0'))
         }
     }
+    /// `30s`, `1.5s` (up to nine decimals), or `1500ms`.
     fn parse(text: &str) -> Result<Self, ParseError> {
         let err = || ParseError {
             ty: Self::TYPE,
             text: text.to_owned(),
         };
         if let Some(ms) = text.strip_suffix("ms") {
-            ms.parse().map(Duration::from_millis).map_err(|_| err())
-        } else if let Some(s) = text.strip_suffix('s') {
-            s.parse().map(Duration::from_secs).map_err(|_| err())
-        } else {
-            Err(err())
+            return ms.parse().map(Duration::from_millis).map_err(|_| err());
         }
+        let s = text.strip_suffix('s').ok_or_else(err)?;
+        let (whole, frac) = s.split_once('.').unwrap_or((s, ""));
+        if frac.len() > 9 || !frac.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(err());
+        }
+        let secs: u64 = whole.parse().map_err(|_| err())?;
+        let nanos: u32 = if frac.is_empty() {
+            0
+        } else {
+            format!("{frac:0<9}").parse().map_err(|_| err())?
+        };
+        Ok(Duration::new(secs, nanos))
     }
 }
 
 impl ParamValue for Vec<String> {
     const TYPE: &'static str = "list";
-    /// The items, separated by `, `.
+    /// The items, separated by `, `: for people; the boundaries travel in the wire form.
     fn render(&self) -> String {
         self.join(", ")
     }
+    /// A JSON array of strings: every item keeps its boundaries, commas and emptiness included.
+    fn encode(&self) -> String {
+        serde_json::to_string(self).expect("a list of strings is JSON")
+    }
     fn parse(text: &str) -> Result<Self, ParseError> {
-        Ok(if text.is_empty() {
-            Vec::new()
-        } else {
-            text.split(", ").map(str::to_owned).collect()
+        serde_json::from_str(text).map_err(|_| ParseError {
+            ty: Self::TYPE,
+            text: text.to_owned(),
         })
     }
 }

@@ -3435,6 +3435,7 @@ name = "metalake-errors"
 version = "0.0.0"
 dependencies = [
  "metalake-errors-gen",
+ "serde_json",
 ]
 
 [[package]]
