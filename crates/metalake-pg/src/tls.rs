@@ -34,7 +34,8 @@ pub enum SslMode {
 }
 
 impl SslMode {
-    fn parse(value: &str) -> Result<Self> {
+    /// The mode `value` names; `shown` is the connection string it came in, as an error shows it.
+    fn parse(value: &str, shown: &str) -> Result<Self> {
         Ok(match value {
             "disable" => Self::Disable,
             "prefer" => Self::Prefer,
@@ -93,14 +94,15 @@ pub struct Tls {
 /// A connection string split into what the driver reads and its TLS. The string is libpq's `key=value` pairs or a URL,
 /// in which the two keys are query parameters.
 pub fn split(postgres: &str) -> Result<(String, Tls)> {
+    let shown = redacted(postgres);
     let (rest, mut mode, roots) = if is_url(postgres) {
-        split_url(postgres)?
+        split_url(postgres, &shown)?
     } else {
-        split_pairs(postgres)?
+        split_pairs(postgres, &shown)?
     };
     let named = mode.is_some();
     let mode = match mode.take() {
-        Some(value) => SslMode::parse(&value)?,
+        Some(value) => SslMode::parse(&value, &shown)?,
         None => SslMode::Prefer,
     };
     let roots = match roots.as_deref() {
@@ -209,10 +211,93 @@ fn is_url(postgres: &str) -> bool {
     postgres.starts_with("postgres://") || postgres.starts_with("postgresql://")
 }
 
+/// The connection string as an error may show it: without its password, wherever it is written (a URL's user info,
+/// a `password` query parameter, a `password` pair). Of pairs that do not read, only those read before are kept, so
+/// that what is past them, a password perhaps, is never shown.
+pub(crate) fn redacted(postgres: &str) -> String {
+    if is_url(postgres) {
+        redacted_url(postgres)
+    } else {
+        redacted_pairs(postgres)
+    }
+}
+
+fn redacted_url(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+    let (authority, tail) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
+    let authority = match authority.rsplit_once('@') {
+        Some((user, host)) => format!("{}@{host}", user.split_once(':').map_or(user, |(name, _)| name)),
+        None => authority.to_string(),
+    };
+    let tail = match tail.split_once('?') {
+        Some((path, query)) => {
+            let password = |pair: &&str| {
+                pair.split_once('=')
+                    .map_or(*pair, |(key, _)| key)
+                    .eq_ignore_ascii_case("password")
+            };
+            let kept: Vec<&str> = query.split('&').filter(|pair| !password(pair)).collect();
+            if kept.is_empty() {
+                path.to_string()
+            } else {
+                format!("{path}?{}", kept.join("&"))
+            }
+        }
+        None => tail.to_string(),
+    };
+    format!("{scheme}://{authority}{tail}")
+}
+
+fn redacted_pairs(pairs: &str) -> String {
+    let mut kept = Vec::new();
+    let mut rest = pairs.trim_start();
+    while let Some((key, after)) = rest.split_once('=') {
+        let key = key.trim();
+        if key.is_empty() || key.contains(char::is_whitespace) {
+            break;
+        }
+        let after = after.trim_start();
+        let Some(len) = value_len(after) else { break };
+        let (value, next) = after.split_at(len);
+        if !key.eq_ignore_ascii_case("password") {
+            kept.push(format!("{key}={value}"));
+        }
+        rest = next.trim_start();
+    }
+    kept.join(" ")
+}
+
+/// The length of the value that starts `text`, as [`parse_pairs`] reads it, or `None` if it does not end.
+fn value_len(text: &str) -> Option<usize> {
+    let mut chars = text.char_indices();
+    if text.starts_with('\'') {
+        chars.next();
+        while let Some((i, c)) = chars.next() {
+            match c {
+                '\'' => return Some(i + 1),
+                '\\' => {
+                    chars.next()?;
+                }
+                _ => {}
+            }
+        }
+        return None;
+    }
+    while let Some((i, c)) = chars.next() {
+        if c.is_whitespace() {
+            return Some(i);
+        }
+        if c == '\\' {
+            chars.next()?;
+        }
+    }
+    Some(text.len())
+}
+
 type Parts = (String, Option<String>, Option<String>);
 
 /// A URL without `sslmode` and `sslrootcert`, and their values.
-fn split_url(url: &str) -> Result<Parts> {
+fn split_url(url: &str, shown: &str) -> Result<Parts> {
     let Some((base, query)) = url.split_once('?') else {
         return Ok((url.to_string(), None, None));
     };
@@ -220,8 +305,8 @@ fn split_url(url: &str) -> Result<Parts> {
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
         match key {
-            "sslmode" => mode = Some(decode(value)?),
-            "sslrootcert" => roots = Some(decode(value)?),
+            "sslmode" => mode = Some(decode(value, shown)?),
+            "sslrootcert" => roots = Some(decode(value, shown)?),
             _ => kept.push(pair),
         }
     }
@@ -251,7 +336,7 @@ fn quote(value: &str) -> String {
 }
 
 /// Percent-decoding of a URL's query value.
-fn decode(value: &str) -> Result<String> {
+fn decode(value: &str, shown: &str) -> Result<String> {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -283,9 +368,9 @@ fn decode(value: &str) -> Result<String> {
 
 /// libpq's `key=value` pairs without `sslmode` and `sslrootcert`, and their values. Each kept value is written again
 /// quoted, which the driver reads as libpq does.
-fn split_pairs(pairs: &str) -> Result<Parts> {
+fn split_pairs(pairs: &str, shown: &str) -> Result<Parts> {
     let (mut mode, mut roots, mut kept) = (None, None, Vec::new());
-    for (key, value) in parse_pairs(pairs)? {
+    for (key, value) in parse_pairs(pairs, shown)? {
         match key.as_str() {
             "sslmode" => mode = Some(value),
             "sslrootcert" => roots = Some(value),
@@ -297,7 +382,7 @@ fn split_pairs(pairs: &str) -> Result<Parts> {
 
 /// libpq's `key = value` pairs: a value is quoted with `'`, in which `\` escapes the next character, or runs to the
 /// next whitespace.
-fn parse_pairs(text: &str) -> Result<Vec<(String, String)>> {
+fn parse_pairs(text: &str, shown: &str) -> Result<Vec<(String, String)>> {
     let malformed = || {
         Error::new(
             ErrorKind::Postgres,
@@ -579,5 +664,18 @@ mod tests {
                 Err(e) => (e.to_string(), None),
             }
         }
+    }
+
+    #[test]
+    fn a_shown_connection_string_has_no_password() {
+        assert_eq!(
+            redacted("postgres://u:secret@h:5432/db?sslmode=require&password=x&application_name=a"),
+            "postgres://u@h:5432/db?sslmode=require&application_name=a"
+        );
+        assert_eq!(redacted("postgresql://u@h/db"), "postgresql://u@h/db");
+        assert_eq!(redacted(r"host=h password='it\'s' user = u"), "host=h user=u");
+        assert_eq!(redacted("host=h PASSWORD=x"), "host=h");
+        assert_eq!(redacted("host=h password"), "host=h");
+        assert_eq!(redacted("host=h password='never closed user=u"), "host=h");
     }
 }
