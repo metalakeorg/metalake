@@ -110,6 +110,7 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
 
 /// `(column TYPE, …)`, each type as SQL names it, as the partition types `register` takes.
 fn columns(words: &mut Words) -> Result<Vec<(String, String)>> {
+    let statement = words.text().to_owned();
     let usage = || Error::usage("PARTITIONED BY (column TYPE, …), a type of DATE, INT, BIGINT, STRING or BOOLEAN");
     if words.next() != Some(Token::LParen) {
         return Err(usage());
