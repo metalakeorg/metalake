@@ -23,6 +23,8 @@ use datafusion::physical_plan::ExecutionPlan;
 use datafusion::physical_plan::empty::EmptyExec;
 use futures_util::TryStreamExt;
 use metalake::{Catalog, Evolve, Ref, Scan, Storage, Table};
+use metalake_errors::{TableNotFound, UnsupportedInsertReplace};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::adapter::ByFieldId;
 use crate::catalog::external;
@@ -70,7 +72,7 @@ impl MetaTable {
             .get_or_try_init(|| self.catalog.latest(&statement.refs));
         let seq = points.await?.seq(&self.table).ok_or_else(|| {
             let name = self.table.name();
-            metalake::Error::NotFound(format!("table {name} on {} at this statement", self.on.name()))
+            metalake::Error::condition(TableNotFound::new(name, self.on.name()).at_statement_start())
         })?;
         match seq == self.table.seq() {
             true => Ok(self.table.clone()),
@@ -202,7 +204,10 @@ impl TableProvider for MetaTable {
         insert_op: InsertOp,
     ) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
         if insert_op == InsertOp::Replace {
-            return not_impl_err!("{insert_op}: a MetaLake table has no key to replace rows by");
+            return Err(tunnel(Report::new(UnsupportedInsertReplace::new(
+                self.table.name(),
+                insert_op.to_string(),
+            ))));
         }
         self.on.writable().map_err(external)?;
         let sink = Insert {

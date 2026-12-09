@@ -26,6 +26,8 @@ use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::parser::Parser;
 use futures_util::StreamExt;
 use metalake::{Storage, TableChanges, TablePath};
+use metalake_errors::{Cause, InternalErrorPlan, InvalidChangeFeedArguments};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 /// The name a statement calls it by.
 pub(crate) const FUNCTION: &str = "table_changes";
@@ -192,7 +194,7 @@ pub(crate) fn replace(
             Parser::new(&GenericDialect {})
                 .try_with_sql(name)
                 .and_then(|mut p| p.parse_object_name(false))
-                .map_err(|e| DataFusionError::Internal(format!("{name}: {e}")))
+                .map_err(|e| tunnel(Report::new(InternalErrorPlan::malformed_generated_name(Cause::of(e)))))
         })
         .collect::<Result<Vec<ObjectName>, _>>()?;
     // A call with no alias is qualified by the function's name, `table_changes.k`, when it is the only one in its
@@ -291,7 +293,11 @@ fn call_of(factor: &TableFactor, on: &str) -> Result<Option<Call>, DataFusionErr
     if !is_call(name, FUNCTION) {
         return Ok(None);
     }
-    let usage = |why: &str| DataFusionError::Plan(format!("{FUNCTION}(table, after [, until]): {why}"));
+    let usage = |why: &str| {
+        tunnel(Report::new(
+            InvalidChangeFeedArguments::new(factor.to_string(), why.to_string()).function(FUNCTION),
+        ))
+    };
     let values: Vec<&Value> = args
         .args
         .iter()

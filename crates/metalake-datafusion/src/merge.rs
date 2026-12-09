@@ -34,6 +34,8 @@ use datafusion::physical_plan::{DisplayAs, DisplayFormatType, ExecutionPlan};
 use futures_util::{TryStreamExt, stream};
 use metalake::vectors::{Deletes, FILE_ID, POSITION};
 use metalake::{Scan, TableWriter, WriteOptions};
+use metalake_errors::MergeCardinalityViolation;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::catalog::external;
 use crate::details;
@@ -389,7 +391,7 @@ impl DataSink for Merge {
         // A row taken twice would depend on the order of the source: the standard refuses it.
         let distinct: u64 = deletes.files().values().map(|v| v.cardinality()).sum();
         if distinct != marked {
-            return exec_err!("merge into: a row of {} matches more than one source row", table.name());
+            return Err(tunnel(Report::new(MergeCardinalityViolation::new(table.name()))));
         }
         let files = writer.finish().await.map_err(external)?;
         if !deletes.is_empty() || !files.is_empty() {

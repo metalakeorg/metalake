@@ -12,6 +12,8 @@ use datafusion::error::{DataFusionError, Result};
 use datafusion::parquet::arrow::async_reader::AsyncFileReader;
 use datafusion::physical_plan::metrics::ExecutionPlanMetricsSet;
 use metalake::{Evolve, ScanTask, Storage};
+use metalake_errors::InternalErrorRead;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::catalog::external;
 use crate::stats;
@@ -30,9 +32,11 @@ impl ParquetFileReaderFactory for TaskReaders {
         _size_hint: Option<usize>,
         _metrics: &ExecutionPlanMetricsSet,
     ) -> Result<Box<dyn AsyncFileReader + Send>> {
-        let task = file
-            .extension::<Arc<ScanTask>>()
-            .ok_or_else(|| DataFusionError::Internal(format!("{}: a file without its task", file.path())))?;
+        let task = file.extension::<Arc<ScanTask>>().ok_or_else(|| {
+            tunnel(Report::new(InternalErrorRead::missing_file_task(
+                file.path().to_string(),
+            )))
+        })?;
         Ok(Box::new(task.reader(&self.storage).map_err(external)?))
     }
 }

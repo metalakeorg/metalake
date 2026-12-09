@@ -20,6 +20,8 @@ use futures_util::TryStreamExt;
 use metalake::{
     Catalog, Error, NewTable, Ref, Storage, TableChange, TablePath, TableWriter, Transaction, WriteOptions,
 };
+use metalake_errors::{CannotSetColumnNotNull, InvalidColumnDefault, UnsupportedTableClause};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -78,7 +80,7 @@ pub(crate) async fn create_table(
         _ => None,
     };
     if let Some(what) = refusal {
-        return Err(refused(what));
+        return Err(tunnel(Report::new(UnsupportedTableClause::new(name).clause(what))));
     }
     on.writable().map_err(external)?;
     if create.if_not_exists {
@@ -142,7 +144,11 @@ pub(crate) async fn alter_table(
     context: &SessionContext,
 ) -> DataFusionResult<()> {
     if alter.only || alter.location.is_some() || alter.on_cluster.is_some() || alter.table_type.is_some() {
-        return Err(refused("alter table: only a table's columns and its name change"));
+        return Err(tunnel(Report::new(UnsupportedTableClause::new(format!(
+            "{}.{}",
+            path.namespace.join("."),
+            path.name
+        )))));
     }
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
     let table = match on.table(&namespace, &path.name).await {
@@ -171,7 +177,11 @@ pub(crate) async fn alter_table(
                 ..
             } => {
                 if column_position.is_some() {
-                    return Err(refused("a column at a position: a new column goes last"));
+                    return Err(tunnel(Report::new(UnsupportedTableClause::new(format!(
+                        "{}.{}",
+                        path.namespace.join("."),
+                        path.name
+                    )))));
                 }
                 let column = name(&column_def.name);
                 if *if_not_exists && has(&column) {
@@ -187,7 +197,12 @@ pub(crate) async fn alter_table(
                             default =
                                 Some(default_of(context, &column_def.name.value, expr, &column_def.data_type).await?)
                         }
-                        other => return Err(refused(&format!("a column's {other}"))),
+                        other => {
+                            return Err(tunnel(Report::new(
+                                UnsupportedTableClause::new(format!("{}.{}", path.namespace.join("."), path.name))
+                                    .clause(other.to_string()),
+                            )));
+                        }
                     }
                 }
                 changes.push(TableChange::AddColumn {
@@ -228,9 +243,14 @@ pub(crate) async fn alter_table(
                         ty: arrow_type(context, data_type).await?,
                     }),
                     AlterColumnOperation::SetNotNull => {
-                        return Err(refused("set not null: rows written before may hold nulls"));
+                        return Err(tunnel(Report::new(CannotSetColumnNotNull::new(&column))));
                     }
-                    other => return Err(refused(&format!("alter column {other}"))),
+                    other => {
+                        return Err(tunnel(Report::new(
+                            UnsupportedTableClause::new(format!("{}.{}", path.namespace.join("."), path.name))
+                                .clause(other.to_string()),
+                        )));
+                    }
                 }
             }
             AlterTableOperation::RenameTable { table_name } => {
@@ -252,7 +272,12 @@ pub(crate) async fn alter_table(
                     name: renamed.1,
                 });
             }
-            other => return Err(refused(&format!("alter table … {other}"))),
+            other => {
+                return Err(tunnel(Report::new(
+                    UnsupportedTableClause::new(format!("{}.{}", path.namespace.join("."), path.name))
+                        .clause(other.to_string()),
+                )));
+            }
         }
     }
     if changes.is_empty() {
@@ -302,7 +327,9 @@ async fn default_of(context: &SessionContext, column: &str, expr: &Expr, ty: &Da
         .map(|b| b.column(0).clone())
         .filter(|c| c.len() == 1 && c.is_valid(0));
     let Some(value) = value else {
-        return Err(refused("a default that is not one value: a default is a constant"));
+        return Err(tunnel(Report::new(
+            InvalidColumnDefault::new(column).r#type(ty.to_string()).not_constant(),
+        )));
     };
     Ok(match value.data_type() {
         ArrowType::Boolean => json!(value.as_boolean().value(0)),
@@ -316,7 +343,13 @@ async fn default_of(context: &SessionContext, column: &str, expr: &Expr, ty: &Da
         ArrowType::Utf8 | ArrowType::Date32 | ArrowType::Decimal128(..) => {
             json!(cast(&value, &ArrowType::Utf8)?.as_string::<i32>().value(0))
         }
-        other => return Err(refused(&format!("a default of type {other}"))),
+        other => {
+            return Err(tunnel(Report::new(
+                InvalidColumnDefault::new(column)
+                    .r#type(other.to_string().to_string())
+                    .unsupported_type(),
+            )));
+        }
     })
 }
 

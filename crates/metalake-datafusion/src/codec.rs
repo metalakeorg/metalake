@@ -36,6 +36,10 @@ use datafusion_proto::protobuf::DfSchema;
 use metalake::{
     Catalog, Evolve, Ref, RefValue, RowChange, ScanTask, Storage, StreamTask, Table, TableChanges, TaskRows, TaskVector,
 };
+use metalake_errors::{
+    Cause, EngineLakeNotConfigured, InternalErrorPlan, PlanVersionMismatch, UnsupportedDistributedRowPositions,
+};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 use prost::Message;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -77,7 +81,8 @@ enum Kind {
 fn encode<T: Serialize>(kind: Kind, value: &T, buf: &mut Vec<u8>) -> Result<()> {
     buf.extend_from_slice(MAGIC);
     buf.extend_from_slice(&[VERSION, kind as u8]);
-    let bytes = postcard::to_stdvec(value).map_err(|e| DataFusionError::Internal(format!("MetaLake encoding: {e}")))?;
+    let bytes =
+        postcard::to_stdvec(value).map_err(|e| tunnel(Report::new(InternalErrorPlan::encode_failed(Cause::of(e)))))?;
     buf.extend_from_slice(&bytes);
     Ok(())
 }
@@ -91,15 +96,19 @@ fn kind_of(buf: &[u8]) -> Option<u8> {
 fn decode<T: DeserializeOwned>(kind: Kind, buf: &[u8]) -> Option<Result<T>> {
     let rest = buf.strip_prefix(MAGIC)?;
     Some(match rest {
-        [VERSION, found, bytes @ ..] if *found == kind as u8 => postcard::from_bytes(bytes)
-            .map_err(|e| DataFusionError::Internal(format!("MetaLake decoding of a {kind:?}: {e}"))),
-        [VERSION, found, ..] => Err(DataFusionError::Internal(format!(
-            "MetaLake bytes of kind {found} where a {kind:?} was expected"
-        ))),
-        [version, ..] => Err(DataFusionError::NotImplemented(format!(
-            "MetaLake plan bytes of version {version}; this build reads version {VERSION}"
-        ))),
-        [] => Err(DataFusionError::Internal("MetaLake bytes without a version".into())),
+        [VERSION, found, bytes @ ..] if *found == kind as u8 => postcard::from_bytes(bytes).map_err(|e| {
+            tunnel(Report::new(InternalErrorPlan::decode_failed_with(|s| {
+                s.kind(format!("{kind:?}")).cause(Cause::of(e))
+            })))
+        }),
+        [VERSION, found, ..] => Err(tunnel(Report::new(InternalErrorPlan::decode_failed_with(|s| {
+            s.kind(format!("{kind:?}")).found(found.to_string())
+        })))),
+        [version, ..] => Err(tunnel(Report::new(PlanVersionMismatch::new(
+            version.to_string(),
+            VERSION.to_string(),
+        )))),
+        [] => Err(tunnel(Report::new(InternalErrorPlan::decode_failed()))),
     })
 }
 
@@ -216,9 +225,7 @@ impl LogicalExtensionCodec for MetaLakeLogicalCodec {
         };
         let TableBytes { on, table, statement } = decoded?;
         if table.schema().fields() != schema.fields() {
-            return Err(DataFusionError::Internal(format!(
-                "{table_ref}: the plan's schema is not its table's"
-            )));
+            return Err(tunnel(Report::new(InternalErrorPlan::table_columns_mismatch())));
         }
         let statement = statement.map(|s| self.points.shared(s.id, s.refs));
         Ok(Arc::new(rebuilt(&self.catalog, &self.storage, on, table, statement)))
@@ -527,7 +534,10 @@ impl From<&ScanTask> for TaskBytes {
 impl TaskBytes {
     fn task(&self) -> Result<ScanTask> {
         let partition = serde_json::from_str(&self.partition).map_err(|e| {
-            DataFusionError::Internal(format!("file {}: a partition that is not JSON: {e}", self.file_id))
+            tunnel(Report::new(InternalErrorPlan::malformed_partition_value(
+                self.file_id.to_string(),
+                Cause::of(e),
+            )))
         })?;
         Ok(ScanTask {
             file_id: self.file_id,
@@ -580,9 +590,9 @@ impl MetaLakePhysicalCodec {
 
     /// The catalog a write's sink commits with, which a process that only reads lacks.
     fn writer(&self) -> Result<&Catalog> {
-        self.catalog.as_ref().ok_or_else(|| {
-            DataFusionError::Plan("a write commits where it runs, and this process has no catalog".into())
-        })
+        self.catalog
+            .as_ref()
+            .ok_or_else(|| tunnel(Report::new(EngineLakeNotConfigured::new("datafusion"))))
     }
 
     fn encode_rows(rows: &Selection) -> Result<RowsBytes> {
@@ -620,10 +630,7 @@ impl MetaLakePhysicalCodec {
     fn decode_insert(&self, bytes: InsertBytes, inputs: &[Arc<dyn ExecutionPlan>]) -> Result<Arc<dyn ExecutionPlan>> {
         let catalog = self.writer()?;
         let [input] = inputs else {
-            return Err(DataFusionError::Internal(format!(
-                "an insert with {} inputs",
-                inputs.len()
-            )));
+            return Err(tunnel(Report::new(InternalErrorPlan::invalid_node_inputs())));
         };
         let sink = Insert {
             table: rebuilt(catalog, &self.storage, bytes.on, bytes.table, None),
@@ -651,10 +658,7 @@ impl MetaLakePhysicalCodec {
     /// A delete's or an update's sink over `inputs`, which DataFusion gives it none of: the rows it finds itself.
     fn sink_over(inputs: &[Arc<dyn ExecutionPlan>], sink: Arc<dyn DataSink>) -> Result<Arc<dyn ExecutionPlan>> {
         let [input] = inputs else {
-            return Err(DataFusionError::Internal(format!(
-                "a write with {} inputs",
-                inputs.len()
-            )));
+            return Err(tunnel(Report::new(InternalErrorPlan::invalid_node_inputs())));
         };
         Ok(Arc::new(DataSinkExec::new(Arc::clone(input), sink, None)))
     }
@@ -686,8 +690,11 @@ impl MetaLakePhysicalCodec {
     }
 
     fn encode_merge(&self, merge: &Merge, buf: &mut Vec<u8>) -> Result<()> {
-        let combined = DfSchema::try_from(merge.combined.as_ref())
-            .map_err(|e| DataFusionError::Internal(format!("a merge's schema: {e}")))?;
+        let combined = DfSchema::try_from(merge.combined.as_ref()).map_err(|e| {
+            tunnel(Report::new(InternalErrorPlan::merge_columns_encode_failed(Cause::of(
+                e,
+            ))))
+        })?;
         let bytes = MergeBytes {
             on: merge.table.on.value(),
             table: merge.table.table.clone(),
@@ -707,10 +714,16 @@ impl MetaLakePhysicalCodec {
     ) -> Result<Arc<dyn ExecutionPlan>> {
         let table = rebuilt(self.writer()?, &self.storage, bytes.on, bytes.table, None);
         let source = physical_plan_from_bytes_with_extension_codec(&bytes.source, ctx, self)?;
-        let combined = DfSchema::decode(bytes.combined.as_slice())
-            .map_err(|e| DataFusionError::Internal(format!("a merge's schema: {e}")))?;
-        let combined =
-            DFSchema::try_from(&combined).map_err(|e| DataFusionError::Internal(format!("a merge's schema: {e}")))?;
+        let combined = DfSchema::decode(bytes.combined.as_slice()).map_err(|e| {
+            tunnel(Report::new(InternalErrorPlan::merge_columns_encode_failed(Cause::of(
+                e,
+            ))))
+        })?;
+        let combined = DFSchema::try_from(&combined).map_err(|e| {
+            tunnel(Report::new(InternalErrorPlan::merge_columns_encode_failed(Cause::of(
+                e,
+            ))))
+        })?;
         let on = Expr::from_bytes_with_ctx(&bytes.join_on, ctx)?;
         let clauses = bytes.clauses.iter().map(|c| c.clause(ctx)).collect::<Result<_>>()?;
         let merge = Merge::new(table, source, Arc::new(combined), on, clauses, &session(ctx))?;
@@ -719,9 +732,9 @@ impl MetaLakePhysicalCodec {
 
     fn encode_scan(&self, config: &FileScanConfig, scan: &MetaLakeSource, buf: &mut Vec<u8>) -> Result<()> {
         if scan.positions() {
-            return Err(DataFusionError::NotImplemented(
-                "a scan whose rows say their file and position does not cross processes yet".into(),
-            ));
+            return Err(tunnel(Report::new(UnsupportedDistributedRowPositions::new(
+                "a scan with row positions",
+            ))));
         }
         let mut seen = HashSet::new();
         let mut files = Vec::new();
@@ -732,7 +745,7 @@ impl MetaLakePhysicalCodec {
             }
             let task = file
                 .extension::<Arc<ScanTask>>()
-                .ok_or_else(|| DataFusionError::Internal(format!("{path}: a file without its task")))?;
+                .ok_or_else(|| tunnel(Report::new(InternalErrorPlan::missing_file_task(&path))))?;
             let selection = file
                 .extension::<ParquetRowSelection>()
                 .map(|s| s.selection().iter().map(|r| (r.row_count, r.skip)).collect());
@@ -769,12 +782,12 @@ impl MetaLakePhysicalCodec {
         let plan = physical_plan_from_bytes_with_extension_codec(&standard, ctx, self.inner.as_ref())?;
         let source = plan
             .downcast_ref::<DataSourceExec>()
-            .ok_or_else(|| DataFusionError::Internal("a MetaLake scan whose inside is not a DataSourceExec".into()))?;
+            .ok_or_else(|| tunnel(Report::new(InternalErrorPlan::unexpected_scan())))?;
         let config = file_scan(source)?.clone();
         let parquet = config
             .file_source()
             .downcast_ref::<ParquetSource>()
-            .ok_or_else(|| DataFusionError::Internal("a MetaLake scan whose source is not Parquet".into()))?
+            .ok_or_else(|| tunnel(Report::new(InternalErrorPlan::unexpected_scan())))?
             .clone()
             .with_parquet_file_reader_factory(Arc::new(TaskReaders {
                 storage: self.storage.clone(),
@@ -790,7 +803,7 @@ impl MetaLakePhysicalCodec {
                         let path = file.path().to_string();
                         let found = by_path
                             .get(&path)
-                            .ok_or_else(|| DataFusionError::Internal(format!("{path}: a file without its task")))?;
+                            .ok_or_else(|| tunnel(Report::new(InternalErrorPlan::missing_file_task(path))))?;
                         let mut file = file.clone();
                         if let Some(runs) = &found.selection {
                             let selectors: Vec<RowSelector> = runs
@@ -838,7 +851,7 @@ fn file_scan(source: &DataSourceExec) -> Result<&FileScanConfig> {
     source
         .data_source()
         .downcast_ref::<FileScanConfig>()
-        .ok_or_else(|| DataFusionError::Internal("a MetaLake scan that is not a file scan".into()))
+        .ok_or_else(|| tunnel(Report::new(InternalErrorPlan::unexpected_scan())))
 }
 
 impl PhysicalExtensionCodec for MetaLakePhysicalCodec {
@@ -870,7 +883,7 @@ impl PhysicalExtensionCodec for MetaLakePhysicalCodec {
             Some(k) if k == Kind::Written as u8 => {
                 decode::<()>(Kind::Written, buf).expect("MetaLake's bytes")?;
                 let [sink] = inputs else {
-                    return internal_err!("a write's row wraps one sink, not {}", inputs.len());
+                    return Err(tunnel(Report::new(InternalErrorPlan::invalid_node_inputs())));
                 };
                 Ok(Arc::new(MetaWriteExec::new(Arc::clone(sink))))
             }

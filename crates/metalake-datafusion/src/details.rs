@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use datafusion::execution::TaskContext;
 use metalake::{Outcome, Result, Transaction};
+use metalake_errors::InvalidSessionOptionValue;
 
 use crate::options::MetaLakeOptions;
 
@@ -48,8 +49,11 @@ pub(crate) async fn commit(mut transaction: Transaction, context: &TaskContext) 
             transaction = transaction.message(message);
         }
         if let (Some(app), Some(version)) = (&options.app, options.app_version) {
-            let version = i64::try_from(version)
-                .map_err(|_| metalake::Error::Invalid(format!("{app}: version {version} is past a bigint")))?;
+            let version = i64::try_from(version).map_err(|_| {
+                metalake::Error::condition(
+                    InvalidSessionOptionValue::new("metalake.app_version", version.to_string()).version_out_of_range(),
+                )
+            })?;
             transaction = transaction.idempotent(app, version);
         }
     }

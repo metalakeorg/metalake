@@ -23,6 +23,7 @@ use datafusion::sql::planner::object_name_to_table_reference;
 use datafusion::sql::sqlparser::ast::Statement as SqlStatement;
 use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE, MAIN, NAMESPACE_SEPARATOR, levels, split_point};
 use metalake::{Catalog, Error, Ref, Result, Storage, TableChange, TablePath};
+use metalake_errors::{InvalidCatalogName, RefNotFound};
 
 use crate::options::MetaLakeOptions;
 use crate::point::{self, OnePoint};
@@ -150,7 +151,7 @@ impl MetaLake {
             return Ok(());
         }
         let Some(at) = self.shared.find(on).await? else {
-            return Err(Error::NotFound(format!("ref {on}")));
+            return Err(Error::condition(RefNotFound::new(on).session()));
         };
         let mut namespaces: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for row in at.namespaces().await? {
@@ -245,10 +246,9 @@ impl MetaLake {
                 }
                 // An Iceberg warehouse puts `@` between a catalog and its ref (`ventas@dev`): no catalog holds one.
                 if namespace[0].contains('@') {
-                    return Err(external(Error::Invalid(format!(
-                        "{}: a catalog's name holds no @, which an Iceberg warehouse puts between a catalog and its ref",
-                        namespace[0]
-                    ))));
+                    return Err(external(Error::condition(
+                        InvalidCatalogName::new(&namespace[0]).in_schema_name(),
+                    )));
                 }
                 let on = self.shared.named(&on).await?;
                 ddl::create_schema(&on, &namespace, create.if_not_exists).await?;
@@ -361,7 +361,7 @@ impl Shared {
     /// The ref of a name a statement must find.
     async fn named(&self, name: &str) -> DataFusionResult<Ref> {
         let found = self.find(name).await.map_err(external)?;
-        found.ok_or_else(|| external(Error::NotFound(format!("ref {name}"))))
+        found.ok_or_else(|| external(Error::condition(RefNotFound::new(name).session())))
     }
 
     /// The ref a catalog's name names, at the point it carries, if any: a ref's own name, `@` included before BR-4,

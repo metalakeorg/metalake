@@ -11,6 +11,8 @@ use std::str::FromStr;
 use datafusion::common::DataFusionError;
 use datafusion::common::config::{ConfigEntry, ConfigExtension, ExtensionOptions};
 use datafusion::prelude::SessionConfig;
+use metalake_errors::{Cause, InvalidSessionOptionValue, SessionOptionNotFound};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 /// Where a session's statements run, in a session that can reach a cluster. One that cannot runs them where it is,
 /// whatever this says.
@@ -43,8 +45,8 @@ impl FromStr for Engine {
             "local" => Ok(Engine::Local),
             "cluster" => Ok(Engine::Cluster),
             "auto" => Ok(Engine::Auto),
-            _ => Err(DataFusionError::Configuration(format!(
-                "metalake.engine {value}: one of local, cluster, auto"
+            _ => Err(tunnel(Report::new(
+                InvalidSessionOptionValue::new("metalake.engine", value).unsupported_value(),
             ))),
         }
     }
@@ -97,18 +99,20 @@ impl ExtensionOptions for MetaLakeOptions {
             "message" => self.message = text(),
             "app" => self.app = text(),
             "app_version" => {
-                let version = value
-                    .parse()
-                    .map_err(|e| DataFusionError::Configuration(format!("metalake.app_version {value}: {e}")))?;
+                let version = value.parse().map_err(|e| {
+                    tunnel(Report::new(
+                        InvalidSessionOptionValue::new(key, value)
+                            .cause(Cause::of(e))
+                            .unsupported_value(),
+                    ))
+                })?;
                 self.app_version = Some(version);
             }
             "engine" => self.engine = Some(value.parse()?),
             "engine.threshold" => self.engine_threshold = Some(bytes(key, value)?),
             "engine.shuffle_threshold" => self.engine_shuffle_threshold = Some(bytes(key, value)?),
             _ => {
-                return Err(DataFusionError::Configuration(format!(
-                    "metalake.{key}: no such option"
-                )));
+                return Err(tunnel(Report::new(SessionOptionNotFound::new(key))));
             }
         }
         Ok(())
@@ -154,9 +158,13 @@ impl ExtensionOptions for MetaLakeOptions {
 
 /// A number of bytes, as an option says it.
 fn bytes(key: &str, value: &str) -> datafusion::common::Result<u64> {
-    value
-        .parse()
-        .map_err(|e| DataFusionError::Configuration(format!("metalake.{key} {value}: a number of bytes: {e}")))
+    value.parse().map_err(|e| {
+        tunnel(Report::new(
+            InvalidSessionOptionValue::new(key, value)
+                .cause(Cause::of(e))
+                .unsupported_value(),
+        ))
+    })
 }
 
 impl MetaLakeOptions {
