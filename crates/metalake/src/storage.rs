@@ -9,9 +9,11 @@ use std::time::SystemTime;
 
 use bytes::Bytes;
 use futures_util::{StreamExt, TryStreamExt, stream};
-use metalake_errors::{
-    BuildFeatureNotEnabled, Cause, MissingViewfsFallback, StoragePathParseFailed, UrlParseFailed, WarehousePathMismatch,
-};
+#[cfg(not(feature = "hdfs"))]
+use metalake_errors::BuildFeatureNotEnabled;
+#[cfg(feature = "hdfs")]
+use metalake_errors::MissingViewfsFallback;
+use metalake_errors::{Cause, StoragePathParseFailed, UrlParseFailed, WarehousePathMismatch};
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
 
@@ -222,7 +224,11 @@ fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
         Ok(store) => Ok(Arc::new(store)),
         Err(e) if base.starts_with("viewfs://") && e.to_string().contains("No viewfs fallback mount found") => {
             let cluster = base.trim_start_matches("viewfs://");
-            Err(Error::condition(MissingViewfsFallback::new(base, cluster)))
+            Err(Error::condition(MissingViewfsFallback::new(
+                base,
+                format!("fs.viewfs.mounttable.{cluster}.linkFallback"),
+                cluster,
+            )))
         }
         Err(e) => Err(e.into()),
     }
@@ -269,7 +275,7 @@ mod tests {
     fn hdfs_needs_its_feature() {
         for location in ["hdfs://nn:8020/lake", "viewfs://cluster/lake"] {
             let error = Storage::new(location, Vec::<(String, String)>::new()).unwrap_err();
-            assert!(error.to_string().contains("feature `hdfs`"), "{error}");
+            assert!(error.to_string().contains("build feature hdfs not enabled"), "{error}");
         }
     }
 }

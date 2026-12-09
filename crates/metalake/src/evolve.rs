@@ -406,14 +406,24 @@ mod tests {
         let nulls = evolve.column(&arrow(&fields[0], DataType::Int64), None, 3).unwrap();
         assert_eq!(nulls.null_count(), 3);
         let required = evolve.column(&arrow(&fields[1], DataType::Int64), None, 3);
-        assert!(matches!(required, Err(Error::Schema(m)) if m.contains("without an initial default")));
+        let required = required.unwrap_err();
+        assert_eq!(
+            required.report().map(|r| r.condition().name()),
+            Some("ARROW_CAST_FAILED".into())
+        );
+        assert!(
+            required.to_string().contains("without an initial default"),
+            "{required}"
+        );
         let dates = evolve.column(&arrow(&fields[2], DataType::Date32), None, 2).unwrap();
         assert_eq!(dates.as_primitive::<Date32Type>().values(), &[17_486, 17_486]);
         let wrong = evolve.column(&arrow(&fields[3], DataType::Date32), None, 2);
-        assert!(matches!(wrong, Err(Error::Schema(m)) if m.contains("is not a date")));
+        let wrong = wrong.unwrap_err();
+        assert!(wrong.to_string().contains("is not a date"), "{wrong}");
         let element = Arc::new(ArrowField::new("element", DataType::Int64, true));
         let list = evolve.column(&arrow(&fields[4], DataType::List(element)), None, 2);
-        assert!(matches!(list, Err(Error::Schema(m)) if m.contains("list or a map")));
+        let list = list.unwrap_err();
+        assert!(list.to_string().contains("list or a map"), "{list}");
     }
 
     #[test]

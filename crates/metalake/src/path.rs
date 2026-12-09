@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(split_point("main"), None);
         assert!(check_ref_name("dev").is_ok());
         let refused = check_ref_name("y@x").unwrap_err().to_string();
-        assert!(refused.contains("y@x is not a valid ref name"), "{refused}");
+        assert!(refused.contains("invalid ref y@x name"), "{refused}");
     }
 
     fn name(on: &str, namespace: &[&str], table: &str) -> TablePath {

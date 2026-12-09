@@ -147,8 +147,21 @@ async fn table_arrow_schema_by_ref() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     assert_eq!(main.table(&["ops"], "t").await?.id(), other);
-    assert!(matches!(main.table(&["db"], "nope").await, Err(Error::NotFound(_))));
-    assert!(matches!(catalog.branch("nope").await, Err(Error::NotFound(_))));
+    assert!(
+        main.table(&["db"], "nope")
+            .await
+            .unwrap_err()
+            .report()
+            .is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND"))
+    );
+    assert!(
+        catalog
+            .branch("nope")
+            .await
+            .unwrap_err()
+            .report()
+            .is_some_and(|r| r.condition().name().starts_with("REF_NOT_FOUND"))
+    );
     assert!(matches!(catalog.tag("dev").await, Err(Error::NotFound(_))));
     Ok(())
 }

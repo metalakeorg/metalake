@@ -36,7 +36,7 @@ fn child<'a>(fields: &'a [Field], parent: &Field, name: &str) -> Result<&'a Fiel
     fields
         .iter()
         .find(|f| f.parent_field_id == Some(parent.field_id) && f.name == name)
-        .ok_or_else(|| Error::condition(InternalErrorLake::missing_nested_field(parent.name.to_string())))
+        .ok_or_else(|| Error::condition(InternalErrorLake::missing_nested_field(parent.ty.to_string())))
 }
 
 fn arrow_field(fields: &[Field], f: &Field, name: &str) -> Result<ArrowField> {
@@ -321,10 +321,7 @@ mod tests {
             "nonsense",
         ] {
             let refused = arrow_type(ty).unwrap_err();
-            assert!(
-                matches!(&refused, Error::Schema(m) if m.contains(ty)),
-                "{ty}: {refused}"
-            );
+            assert!(refused.to_string().contains(ty), "{ty}: {refused}");
         }
     }
 
@@ -421,9 +418,11 @@ mod tests {
             DataType::Time32(TimeUnit::Millisecond),
         ] {
             let schema = Schema::new(vec![ArrowField::new("c", ty.clone(), true)]);
+            let refused = spec_fields(&schema).unwrap_err();
             assert!(
-                matches!(spec_fields(&schema), Err(Error::Schema(m)) if m.starts_with("c: ")),
-                "{ty}"
+                refused.report().map(|r| r.condition().name()) == Some("UNSUPPORTED_ARROW_TYPE".into())
+                    && refused.to_string().contains("column c"),
+                "{ty}: {refused}"
             );
         }
     }
@@ -431,6 +430,11 @@ mod tests {
     #[test]
     fn list_without_element_refused() {
         let fields = [field(4, None, 1, "tags", "list", false)];
-        assert!(matches!(arrow_schema(&fields), Err(Error::Schema(m)) if m.contains("element")));
+        let refused = arrow_schema(&fields).unwrap_err();
+        assert_eq!(
+            refused.report().map(|r| r.condition().name()),
+            Some("INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD".into())
+        );
+        assert!(refused.to_string().contains("engine type list"), "{refused}");
     }
 }

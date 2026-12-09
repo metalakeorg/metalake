@@ -9,8 +9,8 @@ use metalake_errors::{
     AmbiguousPostgresCredential, BuildFeatureNotEnabled, CannotSendCredentialToUnverifiedPostgres,
     InvalidCredentialMethod,
 };
+use metalake_pg::Credential;
 use metalake_pg::tls::SslMode;
-use metalake_pg::{Credential, ErrorKind};
 
 #[cfg(feature = "s3")]
 mod aws;
@@ -141,8 +141,10 @@ fn with_mode(postgres: &str, mode: &str) -> String {
     }
 }
 
+/// A failure of a cloud's identity, for the credentials of the cloud features (not yet in the inventory of points).
+#[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
 pub(crate) fn error(message: impl Into<String>) -> metalake_pg::Error {
-    metalake_pg::Error::new(ErrorKind::Postgres, message)
+    metalake_pg::Error::new(metalake_pg::ErrorKind::Postgres, message)
 }
 
 #[cfg(test)]
@@ -156,7 +158,7 @@ mod tests {
         }
         let refused = Auth::parse("kerberos").unwrap_err().to_string();
         assert!(
-            refused.contains("auth `kerberos` is none of password, aws-iam"),
+            refused.contains("invalid credential kerberos method: value kerberos"),
             "{refused}"
         );
         assert!(Auth::Password.credential("host=h user=u").unwrap().is_none());
@@ -186,7 +188,7 @@ mod tests {
                 "postgresql://u:p@h/db",
             ] {
                 let error = auth.prepared(refused).expect_err(refused).to_string();
-                assert!(error.contains(&format!("auth `{}`", auth.name())), "{error}");
+                assert!(error.contains(&format!("credential {}", auth.name())), "{error}");
             }
         }
     }

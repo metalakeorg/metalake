@@ -324,10 +324,9 @@ fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> 
     };
     let source = &fields[&source_id];
     let transform =
-        Transform::parse(&term.transform, term.name.as_deref().unwrap_or(&term.transform)).map_err(|e| {
+        Transform::parse(&term.transform, term.name.as_deref().unwrap_or(&term.transform)).map_err(|_| {
             Error::condition(
-                InvalidPartitionTransform::new((term.name.as_deref().unwrap_or(&term.transform)).to_string())
-                    .value(&term.transform),
+                InvalidPartitionTransform::new(term.name.as_deref().unwrap_or(&term.transform)).value(&term.transform),
             )
         })?;
     if !usable_source(fields, source) {
@@ -402,9 +401,9 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>,
             same.name.to_string(),
         )));
     }
-    if let Some(other) = spec
+    if spec
         .iter()
-        .find(|f| f.source_id == new.source_id && f.transform.is_time() && new.transform.is_time())
+        .any(|f| f.source_id == new.source_id && f.transform.is_time() && new.transform.is_time())
     {
         return Err(Error::condition(DuplicateTimeTransform::new(
             new.transform.to_string(),

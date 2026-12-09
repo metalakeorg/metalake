@@ -301,6 +301,10 @@ mod tests {
             seq: 42,
             definition: json!({"name": "events"}).to_string(),
         };
-        assert!(matches!(Table::try_from(described), Err(Error::Schema(_))));
+        let refused = Table::try_from(described).unwrap_err();
+        assert_eq!(
+            refused.report().map(|r| r.condition().name()),
+            Some("INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION".into())
+        );
     }
 }

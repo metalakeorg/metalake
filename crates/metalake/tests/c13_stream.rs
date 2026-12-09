@@ -463,7 +463,14 @@ async fn cmt10_restore_collected_file_refused() -> Result<(), Box<dyn std::error
         .restore_prepared("job", 1, &files, &storage, hour)
         .await
         .expect_err("its object went");
-    assert!(matches!(gone, Error::NotFound(_)), "{gone}");
+    assert!(
+        gone.report()
+            .is_some_and(|r| r.condition().name().starts_with("POINT_EXPIRED"))
+            || gone
+                .report()
+                .is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND")),
+        "{gone}"
+    );
     Ok(())
 }
 
@@ -619,7 +626,13 @@ async fn chg3_follow_unsupported_refs_refused() -> Result<(), Box<dyn std::error
         .stream(&on_dev, Start::Snapshot)
         .await
         .expect_err("a merge would go unsaid");
-    assert!(matches!(branch, Error::Unsupported(_)), "{branch}");
+    assert!(
+        branch.report().is_some_and(|r| r
+            .condition()
+            .name()
+            .starts_with("UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH")),
+        "{branch}"
+    );
     let tag = main.create_tag("v1").await?;
     assert!(tag.stream(&t, Start::Snapshot).await.is_err(), "a tag takes no commits");
     assert!(
@@ -655,7 +668,13 @@ async fn follow_definition_change_refused() -> Result<(), Box<dyn std::error::Er
     let later = main.transaction().append(writer.finish().await?).commit().await?.seq();
     settle().await;
     let changed = stream.next().await.expect_err("its schema is not the table's");
-    assert!(matches!(changed, Error::Unsupported(_)), "{changed}");
+    assert!(
+        changed.report().is_some_and(|r| r
+            .condition()
+            .name()
+            .starts_with("UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE")),
+        "{changed}"
+    );
 
     // A stream of the table as it is now goes on from where that one was.
     let now = main.table(&["db"], "t").await?;
@@ -774,16 +793,31 @@ async fn follow_after_refusals() -> Result<(), Box<dyn std::error::Error>> {
 
     // A sequence the catalog has not drawn would leave out commits still to come.
     let ahead = main.stream(&t, Start::After(made + 1000)).await.unwrap_err();
-    assert!(matches!(ahead, Error::Invalid(_)), "{ahead}");
+    assert!(
+        ahead
+            .report()
+            .is_some_and(|r| r.condition().name().starts_with("SEQUENCE_OUT_OF_RANGE")),
+        "{ahead}"
+    );
 
     // Before the table existed there is no read to follow from.
     let before = main.stream(&t, Start::After(0)).await.unwrap_err();
-    assert!(matches!(before, Error::Invalid(_)), "{before}");
+    assert!(
+        before
+            .report()
+            .is_some_and(|r| r.condition().name().starts_with("TABLE_SNAPSHOT_NOT_FOUND")),
+        "{before}"
+    );
 
     // A commit is a place in the feed, not a time.
     let then = main.as_of(std::time::SystemTime::now());
     let timed = then.stream(&t, Start::After(made)).await.unwrap_err();
-    assert!(matches!(timed, Error::Invalid(_)), "{timed}");
+    assert!(
+        timed
+            .report()
+            .is_some_and(|r| r.condition().name().starts_with("AMBIGUOUS_CHANGE_FEED_START")),
+        "{timed}"
+    );
 
     // After its last commit, nothing until the next one.
     let mut after = main.stream(&t, Start::After(made)).await?;

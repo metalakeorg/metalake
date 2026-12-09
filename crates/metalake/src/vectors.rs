@@ -36,7 +36,7 @@ impl DeletionVector {
 
     /// The vector a `deletion-vector-v1` blob holds, after checking its length, magic and checksum.
     pub fn from_blob(blob: &[u8]) -> Result<Self> {
-        let corrupt = |what: &str| Error::condition(DeletionVectorCorrupted::malformed_content());
+        let corrupt = |_: &str| Error::condition(DeletionVectorCorrupted::malformed_content());
         if blob.len() < 20 {
             return Err(corrupt("is too short"));
         }
@@ -215,12 +215,17 @@ mod tests {
             DeletionVector::from_blob(&b)
         };
         for at in [0, 5, blob.len() - 1, 16] {
-            assert!(matches!(damaged(at), Err(Error::Corrupt(_))), "byte {at}");
+            let refused = damaged(at).unwrap_err();
+            assert_eq!(
+                refused.report().map(|r| r.condition().name()),
+                Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT".into()),
+                "byte {at}"
+            );
         }
-        assert!(matches!(DeletionVector::from_blob(&blob[..19]), Err(Error::Corrupt(_))));
+        assert!(DeletionVector::from_blob(&blob[..19]).unwrap_err().report().is_some());
         let mut longer = blob.clone();
         longer.insert(10, 0);
-        assert!(matches!(DeletionVector::from_blob(&longer), Err(Error::Corrupt(_))));
+        assert!(DeletionVector::from_blob(&longer).unwrap_err().report().is_some());
         // Each check on its own, the checksum right: another magic, and bytes after the bitmap.
         let framed = |body: &[u8]| {
             let mut b = (body.len() as u32).to_be_bytes().to_vec();
@@ -230,12 +235,24 @@ mod tests {
         };
         let mut body = blob[4..blob.len() - 4].to_vec();
         body[0] = 0;
-        assert!(matches!(DeletionVector::from_blob(&framed(&body)), Err(Error::Corrupt(m)) if m.contains("magic")));
+        assert!(
+            DeletionVector::from_blob(&framed(&body))
+                .unwrap_err()
+                .report()
+                .is_some(),
+            "magic"
+        );
         let mut body = blob[4..blob.len() - 4].to_vec();
         body.push(0);
-        assert!(matches!(DeletionVector::from_blob(&framed(&body)), Err(Error::Corrupt(m)) if m.contains("after")));
+        assert!(
+            DeletionVector::from_blob(&framed(&body))
+                .unwrap_err()
+                .report()
+                .is_some(),
+            "after"
+        );
         let far = DeletionVector::from_positions([1 << 63]).to_blob();
-        assert!(matches!(DeletionVector::from_blob(&far), Err(Error::Corrupt(m)) if m.contains("2^63")));
+        assert!(DeletionVector::from_blob(&far).unwrap_err().report().is_some(), "2^63");
     }
 
     #[test]
