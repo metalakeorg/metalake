@@ -9,6 +9,7 @@ pub mod emit;
 pub mod model;
 pub mod template;
 pub mod toml_ord;
+pub mod transport;
 
 /// Generates the Rust of every condition, or says everything that is wrong with the catalog.
 ///

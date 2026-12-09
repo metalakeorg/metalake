@@ -1,0 +1,71 @@
+//! The postgres codec, written by hand: an error of Postgres back into a report (CT1). The protocol's own errors
+//! carry the condition's `Raw` in `D` (raised by the generated `raise_<condition>` functions, `sql/raise.sql`) and
+//! come back whole; any other error of Postgres goes through the generated table of its SQLSTATE.
+
+use metalake_errors::{Cause, Error, Raw};
+use serde_json::Value;
+
+use crate::codec::Undecoded;
+use crate::codec::entrada::{Inbound, Value as Slot, build, decide, unforeseen};
+use crate::generado::postgres::MATCH;
+use crate::report::Report;
+
+/// What the driver gives of a failure: the fields of an `ErrorResponse`, a lost connection, or no connection.
+#[derive(Debug)]
+pub enum Failure<'a> {
+    /// An `ErrorResponse`: `C`, `M`, and `D` when there is one.
+    Response {
+        /// `C`: the SQLSTATE.
+        sqlstate: &'a str,
+        /// `M`: the message.
+        message: &'a str,
+        /// `D`: the detail.
+        detail: Option<&'a str>,
+    },
+    /// The connection was lost.
+    Closed(Cause),
+}
+
+/// The report of a failure of Postgres.
+///
+/// # Errors
+///
+/// [`Undecoded`] when `D` looks like a `Raw` but does not decode into a condition of this catalog, or the table
+/// names a condition the values do not fill.
+pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
+    match failure {
+        Failure::Response {
+            sqlstate,
+            message,
+            detail,
+        } => {
+            if let Some(raw) = detail.and_then(raw_of) {
+                let condition = Error::decode(&raw).map_err(|_| Undecoded::Unknown(raw))?;
+                return Ok(Inbound::Report(Report::new(condition)));
+            }
+            let target = decide(&MATCH, |slot| (slot == "C").then_some(Slot::Text(sqlstate)))
+                .ok_or_else(|| unforeseen("postgres"))?;
+            build(
+                target,
+                &[("sqlstate", sqlstate.to_owned()), ("cause", message.to_owned())],
+            )
+        }
+        Failure::Closed(cause) => {
+            let target = decide(&MATCH, |_| None).ok_or_else(|| unforeseen("postgres"))?;
+            build(target, &[("cause", cause.to_string())])
+        }
+    }
+}
+
+/// The `Raw` in a `D`: `{"condition": …, "params": {…}}`, or nothing when `D` is something else.
+fn raw_of(detail: &str) -> Option<Raw> {
+    let value: Value = serde_json::from_str(detail).ok()?;
+    let name = value.get("condition")?.as_str()?.to_owned();
+    let params = value
+        .get("params")?
+        .as_object()?
+        .iter()
+        .map(|(n, v)| Some((n.clone(), v.as_str()?.to_owned())))
+        .collect::<Option<Vec<_>>>()?;
+    Some(Raw { name, params })
+}

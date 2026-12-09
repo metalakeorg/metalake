@@ -1,0 +1,231 @@
+# The words of the transport: every key of transport.toml is one of them (K12), and the values of an enumeration
+# travel as its values (CT8).
+
+[word.Report]
+es = "cápsula"
+definition = "lo que viaja: una condición, cero o más marcos y como mucho una causa; el tipo de error de todas las capas"
+
+[word.Condition]
+es = "condición"
+definition = "el contrato tipado e inmutable: nombre, SQLSTATE, kind, retry, http, class y sus parámetros"
+
+[word.Frame]
+es = "marco"
+definition = "lo que una capa añade a la cápsula al pasar: un objeto con su valor, una operación o un span, con su sitio; nunca cambia el significado"
+
+[word.Cause]
+es = "causa"
+definition = "el error de debajo: uno ajeno (con su texto y el valor) o el de otra condición"
+
+[word.Site]
+es = "sitio"
+definition = "dónde se construyó la condición o se añadió un marco: fichero y línea; procedencia, no identidad"
+
+[word.Raw]
+es = "forma de cable"
+definition = "la condición como nombre y valores en su forma de cable, sin pérdida: lo que cruza cualquier frontera"
+
+[word.Boundary]
+es = "frontera"
+definition = "un sistema ajeno donde el error cambia de representación: un protocolo, otro proceso, un lenguaje, un contenedor ajeno o una biblioteca"
+
+[word.Codec]
+es = "códec"
+definition = "el código de una frontera que codifica la cápsula al salir y la decodifica al entrar"
+
+[word.Slot]
+es = "ranura"
+definition = "un hueco que el estándar de una frontera ofrece para llevar algo del error (la ranura D de Postgres, el miembro type de RFC 9457, un atributo de Python)"
+
+[word.Standard]
+es = "estándar"
+definition = "la forma que fija una frontera: Postgres ErrorResponse, RFC 9457, Iceberg ErrorModel, gRPC Status…"
+
+[word.Projection]
+es = "proyección"
+definition = "la salida de una cápsula por una frontera, generada del catálogo: qué ranura lleva qué"
+
+[word.Tunnel]
+es = "túnel"
+definition = "un contenedor ajeno dentro del proceso que lleva la cápsula y la devuelve (DataFusionError::External, ParquetError::External)"
+
+[word.instance]
+es = "ocurrencia"
+definition = "el identificador de esta ocurrencia, para correlacionar y para registrar una sola vez"
+
+[word.name]
+es = "nombre"
+definition = "NAME o NAME.REASON, estable y permanente"
+
+[word.reason]
+es = "razón"
+definition = "la parte del nombre tras el punto: la subcondición"
+
+[word.params]
+es = "parámetros"
+definition = "los valores tipados de la condición, por nombre"
+
+[word.sqlstate]
+es = "SQLSTATE"
+definition = "el SQLSTATE fijo de la condición"
+
+[word.kind]
+es = "kind"
+definition = "qué hace quien llama: usage, conflict, failed o unknown; solo este"
+values = { usage = "la petición está mal: la corrige quien llama", conflict = "otro escritor cambió lo leído", failed = "falló algo que quien llama no arregla cambiando la petición", unknown = "no se sabe si la operación tuvo efecto" }
+
+[word.retry]
+es = "reintento"
+definition = "si repetir sirve, y qué repetir"
+values = { never = "repetir da el mismo error", call = "repetir la llamada", transaction = "repetir la transacción entera" }
+
+[word.http]
+es = "estado HTTP"
+definition = "el estado HTTP de la condición"
+
+[word.class]
+es = "clase"
+definition = "a qué parte pertenece la condición"
+values = { condition = "una condición sobre la que el usuario o el operador puede actuar", internal = "un invariante roto: un bug", boundary = "un fallo de un sistema ajeno en su frontera" }
+
+[word.message]
+es = "mensaje"
+definition = "el texto renderizado de la plantilla con los parámetros; no lleva significado"
+
+[word.hint]
+es = "pista"
+definition = "el remedio, si lo hay"
+
+[word.rule]
+es = "regla"
+definition = "la regla de la especificación que la condición aplica (CMT-7, BR-3…)"
+
+[word.object]
+es = "objeto"
+definition = "un concepto del glosario del catálogo con su valor (TABLE demo.t, PATH s3://…, REF dev)"
+
+[word.operation]
+es = "operación"
+definition = "lo que la capa estaba haciendo, en texto (reading Parquet, the token service)"
+
+[word.span]
+es = "span"
+definition = "dónde en una sentencia: línea y columna"
+
+[word.medium]
+es = "medio"
+definition = "por dónde cruza el error"
+values = { wire = "un protocolo hacia otro sistema", process = "otro proceso nuestro", language = "un lenguaje que usa el binding", terminal = "la línea de órdenes", tunnel = "un contenedor ajeno en el proceso", library = "un tipo de error ajeno en el proceso" }
+
+[word.direction]
+es = "sentido"
+definition = "si el error entra, sale o va y vuelve"
+values = { inbound = "entra", outbound = "sale", round_trip = "va y vuelve" }
+
+[word.control]
+es = "control"
+definition = "quién decide la forma de cada lado"
+values = { both_ours = "los dos lados son nuestros", ours_only = "solo el nuestro", foreign_spec = "la fija una especificación ajena", foreign_container = "un contenedor ajeno", foreign_type = "un tipo ajeno" }
+
+[word.fidelity]
+es = "fidelidad"
+definition = "si al otro lado se reconstruye la condición"
+values = { lossless = "se reconstruye sin pérdida", projection = "solo una proyección con pérdida", none = "no se reconstruye", not_applicable = "entra como causa" }
+
+[word.system]
+es = "sistema"
+definition = "el sistema ajeno de la frontera"
+
+[word.attach]
+es = "añadir un marco"
+definition = "añadir un marco sin cambiar el significado"
+
+[word.encode]
+es = "codificar"
+definition = "un valor (o la cápsula, en un códec) a su forma de cable"
+
+[word.decode]
+es = "decodificar"
+definition = "una forma de cable a la condición (Error::decode) o a la cápsula, en un códec"
+
+[word.parse]
+es = "leer"
+definition = "un valor de su forma de cable"
+
+[word.render]
+es = "renderizar"
+definition = "un valor al texto de un mensaje"
+
+[word.downcast]
+es = "recuperar"
+definition = "encontrar la cápsula en la cadena de causas de un túnel"
+
+[word.project]
+es = "proyectar"
+definition = "sacar la cápsula por una frontera según su proyección"
+
+[word.record]
+es = "registrar"
+definition = "dejar constancia del error una sola vez, en la frontera de salida (OpenTelemetry)"
+
+[word.version]
+es = "versión"
+definition = "la versión fijada del estándar de una frontera; nunca 'latest'"
+
+[word.shape]
+es = "forma"
+definition = "qué cabe en una ranura, y la forma de cada parte de la cápsula"
+values = { text = "texto", identifier = "un nombre simple, sin espacios", integer = "un entero", json = "un valor JSON", list = "una lista", exception = "la clase de una excepción (su nombre y su jerarquía)" }
+
+[word.cardinality]
+es = "cardinalidad"
+definition = "cuántas partes caben en una ranura de un códec"
+values = { one = "una sola parte", many = "varias partes (compuestas al proyectar)" }
+
+[word.discriminator]
+es = "discriminador"
+definition = "de qué ranuras se lee la identidad de la condición al entrar o al salir, en orden de preferencia"
+
+[word.loss]
+es = "pérdida"
+definition = "una parte de la cápsula que una frontera de salida no puede llevar, declarada"
+
+[word.gap]
+es = "hueco"
+definition = "algo que el contrato necesita y el catálogo aún no tiene (una condición o un campo)"
+
+[word.vector]
+es = "vector"
+definition = "una prueba declarativa de una frontera: condición y params ↔ ranuras esperadas, en uno o los dos sentidos"
+
+[word.part]
+es = "parte"
+definition = "cada cosa de la cápsula que una frontera lleva, pierde o lee: una propiedad de la condición, raw, un tipo de marco, la causa, el sitio, la ocurrencia"
+
+[word.match]
+es = "regla de entrada"
+definition = "una fila ordenada de la tabla de entrada de una frontera: un predicado sobre una ranura del discriminator y su destino (una condición o un hueco); gana la primera que se cumple"
+
+[word.is]
+es = "es"
+definition = "predicado de un match: el valor de la ranura es uno de estos"
+
+[word.mark]
+es = "marca"
+definition = "el texto con que empieza el valor de una ranura: lo escribe el códec al codificar y lo comprueba al decodificar (un match, la línea de Arroyo, el type de la API)"
+
+[word.present]
+es = "presente"
+definition = "predicado de un match: la ranura llega (true) o no llega (false)"
+
+[word.otherwise]
+es = "si no"
+definition = "el último match de una frontera: se cumple siempre"
+
+[word.budget]
+es = "presupuesto"
+definition = "los bytes que caben en una ranura; más allá, el códec deja fuera partes enteras y lo dice (R6)"
+
+[word.media]
+es = "tipo de medio"
+definition = "el tipo de medio (media type) con que un estándar marca su cuerpo: application/problem+json"

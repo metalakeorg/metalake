@@ -1,0 +1,2 @@
+# These crates lint with clippy::pedantic; its doc_markdown takes these names as words, not code.
+doc-valid-idents = ["MetaLake", "DataFusion", "DuckDB", "JupyterLab", "PostgreSQL", "TypeScript", ".."]
