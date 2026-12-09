@@ -8,3 +8,4 @@ in `image/`.
 
 | Session | Outcome |
 |---|---|
+| `20261209T102842Z-0e13abed` | Incomplete. Generation and seeding passed at every level; the runner was killed (status 137, no traceback) at 16:38 UTC, 5 h 12 min in, after the 8 warm-ups and 20 of the 48 measured runs, all valid. No analysis. |
