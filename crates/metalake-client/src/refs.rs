@@ -104,7 +104,7 @@ impl Lake {
     /// A new ref, from `main` unless it says otherwise.
     pub async fn create_ref(&self, kind: RefKind, name: &str, from: Option<&str>) -> Result<RefInfo> {
         // BR-4, before the protocol refuses it: a wrong use, with nothing tried.
-        check_ref_name(name).map_err(|e| Error::condition(InvalidRefName::new(name)))?;
+        check_ref_name(name).map_err(|_| Error::condition(InvalidRefName::new(name)))?;
         let from = self.source(from.unwrap_or("main")).await?;
         match kind {
             RefKind::Branch => from.create_branch(name).await?,

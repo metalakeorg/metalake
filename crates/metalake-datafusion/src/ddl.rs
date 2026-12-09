@@ -352,7 +352,3 @@ async fn default_of(context: &SessionContext, column: &str, expr: &Expr, ty: &Da
         }
     })
 }
-
-fn refused(what: &str) -> datafusion::error::DataFusionError {
-    external(Error::Unsupported(what.to_string()))
-}

@@ -21,9 +21,11 @@ use datafusion::prelude::SessionContext;
 use datafusion::sql::parser::{DFParser, Statement};
 use futures_util::{StreamExt, TryStreamExt};
 use metalake_datafusion::{MetaLake, MetaLakeOptions, Source, WrittenRow};
+#[cfg(not(feature = "distributed"))]
+use metalake_errors::BuildFeatureNotEnabled;
 use metalake_errors::{
-    BuildFeatureNotEnabled, CannotDropSessionRef, Cause, ChangeFeedRowsNotAvailable, InternalErrorClient,
-    InternalErrorPlan, InvalidDeleteFilter, MissingStatement, RefNotFound, SessionPointReadOnly,
+    CannotDropSessionRef, Cause, ChangeFeedRowsNotAvailable, InternalErrorClient, InternalErrorPlan,
+    InvalidDeleteFilter, MissingStatement, RefNotFound, SessionPointReadOnly,
 };
 use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 

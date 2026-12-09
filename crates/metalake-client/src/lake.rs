@@ -318,7 +318,6 @@ impl LakeFile {
 /// One engine of `engines`, or why there is none.
 pub(crate) fn named_engine(mut engines: Engines, name: &str) -> Result<EngineConfig> {
     engines.remove(name).ok_or_else(|| {
-        let named: Vec<&str> = engines.keys().map(String::as_str).collect();
         Error::condition(EngineNotFound::new(name).engines(engines.iter().map(|(name, _)| name.to_string())))
     })
 }
@@ -547,7 +546,7 @@ impl Lake {
         fs::create_dir_all(dir)?;
         let file = dir.join(FILE);
         let text = toml::to_string(&location)
-            .map_err(|e| Error::condition(InternalErrorClient::state_file_serialize_failed()))?;
+            .map_err(|_| Error::condition(InternalErrorClient::state_file_serialize_failed()))?;
         OpenOptions::new()
             .write(true)
             .create_new(true)

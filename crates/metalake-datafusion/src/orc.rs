@@ -68,10 +68,6 @@ pub(crate) fn calls(statement: &Statement) -> Result<Vec<String>, DataFusionErro
     }
 }
 
-fn usage(why: &str) -> DataFusionError {
-    DataFusionError::Plan(format!("{FUNCTION}('path'): {why}"))
-}
-
 /// The ORC files of the directory `path` names, as a table: its schema read from their footers.
 pub(crate) async fn provider(
     state: &SessionState,

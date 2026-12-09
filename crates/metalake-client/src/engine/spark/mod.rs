@@ -513,7 +513,7 @@ impl Spark {
                     if taken_up > errors::AGAIN * 4 {
                         return Err(Error::condition(
                             EngineUnavailable::new("spark", &self.inner.url)
-                                .count(i64::try_from(taken_up).unwrap_or(i64::MAX))
+                                .count(i64::from(taken_up))
                                 .truncated_response(),
                         )
                         .into());
@@ -714,7 +714,7 @@ fn arrow(data: &[u8]) -> Result<(SchemaRef, Vec<RecordBatch>)> {
     let schema = reader.schema();
     let batches = reader
         .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|e| Error::condition(InternalErrorEngine::malformed_response()))?;
+        .map_err(|_| Error::condition(InternalErrorEngine::malformed_response()))?;
     Ok((schema, batches))
 }
 

@@ -22,9 +22,6 @@ use metalake_errors::{Cause, InvalidPartitionFieldSyntax, InvalidPartitionTransf
 use crate::words::Words;
 use crate::{Error, Result};
 
-const GRAMMAR: &str = "ALTER TABLE name ADD PARTITION FIELD term [AS name], DROP PARTITION FIELD term, or \
-                       REPLACE PARTITION FIELD term WITH term [AS name]";
-
 /// A change of a table's partitioning, as a statement says it, with its names as written.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartitionVerb {
@@ -201,15 +198,6 @@ fn term(words: &mut Words) -> Result<Term> {
         transform,
         name: None,
     })
-}
-
-/// What a transform takes besides its column.
-fn arity(transform: &str) -> &'static str {
-    match transform {
-        "bucket" => " and a number of buckets, bucket(16, id)",
-        "truncate" => " and a width, truncate(4, name)",
-        _ => " alone",
-    }
 }
 
 #[cfg(test)]

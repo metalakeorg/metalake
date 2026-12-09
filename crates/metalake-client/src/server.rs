@@ -453,7 +453,7 @@ impl Runtime {
         let mut file = options.open(&partial)?;
         file.write_all(
             &serde_json::to_vec_pretty(self)
-                .map_err(|e| Error::condition(InternalErrorClient::state_file_serialize_failed()))?,
+                .map_err(|_| Error::condition(InternalErrorClient::state_file_serialize_failed()))?,
         )?;
         file.sync_all()?;
         drop(file);

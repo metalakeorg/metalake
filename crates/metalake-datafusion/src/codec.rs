@@ -994,6 +994,7 @@ mod tests {
     use datafusion_proto::physical_plan::DefaultPhysicalExtensionCodec;
 
     use super::*;
+    use datafusion::common::DataFusionError;
 
     #[test]
     fn points_shared_by_id() {

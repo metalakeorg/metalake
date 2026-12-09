@@ -142,7 +142,7 @@ impl Records {
 
     pub async fn put(&self, record: &Record) -> Result<()> {
         let bytes = serde_json::to_vec_pretty(record)
-            .map_err(|e| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
+            .map_err(|_| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
         Ok(self.storage.put(&self.url(&record.name), bytes.into()).await?)
     }
 
@@ -327,7 +327,7 @@ async fn release(store: std::sync::Arc<dyn ObjectStore>, path: object_store::pat
 
 fn payload(record: &Record) -> Result<PutPayload> {
     let bytes = serde_json::to_vec_pretty(record)
-        .map_err(|e| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
+        .map_err(|_| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
     Ok(PutPayload::from(bytes))
 }
 

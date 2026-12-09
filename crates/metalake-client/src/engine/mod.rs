@@ -436,7 +436,6 @@ pub(crate) async fn run_using(
     }
     let engines = lake.engines()?;
     let Some(config) = engines.get(&using.engine) else {
-        let named: Vec<&str> = engines.keys().map(String::as_str).collect();
         return Err(Error::condition(
             EngineNotFound::new(using.engine.to_string())
                 .engines(engines.iter().map(|(name, _)| name.clone()))

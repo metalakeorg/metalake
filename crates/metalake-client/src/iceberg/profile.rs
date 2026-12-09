@@ -473,11 +473,6 @@ impl Iceberg<'_> {
             return Ok(());
         }
         let status = answer.status();
-        let said: serde_json::Value = answer.json().await.unwrap_or_default();
-        let message = said["error"]["message"]
-            .as_str()
-            .unwrap_or("no reason given")
-            .to_string();
         Err(match status.as_u16() {
             404 => Error::condition(RefNotFound::new(on).iceberg_server()),
             _ => Error::condition(InternalErrorIcebergServer::ref_update_failed(

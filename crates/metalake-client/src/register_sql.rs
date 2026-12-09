@@ -27,9 +27,6 @@ use metalake_errors::{CannotRegisterRejectedFiles, InvalidRegisterPartitionField
 use crate::words::Words;
 use crate::{Error, Lake, Prepared, RegisterRequest, RegisterSchemaRequest, Result};
 
-const GRAMMAR: &str = "REGISTER TABLE name [FROM 'path'] [PARTITIONED BY (column TYPE, …)] [LOCATION 'url'] [ADOPT] \
-                       [CHECK], or REGISTER SCHEMA name FROM 'path' [ADOPT] [CHECK]";
-
 /// `REGISTER TABLE` or `REGISTER SCHEMA`, as a statement says it: the request but its branch, the session's.
 #[derive(Debug, Clone)]
 pub enum RegisterVerb {

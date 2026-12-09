@@ -186,10 +186,6 @@ impl Adapter {
         for field in table.fields() {
             let (at, column) = given.column_with_name(field.name()).expect("no column is missing");
             if !allowed(column.data_type(), field.data_type()) {
-                let hint = match column.data_type().is_floating() && field.data_type().is_integer() {
-                    true => "; a pandas column of integers with nulls is double: use the Int64 dtype",
-                    false => "",
-                };
                 return Err(Error::condition(ColumnTypeMismatch::new(
                     field.name(),
                     column.data_type().to_string().to_string(),

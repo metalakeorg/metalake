@@ -117,7 +117,7 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
         .await
         .map_err(|e| Error::condition(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
     let (schema, batches) = answered.map_err(|failure| match failure {
-        LocalFailure::Missing(said) => {
+        LocalFailure::Missing(_) => {
             Error::condition(LocalEngineNotFound::new(using.engine.to_string()).package_not_found())
         }
         LocalFailure::Failed(said) => {

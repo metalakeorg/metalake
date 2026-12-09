@@ -195,5 +195,5 @@ async fn latest_metadata(storage: &metalake::Storage, location: &str) -> Result<
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|e| Error::condition(InternalErrorTask::client()))?
+        .map_err(|_| Error::condition(InternalErrorTask::client()))?
 }
