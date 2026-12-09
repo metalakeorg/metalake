@@ -8,6 +8,7 @@ use crate::{Error, Result};
 
 /// The tokens of a statement, past whitespace and comments.
 pub(crate) struct Words {
+    text: String,
     tokens: Vec<Token>,
     at: usize,
 }
@@ -16,7 +17,16 @@ impl Words {
     /// The words of `text`, or none if the tokenizer cannot read it: DataFusion then says what is wrong with it.
     pub(crate) fn of(text: &str) -> Option<Self> {
         let tokens = Tokenizer::new(&GenericDialect {}, text).tokenize().ok()?;
-        Some(Self { tokens, at: 0 })
+        Some(Self {
+            text: text.to_string(),
+            tokens,
+            at: 0,
+        })
+    }
+
+    /// The statement these are the words of, as written: what a refusal of its syntax names.
+    pub(crate) fn text(&self) -> &str {
+        &self.text
     }
 
     fn skip(&mut self) {
