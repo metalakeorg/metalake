@@ -1,6 +1,8 @@
 //! The legacy probes (`../sondas.json`), at the transport: each case's input as it reaches its boundary, through the
 //! new codec. `sondas-esperadas.json` says what each must give; 13 of the 15 ended as `failed` with the legacy channel.
 
+#![cfg(feature = "datafusion")]
+
 use datafusion_common::{Column, DataFusionError, SchemaError};
 use metalake_errors::{Cause, Error, Raw};
 use metalake_errors_transport::codec::entrada::Inbound;

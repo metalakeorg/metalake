@@ -13,6 +13,8 @@ publish.workspace = true
 proto = ["dep:datafusion-proto", "dep:postcard", "dep:prost", "dep:serde"]
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
 metalake.workspace = true
 async-trait = "0.1"
 datafusion = { version = "55.2", default-features = false, features = ["parquet", "sql"] }

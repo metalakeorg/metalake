@@ -5,6 +5,7 @@ use metalake_errors::Raw;
 
 pub mod arroyo;
 pub mod cli;
+#[cfg(feature = "datafusion")]
 pub mod datafusion;
 pub mod entrada;
 pub mod iceberg_rest;

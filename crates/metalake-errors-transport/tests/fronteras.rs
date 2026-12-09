@@ -1,6 +1,8 @@
 //! The vectors of the other forms: iceberg-rest, cli, arroyo, postgres, a foreign service, a child process, the
 //! DataFusion tunnel, and a library at its point.
 
+#![cfg(feature = "datafusion")]
+
 mod comun;
 
 use std::error::Error as _;

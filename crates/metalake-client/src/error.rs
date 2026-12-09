@@ -6,6 +6,8 @@ use std::io;
 
 use datafusion::arrow::error::ArrowError;
 use datafusion::error::DataFusionError;
+use metalake_errors::Retry;
+use metalake_errors_transport::report::Report;
 use metalake_pg::ErrorKind;
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -39,6 +41,9 @@ pub struct Error {
     pub rule: Option<String>,
     pub code: Option<String>,
     pub retryable: bool,
+    /// The condition of the catalog this error carries, when it was raised as one: the faces project it in place
+    /// of the fields above as the transport reaches them.
+    pub report: Option<Report>,
 }
 
 impl Error {
@@ -49,6 +54,32 @@ impl Error {
             rule: None,
             code: None,
             retryable: false,
+            report: None,
+        }
+    }
+
+    /// The error of a condition of the catalog (the bridge to conditions, until the transport carries every error):
+    /// its kind, message, SQLSTATE and retry policy are the condition's.
+    #[track_caller]
+    pub fn condition(condition: impl Into<metalake_errors::Error>) -> Self {
+        Self::of(Report::new(condition))
+    }
+
+    /// The error of a report, kept whole.
+    pub fn of(report: Report) -> Self {
+        let c = report.condition();
+        Self {
+            kind: match c.kind() {
+                metalake_errors::Kind::Usage => Kind::Usage,
+                metalake_errors::Kind::Conflict => Kind::Conflict,
+                metalake_errors::Kind::Failed => Kind::Failed,
+                metalake_errors::Kind::Unknown => Kind::Unknown,
+            },
+            message: c.message(),
+            rule: None,
+            code: Some(c.sqlstate().to_owned()),
+            retryable: c.retry() != Retry::Never,
+            report: Some(report),
         }
     }
 
@@ -79,6 +110,9 @@ impl std::error::Error for Error {}
 
 impl From<&metalake::Error> for Error {
     fn from(e: &metalake::Error) -> Self {
+        if let Some(report) = e.report() {
+            return Self::of(report.clone());
+        }
         let mut error = Error::failed(e.to_string());
         if let metalake::Error::Protocol(p) = e {
             error.kind = match p.kind() {
@@ -115,24 +149,36 @@ impl From<DataFusionError> for Error {
         {
             return core.into();
         }
+        if let Some(report) = Report::downcast(&e) {
+            return Self::of(report.clone());
+        }
         Error::failed(e.to_string())
     }
 }
 
 impl From<metalake_local::Error> for Error {
     fn from(e: metalake_local::Error) -> Self {
+        if let metalake_local::Error::Condition(report) = e {
+            return Self::of(report);
+        }
         Error::failed(e.to_string())
     }
 }
 
 impl From<ArrowError> for Error {
     fn from(e: ArrowError) -> Self {
+        if let Some(report) = Report::downcast(&e) {
+            return Self::of(report.clone());
+        }
         Error::failed(e.to_string())
     }
 }
 
 impl From<io::Error> for Error {
     fn from(e: io::Error) -> Self {
+        if let Some(report) = Report::downcast(&e) {
+            return Self::of(report.clone());
+        }
         Error::failed(e.to_string())
     }
 }

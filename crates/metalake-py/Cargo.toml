@@ -17,6 +17,8 @@ crate-type = ["cdylib"]
 distributed = ["metalake-client/distributed"]
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["python"] }
 metalake-cli = { path = "../metalake-cli" }
 metalake-client = { path = "../metalake-client" }
 datafusion = { version = "55.2", default-features = false }

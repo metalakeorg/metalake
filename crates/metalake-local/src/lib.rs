@@ -25,6 +25,17 @@ pub enum Error {
     /// Postgres or one of its tools failed: what it said, for a person to act on.
     #[error("{what}: {detail}")]
     Failed { what: String, detail: String },
+    /// A condition of the catalog: what this crate raises, as the migration to conditions reaches it.
+    #[error(transparent)]
+    Condition(metalake_errors_transport::report::Report),
+}
+
+impl Error {
+    /// The error of a condition of the catalog (the bridge to conditions, until the transport carries every error).
+    #[track_caller]
+    pub fn condition(condition: impl Into<metalake_errors::Error>) -> Self {
+        Self::Condition(metalake_errors_transport::report::Report::new(condition))
+    }
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

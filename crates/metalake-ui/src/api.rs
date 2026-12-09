@@ -549,6 +549,26 @@ impl Fault {
         }
     }
 
+    /// The failure of a condition of the catalog (the bridge to conditions, until the API answers with the problem
+    /// of its condition): its kind, message, SQLSTATE and retry policy are the condition's.
+    #[track_caller]
+    pub fn condition(condition: impl Into<metalake_errors::Error>) -> Self {
+        let report = metalake_errors_transport::report::Report::new(condition);
+        let c = report.condition();
+        Self {
+            kind: match c.kind() {
+                metalake_errors::Kind::Usage => Kind::Usage,
+                metalake_errors::Kind::Conflict => Kind::Conflict,
+                metalake_errors::Kind::Failed => Kind::Failed,
+                metalake_errors::Kind::Unknown => Kind::Unknown,
+            },
+            message: c.message(),
+            rule: None,
+            code: Some(c.sqlstate().to_owned()),
+            retryable: c.retry() != metalake_errors::Retry::Never,
+        }
+    }
+
     /// The answer's status: a wrong request is the client's, a failure the server's, a lost connection its Postgres's.
     fn status(&self) -> StatusCode {
         match self.kind {

@@ -21,6 +21,7 @@ path = "src/main.rs"
 distributed = ["metalake-client/distributed"]
 
 [dependencies]
+metalake-errors.workspace = true
 metalake-client = { path = "../metalake-client" }
 metalake-iceberg = { path = "../metalake-iceberg" }
 metalake-ui = { path = "../metalake-ui" }

@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true }
 tokio-postgres.workspace = true
 thiserror.workspace = true
 deadpool-postgres.workspace = true

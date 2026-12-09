@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
 async-trait = "0.1"
 log = "0.4"
 # Every store, as the executor and the scheduler are run alone, configured by their environment.

@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
 metalake = { workspace = true, features = ["s3", "gcs", "azure", "hdfs"] }
 metalake-pg.workspace = true
 metalake-datafusion = { path = "../metalake-datafusion" }

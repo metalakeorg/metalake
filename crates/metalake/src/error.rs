@@ -1,5 +1,7 @@
 //! The core's error: the protocol's, as the SDK classified it, or one of the core's own.
 
+use metalake_errors_transport::report::Report;
+
 /// An error of the core.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -28,11 +30,29 @@ pub enum Error {
     /// A location or path that is not one the storage of a table can hold.
     #[error("location: {0}")]
     Location(String),
+    /// A condition of the catalog: what the core raises, as the migration to conditions reaches it.
+    #[error(transparent)]
+    Condition(Report),
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 impl Error {
+    /// The error of a condition of the catalog (the bridge to conditions, until the transport carries every error).
+    #[track_caller]
+    pub fn condition(condition: impl Into<metalake_errors::Error>) -> Self {
+        Self::Condition(Report::new(condition))
+    }
+
+    /// The report of the condition it was raised as, here or by the protocol.
+    pub fn report(&self) -> Option<&Report> {
+        match self {
+            Self::Condition(report) => Some(report),
+            Self::Protocol(protocol) => protocol.report(),
+            _ => None,
+        }
+    }
+
     /// Whether this is an object the store does not have.
     pub fn is_missing_object(&self) -> bool {
         matches!(self, Self::Storage(object_store::Error::NotFound { .. }))

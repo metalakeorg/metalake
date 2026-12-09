@@ -9,15 +9,20 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-# The Python boundary's codec (a report as the exception of its condition), with an embedded interpreter for its test.
+default = ["datafusion"]
+# The DataFusion boundary's codec: a report tunnelled through `DataFusionError` and found again.
+datafusion = ["dep:datafusion-common", "dep:arrow-schema"]
+# The Python boundary's codec: a report as the exception of its condition.
 python = ["dep:pyo3"]
+# The same, with an embedded interpreter, for its own test (an extension module must not link one).
+python-embed = ["python", "pyo3/auto-initialize"]
 
 [dependencies]
 metalake-errors = { path = "../metalake-errors" }
 serde_json.workspace = true
-datafusion-common = { version = "55.2", default-features = false }
-arrow-schema.workspace = true
-pyo3 = { version = "0.30", optional = true, features = ["auto-initialize"] }
+datafusion-common = { version = "55.2", default-features = false, optional = true }
+arrow-schema = { workspace = true, optional = true }
+pyo3 = { version = "0.30", optional = true }
 
 [build-dependencies]
 metalake-errors-gen = { path = "../metalake-errors-gen" }

@@ -12,6 +12,8 @@ publish = false
 [workspace]
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
 metalake = { path = "../metalake", features = ["s3", "gcs", "azure", "hdfs"] }
 metalake-pg = { path = "../metalake-pg" }
 arroyo-operator = { git = "https://github.com/describeloai/arroyo", rev = "b02c16daa739361275e7c8cf76a4032e4a3ee79e" }
