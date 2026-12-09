@@ -6,7 +6,7 @@ use metalake_errors::CommitTimeNotTracked;
 use metalake_errors_transport::report::FrameKind;
 use tokio_postgres::GenericClient;
 
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, Result};
 
 /// Refuses a Postgres that keeps no commit timestamps (TT-1), saying how to turn them on.
 pub async fn check_commit_time(client: &impl GenericClient) -> Result<()> {
@@ -54,6 +54,7 @@ pub fn no_commit_time(postgres: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ErrorKind;
 
     #[test]
     fn no_commit_time_says_how_to_turn_it_on() {

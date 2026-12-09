@@ -17,7 +17,7 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, Result};
 
 /// How much of the server is checked: libpq's `sslmode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -587,7 +587,9 @@ mod tests {
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it''s'")
                 .unwrap_err_or_ok();
         // A quote is escaped by a backslash, not doubled: the last pair above is malformed.
-        assert!(found.is_none() && rest.contains("not libpq"), "{rest}");
+        assert!(found.is_none() && rest.contains("(malformed)"), "{rest}");
+        // The string the error shows has no password, not even one it could not read.
+        assert!(!rest.contains("password") && !rest.contains("it''s"), "{rest}");
 
         let (rest, found) =
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it\\'s'")
@@ -618,7 +620,12 @@ mod tests {
             assert_eq!((found.mode, found.mode.driver()), (mode, driver));
         }
         let error = split("host=h sslmode=allow").unwrap_err();
-        assert!(error.to_string().contains("sslmode `allow`"), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("(invalid sslmode): part sslmode, value allow"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -634,7 +641,7 @@ mod tests {
                 .err()
                 .unwrap()
                 .to_string()
-                .contains("sslrootcert /nowhere/ca.pem")
+                .contains("certificate /nowhere/ca.pem not found (root file)")
         );
         let dir = std::env::temp_dir().join(format!("metalake-tls-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

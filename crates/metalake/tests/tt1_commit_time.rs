@@ -35,9 +35,10 @@ async fn lost() {
     let config = CatalogConfig::new(url(), REFUSED).warehouse("memory:///tt1");
     let refused = Catalog::init(config.clone(), None).await.unwrap_err().to_string();
     assert!(
-        refused.starts_with("Unsupported (TT-1): this Postgres keeps no commit timestamps"),
+        refused.starts_with("Unsupported (0A000, TT-1): commit time not tracked: postgres postgres://"),
         "{refused}"
     );
+    assert!(refused.contains("turn track_commit_timestamp on"), "{refused}");
     let none = Catalog::connect(config).await.unwrap_err().to_string();
     assert!(none.contains("does not exist"), "{none}");
 

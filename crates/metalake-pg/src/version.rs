@@ -4,7 +4,7 @@
 use metalake_errors::{ProtocolVersionMismatch, UnsupportedFormatVersion};
 use tokio_postgres::GenericClient;
 
-use crate::{Error, ErrorKind, Result, Session, quote_ident};
+use crate::{Error, Result, Session, quote_ident};
 
 /// The format a catalog this SDK creates starts at.
 pub const FORMAT_VERSION: &str = "0";

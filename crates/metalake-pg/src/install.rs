@@ -6,7 +6,7 @@ use tokio_postgres::Client;
 
 use crate::sources::{Kind, created, sources};
 use crate::version::{FORMAT_VERSIONS, newer};
-use crate::{Error, ErrorKind, Result, quote_ident};
+use crate::{Error, Result, quote_ident};
 
 /// The roles a catalog is given to (§2.7), which `init`'s caller has created.
 #[derive(Debug, Clone)]

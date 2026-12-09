@@ -20,7 +20,7 @@ use tokio::sync::{Mutex, mpsc};
 use tokio_postgres::{AsyncMessage, Client};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-use crate::{Error, ErrorKind, Result, tls};
+use crate::{Error, Result, tls};
 
 /// How long a caller waits for a connection when all are taken.
 const WAIT: Duration = Duration::from_secs(60);
@@ -298,7 +298,7 @@ impl Pool {
         match e {
             deadpool_postgres::PoolError::Backend(e) => Error::from(e),
             deadpool_postgres::PoolError::Timeout(_) => {
-                let (wait, size) = (self.1.as_secs_f64(), self.0.status().max_size);
+                let size = self.0.status().max_size;
                 Error::condition(PostgresPoolTimeout::new(
                     self.postgres(),
                     i64::try_from(size).unwrap_or(i64::MAX),
