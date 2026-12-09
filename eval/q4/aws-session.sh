@@ -3,7 +3,10 @@
 # in the harness image aws-run.sh built from the frozen commit and uploaded; the host only runs Docker.
 #
 #   aws-session.sh <session> <commit> <image digest> <data bucket> <results bucket> <catalog host>
-#                  <catalog secret ARN> [<levels>]
+#                  <catalog secret ARN> [<levels> [<earlier session>]]
+#
+# With an earlier session, its q4.jsonl from the results bucket starts this session's log: the runner keeps its valid
+# measured runs and runs the others. The runner itself is started again from its log, up to three times, if it stops.
 #
 # Nothing is lost: every output of the session lands in s3://<results bucket>/q4/<session>/ as it is written. A
 # loop copies the session's directory there every minute, and a trap copies it once more however the session ends
@@ -15,12 +18,15 @@
 #   q4.jsonl               the runner's raw log, one line per run, flushed as each run ends
 #   results/               the analysis: q4.json, q4.md, the figures
 #   data/                  the levels' manifests and seeding reports (also kept in the data bucket)
-#   host/                  cloud-init's output and the host's facts
+#   host/                  cloud-init's output, the host's facts, its memory each minute (memory.log), Docker's
+#                          events (docker-events.jsonl), and the kernel's, Docker's and the SSM agent's logs
+#   resumed.json           the earlier session whose log this one resumes, and that log's SHA-256
 #   ended.json             written last, only when every step succeeded
 set -euo pipefail
 
 session=$1 commit=$2 digest=$3 data=$4 results=$5 catalog_host=$6 secret_arn=$7
 levels=${8:-1,10,100,1000}
+earlier=${9:-}
 region=${AWS_REGION:-us-east-1}
 work=/mnt/nvme/q4
 here="$work/sessions/$session"
@@ -37,11 +43,24 @@ log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 sync_up() { aws s3 sync --region "$region" --only-show-errors "$here" "$dest" || true; }
 (while sleep 60; do sync_up; done) &
 syncer=$!
+# A process killed leaves no trace of its own: the host's memory, Docker's events and the kernel's log keep the cause.
+(while true; do
+  { echo "# $(date -u +%FT%TZ)"; free -m; cat /proc/pressure/memory 2>/dev/null
+    docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}'; } >> "$here/host/memory.log" 2>&1
+  sleep 60
+done) &
+sampler=$!
+docker events --format '{{json .}}' > "$here/host/docker-events.jsonl" 2>&1 &
+events=$!
 finish() {
   status=$?
   log "session exits with status ${status}"
   cp /var/log/cloud-init-output.log "$here/host/" 2>/dev/null || true
-  kill "$syncer" 2>/dev/null || true
+  dmesg -T > "$here/host/dmesg.txt" 2>&1 || true
+  journalctl -k --no-pager > "$here/host/kernel.log" 2>&1 || true
+  journalctl -u docker --no-pager > "$here/host/docker.log" 2>&1 || true
+  journalctl -u amazon-ssm-agent --no-pager > "$here/host/ssm-agent.log" 2>&1 || true
+  kill "$syncer" "$sampler" "$events" 2>/dev/null || true
   sync_up
 }
 trap finish EXIT
@@ -109,11 +128,25 @@ harness python seed.py --prereg preregistration.toml --catalog "$catalog" --out 
 
 # 4. The measured session, its log in the session's directory so that the minute's copy carries each run; then the
 # analysis. q1-scan's container reaches RDS and S3 on their own ports.
+if [[ -n "$earlier" ]]; then
+  log "resuming session ${earlier}'s log"
+  aws s3 cp --region "$region" --only-show-errors "s3://${results}/q4/${earlier}/q4.jsonl" "$here/q4.jsonl"
+  printf '{"earlier": "%s", "q4_jsonl_sha256": "%s", "lines": %d}\n' "$earlier" \
+    "$(sha256sum "$here/q4.jsonl" | cut -d' ' -f1)" "$(wc -l < "$here/q4.jsonl")" > "$here/resumed.json"
+  sync_up
+fi
 log "runner"
 printf 'AWS_REGION=%s\n' "$region" > "$work/scan.env"
-harness python runner.py --prereg preregistration.toml --log "/work/sessions/${session}/q4.jsonl" --out "$out" \
+attempt=1
+until harness python runner.py --prereg preregistration.toml --log "/work/sessions/${session}/q4.jsonl" --out "$out" \
   --probe "postgresql://q4probe:${probe_password}@${catalog_host}:5432/lake?sslmode=require" \
-  --scan-catalog "$catalog" --container-env-file /work/scan.env --pg-port 5432 --s3-port 443
+  --scan-catalog "$catalog" --container-env-file /work/scan.env --pg-port 5432 --s3-port 443; do
+  status=$?
+  ((attempt < 3)) || exit "$status"
+  attempt=$((attempt + 1))
+  log "runner exits with status ${status}; attempt ${attempt} resumes from its log"
+  docker ps -aq --filter name=q1-scan- | xargs -r docker rm -f > /dev/null
+done
 log "analysis"
 harness python analyze.py --prereg preregistration.toml --log "/work/sessions/${session}/q4.jsonl" \
   --results "/work/sessions/${session}/results"

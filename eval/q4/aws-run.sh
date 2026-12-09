@@ -2,14 +2,15 @@
 # Q4's session on AWS, driven from this machine: the testbed up, aws-session.sh on the engine host through SSM, its
 # progress followed, its outputs fetched and checked, the testbed down.
 #
-#   aws-run.sh all [levels]     up, watch, down; down runs whatever happens once the testbed exists
-#   aws-run.sh up [levels]      plan and apply the testbed, launch the session; prints the session's id
-#   aws-run.sh watch <session>  follow the session until it ends
-#   aws-run.sh down <session>   fetch and check its outputs, then destroy the testbed
+#   aws-run.sh all [levels [earlier]]  up, watch, down; down runs whatever happens once the testbed exists
+#   aws-run.sh up [levels [earlier]]   plan and apply the testbed, launch the session; prints the session's id
+#   aws-run.sh watch <session>         follow the session until it ends
+#   aws-run.sh down <session>          fetch and check its outputs, then destroy the testbed
 #
 # The session runs at HEAD, which must be pushed: the engine host clones it. Everything the session writes is in
 # s3://<results bucket>/q4/<session>/ as it is written; this machine keeps a copy in eval/q4/results/<session>/,
-# with this script's own log (driver.log), which is uploaded there too.
+# with this script's own log (driver.log), which is uploaded there too. With an earlier session, the new one resumes
+# that session's log (aws-session.sh).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -41,10 +42,10 @@ prepare() {
 }
 
 up() {
-  local session=$1 levels=${2:-1,10,100,1000} commit
+  local session=$1 levels=${2:-1,10,100,1000} earlier=${3:-} commit
   commit=$(git -C "$repo" rev-parse HEAD)
   mkdir -p "$here/results/$session"
-  log "session ${session} at ${commit}, levels ${levels}"
+  log "session ${session} at ${commit}, levels ${levels}${earlier:+, resuming ${earlier}}"
 
   # The harness image, built here from the frozen commit and uploaded before anything costs: the session loads this
   # very archive, checked by its SHA-256.
@@ -59,6 +60,9 @@ up() {
   bucket="metalake-eval-$(aws_ sts get-caller-identity --query Account --output text)-results"
   aws_ s3 cp --only-show-errors --recursive "$image_dir" "s3://${bucket}/q4/${session}/image"
   log "image archive sha256 ${digest}, $(du -h "$image_dir/q4-harness.tar.gz" | cut -f1), in s3://${bucket}/q4/${session}/image/"
+  if [[ -n "$earlier" ]]; then
+    aws_ s3 ls "s3://${bucket}/q4/${earlier}/q4.jsonl" > /dev/null || { log "no log for ${earlier} in s3://${bucket}"; exit 1; }
+  fi
 
   log "testbed: init, plan, apply"
   (cd "$testbed" && TERRAFORM="$TF" AWS_CLI="$AWS" ./init.sh >/dev/null)
@@ -84,7 +88,7 @@ up() {
     'rm -rf /mnt/nvme/bootstrap' \
     'git clone --quiet https://github.com/metalakeorg/metalake.git /mnt/nvme/bootstrap' \
     "git -C /mnt/nvme/bootstrap checkout --quiet ${commit}" \
-    "AWS_REGION=${AWS_REGION} bash /mnt/nvme/bootstrap/eval/q4/aws-session.sh ${session} ${commit} ${digest} ${data} ${results} ${host} ${secret} ${levels}" \
+    "AWS_REGION=${AWS_REGION} bash /mnt/nvme/bootstrap/eval/q4/aws-session.sh ${session} ${commit} ${digest} ${data} ${results} ${host} ${secret} ${levels} ${earlier}" \
     | python -c 'import json, sys; print(json.dumps({"commands": sys.stdin.read().splitlines(), "executionTimeout": ["86400"]}))' \
     > "$parameters"
   local command_id
@@ -145,7 +149,7 @@ case "${1:-}" in
   up)
     session=$(prepare); mkdir -p "$here/results/$session"
     exec > >(tee -a "$here/results/$session/driver.log") 2>&1
-    up "$session" "${2:-}"; echo "$session" ;;
+    up "$session" "${2:-}" "${3:-}"; echo "$session" ;;
   watch) watch_ "$2" ;;
   down) exec > >(tee -a "$here/results/$2/driver.log") 2>&1; down "$2" ;;
   all)
@@ -153,8 +157,8 @@ case "${1:-}" in
     exec > >(tee -a "$here/results/$session/driver.log") 2>&1
     # From here on the testbed may exist: it is destroyed however this ends, after the outputs are fetched.
     trap 'down "$session" || true' EXIT
-    up "$session" "${2:-}"
+    up "$session" "${2:-}" "${3:-}"
     watch_ "$session" || log "the session did not succeed: fetching what it wrote and destroying the testbed"
     ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

@@ -126,3 +126,12 @@ storage = "S3 Standard in the same region, through a gateway endpoint"
 software = "metalake 0.9.0 from PyPI, as Q1; generator on pyarrow 26.0.1 and numpy 2.5.5; the harness image pinned by digest, recorded with every run"
 
 # Deviations from the frozen file, each declared before the measured run it affects and reported with the results.
+[[deviation]]
+id = 1
+date = "2026-12-09"
+section = "procedure.session"
+frozen = "one MetaLake session, opened once before any measured run; one AWS session runs the whole matrix"
+now = "a session that stops is resumed by a new AWS session on a new testbed: its log starts as the earlier session's, whose valid measured runs the runner keeps (runner.py's own rule), and a new catalog is seeded from the same files in the data bucket; the runner is started again from its log up to three times; the session records the host's memory each minute, Docker's events, and the kernel's, Docker's and the SSM agent's logs"
+observed = "session 20261209T102842Z-0e13abed: generation, seeding and the seeding check passed at every level; the runner was killed with status 137 and no traceback at 16:38 UTC, 5 h 12 min in, after the 8 warm-ups and 20 of the 48 measured runs, all valid"
+cause = "unknown: the host kept no record of the kill, and it was destroyed with the testbed"
+effect = "the 20 runs stand and the resuming session runs the 28 others, with a warm-up per case and level of its own; the hypotheses, thresholds, query, cases and analysis are unchanged; runs of one cell may come from two catalogs that hold the same files and footers"
