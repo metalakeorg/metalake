@@ -204,7 +204,7 @@ where
 {
     value
         .parse()
-        .map_err(|e| DataFusionError::Configuration(format!("{name} {value}: {e}")))
+        .map_err(|e: T::Err| DataFusionError::Configuration(format!("{name} {value}: {e}")))
 }
 
 fn missing(name: &str, why: &str) -> DataFusionError {
