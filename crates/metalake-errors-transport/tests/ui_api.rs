@@ -73,7 +73,10 @@ fn lossless_back() {
         comun::chained(),
     ] {
         let (_, body) = problem::project(&report);
-        assert_eq!(problem::decode(&body).as_ref(), Ok(&report));
+        let back = problem::decode(&body).expect("decodes");
+        assert_eq!(back, report);
+        // where the condition was built travels too, and the way back writes it as it came (not `:0`)
+        assert_eq!(problem::wire(&back), problem::wire(&report));
     }
 }
 

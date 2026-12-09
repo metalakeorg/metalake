@@ -20,14 +20,18 @@ use metalake_errors::{Condition, Error};
 use crate::generado::concept::Concept;
 
 /// The capsule: one condition, the frames the layers attached, and the report it was caused by.
+#[derive(Clone)]
 pub struct Report(Box<Inner>);
 
-#[derive(PartialEq)]
+#[derive(Clone)]
 struct Inner {
     condition: Error,
     frames: Vec<Frame>,
     cause: Option<Report>,
     instance: Instance,
+    /// Where the condition was built, as a codec received it (`file:line`): a decoded condition's own site is
+    /// unknown, and this keeps the one that travelled.
+    origin: Option<String>,
 }
 
 // I1: one pointer wide, so that `Result<T, Report>` costs what `Result<T, Box<_>>` does.
@@ -54,7 +58,21 @@ impl Report {
             frames,
             cause,
             instance,
+            origin: None,
         }))
+    }
+
+    /// The same report, with where its condition was built as it was received (`file:line`).
+    #[must_use]
+    pub fn with_origin(mut self, site: String) -> Self {
+        self.0.origin = Some(site);
+        self
+    }
+
+    /// Where the condition was built, when a codec received it: the decoded condition's own site is unknown.
+    #[must_use]
+    pub fn origin(&self) -> Option<&str> {
+        self.0.origin.as_deref()
     }
 
     fn of(condition: Error, cause: Option<Report>, instance: Instance) -> Self {
@@ -142,7 +160,8 @@ impl Report {
 /// provenance, not identity.
 impl PartialEq for Report {
     fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
+        let (a, b) = (&self.0, &other.0);
+        a.condition == b.condition && a.frames == b.frames && a.cause == b.cause && a.instance == b.instance
     }
 }
 

@@ -139,6 +139,9 @@ pub fn wire(report: &Report) -> String {
 /// Where the report's condition was built, as it travels: `file:line`, with `/`.
 #[must_use]
 pub fn site(report: &Report) -> String {
+    if let Some(origin) = report.origin() {
+        return origin.to_owned();
+    }
     let site = report.condition().site();
     format!("{}:{}", portable(site.file()), site.line())
 }
@@ -205,7 +208,10 @@ pub fn decode(value: &Value) -> Result<Report, Undecoded> {
         Some([one]) => Some(decode(one)?),
         _ => return Err(Undecoded::Malformed("`causes` is not a list of one or none".into())),
     };
-    Ok(Report::decoded(condition, frames, cause, instance))
+    let site = field("site")?
+        .as_str()
+        .ok_or_else(|| Undecoded::Malformed("`site` is not a text".into()))?;
+    Ok(Report::decoded(condition, frames, cause, instance).with_origin(site.to_owned()))
 }
 
 fn decode_frame(value: &Value) -> Result<Frame, Undecoded> {

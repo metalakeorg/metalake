@@ -55,11 +55,12 @@ fn take(error: DataFusionError) -> Result<Report, Undecoded> {
     }
 }
 
-/// A report that cannot be moved out (still shared, or nested in a foreign error): rebuilt from its problem object,
-/// which is lossless; where the condition was built is provenance, and stays behind.
+/// A report that cannot be moved out (still shared, or nested in a foreign error): a clone, whole, its foreign cause
+/// included (the catalog's `Cause` shares the error it holds).
 fn rebuilt(error: &(dyn std::error::Error + 'static)) -> Result<Report, Undecoded> {
-    let report = Report::downcast(error).ok_or_else(|| Undecoded::Malformed("the tunnel carries no report".into()))?;
-    crate::codec::problem::decode(&crate::codec::problem::body(report))
+    Report::downcast(error)
+        .cloned()
+        .ok_or_else(|| Undecoded::Malformed("the tunnel carries no report".into()))
 }
 
 /// A `DataFusionError` that is still shared, as an error of its own.

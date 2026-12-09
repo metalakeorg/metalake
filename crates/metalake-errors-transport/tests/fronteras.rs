@@ -241,6 +241,25 @@ fn the_tunnel_gives_back_the_same_report_however_wrapped() {
     }
 }
 
+/// A report nested where it cannot be moved out keeps its foreign cause: the error object, not only its text.
+#[test]
+fn a_nested_report_keeps_its_foreign_cause() {
+    let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the bucket said no");
+    let listed = Report::new(metalake_errors::StorageListFailed::new(Cause::of(io)));
+    let nested = DataFusionError::ArrowError(
+        Box::new(arrow_schema::ArrowError::ExternalError(Box::new(datafusion::tunnel(
+            listed,
+        )))),
+        None,
+    );
+    let back = report(datafusion::decode(nested).expect("decodes"));
+    let io = back
+        .source()
+        .and_then(|e| e.downcast_ref::<std::io::Error>())
+        .expect("the io::Error, whole");
+    assert_eq!(io.kind(), std::io::ErrorKind::PermissionDenied);
+}
+
 #[test]
 fn datafusions_own_errors() {
     let field = |relation: Option<&str>| {

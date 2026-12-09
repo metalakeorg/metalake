@@ -9,11 +9,13 @@ on:
     paths:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
+      - crates/metalake-errors-transport/**
       - .github/workflows/errors.yml
   pull_request:
     paths:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
+      - crates/metalake-errors-transport/**
       - .github/workflows/errors.yml
   workflow_dispatch:
 

@@ -31,7 +31,7 @@ fn read(path: &str) -> Result<String, String> {
 }
 
 /// Runs the subcommand on its arguments (those after `transport`).
-#[must_use]
+#[must_use = "its exit code is the command's result"]
 pub fn run(args: &[String]) -> ExitCode {
     let write = args.iter().any(|a| a == "--write");
     let check = args.iter().any(|a| a == "--check");
