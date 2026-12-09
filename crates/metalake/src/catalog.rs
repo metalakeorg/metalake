@@ -328,8 +328,8 @@ impl Catalog {
         &self.inner.pool
     }
 
-    /// The catalog's schema, by its name.
-    pub(crate) fn schema_name(&self) -> &str {
+    /// The catalog's schema, by its name: what names the catalog, in a condition that names one.
+    pub fn schema_name(&self) -> &str {
         &self.inner.schema
     }
 
