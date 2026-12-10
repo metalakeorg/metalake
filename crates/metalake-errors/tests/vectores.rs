@@ -3385,6 +3385,16 @@ const CASES: &[Case] = &[
         "invalid type decimal(10,2) parameter (fixed length): value x, y: z",
     ),
     (
+        "INVALID_UI_TOKEN",
+        &[("reason", "x, y: z")],
+        "invalid ui token: x, y: z",
+    ),
+    (
+        "INVALID_UI_TOKEN",
+        &[("reason", "x, y: z")],
+        "invalid ui token: x, y: z",
+    ),
+    (
         "INVALID_USING_SYNTAX",
         &[("statement", "select 1")],
         "invalid using syntax: statement select 1",

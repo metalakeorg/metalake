@@ -1032,6 +1032,12 @@ export interface InvalidTypeParameter {
   params: { type: string; value: string };
 }
 
+/** `INVALID_UI_TOKEN`: invalid ui token: <reason> */
+export interface InvalidUiToken {
+  condition: 'INVALID_UI_TOKEN';
+  params: { reason: string };
+}
+
 /** `INVALID_USING_SYNTAX`: invalid using syntax: statement <statement> */
 export interface InvalidUsingSyntax {
   condition: 'INVALID_USING_SYNTAX';
@@ -2176,6 +2182,7 @@ export type Condition =
   | InvalidStatementSyntax
   | InvalidTablePath
   | InvalidTypeParameter
+  | InvalidUiToken
   | InvalidUsingSyntax
   | InvalidWarehousePath
   | LakeCorrupted
@@ -2476,6 +2483,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_STATEMENT_SYNTAX',
   'INVALID_TABLE_PATH',
   'INVALID_TYPE_PARAMETER',
+  'INVALID_UI_TOKEN',
   'INVALID_USING_SYNTAX',
   'INVALID_WAREHOUSE_PATH',
   'LAKE_CORRUPTED',

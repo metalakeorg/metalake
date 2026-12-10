@@ -2618,6 +2618,18 @@ params = []
 message = "invalid type <type> parameter (fixed length): value <value>"
 params = []
 
+[conditions.INVALID_UI_TOKEN]
+class = "condition"
+area = "ui_api"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid ui token: <reason>"
+params = [
+  { name = "reason", type = "value" },
+]
+
 [conditions.INVALID_USING_SYNTAX]
 class = "condition"
 area = "engines"

@@ -1934,6 +1934,19 @@ class InvalidTypeParameter(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidUiToken(UsageError):
+    """INVALID_UI_TOKEN: invalid ui token: <reason>
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_UI_TOKEN"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidUsingSyntax(UsageError):
     """INVALID_USING_SYNTAX: invalid using syntax: statement <statement>
 
@@ -4095,6 +4108,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_STATEMENT_SYNTAX": InvalidStatementSyntax,
     "INVALID_TABLE_PATH": InvalidTablePath,
     "INVALID_TYPE_PARAMETER": InvalidTypeParameter,
+    "INVALID_UI_TOKEN": InvalidUiToken,
     "INVALID_USING_SYNTAX": InvalidUsingSyntax,
     "INVALID_WAREHOUSE_PATH": InvalidWarehousePath,
     "LAKE_CORRUPTED": LakeCorrupted,
@@ -4397,6 +4411,7 @@ __all__ = [
     "InvalidStatementSyntax",
     "InvalidTablePath",
     "InvalidTypeParameter",
+    "InvalidUiToken",
     "InvalidUsingSyntax",
     "InvalidWarehousePath",
     "LakeCorrupted",

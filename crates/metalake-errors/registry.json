@@ -4511,6 +4511,16 @@
    "sqlstate": "42804",
    "estado": "activo"
   },
+  "INVALID_UI_TOKEN": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "reason": "value!"
+   }
+  },
   "INVALID_USING_SYNTAX": {
    "tipo": "condicion",
    "claves": [

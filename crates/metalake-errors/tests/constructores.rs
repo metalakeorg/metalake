@@ -3418,6 +3418,16 @@ fn every_constructor_builds_its_condition() {
             "invalid type decimal(10,2) parameter (fixed length): value x, y: z",
         ),
         (
+            InvalidUiToken::new("x, y: z").into(),
+            "INVALID_UI_TOKEN",
+            "invalid ui token: x, y: z",
+        ),
+        (
+            InvalidUiToken::new("x, y: z").into(),
+            "INVALID_UI_TOKEN",
+            "invalid ui token: x, y: z",
+        ),
+        (
             InvalidUsingSyntax::new("select 1").into(),
             "INVALID_USING_SYNTAX",
             "invalid using syntax: statement select 1",

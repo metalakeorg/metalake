@@ -3092,6 +3092,19 @@ begin
     )::text;
 end $$;
 
+-- INVALID_UI_TOKEN: SQLSTATE 22023 · usage · never.
+create or replace function @schema@.raise_invalid_ui_token(reason text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('invalid ui token: <reason>', jsonb_build_object('reason', reason)),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_UI_TOKEN',
+      'params', jsonb_strip_nulls(jsonb_build_object('reason', reason))
+    )::text;
+end $$;
+
 -- INVALID_USING_SYNTAX: SQLSTATE 42601 · usage · never.
 create or replace function @schema@.raise_invalid_using_syntax(statement text) returns void
 language plpgsql as $$
