@@ -9,3 +9,4 @@ in `image/`.
 | Session | Outcome |
 |---|---|
 | `20261209T102842Z-0e13abed` | Incomplete. Generation and seeding passed at every level; the runner was killed (status 137, no traceback) at 16:38 UTC, 5 h 12 min in, after the 8 warm-ups and 20 of the 48 measured runs, all valid. No analysis. |
+| `20261209T175618Z-8572e62c` | Incomplete. Resumed the first session's log; generation and seeding passed again, 8 warm-ups and 16 more measured runs, all valid: 36 of 48. The engine host powered off, and so terminated, at 00:05 UTC, 6 h after it booted: the testbed's lifetime limit, which also stopped the first session (deviation 1). |

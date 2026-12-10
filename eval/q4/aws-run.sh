@@ -66,7 +66,8 @@ up() {
 
   log "testbed: init, plan, apply"
   (cd "$testbed" && TERRAFORM="$TF" AWS_CLI="$AWS" ./init.sh >/dev/null)
-  tf plan -input=false -no-color -out=testbed.tfplan | tail -3
+  # A session of 1 TB outlasts the testbed's default lifetime of 6 h: 12 h, the most it allows.
+  tf plan -input=false -no-color -var max_lifetime_minutes=720 -out=testbed.tfplan | tail -3
   tf apply -input=false -no-color testbed.tfplan | tail -3
   rm -f "$testbed/testbed.tfplan"
 

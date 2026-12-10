@@ -1,0 +1,26 @@
+[18:06:20] session 20261209T175618Z-8572e62c, commit 8572e62c0206638f50fc4d2c8e4905b27a1a44d3, levels 1,10,100,1000
+[18:06:20] harness image, archive sha256 f10eb1ec8a17f5bb8e08bc87d73b5d5f08434c202ccf91dea4d65aa21f457b7e
+[18:06:38] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+NOTICE:  role "q4probe" does not exist, skipping
+[18:06:49] level 1 GB: generate
+{"level": "1gb", "target_bytes": 1000000000, "bytes": 1000069688, "rows": 29464000, "expected": {"sum_id": 434063633268000, "sum_x": 14731332.028176902, "sum_y": 15446239336103, "sum_length_s": 471424000}}
+[18:07:23] level 1 GB: seed
+{"table": "bench.t_1gb", "registered": 1000, "refused": [], "footers_stored": 1000, "files": 1000, "footers": 1000, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+[18:08:11] level 10 GB: generate
+{"level": "10gb", "target_bytes": 10000000000, "bytes": 9999207860, "rows": 295692000, "expected": {"sum_id": 43716879284154000, "sum_x": 147837491.68796128, "sum_y": 155029924410311, "sum_length_s": 4731072000}}
+[18:09:06] level 10 GB: seed
+{"table": "bench.t_10gb", "registered": 1000, "refused": [], "footers_stored": 1000, "files": 1000, "footers": 1000, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+[18:11:10] level 100 GB: generate
+{"level": "100gb", "target_bytes": 100000000000, "bytes": 99994578117, "rows": 2957964000, "expected": {"sum_id": 4374775511169018000, "sum_x": 1478961569.2741015, "sum_y": 1550809903978237, "sum_length_s": 47327424000}}
+[18:15:08] level 100 GB: seed
+{"table": "bench.t_100gb", "registered": 1000, "refused": [], "footers_stored": 1000, "files": 1000, "footers": 1000, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+[18:17:10] level 1000 GB: generate
+{"level": "1000gb", "target_bytes": 1000000000000, "bytes": 999966657126, "rows": 29580676000, "expected": {"sum_id": 437508196293697662000, "sum_x": 14790345584.753891, "sum_y": 15508827433595666, "sum_length_s": 473290816000}}
+[18:52:20] level 1000 GB: seed
+{"table": "bench.t_1000gb", "registered": 1000, "refused": [], "footers_stored": 1000, "files": 1000, "footers": 1000, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+{"levels": ["1gb", "10gb", "100gb", "1000gb"], "footer_min": 2103, "footer_max": 2281, "spread": 178, "ok": true}
+[18:54:06] resuming session 20261209T102842Z-0e13abed's log
+[18:54:08] runner
