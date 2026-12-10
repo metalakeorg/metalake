@@ -37,7 +37,6 @@ impl Owner {
     /// Refuses a call from a process other than the one that made `what`, or on a closed lake.
     pub fn check(&self, py: Python<'_>, what: &str) -> PyResult<()> {
         if self.process != std::process::id() {
-            let message = format!("this {what} was opened in another process: connect again in this one");
             return Err(to_python(
                 py,
                 Error::condition(
@@ -46,7 +45,6 @@ impl Owner {
             ));
         }
         if self.closed.load(Ordering::Acquire) {
-            let message = format!("this {what} belongs to a closed Lake: connect again");
             return Err(to_python(
                 py,
                 Error::condition(LakeNotOpen::new(&*self.lake).object(what)),

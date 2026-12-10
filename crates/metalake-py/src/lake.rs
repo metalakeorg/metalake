@@ -10,7 +10,6 @@ use metalake_client::{
 };
 use metalake_errors::{CannotMoveToPointWithEngines, MissingRegisterTable, RefNotFound};
 use metalake_errors_transport::report::Report;
-use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 
@@ -524,7 +523,11 @@ impl PyLake {
         on: Option<String>,
     ) -> PyResult<PyRegistered> {
         self.owner.check(py, "Lake")?;
-        let table = table.ok_or_else(|| pyo3::PyErr::from(Report::new(MissingRegisterTable::new())))?;
+        let table = table.ok_or_else(|| {
+            let mut missing = MissingRegisterTable::new();
+            missing.r#ref = on.clone().map(Into::into);
+            pyo3::PyErr::from(Report::new(missing))
+        })?;
         let partition = partition
             .map(|p| {
                 p.iter()

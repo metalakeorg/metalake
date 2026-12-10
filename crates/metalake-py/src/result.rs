@@ -252,7 +252,7 @@ fn recent(polars: &Bound<'_, PyModule>) -> PyResult<()> {
         let (major, minor) = POLARS;
         return Err(pyo3::PyErr::from(Report::new(
             PythonLibraryNotInstalled::new("polars")
-                .expected(major.to_string())
+                .expected(format!("{major}.{minor}"))
                 .value(version.to_string())
                 .too_old(),
         )));

@@ -4,7 +4,6 @@
 use metalake_client::{Error, Kind};
 use metalake_errors::{Cause, PythonExceptionBuildFailed};
 use metalake_errors_transport::report::Report;
-use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
 fn class(kind: Kind) -> &'static str {

@@ -267,7 +267,6 @@ impl PyTable {
             ("snapshot", None, None) => StartAt::Snapshot,
             ("latest", None, None) => StartAt::Latest,
             (other, None, None) => {
-                let message = format!("follow starts at \"snapshot\" or \"latest\", not {other:?}");
                 return Err(to_python(
                     py,
                     Error::condition(
@@ -281,7 +280,12 @@ impl PyTable {
         let interval = Duration::try_from_secs_f64(interval)
             .ok()
             .filter(|i| !i.is_zero())
-            .ok_or_else(|| to_python(py, Error::condition(InvalidDuration::new(self.path.to_string()))))?;
+            .ok_or_else(|| {
+                to_python(
+                    py,
+                    Error::condition(InvalidDuration::new(self.path.to_string()).argument("interval")),
+                )
+            })?;
         let (lake, path) = (self.lake.clone(), self.path.clone());
         let follower = wait(py, async move { lake.follow(&path, start).await })?;
         let follower = follower.map_err(|e| to_python(py, e))?;
@@ -305,8 +309,12 @@ impl PyTable {
         message: Option<String>,
     ) -> PyResult<PyWriter> {
         self.owner.check(py, "Table")?;
-        let commit_every = Duration::try_from_secs_f64(commit_every)
-            .map_err(|_| to_python(py, Error::condition(InvalidDuration::new(self.path.to_string()))))?;
+        let commit_every = Duration::try_from_secs_f64(commit_every).map_err(|_| {
+            to_python(
+                py,
+                Error::condition(InvalidDuration::new(self.path.to_string()).argument("commit_every")),
+            )
+        })?;
         let options = WriterOptions {
             app_id,
             mode: upsert_on.map_or(Mode::Append, Mode::Upsert),

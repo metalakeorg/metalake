@@ -62,7 +62,6 @@ where
     F::Output: Send + 'static,
 {
     if cfg!(target_os = "macos") && forked() {
-        let message = "a process forked from one that used metalake cannot connect on macOS: start it with `spawn`";
         return Err(to_python(py, Error::condition(UnsupportedFork::new())));
     }
     let (sender, mut receiver) = channel();
