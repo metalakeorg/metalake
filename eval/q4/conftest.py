@@ -1,4 +1,4 @@
-"""What Q4's local tests share: the stand-in's lake, two small levels generated and seeded into it once per session."""
+"""What Q4's local tests share: the stand-in's lake, two small levels generated and loaded into it once per session."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ LEVELS = {1: 20_000_000, 10: 200_000_000}  # 1,000 files of 20 and 200 kB
 
 @pytest.fixture(scope="session")
 def lake(tmp_path_factory) -> dict:
-    """A fresh catalog schema and prefix, two small levels generated and seeded into it."""
+    """A fresh catalog schema and prefix, two small levels generated and loaded into it."""
     run = uuid.uuid4().hex[:8]
     bucket, catalog = os.environ["Q1_BUCKET"], os.environ["Q1_CATALOG"]
     pafs.S3FileSystem(
@@ -37,16 +37,16 @@ def lake(tmp_path_factory) -> dict:
         metalake.init(catalog, f"{out}/warehouse", schema=schema).close()
     finally:
         os.chdir(here)
-    labels, manifests, seeded = [], {}, {}
+    labels, manifests, loaded = [], {}, {}
     for level, target in LEVELS.items():
         manifests[level] = generate.main(
             ["--prereg", str(PREREG), "--level", str(level), "--out", out, "--work", str(work), "--jobs", "4",
              "--target-bytes", str(target)]
         )
         label = f"{level}gb-test"
-        seeded[level] = seed.main(
+        loaded[level] = seed.main(
             ["--prereg", str(PREREG), "--catalog", catalog, "--schema", schema, "--out", out, "--label", label]
         )
         labels.append(label)
     return {"out": out, "catalog": catalog, "schema": schema, "labels": labels, "manifests": manifests,
-            "seeded": seeded}
+            "loaded": loaded}

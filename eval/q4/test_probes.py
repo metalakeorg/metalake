@@ -1,5 +1,5 @@
 """The probes on the harness image, end to end on the local stand-in (local-up.sh): q1-scan in its own container,
-the probes outside it. The control the design carries is checked first: the floor talks to no PostgreSQL, so its
+the probes outside it. The control the design carries is checked first: the baseline talks to no PostgreSQL, so its
 runs must show 0 statements and 0 bytes on the catalog's port.
 
 Skipped unless the stand-in is up and the image q4-harness is built (docker build -t q4-harness eval/q1).
@@ -70,7 +70,7 @@ def measured(harness, case: str, level: str) -> dict:
     return answer | (pg_after - pg_before) | probes.network_delta(net_before, net_after)
 
 
-def test_the_floor_talks_to_no_postgres(harness, lake):
+def test_the_baseline_talks_to_no_postgres(harness, lake):
     for label in lake["labels"]:
         measured(harness, "A", label)  # warm-up
         run = measured(harness, "A", label)

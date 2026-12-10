@@ -4,8 +4,8 @@
 
 [meta]
 id = "q4"
-title = "Control plane off the data path, 1 GB to 1 TB"
-question = "Does PostgreSQL stay off the data path when an engine scans a MetaLake table, from 1 GB to 1 TB?"
+title = "Scalability with data size: catalog overhead from 1 GB to 1 TB"
+question = "As the data an engine scans in a MetaLake table grows from 1 GB to 1 TB, do the catalog's cost per query and MetaLake's overhead over a baseline without a catalog stay constant?"
 status = "frozen"                    # draft | frozen
 registered = "2026-12-09"
 metalake = "0.9.0"                   # Q1's: its q1-scan, Cargo.lock and wheel, unchanged
@@ -21,29 +21,29 @@ from_q1 = [
   "H2: a bound of 4 MiB per query, against Q1's 1 MiB: 1,000 footers of about 2.2 kB",
   "validity: sum(id) passes int64 at 1 TB, about 4.4e20, and DataFusion's sum wraps; it is checked exactly modulo 2^64",
   "procedure: a run may take 120 minutes, against Q1's 30: a scan of 1 TB takes about 35 at Q1's 0.5 GB/s",
-  "seeding_check: footers within 10 % across levels, as Q1's deviation 1 set it before its measured run",
+  "load check: footers within 10 % across levels, as Q1's deviation 1 set it before its measured run",
 ]
 
 [[hypothesis]]
 id = "H1"
-name = "invariance"
-claim = "The work PostgreSQL does per query does not grow with the bytes scanned."
+name = "constant catalog cost"
+claim = "The catalog's cost per query is independent of data size."
 measure = ["pg_calls", "pg_bytes"]
 pass = "pg_calls per query is equal at every level; max/min of the median pg_bytes across levels <= 1.10"
 refuted_by = "pg_calls differing between levels, or median pg_bytes varying by more than 10 %"
 
 [[hypothesis]]
 id = "H2"
-name = "bound"
-claim = "PostgreSQL serves bounded metadata per query and no data."
+name = "upper bound"
+claim = "The catalog transfers metadata within a fixed upper bound per query, and no data."
 measure = ["pg_bytes", "inline_files"]
 pass = "pg_bytes <= 4194304 in every valid run of case B; inline_files = 0"
 refuted_by = "any valid run of case B above 4 MiB on the PostgreSQL connection"
 
 [[hypothesis]]
 id = "H3"
-name = "parity"
-claim = "MetaLake scans at the speed of the engine reading the same files without a catalog."
+name = "overhead"
+claim = "MetaLake's query time is within 5 % of the baseline's: the same engine reading the same files without a catalog."
 measure = ["t_total_ms"]
 pass = "at 1 TB, median(B) / median(A) <= 1.05"
 refuted_by = "a ratio of medians above 1.05 at 1 TB"
@@ -63,7 +63,7 @@ query_rule = "every column is read; no aggregate is answerable from file statist
 
 [[design.case]]
 id = "A"
-name = "floor"
+name = "baseline"
 engine = "DataFusion 55.2.0, object_store 0.13.2, parquet 59.3.2 (the versions of metalake 0.9.0)"
 plan = "the generator's list of the 200 paths, given to the engine"
 
@@ -74,16 +74,16 @@ engine = "MetaLake's Rust client at tag v0.9.0 (Session::run), the code PyPI's m
 plan = "plan() in PostgreSQL, footers included (FTR-1)"
 
 [design.timing]
-process = "q1-scan: one process holds both cases; one MetaLake session and one floor context per level, opened once"
+process = "q1-scan: one process holds both cases; one MetaLake session and one baseline context per level, opened once"
 boundary = "from submitting the SQL text to holding the last Arrow batch, the same instant pair in A and B"
 
 [procedure]
-seeding = [
+load = [
   "generate the level's 1,000 files and upload them to S3",
   "register them in place as bench.t_<level>gb (lake.register)",
   "store their footers in the catalog through the protocol's add_footers (FTR-1), as MetaLake's writer does in its commits; in 0.9.0 lake.maintain('footers') fills only files with no footer_size, which register records",
 ]
-seeding_check = "1,000 files registered, 1,000 footer rows, 0 inline files, footer sizes within 10 % of the smallest across levels; otherwise abort"
+load_check = "1,000 files registered, 1,000 footer rows, 0 inline files, footer sizes within 10 % of the smallest across levels; otherwise abort"
 session = "one MetaLake session, opened once before any measured run"
 warmup_runs = 1                      # per case and level, discarded
 runs = 6                             # per case and level
@@ -98,7 +98,7 @@ pg_rows = "rows returned by PostgreSQL during the run (pg_stat_statements delta)
 pg_exec_ms = "execution time inside PostgreSQL during the run (pg_stat_statements delta)"
 pg_bytes = "TCP bytes on port 5432 in both directions on the engine host (kernel counters)"
 s3_bytes = "TCP bytes on port 443 in both directions on the engine host (kernel counters)"
-inline_files = "data files of the table with no path (INL-1), counted once after seeding"
+inline_files = "data files of the table with no path (INL-1), counted once after the load phase"
 checksum = "the four sums of the query"
 
 [validity]
@@ -113,8 +113,8 @@ interval = "95 % CI of the median from order statistics: with 6 runs, [min, max]
 ratio_interval = "95 % bootstrap CI of median(B) / median(A): 10,000 resamples, design seed"
 verdict = "each hypothesis passes or fails by its rule; all three are reported"
 figures = [
-  "F1: bytes per query on port 5432 and on port 443 against the level, log-log",
-  "F2: t_total_ms of A and B against the level, medians with intervals",
+  "F1: network traffic per query with PostgreSQL (port 5432) and S3 (port 443) against data size, log-log",
+  "F2: query time (t_total_ms) of A and B against data size, medians with intervals",
 ]
 
 [environment]
@@ -131,8 +131,8 @@ id = 1
 date = "2026-12-09"
 section = "procedure.session"
 frozen = "one MetaLake session, opened once before any measured run; one AWS session runs the whole matrix"
-now = "a session that stops is resumed by a new AWS session on a new testbed: its log starts as the earlier session's, whose valid measured runs the runner keeps (runner.py's own rule), and a new catalog is seeded from the same files in the data bucket; the runner is started again from its log up to three times; the session records the host's memory each minute, Docker's events, and the kernel's, Docker's and the SSM agent's logs"
-observed = "session 20261209T102842Z-0e13abed: generation, seeding and the seeding check passed at every level; the runner was killed with status 137 and no traceback at 16:38 UTC, 5 h 12 min in, after the 8 warm-ups and 20 of the 48 measured runs, all valid"
+now = "a session that stops is resumed by a new AWS session on a new testbed: its log starts as the earlier session's, whose valid measured runs the runner keeps (runner.py's own rule), and a new catalog is loaded from the same files in the data bucket; the runner is started again from its log up to three times; the session records the host's memory each minute, Docker's events, and the kernel's, Docker's and the SSM agent's logs"
+observed = "session 20261209T102842Z-0e13abed: generation, the load phase and the load check passed at every level; the runner was killed with status 137 and no traceback at 16:38 UTC, 5 h 12 min in, after the 8 warm-ups and 20 of the 48 measured runs, all valid"
 cause = "the testbed's lifetime limit: the engine host powers off, and so terminates, 6 h after it boots (eval/infra/testbed, max_lifetime_minutes = 360), and Q4's session takes about 13 h; found when the resuming session 20261209T175618Z-8572e62c stopped the same way at 00:05 UTC, 6 h after its host booted, with 36 of the 48 measured runs valid; its host's memory never passed 8.2 GiB of 60"
 lifetime = "the engine host's lifetime is set to 12 h, the most the testbed allows, from the session after 20261209T175618Z-8572e62c on"
 effect = "the 20 runs stand and the resuming session runs the 28 others, with a warm-up per case and level of its own; the hypotheses, thresholds, query, cases and analysis are unchanged; runs of one cell may come from two catalogs that hold the same files and footers"

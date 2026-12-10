@@ -148,16 +148,16 @@ def figures(result: dict, out: Path) -> list[Path]:
     fig, ax = plt.subplots(figsize=(3.4, 2.4))
     for case, key, label, marker in (("B", "pg_bytes", "PostgreSQL (5432), MetaLake", "o"),
                                      ("B", "s3_bytes", "S3 (443), MetaLake", "s"),
-                                     ("A", "s3_bytes", "S3 (443), floor", "^")):
+                                     ("A", "s3_bytes", "S3 (443), baseline", "^")):
         xs = [data[lv] for lv in levels if f"{case}/{lv}" in stats]
         ys = [stats[f"{case}/{lv}"][key]["median"] for lv in levels if f"{case}/{lv}" in stats]
         ax.plot(xs, ys, marker=marker, label=label)
-    ax.set(xscale="log", yscale="log", xlabel="Data scanned (bytes)", ylabel="Bytes per query")
+    ax.set(xscale="log", yscale="log", xlabel="Data scanned (bytes)", ylabel="Network traffic per query (bytes)")
     ax.legend(fontsize=6)
     written += save(fig, out / "q4-f1-bytes")
 
     fig, ax = plt.subplots(figsize=(3.4, 2.4))
-    for case, label, marker in (("A", "Floor", "^"), ("B", "MetaLake", "o")):
+    for case, label, marker in (("A", "Baseline", "^"), ("B", "MetaLake", "o")):
         cells = [stats[f"{case}/{lv}"]["t_total_ms"] for lv in levels if f"{case}/{lv}" in stats]
         xs = [data[lv] for lv in levels if f"{case}/{lv}" in stats]
         ys = [c["median"] for c in cells]

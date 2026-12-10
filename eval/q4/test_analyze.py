@@ -47,7 +47,7 @@ def test_eleven_runs_narrow_the_interval():
     assert (low, high) == (2, 10) and coverage >= 0.95
 
 
-def test_all_three_pass_when_metalake_matches_the_floor(tmp_path):
+def test_all_three_pass_when_metalake_matches_the_baseline(tmp_path):
     result = run(tmp_path, log(tmp_path))
     assert {k: v["pass"] for k, v in result["verdicts"].items()} == {"H1": True, "H2": True, "H3": True}
     assert result["incomplete"] == []

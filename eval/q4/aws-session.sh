@@ -17,7 +17,7 @@
 #                          archive SHA-256 as checked here, and postgres:17's
 #   q4.jsonl               the runner's raw log, one line per run, flushed as each run ends
 #   results/               the analysis: q4.json, q4.md, the figures
-#   data/                  the levels' manifests and seeding reports (also kept in the data bucket)
+#   data/                  the levels' manifests and load reports (also kept in the data bucket)
 #   host/                  cloud-init's output, the host's facts, its memory each minute (memory.log), Docker's
 #                          events (docker-events.jsonl), and the kernel's, Docker's and the SSM agent's logs
 #   resumed.json           the earlier session whose log this one resumes, and that log's SHA-256
@@ -111,7 +111,7 @@ psql -c "drop role if exists q4probe" -c "create role q4probe login password '${
 mkdir -p "$work/lake-$session"
 harness sh -c "cd /work/lake-${session} && python -c \"import metalake; metalake.init('${catalog}', '${out}/warehouse').close()\""
 
-# 3. Generation (a file already in the data bucket with its recorded size is kept) and seeding, level by level.
+# 3. Generation (a file already in the data bucket with its recorded size is kept) and the load phase, level by level.
 labels=()
 for level in ${levels//,/ }; do
   log "level ${level} GB: generate"

@@ -1,4 +1,4 @@
-"""Q1's seeding: the files of a generated level become a MetaLake table, in place, with their footers in the catalog.
+"""Q1's load phase: the files of a generated level become a MetaLake table, in place, with their footers in the catalog.
 
     python seed.py --prereg preregistration.toml --catalog postgresql://user@host/db --out s3://bucket/q1 --level 1
 
@@ -33,7 +33,7 @@ def manifest(out: str, label: str) -> dict:
 
 
 def write_report(out: str, label: str, report: dict) -> None:
-    """The seeding report next to the manifests, where the runner reads it into the session's first line."""
+    """The load report next to the manifests, where the runner reads it into the session's first line."""
     fs, root = generate.filesystem(out.rstrip("/"))
     with fs.open_output_stream(f"{root}/seeding/level={label}.json") as stream:
         stream.write(json.dumps(report).encode())
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> dict:
         write_report(args.out, label, report)
     print(json.dumps(report))
     if not report["ok"]:
-        raise SystemExit(f"seeding check failed: {json.dumps(report)}")
+        raise SystemExit(f"load check failed: {json.dumps(report)}")
     return report
 
 

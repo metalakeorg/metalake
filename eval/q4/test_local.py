@@ -1,4 +1,4 @@
-"""Generation, seeding and q1-scan end to end, on the local stand-in for AWS (local-up.sh): PostgreSQL 17 and MinIO.
+"""Generation, the load phase and q1-scan end to end, on the local stand-in for AWS (local-up.sh): PostgreSQL 17 and MinIO.
 
 Skipped unless Q1_CATALOG names the stand-in's catalog and q1-scan is built (cargo build --release in scan/).
 """
@@ -46,8 +46,8 @@ def scan(lake):
     process.wait(timeout=30)
 
 
-def test_seeding_as_registered(lake):
-    for report in lake["seeded"].values():
+def test_load_as_registered(lake):
+    for report in lake["loaded"].values():
         assert report["ok"] and report["files"] == 200 and report["footers"] == 200 and report["inline_files"] == 0
     assert seed.across(lake["out"], lake["labels"])["ok"]
 
