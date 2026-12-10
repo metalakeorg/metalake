@@ -4979,6 +4979,16 @@ fn every_constructor_builds_its_condition() {
             "storage list failed: connection reset: retried, gave up",
         ),
         (
+            StorageObjectNotFound::new("s3://lake/t/f.parquet").into(),
+            "STORAGE_OBJECT_NOT_FOUND",
+            "storage object not found: path s3://lake/t/f.parquet",
+        ),
+        (
+            StorageObjectNotFound::new("s3://lake/t/f.parquet").into(),
+            "STORAGE_OBJECT_NOT_FOUND",
+            "storage object not found: path s3://lake/t/f.parquet",
+        ),
+        (
             StoragePathParseFailed::new("https://engine.example:8443", "connection reset: retried, gave up").into(),
             "STORAGE_PATH_PARSE_FAILED",
             "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up",

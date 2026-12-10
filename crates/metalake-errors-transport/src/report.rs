@@ -97,6 +97,14 @@ impl Report {
         self.0.condition.condition()
     }
 
+    /// Whether it is the condition `name`: `NAME` matches the condition and each of its reasons, `NAME.REASON` that
+    /// reason alone. What code that decides by an error asks.
+    #[must_use]
+    pub fn is(&self, name: &str) -> bool {
+        let raised = self.condition().name();
+        raised == name || raised.strip_prefix(name).is_some_and(|rest| rest.starts_with('.'))
+    }
+
     /// The wire form of one parameter of its condition, if it has a value: with [`Condition::name`], what a test
     /// checks to know which condition was raised, and on what.
     #[must_use]

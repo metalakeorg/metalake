@@ -4032,6 +4032,18 @@ params = [
   { name = "cause", type = "cause" },
 ]
 
+[conditions.STORAGE_OBJECT_NOT_FOUND]
+class = "boundary"
+area = "object_store"
+sqlstate = "58P01"
+kind = "failed"
+retry = "never"
+http = 404
+message = "storage object not found: path <path>"
+params = [
+  { name = "path", type = "path" },
+]
+
 [conditions.STORAGE_PATH_PARSE_FAILED]
 class = "boundary"
 area = "object_store"

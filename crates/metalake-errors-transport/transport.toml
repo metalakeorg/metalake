@@ -779,7 +779,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "object-store"
 discriminator = ["tipo"]
-condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND", "STORAGE_READ_FAILED", "STORAGE_WRITE_FAILED"]
+condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND", "STORAGE_READ_FAILED", "STORAGE_WRITE_FAILED", "STORAGE_OBJECT_NOT_FOUND"]
 
 [boundary."lib:object_store".decode]
 cause = "tipo"

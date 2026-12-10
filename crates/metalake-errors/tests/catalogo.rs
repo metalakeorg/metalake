@@ -284,6 +284,7 @@ const EXPECTED: &[&str] = &[
     "STATEMENT_FILE_READ_FAILED|boundary|io|58030|failed|never|500|-|statement file read failed: file <file>: <cause>|file:path:r,cause:cause:r|",
     "STORAGE_LISTING_FILE_NOT_FOUND|condition|retention|58P01|failed|never|500|-|storage listing file not found: path <path>, prefixes <prefixes>|path:path:r,prefixes:list:r|",
     "STORAGE_LIST_FAILED|boundary|object_store|58030|failed|never|500|-|storage list failed: <cause>|cause:cause:r|",
+    "STORAGE_OBJECT_NOT_FOUND|boundary|object_store|58P01|failed|never|404|-|storage object not found: path <path>|path:path:r|",
     "STORAGE_PATH_PARSE_FAILED|boundary|object_store|58030|failed|never|500|-|storage path parse failed: url <url>: <cause>|url:url:r,cause:cause:r|",
     "STORAGE_READ_FAILED|boundary|object_store|58030|failed|call|503|-|storage read failed[, path <path>]: <cause>|path:path:o,cause:cause:r|",
     "STORAGE_WRITE_FAILED|boundary|object_store|58030|failed|call|503|-|storage write failed[, path <path>]: <cause>|path:path:o,cause:cause:r|",

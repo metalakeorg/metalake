@@ -1652,6 +1652,12 @@ export interface StorageListFailed {
   params: { cause: string };
 }
 
+/** `STORAGE_OBJECT_NOT_FOUND`: storage object not found: path <path> */
+export interface StorageObjectNotFound {
+  condition: 'STORAGE_OBJECT_NOT_FOUND';
+  params: { path: string };
+}
+
 /** `STORAGE_PATH_PARSE_FAILED`: storage path parse failed: url <url>: <cause> */
 export interface StoragePathParseFailed {
   condition: 'STORAGE_PATH_PARSE_FAILED';
@@ -2228,6 +2234,7 @@ export type Condition =
   | StatementFileReadFailed
   | StorageListingFileNotFound
   | StorageListFailed
+  | StorageObjectNotFound
   | StoragePathParseFailed
   | StorageReadFailed
   | StorageWriteFailed
@@ -2521,6 +2528,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'STATEMENT_FILE_READ_FAILED',
   'STORAGE_LISTING_FILE_NOT_FOUND',
   'STORAGE_LIST_FAILED',
+  'STORAGE_OBJECT_NOT_FOUND',
   'STORAGE_PATH_PARSE_FAILED',
   'STORAGE_READ_FAILED',
   'STORAGE_WRITE_FAILED',

@@ -4993,6 +4993,16 @@ const CASES: &[Case] = &[
         "storage list failed: connection reset: retried, gave up",
     ),
     (
+        "STORAGE_OBJECT_NOT_FOUND",
+        &[("path", "s3://lake/t/f.parquet")],
+        "storage object not found: path s3://lake/t/f.parquet",
+    ),
+    (
+        "STORAGE_OBJECT_NOT_FOUND",
+        &[("path", "s3://lake/t/f.parquet")],
+        "storage object not found: path s3://lake/t/f.parquet",
+    ),
+    (
         "STORAGE_PATH_PARSE_FAILED",
         &[
             ("url", "https://engine.example:8443"),

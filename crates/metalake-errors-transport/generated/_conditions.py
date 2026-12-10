@@ -3176,6 +3176,19 @@ class StorageListFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class StorageObjectNotFound(MetaLakeError):
+    """STORAGE_OBJECT_NOT_FOUND: storage object not found: path <path>
+
+    SQLSTATE 58P01 · failed · never retried · HTTP 404 · boundary.
+    """
+
+    name: ClassVar[str] = "STORAGE_OBJECT_NOT_FOUND"
+    sqlstate: ClassVar[str] = "58P01"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
+    class_: ClassVar[str] = "boundary"
+
+
 class StoragePathParseFailed(MetaLakeError):
     """STORAGE_PATH_PARSE_FAILED: storage path parse failed: url <url>: <cause>
 
@@ -4098,6 +4111,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "STATEMENT_FILE_READ_FAILED": StatementFileReadFailed,
     "STORAGE_LISTING_FILE_NOT_FOUND": StorageListingFileNotFound,
     "STORAGE_LIST_FAILED": StorageListFailed,
+    "STORAGE_OBJECT_NOT_FOUND": StorageObjectNotFound,
     "STORAGE_PATH_PARSE_FAILED": StoragePathParseFailed,
     "STORAGE_READ_FAILED": StorageReadFailed,
     "STORAGE_WRITE_FAILED": StorageWriteFailed,
@@ -4393,6 +4407,7 @@ __all__ = [
     "StatementFileReadFailed",
     "StorageListFailed",
     "StorageListingFileNotFound",
+    "StorageObjectNotFound",
     "StoragePathParseFailed",
     "StorageReadFailed",
     "StorageWriteFailed",

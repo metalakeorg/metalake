@@ -4838,6 +4838,19 @@ begin
     )::text;
 end $$;
 
+-- STORAGE_OBJECT_NOT_FOUND: SQLSTATE 58P01 · failed · never.
+create or replace function @schema@.raise_storage_object_not_found(path text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58P01',
+    message = @schema@.render('storage object not found: path <path>', jsonb_build_object('path', path)),
+    detail = jsonb_build_object(
+      'condition', 'STORAGE_OBJECT_NOT_FOUND',
+      'params', jsonb_strip_nulls(jsonb_build_object('path', path))
+    )::text;
+end $$;
+
 -- STORAGE_PATH_PARSE_FAILED: SQLSTATE 58030 · failed · never.
 create or replace function @schema@.raise_storage_path_parse_failed(url text, cause text) returns void
 language plpgsql as $$
