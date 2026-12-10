@@ -158,8 +158,13 @@ async fn api_never_falls_back() {
     for path in ["/api", "/api/", "/api/v1/status", "/api/refs/main"] {
         let answer = get(path).await;
         assert_eq!(answer.status, StatusCode::NOT_FOUND, "{path}");
-        assert_eq!(answer.header(header::CONTENT_TYPE), Some("application/json"), "{path}");
-        assert!(answer.body.starts_with(br#"{"kind":"usage""#), "{path}");
+        assert_eq!(
+            answer.header(header::CONTENT_TYPE),
+            Some("application/problem+json"),
+            "{path}"
+        );
+        let body: serde_json::Value = serde_json::from_slice(&answer.body).unwrap();
+        assert_eq!(body["condition"], "UI_ROUTE_NOT_FOUND", "{path}");
     }
     let posted = send(built_router(), Method::POST, "/api/v1/sql", &[]).await;
     assert_eq!(posted.status, StatusCode::NOT_FOUND);
@@ -595,7 +600,11 @@ mod access {
                 Some("Bearer"),
                 "{authorization:?}"
             );
-            assert!(answer.body.starts_with(br#"{"kind":"usage""#), "{authorization:?}");
+            let body: serde_json::Value = serde_json::from_slice(&answer.body).unwrap();
+            assert_eq!(
+                body["condition"], "UI_ACCESS_DENIED.MISSING_CREDENTIAL",
+                "{authorization:?}"
+            );
         }
     }
 

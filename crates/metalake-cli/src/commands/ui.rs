@@ -80,8 +80,10 @@ async fn listen(asked: Option<u16>, preferred: u16) -> Result<TcpListener, Error
 
 /// The redirect file, opened in the browser. Failing to is said, not fatal: the URL is printed.
 fn opened(url: &str) -> Option<Redirect> {
-    let redirect = browser::directory().and_then(|dir| Redirect::write(&dir, url));
-    match redirect.and_then(|redirect| browser::open(&redirect).map(|()| redirect)) {
+    let redirect = browser::directory()
+        .map_err(|e| e.to_string())
+        .and_then(|dir| Redirect::write(&dir, url).map_err(|e| e.to_string()));
+    match redirect.and_then(|redirect| browser::open(&redirect).map(|()| redirect).map_err(|e| e.to_string())) {
         Ok(redirect) => Some(redirect),
         Err(e) => {
             eprintln!("could not open a browser ({e}): open {url}");

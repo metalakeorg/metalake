@@ -83,7 +83,11 @@ fn ref_from_sequence() {
     // A ref starts only from a snapshot its parent keeps (RET-6): a tag's own sequence is none, and is refused.
     let refused = run(&dir, &["branch", "create", "old", "--from", &format!("main@{mark}")]);
     assert_eq!(refused.status.code(), Some(1));
-    assert!(text(&refused.stderr).contains("REF_START_NOT_RETAINED"), "{}", text(&refused.stderr));
+    assert!(
+        text(&refused.stderr).contains("REF_START_NOT_RETAINED"),
+        "{}",
+        text(&refused.stderr)
+    );
 
     // The latest one before the tag holds the two rows.
     let started = (1..mark).rev().find(|seq| {

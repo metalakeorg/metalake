@@ -37,7 +37,8 @@ async fn main() -> std::io::Result<()> {
     let redirect = if no_browser {
         None
     } else {
-        let redirect = Redirect::write(&browser::directory()?, &url)?;
+        let directory = browser::directory().map_err(|e| std::io::Error::other(e.to_string()))?;
+        let redirect = Redirect::write(&directory, &url)?;
         eprintln!("redirect file: {}", redirect.path().display());
         browser::open(&redirect)?;
         Some(redirect)

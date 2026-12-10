@@ -27,7 +27,6 @@ use crate::assets::{File, Files, INDEX};
 const UNBUILT: &str = include_str!("unbuilt.html");
 
 /// The answer to a path under `/api` that no route of the API has, in the shape of the client's errors.
-const NO_ROUTE: &str = r#"{"kind":"usage","message":"no such path in MetaLake's UI API"}"#;
 
 /// The path the API's routes are under.
 const API: &str = "/api";
@@ -103,10 +102,11 @@ pub(crate) async fn serve(
 
 fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) -> Response {
     if path == API || path.starts_with("/api/") {
+        let report = metalake_errors_transport::report::Report::new(metalake_errors::UiRouteNotFound::new(path));
         return answer(
             StatusCode::NOT_FOUND,
-            "application/json",
-            NO_ROUTE.as_bytes(),
+            "application/problem+json",
+            metalake_errors_transport::codec::problem::wire(&report).as_bytes(),
             Cache::Never,
         );
     }

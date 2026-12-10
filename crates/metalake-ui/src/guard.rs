@@ -29,6 +29,11 @@ pub(crate) struct Access {
 }
 
 impl Access {
+    /// The UI, as a refusal names it.
+    fn ui(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+
     /// The hosts the UI answers as, with its port: the loopback by its address and by its name.
     fn host(&self, given: &str) -> bool {
         let port = self.port;
@@ -56,7 +61,9 @@ pub(crate) async fn host(State(access): State<Arc<Access>>, request: Request, ne
         Some(given) if access.host(given) => next.run(request).await,
         _ => refuse(
             StatusCode::FORBIDDEN,
-            "this UI answers only as 127.0.0.1 or localhost, on its own port",
+            metalake_errors::UiAccessDenied::new(access.ui())
+                .host(given.unwrap_or_default())
+                .unexpected_host(),
         ),
     }
 }
@@ -74,7 +81,10 @@ pub(crate) async fn bearer(State(access): State<Arc<Access>>, request: Request, 
     {
         return next.run(request).await;
     }
-    let mut response = refuse(StatusCode::UNAUTHORIZED, "missing token: open the `metalake ui` link");
+    let mut response = refuse(
+        StatusCode::UNAUTHORIZED,
+        metalake_errors::UiAccessDenied::new(access.ui()).missing_credential(),
+    );
     response
         .headers_mut()
         .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
@@ -96,7 +106,7 @@ pub(crate) async fn origin(State(access): State<Arc<Access>>, request: Request, 
     } else {
         refuse(
             StatusCode::FORBIDDEN,
-            "a write to this UI comes from its own pages alone",
+            metalake_errors::UiAccessDenied::new(access.ui()).origin(),
         )
     }
 }
@@ -146,13 +156,16 @@ fn bearer_of(headers: &HeaderMap) -> Option<&str> {
     scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
 }
 
-/// A refusal, in the shape of the client's errors. `message` holds no character JSON would escape.
-fn refuse(status: StatusCode, message: &str) -> Response {
-    let body = format!(r#"{{"kind":"usage","message":"{message}"}}"#);
-    let mut response = Response::new(Body::from(body));
+/// A refusal, as the API answers every failure: its condition's problem (RFC 9457), with the guard's own `status`.
+fn refuse(status: StatusCode, condition: impl Into<metalake_errors::Error>) -> Response {
+    let report = metalake_errors_transport::report::Report::new(condition);
+    let mut response = Response::new(Body::from(metalake_errors_transport::codec::problem::wire(&report)));
     *response.status_mut() = status;
     let headers = response.headers_mut();
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json"),
+    );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
