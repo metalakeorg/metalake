@@ -58,12 +58,9 @@ pub struct MetaLakeSinkFunc {
 impl MetaLakeSinkFunc {
     pub fn new(profile: MetaLakeProfile, table: MetaLakeTable) -> anyhow::Result<Self> {
         let MetaLakeTableType::Sink(sink) = table.table_type.clone() else {
-            return Err(
-                anyhow::Error::new(Report::new(InternalErrorPipeline::connector_role_mismatch(
-                    table.qualified_name(),
-                )))
-                .into(),
-            );
+            return Err(anyhow::Error::new(Report::new(
+                InternalErrorPipeline::connector_role_mismatch(table.qualified_name()),
+            )));
         };
         sink.validate()?;
         Ok(Self {

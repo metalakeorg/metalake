@@ -8,7 +8,7 @@ use std::time::Duration;
 use arroyo_rpc::var_str::VarStr;
 use arroyo_rpc::{ConnectorOptions, FromOpts};
 use chrono::{DateTime, SecondsFormat, Utc};
-use datafusion::common::{plan_datafusion_err, plan_err};
+use datafusion::common::plan_datafusion_err;
 use datafusion::error::DataFusionError;
 use metalake_errors::{Cause, InvalidConnectorOption};
 use metalake_errors_transport::report::Report;
@@ -222,8 +222,7 @@ impl MetaLakeSink {
                 InvalidConnectorOption::new("sink.intent_ttl")
                     .value(format!("{:?}", self.intent_ttl()))
                     .intent_ttl_out_of_range(),
-            ))
-            .into());
+            )));
         }
         Ok(())
     }

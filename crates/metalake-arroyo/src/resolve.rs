@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use anyhow::{anyhow, bail};
+use anyhow::anyhow;
 use arroyo_operator::connector::{Connection, Connector};
 use arroyo_rpc::api_types::connections::{ConnectionSchema, SourceField};
 use arroyo_rpc::var_str::VarStr;
@@ -78,7 +78,9 @@ pub fn names_of(query: &str) -> anyhow::Result<Vec<Named>> {
     let written_paths: HashSet<TablePath> = written.iter().filter(|r| !created.contains(*r)).map(path_of).collect();
     let mut sources = read.iter().filter(|r| !created.contains(*r));
     if let Some(both) = sources.find(|r| written_paths.contains(&path_of(r))) {
-        return Err(anyhow::Error::new(Report::new(CannotWritePipelineSource::new(path_of(both).to_string()))).into());
+        return Err(anyhow::Error::new(Report::new(CannotWritePipelineSource::new(
+            path_of(both).to_string(),
+        ))));
     }
 
     let named = |reference: &TableReference, role| Named {

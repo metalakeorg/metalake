@@ -20,7 +20,6 @@ pub mod sink;
 pub mod source;
 pub mod split;
 
-use anyhow::{anyhow, bail};
 use arrow_schema::{Field, Schema};
 use arroyo_operator::connector::{Connection, Connector};
 use arroyo_operator::operator::ConstructedOperator;
@@ -131,8 +130,7 @@ impl Connector for MetaLakeConnector {
                 InvalidConnectorColumns::new()
                     .table(table.qualified_name())
                     .unexpected_format(),
-            ))
-            .into());
+            )));
         }
         if schema.fields.iter().any(|f| f.metadata_key.is_some()) {
             return Err(anyhow::Error::new(Report::new(
@@ -146,8 +144,7 @@ impl Connector for MetaLakeConnector {
                     )
                     .table(table.qualified_name())
                     .unexpected_format(),
-            ))
-            .into());
+            )));
         }
 
         let (connection_type, kind) = match &mut table.table_type {

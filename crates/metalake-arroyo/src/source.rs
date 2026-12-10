@@ -45,12 +45,9 @@ pub struct MetaLakeSourceFunc {
 impl MetaLakeSourceFunc {
     pub fn new(profile: MetaLakeProfile, table: MetaLakeTable) -> anyhow::Result<Self> {
         let MetaLakeTableType::Source(source) = table.table_type.clone() else {
-            return Err(
-                anyhow::Error::new(Report::new(InternalErrorPipeline::connector_role_mismatch(
-                    table.qualified_name(),
-                )))
-                .into(),
-            );
+            return Err(anyhow::Error::new(Report::new(
+                InternalErrorPipeline::connector_role_mismatch(table.qualified_name()),
+            )));
         };
         Ok(Self { profile, table, source })
     }
