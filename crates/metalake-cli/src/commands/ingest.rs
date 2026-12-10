@@ -20,6 +20,10 @@ use datafusion::arrow::datatypes::{DataType, Schema, SchemaRef};
 use datafusion::arrow::json;
 use datafusion::arrow::record_batch::RecordBatch;
 use metalake_client::{Error, Lake, Mode, TablePath, Writer, WriterOptions};
+use metalake_errors::{
+    InvalidIdempotencyVersionColumn, MissingCsvHeader, StaleIdempotencyVersion, WriteColumnsMismatch,
+    WriterColumnNotFound,
+};
 use tokio::sync::mpsc;
 
 use crate::args::{Ingest, Input};
@@ -165,7 +169,7 @@ impl Ingestion<'_> {
                 &text,
                 self.header
                     .as_ref()
-                    .ok_or_else(|| Error::usage("a CSV needs its header"))?,
+                    .ok_or_else(|| Error::condition(MissingCsvHeader::new()))?,
             ),
         }
     }
@@ -175,9 +179,9 @@ impl Ingestion<'_> {
         let versions = versions(&batch, column)?;
         for version in versions.iter().flatten() {
             if let Some(highest) = self.highest.filter(|highest| version < *highest) {
-                return Err(Error::usage(format!(
-                    "{column} {version} after {highest}: the versions of a producer do not go back"
-                )));
+                return Err(Error::condition(
+                    StaleIdempotencyVersion::new(version, highest).column(column),
+                ));
             }
             self.highest = Some(version);
         }
@@ -192,15 +196,15 @@ impl Ingestion<'_> {
 fn versions(batch: &RecordBatch, column: &str) -> Result<Int64Array, Error> {
     let values = batch
         .column_by_name(column)
-        .ok_or_else(|| Error::usage(format!("{column} is not a column of the rows")))?;
+        .ok_or_else(|| Error::condition(WriterColumnNotFound::new(column)))?;
     let values = cast(values, &DataType::Int64)?;
     let values = values
         .as_any()
         .downcast_ref::<Int64Array>()
-        .ok_or_else(|| Error::usage(format!("{column} is a version: a whole number")))?
+        .ok_or_else(|| Error::condition(InvalidIdempotencyVersionColumn::new(column).type_mismatch()))?
         .clone();
     if values.null_count() > 0 {
-        return Err(Error::usage(format!("{column} is a version, and has rows without one")));
+        return Err(Error::condition(InvalidIdempotencyVersionColumn::new(column).nulls()));
     }
     Ok(values)
 }
@@ -237,7 +241,7 @@ fn header_schema(line: &str, columns: &SchemaRef) -> Result<SchemaRef, Error> {
             columns
                 .field_with_name(name)
                 .cloned()
-                .map_err(|_| Error::usage(format!("{name} is not a column of the table")))
+                .map_err(|_| Error::condition(WriteColumnsMismatch::new(line, line).table(name)))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(SchemaRef::new(Schema::new(fields)))

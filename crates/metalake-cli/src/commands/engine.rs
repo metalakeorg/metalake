@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use metalake_client::{EngineConfig, EngineKind, Engines, Error, LakeFile, Prepared, engine_rows};
+use metalake_errors::EngineCheckFailed;
 
 use crate::args::EngineVerb;
 use crate::out::Out;
@@ -41,10 +42,7 @@ pub async fn run(verb: &EngineVerb, dir: Option<&Path>, out: &Out) -> Result<(),
             if checked.holds() {
                 return Ok(());
             }
-            return Err(Error::failed(format!(
-                "the engine `{}` cannot run a statement on the lake: a link does not hold",
-                engine.name
-            )));
+            return Err(Error::condition(EngineCheckFailed::new(engine.name)));
         }
     };
     let (schema, batch) = engine_rows(&shown)?;
