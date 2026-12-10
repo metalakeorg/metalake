@@ -3550,6 +3550,18 @@ fn every_constructor_builds_its_condition() {
             "local postgres not found: lake s3://lake/t/f.parquet",
         ),
         (
+            LocalPostgresSetupFailed::new("connection reset: retried, gave up")
+                .lake("s3://lake/t/f.parquet")
+                .into(),
+            "LOCAL_POSTGRES_SETUP_FAILED",
+            "local postgres setup failed: lake s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            LocalPostgresSetupFailed::new("connection reset: retried, gave up").into(),
+            "LOCAL_POSTGRES_SETUP_FAILED",
+            "local postgres setup failed: connection reset: retried, gave up",
+        ),
+        (
             MalformedConnectionStringTls::new("x, y: z", "connection reset: retried, gave up").into(),
             "MALFORMED_CONNECTION_STRING_TLS",
             "malformed connection string tls: value x, y: z: connection reset: retried, gave up",

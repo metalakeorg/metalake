@@ -1090,6 +1090,12 @@ export interface LocalPostgresNotFound {
   params: { lake: string };
 }
 
+/** `LOCAL_POSTGRES_SETUP_FAILED`: local postgres setup failed[, lake <lake>]: <cause> */
+export interface LocalPostgresSetupFailed {
+  condition: 'LOCAL_POSTGRES_SETUP_FAILED';
+  params: { lake?: string; cause: string };
+}
+
 /** `MALFORMED_CONNECTION_STRING_TLS`: malformed connection string tls: value <value>: <cause> */
 export interface MalformedConnectionStringTls {
   condition: 'MALFORMED_CONNECTION_STRING_TLS';
@@ -2137,6 +2143,7 @@ export type Condition =
   | LocalEngineNotFound
   | LocalEngineProcessFailed
   | LocalPostgresNotFound
+  | LocalPostgresSetupFailed
   | MalformedConnectionStringTls
   | MalformedCursorFile
   | MalformedDuration
@@ -2429,6 +2436,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'LOCAL_ENGINE_NOT_FOUND',
   'LOCAL_ENGINE_PROCESS_FAILED',
   'LOCAL_POSTGRES_NOT_FOUND',
+  'LOCAL_POSTGRES_SETUP_FAILED',
   'MALFORMED_CONNECTION_STRING_TLS',
   'MALFORMED_CURSOR_FILE',
   'MALFORMED_DURATION',

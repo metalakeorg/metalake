@@ -3552,6 +3552,19 @@ const CASES: &[Case] = &[
         "local postgres not found: lake s3://lake/t/f.parquet",
     ),
     (
+        "LOCAL_POSTGRES_SETUP_FAILED",
+        &[
+            ("lake", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "local postgres setup failed: lake s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "LOCAL_POSTGRES_SETUP_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "local postgres setup failed: connection reset: retried, gave up",
+    ),
+    (
         "MALFORMED_CONNECTION_STRING_TLS",
         &[("value", "x, y: z"), ("cause", "connection reset: retried, gave up")],
         "malformed connection string tls: value x, y: z: connection reset: retried, gave up",

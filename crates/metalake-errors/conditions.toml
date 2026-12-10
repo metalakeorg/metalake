@@ -2754,6 +2754,19 @@ params = [
   { name = "lake", type = "path" },
 ]
 
+[conditions.LOCAL_POSTGRES_SETUP_FAILED]
+class = "boundary"
+area = "local"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "local postgres setup failed[, lake <lake>]: <cause>"
+params = [
+  { name = "lake", type = "path", optional = true },
+  { name = "cause", type = "cause" },
+]
+
 [conditions.MALFORMED_CONNECTION_STRING_TLS]
 class = "condition"
 area = "pipelines"

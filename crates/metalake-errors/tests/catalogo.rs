@@ -199,6 +199,7 @@ const EXPECTED: &[&str] = &[
     "LOCAL_ENGINE_NOT_FOUND|condition|engines|42704|failed|never|500|-|local engine <engine> not found|engine:identifier:r|PYTHON_NOT_FOUND=local engine <engine> not found (python not found)=;PACKAGE_NOT_FOUND=local engine <engine> not found (package not found)=",
     "LOCAL_ENGINE_PROCESS_FAILED|condition|engines|58M02|failed|call|500|-|local engine <engine> process failed: <cause>|engine:identifier:r,cause:cause:r|",
     "LOCAL_POSTGRES_NOT_FOUND|condition|lake_connection|55000|usage|never|409|-|local postgres not found: lake <lake>|lake:path:r|",
+    "LOCAL_POSTGRES_SETUP_FAILED|boundary|local|58030|failed|never|500|-|local postgres setup failed[, lake <lake>]: <cause>|lake:path:o,cause:cause:r|",
     "MALFORMED_CONNECTION_STRING_TLS|condition|pipelines|22P02|failed|never|500|-|malformed connection string tls: value <value>: <cause>|value:value:r,cause:cause:r|",
     "MALFORMED_CURSOR_FILE|condition|change_feed|22P02|usage|never|400|-|malformed cursor file: path <path>, value <value>|path:path:r,value:value:r|",
     "MALFORMED_DURATION|condition|cli|22023|usage|never|400|-|malformed duration: value <value>|value:value:r|",

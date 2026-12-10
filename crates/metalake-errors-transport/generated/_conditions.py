@@ -2054,6 +2054,19 @@ class LocalPostgresNotFound(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class LocalPostgresSetupFailed(MetaLakeError):
+    """LOCAL_POSTGRES_SETUP_FAILED: local postgres setup failed[, lake <lake>]: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "LOCAL_POSTGRES_SETUP_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class MalformedConnectionStringTls(MetaLakeError):
     """MALFORMED_CONNECTION_STRING_TLS: malformed connection string tls: value <value>: <cause>
 
@@ -4000,6 +4013,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "LOCAL_ENGINE_NOT_FOUND": LocalEngineNotFound,
     "LOCAL_ENGINE_PROCESS_FAILED": LocalEngineProcessFailed,
     "LOCAL_POSTGRES_NOT_FOUND": LocalPostgresNotFound,
+    "LOCAL_POSTGRES_SETUP_FAILED": LocalPostgresSetupFailed,
     "MALFORMED_CONNECTION_STRING_TLS": MalformedConnectionStringTls,
     "MALFORMED_CURSOR_FILE": MalformedCursorFile,
     "MALFORMED_DURATION": MalformedDuration,
@@ -4294,6 +4308,7 @@ __all__ = [
     "LocalEngineNotFound",
     "LocalEngineProcessFailed",
     "LocalPostgresNotFound",
+    "LocalPostgresSetupFailed",
     "MalformedConnectionStringTls",
     "MalformedCursorFile",
     "MalformedDuration",

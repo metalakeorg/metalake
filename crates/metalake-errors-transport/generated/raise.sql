@@ -3267,6 +3267,24 @@ begin
     )::text;
 end $$;
 
+-- LOCAL_POSTGRES_SETUP_FAILED: SQLSTATE 58030 · failed · never. Optional: lake.
+create or replace function @schema@.raise_local_postgres_setup_failed(
+  cause text,
+  lake text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('local postgres setup failed[, lake <lake>]: <cause>', jsonb_build_object(
+      'lake', lake, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'LOCAL_POSTGRES_SETUP_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('lake', lake, 'cause', cause))
+    )::text;
+end $$;
+
 -- MALFORMED_CONNECTION_STRING_TLS: SQLSTATE 22P02 · failed · never.
 create or replace function @schema@.raise_malformed_connection_string_tls(value text, cause text) returns void
 language plpgsql as $$
