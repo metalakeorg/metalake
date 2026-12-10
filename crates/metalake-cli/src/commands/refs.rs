@@ -23,7 +23,7 @@ pub async fn run(verb: &RefVerb, kind: RefKind, lake: &Lake, out: &Out) -> Resul
         }
         RefVerb::Delete { name, yes } => {
             if !*yes {
-                return Err(Error::condition(
+                return Err(Error::new(
                     RefDropNotConfirmed::new(name)
                         .kind((format!("{kind:?}").to_lowercase()).to_string())
                         .cli(),

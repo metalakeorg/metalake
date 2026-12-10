@@ -103,16 +103,16 @@ fn failure_stderr_and_exit_code() {
     let none = run(&empty, &["status"]);
     assert_eq!(none.status.code(), Some(1));
     assert!(none.stdout.is_empty());
-    assert!(text(&none.stderr).contains("metalake init"));
+    assert!(text(&none.stderr).contains("LAKE_NOT_FOUND"), "{}", text(&none.stderr));
 
     // For a program, one object.
     let none = run(&empty, &["status", "--format", "json"]);
     assert_eq!(none.status.code(), Some(1));
     assert!(none.stdout.is_empty());
     let failure: Value = serde_json::from_slice(&none.stderr).unwrap();
-    assert_eq!(failure["error"], "failed");
-    assert_eq!(failure["retryable"], false);
-    assert!(failure["message"].as_str().unwrap().contains("metalake init"));
+    assert_eq!(failure["kind"], "failed");
+    assert_eq!(failure["retry"], "never");
+    assert_eq!(failure["condition"], "LAKE_NOT_FOUND.SEARCH");
 
     // The catalog's own refusal, which names a schema that is not there.
     let missing = metalake(&empty)
@@ -123,7 +123,7 @@ fn failure_stderr_and_exit_code() {
         .unwrap();
     assert_eq!(missing.status.code(), Some(1));
     let failure: Value = serde_json::from_slice(&missing.stderr).unwrap();
-    assert_eq!(failure["code"], "3F000");
+    assert_eq!(failure["params"]["postgres_sqlstate"], "3F000", "{failure}");
 }
 
 #[test]

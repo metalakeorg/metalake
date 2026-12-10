@@ -12,10 +12,9 @@ pub async fn run(verb: &PipelineVerb, lake: &Lake, out: &Out) -> Result<(), Erro
         PipelineVerb::Create(create) => {
             let query = match (&create.query, &create.file) {
                 (Some(query), _) => query.clone(),
-                (None, Some(file)) => std::fs::read_to_string(file).map_err(|e| {
-                    Error::condition(StatementFileReadFailed::new(file.display().to_string(), Cause::of(e)))
-                })?,
-                (None, None) => return Err(Error::condition(MissingPipelineStatement::new(&create.name))),
+                (None, Some(file)) => std::fs::read_to_string(file)
+                    .map_err(|e| Error::new(StatementFileReadFailed::new(file.display().to_string(), Cause::of(e))))?,
+                (None, None) => return Err(Error::new(MissingPipelineStatement::new(&create.name))),
             };
             let options = PipelineOptions {
                 parallelism: create.parallelism,

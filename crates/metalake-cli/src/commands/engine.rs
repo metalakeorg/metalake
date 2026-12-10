@@ -42,10 +42,7 @@ pub async fn run(verb: &EngineVerb, dir: Option<&Path>, out: &Out) -> Result<(),
             if checked.holds() {
                 return Ok(());
             }
-            return Err(Error::condition(EngineCheckFailed::new(
-                &engine.name,
-                "a link does not hold",
-            )));
+            return Err(Error::new(EngineCheckFailed::new(&engine.name, "a link does not hold")));
         }
     };
     let (schema, batch) = engine_rows(&shown)?;

@@ -8,7 +8,7 @@ use metalake_client::Error;
 use metalake_client::Lake;
 
 pub async fn run(init: &Init, dir: Option<&Path>, out: &Out) -> Result<(), Error> {
-    let auth = metalake_client::Auth::parse(init.auth.as_deref().unwrap_or("password")).map_err(Error::from)?;
+    let auth = metalake_client::Auth::parse(init.auth.as_deref().unwrap_or("password"))?;
     let lake = Lake::create_with(
         &init.catalog,
         init.warehouse.as_deref(),

@@ -54,15 +54,23 @@ pub async fn run(args: &Follow, lake: &Lake, format: Option<Format>) -> Result<(
                 (schema.clone(), writer)
             });
             if *columns != schema {
-                return Err(Error::condition(
+                return Err(Error::new(
                     UnsupportedChangeFeedColumnChange::new(path.to_string()).csv_output(),
                 ));
             }
             for batch in &batches {
-                writer.write(batch)?;
+                writer.write(batch).map_err(|e| {
+                    metalake_errors_transport::report::Report::new(metalake_errors::CliOutputWriteFailed::new(
+                        metalake_errors::Cause::of(e),
+                    ))
+                })?;
             }
             let mut stdout = io::stdout();
-            stdout.flush()?;
+            stdout.flush().map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::CliOutputWriteFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         } else if batches.iter().any(|b| b.num_rows() > 0) {
             let rows = RecordBatchStreamAdapter::new(schema, stream::iter(batches.into_iter().map(Ok)));
             out.rows(Box::pin(rows)).await?;
@@ -84,9 +92,9 @@ fn kept(file: &Path) -> Result<Option<i64>, Error> {
             .trim()
             .parse()
             .map(Some)
-            .map_err(|_| Error::condition(MalformedCursorFile::new(file.display().to_string(), text.trim()))),
+            .map_err(|_| Error::new(MalformedCursorFile::new(file.display().to_string(), text.trim()))),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(Error::condition(CursorFileReadFailed::new(
+        Err(e) => Err(Error::new(CursorFileReadFailed::new(
             file.display().to_string(),
             Cause::of(e),
         ))),
@@ -96,13 +104,28 @@ fn kept(file: &Path) -> Result<Option<i64>, Error> {
 /// Writes the position whole: beside the file, then in its place.
 fn keep(file: &Path, position: i64) -> Result<(), Error> {
     let beside = file.with_extension("partial");
-    std::fs::write(&beside, format!("{position}\n"))?;
-    std::fs::rename(&beside, file)?;
+    std::fs::write(&beside, format!("{position}\n")).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::CursorFileWriteFailed::new(
+            file.display().to_string(),
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
+    std::fs::rename(&beside, file).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::CursorFileWriteFailed::new(
+            file.display().to_string(),
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     Ok(())
 }
 
 fn time(text: &str) -> Result<std::time::SystemTime, Error> {
-    let nanos =
-        string_to_timestamp_nanos(text).map_err(|e| Error::usage(format!("{text}: a time, in RFC 3339: {e}")))?;
+    let nanos = string_to_timestamp_nanos(text).map_err(|e| {
+        metalake_errors_transport::report::Report::new(
+            metalake_errors::MalformedPoint::new(text)
+                .cause(metalake_errors::Cause::of(e))
+                .change_feed_start(),
+        )
+    })?;
     Ok(UNIX_EPOCH + Duration::from_nanos(nanos.max(0) as u64))
 }

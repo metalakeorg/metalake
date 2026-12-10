@@ -37,14 +37,15 @@ where
     let done = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(Error::from)
+        .map_err(|e| {
+            Error::new(metalake_errors::InternalErrorClient::runtime_start_failed(
+                metalake_errors::Cause::of(e),
+            ))
+        })
         .and_then(|runtime| runtime.block_on(run(cli)));
     match done {
         Ok(()) => 0,
-        Err(failure) => {
-            failure::report(&failure, format);
-            Exit::from(failure.kind) as i32
-        }
+        Err(failure) => failure::report(&failure, format),
     }
 }
 

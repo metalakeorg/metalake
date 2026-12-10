@@ -27,7 +27,7 @@ pub async fn run(args: &Register, lake: &Lake, out: &Out) -> Result<(), Error> {
     out.value(&report)?;
     match report.refused.len() {
         0 => Ok(()),
-        n => Err(Error::condition(
+        n => Err(Error::new(
             CannotRegisterRejectedFiles::new(report.refused[0].path.as_str(), i64::try_from(n).unwrap_or(i64::MAX))
                 .problems(report.refused.iter().map(|r| format!("{}: {}", r.path, r.why))),
         )),
@@ -55,7 +55,7 @@ pub async fn schema(args: &RegisterSchema, lake: &Lake, out: &Out) -> Result<(),
         .iter()
         .filter(|t| t.error.is_some() || t.report.as_ref().is_some_and(|r| !r.refused.is_empty()))
         .count();
-    Err(Error::condition(
+    Err(Error::new(
         SchemaTablesNotRegistered::new(
             &report.schema,
             i64::try_from(unregistered).unwrap_or(i64::MAX),

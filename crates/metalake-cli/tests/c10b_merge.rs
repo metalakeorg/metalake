@@ -74,8 +74,8 @@ fn merge_conflict_exit_code() {
         assert_eq!(refused.status.code(), Some(3), "{args:?}: {}", text(&refused.stderr));
         assert!(refused.stdout.is_empty(), "{args:?}");
         let failure: Value = serde_json::from_slice(&refused.stderr).unwrap();
-        assert_eq!(failure["error"], "conflict", "{args:?}");
-        assert_eq!(failure["rule"], "MRG-5", "{args:?}: {failure}");
+        assert_eq!(failure["kind"], "conflict", "{args:?}");
+        assert_eq!(failure["params"]["rule"], "MRG-5", "{args:?}: {failure}");
     }
     assert_eq!(rows(&dir, "main", "db.t"), "k\n7\n");
 }
@@ -108,8 +108,8 @@ fn sql_conflict_exit_code() {
         }
     }
     let failure: Value = serde_json::from_slice(&refusal.expect("two updates of one row raced")).unwrap();
-    assert_eq!(failure["error"], "conflict");
-    assert_eq!(failure["code"], "40001");
+    assert_eq!(failure["kind"], "conflict", "{failure}");
+    assert_eq!(failure["sqlstate"], "40001", "{failure}");
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn mrg7_cross_table_commit_requires_split() {
     let refused = run(&dir, &["merge", "dev", "--table", "db.t", "--format", "json"]);
     assert_eq!(refused.status.code(), Some(3), "{}", text(&refused.stderr));
     let failure: Value = serde_json::from_slice(&refused.stderr).unwrap();
-    assert_eq!(failure["rule"], "MRG-7", "{failure}");
+    assert_eq!(failure["params"]["rule"], "MRG-7", "{failure}");
     assert_eq!(rows(&dir, "main", "db.t"), "k\n1\n2\n");
 
     answer(&dir, &["merge", "dev", "--table", "db.t", "--split"]);

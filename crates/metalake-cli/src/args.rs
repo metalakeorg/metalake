@@ -422,6 +422,7 @@ pub struct Retain {
 }
 
 fn duration(text: &str) -> Result<Duration, String> {
+    // clap takes text: the client's condition, as it displays.
     metalake_client::duration(text).map_err(|e| e.to_string())
 }
 

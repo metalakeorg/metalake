@@ -1,6 +1,6 @@
 //! How a failure shows on a command line: one place for the exit codes.
 
-use metalake_client::{Error, Kind};
+use metalake_client::Error;
 
 use crate::out::Format;
 
@@ -15,30 +15,16 @@ pub enum Exit {
     Unknown = 4,
 }
 
-impl From<Kind> for Exit {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Failed => Exit::Failed,
-            Kind::Usage => Exit::Usage,
-            Kind::Conflict => Exit::Conflict,
-            Kind::Unknown => Exit::Unknown,
-        }
+/// Prints a failure on stderr, so that stdout holds only what was asked for, and answers the process's exit code:
+/// the transport's `cli` codec, which gives the [`Exit`] of the condition's kind, and on stderr its problem object for a
+/// program, its condition, frames and causes for a person.
+pub fn report(error: &Error, format: Option<Format>) -> i32 {
+    let json = matches!(format, Some(Format::Json));
+    let end = metalake_errors_transport::codec::cli::project(error, json);
+    if json {
+        eprintln!("{}", end.stderr);
+    } else {
+        eprint!("{}", end.stderr);
     }
-}
-
-/// Prints a failure on stderr, so that stdout holds only what was asked for.
-pub fn report(error: &Error, format: Option<Format>) {
-    match format {
-        Some(Format::Json) => eprintln!(
-            "{}",
-            serde_json::json!({
-                "error": error.kind.name(),
-                "rule": error.rule,
-                "code": error.code,
-                "retryable": error.retryable,
-                "message": error.message,
-            })
-        ),
-        _ => eprintln!("metalake: {error}"),
-    }
+    i32::try_from(end.exit).unwrap_or(Exit::Failed as i32)
 }

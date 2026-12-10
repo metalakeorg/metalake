@@ -40,19 +40,33 @@ async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
     }
     let listener = match TcpListener::bind(&args.listen).await {
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && args.or_any_port => {
-            let taken: std::net::SocketAddr = args.listen.parse().map_err(|_| e)?;
-            TcpListener::bind((taken.ip(), 0)).await?
+            let taken: std::net::SocketAddr = args.listen.parse().map_err(|_| e).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
+            TcpListener::bind((taken.ip(), 0)).await.map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?
         }
-        bound => bound?,
+        bound => bound.map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?,
     };
-    let address = listener.local_addr()?;
+    let address = listener.local_addr().map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     let token = std::env::var(SHUTDOWN_TOKEN).ok().filter(|token| !token.is_empty());
     let pid = std::process::id();
     if let Some(path) = &args.runtime_file {
         let token = token.clone().ok_or_else(|| {
-            Error::condition(
-                MissingIcebergServerStopCredential::new(format!("http://{address}")).variable(SHUTDOWN_TOKEN),
-            )
+            Error::new(MissingIcebergServerStopCredential::new(format!("http://{address}")).variable(SHUTDOWN_TOKEN))
         })?;
         let runtime = Runtime {
             url: format!("http://{address}"),
@@ -72,7 +86,11 @@ async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
     if let Some(path) = &args.runtime_file {
         server::remove_if_mine(path, pid);
     }
-    Ok(served?)
+    served.map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })
 }
 
 /// An engine's profile for the lake, printed; where the server runs, said apart, so that the profile alone is what a

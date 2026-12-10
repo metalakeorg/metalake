@@ -15,12 +15,12 @@ pub async fn run(args: &Retain, lake: &Lake, out: &Out) -> Result<(), Error> {
     if args.on.is_some() && !criteria {
         let mut scope = InvalidRetentionScope::new().missing_criterion();
         scope.retention = args.grace;
-        return Err(Error::condition(scope));
+        return Err(Error::new(scope));
     }
     if args.on.is_none() && (criteria || args.grace.is_none()) {
         let mut scope = InvalidRetentionScope::new().missing_ref();
         scope.retention = args.max_age.or(args.grace);
-        return Err(Error::condition(scope));
+        return Err(Error::new(scope));
     }
 
     if let Some(grace) = args.grace {
