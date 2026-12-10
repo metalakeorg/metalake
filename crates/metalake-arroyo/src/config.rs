@@ -8,7 +8,6 @@ use std::time::Duration;
 use arroyo_rpc::var_str::VarStr;
 use arroyo_rpc::{ConnectorOptions, FromOpts};
 use chrono::{DateTime, SecondsFormat, Utc};
-use datafusion::common::plan_datafusion_err;
 use datafusion::error::DataFusionError;
 use metalake_errors::{Cause, InvalidConnectorOption};
 use metalake_errors_transport::report::Report;
@@ -97,7 +96,7 @@ impl FromOpts for MetaLakeTable {
         let namespace = opts.pull_str("namespace")?;
         Ok(Self {
             branch: opts.pull_opt_str("branch")?.unwrap_or_else(main_branch),
-            namespace: parse_namespace(&namespace).map_err(|e| plan_datafusion_err!("invalid 'namespace': {e}"))?,
+            namespace: parse_namespace(&namespace).map_err(|e| DataFusionError::External(Box::new(e)))?,
             table: opts.pull_str("table")?,
             table_type: match opts.pull_str("type")?.as_str() {
                 "source" => MetaLakeTableType::Source(opts.pull_struct()?),
@@ -182,13 +181,17 @@ pub enum StartMode {
 }
 
 impl FromStr for StartMode {
-    type Err = String;
+    type Err = Report;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "snapshot" => Ok(Self::Snapshot),
             "latest" => Ok(Self::Latest),
-            _ => Err(format!("'{s}' is not one of 'snapshot' or 'latest'")),
+            _ => Err(Report::new(
+                InvalidConnectorOption::new("source.start")
+                    .value(s)
+                    .cause("one of 'snapshot' or 'latest'"),
+            )),
         }
     }
 }
@@ -240,7 +243,8 @@ impl FromOpts for MetaLakeSink {
 
 /// A namespace as SQL writes it: levels separated by dots, a level in double quotes when it holds a dot or a quote, and
 /// a quote in it doubled. A level is any non-empty string (NS-1), so the quotes are what tells `"a.b"` from `a.b`.
-pub fn parse_namespace(text: &str) -> Result<Vec<String>, String> {
+pub fn parse_namespace(text: &str) -> Result<Vec<String>, Report> {
+    let malformed = |why: &str| Report::new(InvalidConnectorOption::new("namespace").value(text).cause(why));
     let mut levels = Vec::new();
     let mut chars = text.chars().peekable();
     loop {
@@ -255,24 +259,24 @@ pub fn parse_namespace(text: &str) -> Result<Vec<String>, String> {
                     }
                     Some('"') => break,
                     Some(c) => level.push(c),
-                    None => return Err(format!("{text}: a quote is not closed")),
+                    None => return Err(malformed("a quote is not closed")),
                 }
             }
             if !matches!(chars.peek(), None | Some('.')) {
-                return Err(format!("{text}: a quoted level is followed by more than a dot"));
+                return Err(malformed("a quoted level is followed by more than a dot"));
             }
         } else {
             while let Some(&c) = chars.peek() {
                 match c {
                     '.' => break,
-                    '"' => return Err(format!("{text}: a quote inside a level that isn't quoted")),
+                    '"' => return Err(malformed("a quote inside a level that isn't quoted")),
                     _ => level.push(c),
                 }
                 chars.next();
             }
         }
         if level.is_empty() {
-            return Err(format!("{text}: a level is empty"));
+            return Err(malformed("a level is empty"));
         }
         levels.push(level);
         if chars.next().is_none() {

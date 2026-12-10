@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use anyhow::anyhow;
 use arroyo_operator::connector::{Connection, Connector};
 use arroyo_rpc::api_types::connections::{ConnectionSchema, SourceField};
 use arroyo_rpc::var_str::VarStr;
@@ -200,13 +199,27 @@ async fn tables_of(catalog: &Catalog, wanted: &[Named], env: &Environment) -> an
         let on = match catalog.branch(&path.on).await {
             Ok(on) => on,
             Err(e) if e.is("REF_NOT_FOUND") => continue,
-            Err(e) => return Err(anyhow!("{path}: {e}")),
+            Err(e) => {
+                return Err(anyhow::Error::new(e.attach(
+                    metalake_errors_transport::report::FrameKind::object(
+                        metalake_errors_transport::generado::concept::Concept::Table,
+                        path.to_string(),
+                    ),
+                )));
+            }
         };
         let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
         let table = match on.table(&namespace, &path.name).await {
             Ok(table) => table,
             Err(e) if e.is("TABLE_NOT_FOUND") => continue,
-            Err(e) => return Err(anyhow!("{path}: {e}")),
+            Err(e) => {
+                return Err(anyhow::Error::new(e.attach(
+                    metalake_errors_transport::report::FrameKind::object(
+                        metalake_errors_transport::generado::concept::Concept::Table,
+                        path.to_string(),
+                    ),
+                )));
+            }
         };
         let fields = table
             .schema()

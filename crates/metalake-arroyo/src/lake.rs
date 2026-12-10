@@ -22,7 +22,7 @@ pub struct Lake {
 impl Lake {
     pub async fn open(profile: &MetaLakeProfile, at: &MetaLakeTable) -> Result<Self, DataflowError> {
         let name = at.qualified_name();
-        let config = catalog_config(profile, CONNECTIONS).map_err(|e| user(&name, e))?;
+        let config = catalog_config(profile, CONNECTIONS).map_err(|e| option(&name, "catalog.postgres", e))?;
         let catalog = Catalog::connect(config).await.map_err(|e| core(&name, e))?;
         let branch = catalog.branch(&at.branch).await.map_err(|e| core(&name, e))?;
         let namespace: Vec<&str> = at.namespace.iter().map(String::as_str).collect();
@@ -30,9 +30,12 @@ impl Lake {
         let options = profile
             .storage
             .iter()
-            .map(|(k, v)| Ok((k.clone(), v.sub_env_vars()?)))
-            .collect::<anyhow::Result<Vec<(String, String)>>>()
-            .map_err(|e| user(&name, e))?;
+            .map(|(k, v)| {
+                v.sub_env_vars()
+                    .map(|v| (k.clone(), v))
+                    .map_err(|e| option(&name, &format!("storage.{k}"), e))
+            })
+            .collect::<Result<Vec<(String, String)>, DataflowError>>()?;
         let storage = Storage::new(table.location(), options).map_err(|e| core(&name, e))?;
         Ok(Self {
             catalog,
@@ -94,4 +97,16 @@ pub fn user(table: &str, e: impl std::fmt::Display) -> DataflowError {
 /// An error a plan should have refused.
 pub fn internal(table: &str, e: impl std::fmt::Display) -> DataflowError {
     connector_err!(Internal, NoRetry, "{table}: {e}")
+}
+
+/// An option of the connector that does not resolve: its condition, as a core error. A condition the error holds already
+/// (the catalog's auth, a time) is the one that reaches Arroyo.
+pub fn option(table: &str, name: &str, e: anyhow::Error) -> DataflowError {
+    match e.downcast::<metalake::Error>() {
+        Ok(report) => core(table, report),
+        Err(e) => core(
+            table,
+            metalake::Error::new(metalake_errors::InvalidConnectorOption::new(name).cause(e.to_string())),
+        ),
+    }
 }

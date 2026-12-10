@@ -37,29 +37,34 @@ impl SinkEpoch {
     }
 
     /// With `rows` to find in the table and delete, all of one schema.
-    pub fn with_rows_to_find(mut self, rows: &[RecordBatch]) -> Result<Self, String> {
+    pub fn with_rows_to_find(mut self, rows: &[RecordBatch]) -> Result<Self, metalake::Error> {
+        let failed = |_| metalake::Error::new(metalake_errors::InternalErrorPipeline::record_serialize_failed());
         let Some(first) = rows.first() else {
             return Ok(self);
         };
-        let mut writer = StreamWriter::try_new(Vec::new(), &first.schema()).map_err(|e| e.to_string())?;
+        let mut writer = StreamWriter::try_new(Vec::new(), &first.schema()).map_err(failed)?;
         for batch in rows {
-            writer.write(batch).map_err(|e| e.to_string())?;
+            writer.write(batch).map_err(failed)?;
         }
-        let bytes = writer.into_inner().map_err(|e| e.to_string())?;
+        let bytes = writer.into_inner().map_err(failed)?;
         self.to_find = Some(STANDARD.encode(bytes));
         Ok(self)
     }
 
     /// The rows to find in the table and delete.
-    pub fn rows_to_find(&self) -> Result<Vec<RecordBatch>, String> {
+    pub fn rows_to_find(&self) -> Result<Vec<RecordBatch>, metalake::Error> {
+        let malformed = |e: String| metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record(e));
         let Some(encoded) = &self.to_find else {
             return Ok(Vec::new());
         };
-        let bytes = STANDARD.decode(encoded).map_err(|e| format!("rows to find: {e}"))?;
-        let reader = StreamReader::try_new(bytes.as_slice(), None).map_err(|e| format!("rows to find: {e}"))?;
+        let bytes = STANDARD
+            .decode(encoded)
+            .map_err(|e| malformed(format!("rows to find: {e}")))?;
+        let reader =
+            StreamReader::try_new(bytes.as_slice(), None).map_err(|e| malformed(format!("rows to find: {e}")))?;
         reader
             .collect::<Result<_, _>>()
-            .map_err(|e| format!("rows to find: {e}"))
+            .map_err(|e| malformed(format!("rows to find: {e}")))
     }
 
     pub fn deleted(&self) -> impl Iterator<Item = RowLocation> + '_ {
@@ -73,13 +78,14 @@ impl SinkEpoch {
         serde_json::to_vec(self).expect("an epoch is plain data")
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let epoch: Self = serde_json::from_slice(bytes).map_err(|e| format!("unreadable: {e}"))?;
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, metalake::Error> {
+        let malformed = |e: String| metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record(e));
+        let epoch: Self = serde_json::from_slice(bytes).map_err(|e| malformed(format!("unreadable: {e}")))?;
         if !(1..=VERSION).contains(&epoch.version) {
-            return Err(format!(
+            return Err(malformed(format!(
                 "version {}, and this connector reads 1 to {VERSION}",
                 epoch.version
-            ));
+            )));
         }
         Ok(epoch)
     }
@@ -148,7 +154,11 @@ mod tests {
         let mut stored: serde_json::Value = serde_json::from_slice(&SinkEpoch::new(vec![], &[]).to_bytes()).unwrap();
         stored["version"] = json!(3);
         let error = SinkEpoch::from_bytes(&serde_json::to_vec(&stored).unwrap()).unwrap_err();
-        assert!(error.contains("version 3"), "{error}");
+        assert!(error.is("INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD"), "{error}");
+        assert!(
+            error.param("cause").is_some_and(|c| c.contains("version 3")),
+            "{error:?}"
+        );
     }
 
     #[test]

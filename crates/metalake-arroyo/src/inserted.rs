@@ -27,20 +27,28 @@ pub struct InsertedRows {
 
 impl InsertedRows {
     /// For rows of the `declared` columns, told apart by `key`, or by all of them when it is empty.
-    pub fn new(declared: &Fields, key: &[String]) -> Result<Self, ArrowError> {
+    pub fn new(declared: &Fields, key: &[String]) -> Result<Self, metalake::Error> {
         let fields: Vec<_> = match key {
             [] => declared.iter().collect(),
             key => key
                 .iter()
                 .map(|name| {
-                    declared
-                        .find(name)
-                        .map(|(_, f)| f)
-                        .ok_or_else(|| ArrowError::SchemaError(format!("key column '{name}' is not declared")))
+                    declared.find(name).map(|(_, f)| f).ok_or_else(|| {
+                        metalake::Error::new(
+                            metalake_errors::InvalidConnectorColumns::new()
+                                .column(name)
+                                .missing_columns(),
+                        )
+                    })
                 })
                 .collect::<Result<_, _>>()?,
         };
-        let converter = RowConverter::new(fields.iter().map(|f| SortField::new(f.data_type().clone())).collect())?;
+        let converter = RowConverter::new(fields.iter().map(|f| SortField::new(f.data_type().clone())).collect())
+            .map_err(|e| {
+                metalake::Error::new(metalake_errors::ArrowBatchBuildFailed::new(metalake_errors::Cause::of(
+                    e,
+                )))
+            })?;
         Ok(Self {
             columns: fields.iter().map(|f| f.name().clone()).collect(),
             converter,

@@ -70,13 +70,14 @@ impl SourceProgress {
         serde_json::to_vec(self).expect("progress is plain data")
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let progress: Self = serde_json::from_slice(bytes).map_err(|e| format!("unreadable: {e}"))?;
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, metalake::Error> {
+        let malformed = |e: String| metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record(e));
+        let progress: Self = serde_json::from_slice(bytes).map_err(|e| malformed(format!("unreadable: {e}")))?;
         if progress.version != VERSION {
-            return Err(format!(
+            return Err(malformed(format!(
                 "version {}, and this connector reads {VERSION}",
                 progress.version
-            ));
+            )));
         }
         Ok(progress)
     }
@@ -191,7 +192,11 @@ mod tests {
         let mut stored: serde_json::Value = serde_json::from_slice(&SourceProgress::default().to_bytes()).unwrap();
         stored["version"] = json!(2);
         let error = SourceProgress::from_bytes(&serde_json::to_vec(&stored).unwrap()).unwrap_err();
-        assert!(error.contains("version 2"), "{error}");
+        assert!(error.is("INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD"), "{error}");
+        assert!(
+            error.param("cause").is_some_and(|c| c.contains("version 2")),
+            "{error:?}"
+        );
         assert!(SourceProgress::from_bytes(b"not json").is_err());
     }
 
