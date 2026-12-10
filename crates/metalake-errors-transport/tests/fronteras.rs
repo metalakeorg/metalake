@@ -156,6 +156,15 @@ fn postgres_own_errors_are_their_reserve_conditions() {
     .expect("decodes");
     let r = report(serialization);
     assert_eq!(r.condition().name(), "POSTGRES_SERIALIZATION_FAILED");
+    let refused = report(
+        postgres::decode(postgres::Failure::Response {
+            sqlstate: "40001",
+            message: "metalake conflict: the file was removed",
+            detail: Some("CMT-7"),
+        })
+        .expect("decodes"),
+    );
+    assert_eq!(refused.param("rule").as_deref(), Some("CMT-7"));
     assert_eq!(r.condition().kind(), metalake_errors::Kind::Conflict);
     let closed =
         report(postgres::decode(postgres::Failure::Closed(Cause::from("connection closed"))).expect("decodes"));

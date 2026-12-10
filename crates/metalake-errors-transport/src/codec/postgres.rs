@@ -45,13 +45,15 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
             }
             let target = decide(&MATCH, |slot| (slot == "C").then_some(Slot::Text(sqlstate)))
                 .ok_or_else(|| unforeseen("postgres"))?;
-            build(
-                target,
-                &[
-                    ("postgres_sqlstate", sqlstate.to_owned()),
-                    ("cause", message.to_owned()),
-                ],
-            )
+            let mut values = vec![
+                ("postgres_sqlstate", sqlstate.to_owned()),
+                ("cause", message.to_owned()),
+            ];
+            // The protocol's rule (`CMT-7`, `DV-4`) when `D` is one: what code that decides by a refusal reads.
+            if let Some(rule) = detail.filter(|d| is_rule(d)) {
+                values.push(("rule", rule.to_owned()));
+            }
+            build(target, &values)
         }
         Failure::Closed(cause) => {
             let target = decide(&MATCH, |_| None).ok_or_else(|| unforeseen("postgres"))?;
@@ -71,4 +73,14 @@ fn raw_of(detail: &str) -> Option<Raw> {
         .map(|(n, v)| Some((n.clone(), v.as_str()?.to_owned())))
         .collect::<Option<Vec<_>>>()?;
     Some(Raw { name, params })
+}
+
+/// Whether a `D` is a rule of the protocol's specification: `CMT-7`, `TT-1`, `MRG-12`.
+fn is_rule(detail: &str) -> bool {
+    detail.split_once('-').is_some_and(|(a, n)| {
+        !a.is_empty()
+            && a.chars().all(|c| c.is_ascii_uppercase())
+            && !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_digit())
+    })
 }

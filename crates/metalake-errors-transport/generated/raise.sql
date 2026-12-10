@@ -4257,18 +4257,24 @@ begin
     )::text;
 end $$;
 
--- POSTGRES_ERROR: SQLSTATE 58M06 · failed · never.
-create or replace function @schema@.raise_postgres_error(postgres_sqlstate text, cause text) returns void
+-- POSTGRES_ERROR: SQLSTATE 58M06 · failed · never. Optional: rule.
+create or replace function @schema@.raise_postgres_error(
+  postgres_sqlstate text,
+  cause text,
+  rule text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '58M06',
-    message = @schema@.render('postgres error <postgres_sqlstate>: <cause>', jsonb_build_object(
-      'postgres_sqlstate', postgres_sqlstate, 'cause', cause
+    message = @schema@.render('postgres error <postgres_sqlstate>[, rule <rule>]: <cause>', jsonb_build_object(
+      'postgres_sqlstate', postgres_sqlstate, 'rule', rule, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', 'POSTGRES_ERROR',
-      'params', jsonb_strip_nulls(jsonb_build_object('postgres_sqlstate', postgres_sqlstate, 'cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'postgres_sqlstate', postgres_sqlstate, 'rule', rule, 'cause', cause
+      ))
     )::text;
 end $$;
 
@@ -4287,18 +4293,24 @@ begin
     )::text;
 end $$;
 
--- POSTGRES_SERIALIZATION_FAILED: SQLSTATE 40001 · conflict · transaction.
-create or replace function @schema@.raise_postgres_serialization_failed(postgres_sqlstate text, cause text) returns void
+-- POSTGRES_SERIALIZATION_FAILED: SQLSTATE 40001 · conflict · transaction. Optional: rule.
+create or replace function @schema@.raise_postgres_serialization_failed(
+  postgres_sqlstate text,
+  cause text,
+  rule text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '40001',
-    message = @schema@.render('postgres serialization failed <postgres_sqlstate>: <cause>', jsonb_build_object(
-      'postgres_sqlstate', postgres_sqlstate, 'cause', cause
+    message = @schema@.render('postgres serialization failed <postgres_sqlstate>[, rule <rule>]: <cause>', jsonb_build_object(
+      'postgres_sqlstate', postgres_sqlstate, 'rule', rule, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', 'POSTGRES_SERIALIZATION_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('postgres_sqlstate', postgres_sqlstate, 'cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'postgres_sqlstate', postgres_sqlstate, 'rule', rule, 'cause', cause
+      ))
     )::text;
 end $$;
 

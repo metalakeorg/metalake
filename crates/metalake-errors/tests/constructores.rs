@@ -4494,9 +4494,11 @@ fn every_constructor_builds_its_condition() {
             "postgres connect failed: connection reset: retried, gave up",
         ),
         (
-            PostgresError::new("x, y: z", "connection reset: retried, gave up").into(),
+            PostgresError::new("x, y: z", "connection reset: retried, gave up")
+                .rule("amount")
+                .into(),
             "POSTGRES_ERROR",
-            "postgres error x, y: z: connection reset: retried, gave up",
+            "postgres error x, y: z: rule amount: connection reset: retried, gave up",
         ),
         (
             PostgresError::new("x, y: z", "connection reset: retried, gave up").into(),
@@ -4514,9 +4516,11 @@ fn every_constructor_builds_its_condition() {
             "postgres https://engine.example:8443 pool timeout: max 3, wait 30s",
         ),
         (
-            PostgresSerializationFailed::new("x, y: z", "connection reset: retried, gave up").into(),
+            PostgresSerializationFailed::new("x, y: z", "connection reset: retried, gave up")
+                .rule("amount")
+                .into(),
             "POSTGRES_SERIALIZATION_FAILED",
-            "postgres serialization failed x, y: z: connection reset: retried, gave up",
+            "postgres serialization failed x, y: z: rule amount: connection reset: retried, gave up",
         ),
         (
             PostgresSerializationFailed::new("x, y: z", "connection reset: retried, gave up").into(),

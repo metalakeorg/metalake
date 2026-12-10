@@ -4458,9 +4458,10 @@ const CASES: &[Case] = &[
         "POSTGRES_ERROR",
         &[
             ("postgres_sqlstate", "x, y: z"),
+            ("rule", "amount"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "postgres error x, y: z: connection reset: retried, gave up",
+        "postgres error x, y: z: rule amount: connection reset: retried, gave up",
     ),
     (
         "POSTGRES_ERROR",
@@ -4492,9 +4493,10 @@ const CASES: &[Case] = &[
         "POSTGRES_SERIALIZATION_FAILED",
         &[
             ("postgres_sqlstate", "x, y: z"),
+            ("rule", "amount"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "postgres serialization failed x, y: z: connection reset: retried, gave up",
+        "postgres serialization failed x, y: z: rule amount: connection reset: retried, gave up",
     ),
     (
         "POSTGRES_SERIALIZATION_FAILED",

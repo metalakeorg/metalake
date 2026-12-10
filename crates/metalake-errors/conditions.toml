@@ -3573,9 +3573,10 @@ sqlstate = "58M06"
 kind = "failed"
 retry = "never"
 http = 500
-message = "postgres error <postgres_sqlstate>: <cause>"
+message = "postgres error <postgres_sqlstate>[, rule <rule>]: <cause>"
 params = [
   { name = "postgres_sqlstate", type = "value" },
+  { name = "rule", type = "identifier", optional = true },
   { name = "cause", type = "cause" },
 ]
 
@@ -3600,9 +3601,10 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
-message = "postgres serialization failed <postgres_sqlstate>: <cause>"
+message = "postgres serialization failed <postgres_sqlstate>[, rule <rule>]: <cause>"
 params = [
   { name = "postgres_sqlstate", type = "value" },
+  { name = "rule", type = "identifier", optional = true },
   { name = "cause", type = "cause" },
 ]
 

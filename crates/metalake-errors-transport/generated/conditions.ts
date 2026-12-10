@@ -1451,10 +1451,10 @@ export interface PostgresConnectFailed {
   params: { cause: string };
 }
 
-/** `POSTGRES_ERROR`: postgres error <postgres_sqlstate>: <cause> */
+/** `POSTGRES_ERROR`: postgres error <postgres_sqlstate>[, rule <rule>]: <cause> */
 export interface PostgresError {
   condition: 'POSTGRES_ERROR';
-  params: { postgres_sqlstate: string; cause: string };
+  params: { postgres_sqlstate: string; rule?: string; cause: string };
 }
 
 /** `POSTGRES_POOL_TIMEOUT`: postgres <postgres> pool timeout: max <max>, wait <wait> */
@@ -1463,10 +1463,10 @@ export interface PostgresPoolTimeout {
   params: { postgres: string; max: string; wait: string };
 }
 
-/** `POSTGRES_SERIALIZATION_FAILED`: postgres serialization failed <postgres_sqlstate>: <cause> */
+/** `POSTGRES_SERIALIZATION_FAILED`: postgres serialization failed <postgres_sqlstate>[, rule <rule>]: <cause> */
 export interface PostgresSerializationFailed {
   condition: 'POSTGRES_SERIALIZATION_FAILED';
-  params: { postgres_sqlstate: string; cause: string };
+  params: { postgres_sqlstate: string; rule?: string; cause: string };
 }
 
 /** `POSTGRES_TLS_SETUP_FAILED`: postgres tls setup failed: <cause> */

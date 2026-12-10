@@ -2780,7 +2780,7 @@ class PostgresConnectFailed(MetaLakeError):
 
 
 class PostgresError(MetaLakeError):
-    """POSTGRES_ERROR: postgres error <postgres_sqlstate>: <cause>
+    """POSTGRES_ERROR: postgres error <postgres_sqlstate>[, rule <rule>]: <cause>
 
     SQLSTATE 58M06 · failed · never retried · HTTP 500 · boundary.
     """
@@ -2806,7 +2806,7 @@ class PostgresPoolTimeout(UnknownOutcomeError):
 
 
 class PostgresSerializationFailed(ConflictError):
-    """POSTGRES_SERIALIZATION_FAILED: postgres serialization failed <postgres_sqlstate>: <cause>
+    """POSTGRES_SERIALIZATION_FAILED: postgres serialization failed <postgres_sqlstate>[, rule <rule>]: <cause>
 
     SQLSTATE 40001 · conflict · retry the transaction · HTTP 409 · boundary.
     """
