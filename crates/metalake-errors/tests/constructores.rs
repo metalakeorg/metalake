@@ -1192,14 +1192,14 @@ fn every_constructor_builds_its_condition() {
             "internal error (client): unexpected write response",
         ),
         (
-            InternalErrorClient::json_output_serialize_failed().into(),
+            InternalErrorClient::json_output_serialize_failed("connection reset: retried, gave up").into(),
             "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED",
-            "internal error (client): json output serialize failed",
+            "internal error (client): json output serialize failed: connection reset: retried, gave up",
         ),
         (
-            InternalErrorClient::json_output_serialize_failed().into(),
+            InternalErrorClient::json_output_serialize_failed("connection reset: retried, gave up").into(),
             "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED",
-            "internal error (client): json output serialize failed",
+            "internal error (client): json output serialize failed: connection reset: retried, gave up",
         ),
         (
             InternalErrorClient::arrow_stream_write_failed("connection reset: retried, gave up").into(),
@@ -3101,42 +3101,42 @@ fn every_constructor_builds_its_condition() {
             "invalid replace commit 42 (row count mismatch)",
         ),
         (
-            InvalidRetentionScope::new(std::time::Duration::from_secs(30)).into(),
+            InvalidRetentionScope::new()
+                .retention(std::time::Duration::from_secs(30))
+                .into(),
             "INVALID_RETENTION_SCOPE",
-            "invalid retention 30s scope",
+            "invalid retention scope: retention 30s",
         ),
         (
-            InvalidRetentionScope::new(std::time::Duration::from_secs(30)).into(),
+            InvalidRetentionScope::new().into(),
             "INVALID_RETENTION_SCOPE",
-            "invalid retention 30s scope",
+            "invalid retention scope",
         ),
         (
-            InvalidRetentionScope::new(std::time::Duration::from_secs(30))
+            InvalidRetentionScope::new()
+                .retention(std::time::Duration::from_secs(30))
                 .missing_criterion()
                 .into(),
             "INVALID_RETENTION_SCOPE.MISSING_CRITERION",
-            "invalid retention 30s scope (missing criterion)",
+            "invalid retention scope (missing criterion): retention 30s",
         ),
         (
-            InvalidRetentionScope::new(std::time::Duration::from_secs(30))
-                .missing_criterion()
-                .into(),
+            InvalidRetentionScope::new().missing_criterion().into(),
             "INVALID_RETENTION_SCOPE.MISSING_CRITERION",
-            "invalid retention 30s scope (missing criterion)",
+            "invalid retention scope (missing criterion)",
         ),
         (
-            InvalidRetentionScope::new(std::time::Duration::from_secs(30))
+            InvalidRetentionScope::new()
+                .retention(std::time::Duration::from_secs(30))
                 .missing_ref()
                 .into(),
             "INVALID_RETENTION_SCOPE.MISSING_REF",
-            "invalid retention 30s scope (missing ref)",
+            "invalid retention scope (missing ref): retention 30s",
         ),
         (
-            InvalidRetentionScope::new(std::time::Duration::from_secs(30))
-                .missing_ref()
-                .into(),
+            InvalidRetentionScope::new().missing_ref().into(),
             "INVALID_RETENTION_SCOPE.MISSING_REF",
-            "invalid retention 30s scope (missing ref)",
+            "invalid retention scope (missing ref)",
         ),
         (
             InvalidSessionOptionValue::new("amount", "x, y: z")

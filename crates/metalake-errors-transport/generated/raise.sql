@@ -1344,7 +1344,7 @@ declare
     when 'STATE_FILE_SERIALIZE_FAILED' then 'internal error (client): state file serialize failed'
     when 'EMPTY_LAUNCH_COMMAND' then 'internal error (client): empty launch command'
     when 'UNEXPECTED_WRITE_RESPONSE' then 'internal error (client): unexpected write response'
-    when 'JSON_OUTPUT_SERIALIZE_FAILED' then 'internal error (client): json output serialize failed'
+    when 'JSON_OUTPUT_SERIALIZE_FAILED' then 'internal error (client): json output serialize failed: <cause>'
     when 'ARROW_STREAM_WRITE_FAILED' then 'internal error (client): arrow stream write failed: <cause>'
     else 'internal error (client)'
   end;
@@ -2809,17 +2809,18 @@ begin
     )::text;
 end $$;
 
--- INVALID_RETENTION_SCOPE: SQLSTATE 22023 · usage · never. Subconditions, by `reason`: MISSING_CRITERION, MISSING_REF.
+-- INVALID_RETENTION_SCOPE: SQLSTATE 22023 · usage · never. Optional: retention. Subconditions, by `reason`:
+-- MISSING_CRITERION, MISSING_REF.
 create or replace function @schema@.raise_invalid_retention_scope(
-  retention text,
+  retention text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'MISSING_CRITERION' then 'invalid retention <retention> scope (missing criterion)'
-    when 'MISSING_REF' then 'invalid retention <retention> scope (missing ref)'
-    else 'invalid retention <retention> scope'
+    when 'MISSING_CRITERION' then 'invalid retention scope (missing criterion)[, retention <retention>]'
+    when 'MISSING_REF' then 'invalid retention scope (missing ref)[, retention <retention>]'
+    else 'invalid retention scope[, retention <retention>]'
   end;
 begin
   if reason is not null and reason not in ('MISSING_CRITERION', 'MISSING_REF') then

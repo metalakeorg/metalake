@@ -478,7 +478,7 @@ export type InternalErrorClient =
   | { condition: 'INTERNAL_ERROR_CLIENT.STATE_FILE_SERIALIZE_FAILED'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE'; params: Record<string, never> }
-  | { condition: 'INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED'; params: Record<string, never> }
+  | { condition: 'INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED'; params: { cause: string } }
   | { condition: 'INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED'; params: { cause: string } };
 
 /** `INTERNAL_ERROR_COMMIT`: internal error (commit) */
@@ -928,13 +928,13 @@ export interface InvalidReplaceCommit {
   params: { commit: string; table?: string; expected?: string; value?: string; problems?: string };
 }
 
-/** `INVALID_RETENTION_SCOPE`: invalid retention <retention> scope */
+/** `INVALID_RETENTION_SCOPE`: invalid retention scope[, retention <retention>] */
 export interface InvalidRetentionScope {
   condition:
     | 'INVALID_RETENTION_SCOPE'
     | 'INVALID_RETENTION_SCOPE.MISSING_CRITERION'
     | 'INVALID_RETENTION_SCOPE.MISSING_REF';
-  params: { retention: string };
+  params: { retention?: string };
 }
 
 /** `INVALID_SESSION_OPTION_VALUE`: invalid session option <option> value: value <value>[: <cause>] */

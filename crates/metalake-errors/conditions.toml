@@ -1093,8 +1093,10 @@ message = "internal error (client): unexpected write response"
 params = []
 
 [conditions.INTERNAL_ERROR_CLIENT.sub.JSON_OUTPUT_SERIALIZE_FAILED]
-message = "internal error (client): json output serialize failed"
-params = []
+message = "internal error (client): json output serialize failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
 
 [conditions.INTERNAL_ERROR_CLIENT.sub.ARROW_STREAM_WRITE_FAILED]
 message = "internal error (client): arrow stream write failed: <cause>"
@@ -2388,17 +2390,17 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid retention <retention> scope"
+message = "invalid retention scope[, retention <retention>]"
 params = [
-  { name = "retention", type = "duration" },
+  { name = "retention", type = "duration", optional = true },
 ]
 
 [conditions.INVALID_RETENTION_SCOPE.sub.MISSING_CRITERION]
-message = "invalid retention <retention> scope (missing criterion)"
+message = "invalid retention scope (missing criterion)[, retention <retention>]"
 params = []
 
 [conditions.INVALID_RETENTION_SCOPE.sub.MISSING_REF]
-message = "invalid retention <retention> scope (missing ref)"
+message = "invalid retention scope (missing ref)[, retention <retention>]"
 params = []
 
 [conditions.INVALID_SESSION_OPTION_VALUE]

@@ -1736,7 +1736,7 @@ class InvalidReplaceCommit(UsageError):
 
 
 class InvalidRetentionScope(UsageError):
-    """INVALID_RETENTION_SCOPE: invalid retention <retention> scope
+    """INVALID_RETENTION_SCOPE: invalid retention scope[, retention <retention>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: MISSING_CRITERION, MISSING_REF.

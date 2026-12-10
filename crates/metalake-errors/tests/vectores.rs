@@ -1242,13 +1242,13 @@ const CASES: &[Case] = &[
     ),
     (
         "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED",
-        &[],
-        "internal error (client): json output serialize failed",
+        &[("cause", "connection reset: retried, gave up")],
+        "internal error (client): json output serialize failed: connection reset: retried, gave up",
     ),
     (
         "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED",
-        &[],
-        "internal error (client): json output serialize failed",
+        &[("cause", "connection reset: retried, gave up")],
+        "internal error (client): json output serialize failed: connection reset: retried, gave up",
     ),
     (
         "INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED",
@@ -3125,32 +3125,28 @@ const CASES: &[Case] = &[
     (
         "INVALID_RETENTION_SCOPE",
         &[("retention", "30s")],
-        "invalid retention 30s scope",
+        "invalid retention scope: retention 30s",
     ),
-    (
-        "INVALID_RETENTION_SCOPE",
-        &[("retention", "30s")],
-        "invalid retention 30s scope",
-    ),
+    ("INVALID_RETENTION_SCOPE", &[], "invalid retention scope"),
     (
         "INVALID_RETENTION_SCOPE.MISSING_CRITERION",
         &[("retention", "30s")],
-        "invalid retention 30s scope (missing criterion)",
+        "invalid retention scope (missing criterion): retention 30s",
     ),
     (
         "INVALID_RETENTION_SCOPE.MISSING_CRITERION",
-        &[("retention", "30s")],
-        "invalid retention 30s scope (missing criterion)",
+        &[],
+        "invalid retention scope (missing criterion)",
     ),
     (
         "INVALID_RETENTION_SCOPE.MISSING_REF",
         &[("retention", "30s")],
-        "invalid retention 30s scope (missing ref)",
+        "invalid retention scope (missing ref): retention 30s",
     ),
     (
         "INVALID_RETENTION_SCOPE.MISSING_REF",
-        &[("retention", "30s")],
-        "invalid retention 30s scope (missing ref)",
+        &[],
+        "invalid retention scope (missing ref)",
     ),
     (
         "INVALID_SESSION_OPTION_VALUE",
