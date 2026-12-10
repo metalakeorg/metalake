@@ -8,6 +8,8 @@ use metalake_client::{
     EngineConfig, EngineKind, Error, Lake, MaintainRequest, MergeRequest, PipelineOptions, RefKind, RegisterRequest,
     RegisterSchemaRequest, Retention, Session, Task, duration,
 };
+use metalake_errors::{CannotMoveToPointWithEngines, MissingRegisterTable, RefNotFound};
+use metalake_errors_transport::report::Report;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
@@ -83,7 +85,9 @@ impl PyLake {
         let (lake, session) = reached.map_err(|e| to_python(py, e))?;
         // By its directory, or by its schema for a lake its environment names alone: never by its Postgres, which may
         // carry a password.
-        let name = lake.directory().map_or_else(|| lake.schema().to_owned(), |d| d.display().to_string());
+        let name = lake
+            .directory()
+            .map_or_else(|| lake.schema().to_owned(), |d| d.display().to_string());
         Ok(Self {
             owner: Owner::here(&name),
             lake: Arc::new(lake),
@@ -304,15 +308,12 @@ impl PyLake {
         })?
         .map_err(|e| to_python(py, e))?;
         let Some(at_point) = at_point else {
-            return Err(to_python(py, Error::usage(format!("no ref {}", r#ref))));
+            return Err(to_python(py, Error::condition(RefNotFound::new(r#ref).session())));
         };
         if at_point && self.following.engaged.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(to_python(
                 py,
-                Error::usage(format!(
-                    "{}: the engines lake.iceberg connected follow a ref, not a point in it; a tag at that point is one",
-                    r#ref
-                )),
+                Error::condition(CannotMoveToPointWithEngines::new(r#ref)),
             ));
         }
         if at_point {
@@ -523,7 +524,7 @@ impl PyLake {
         on: Option<String>,
     ) -> PyResult<PyRegistered> {
         self.owner.check(py, "Lake")?;
-        let table = table.ok_or_else(|| PyValueError::new_err("register needs the table: register(source, table)"))?;
+        let table = table.ok_or_else(|| pyo3::PyErr::from(Report::new(MissingRegisterTable::new())))?;
         let partition = partition
             .map(|p| {
                 p.iter()

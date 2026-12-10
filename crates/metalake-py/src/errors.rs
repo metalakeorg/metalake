@@ -2,6 +2,8 @@
 //! `metalake/errors.py`, since one of them has two bases.
 
 use metalake_client::{Error, Kind};
+use metalake_errors::{Cause, PythonExceptionBuildFailed};
+use metalake_errors_transport::report::Report;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
@@ -29,5 +31,5 @@ pub fn to_python(py: Python<'_>, error: Error) -> PyErr {
         let exception = module.getattr(class(error.kind))?.call1(arguments)?;
         Ok(PyErr::from_value(exception))
     })();
-    raised.unwrap_or_else(|e| PyRuntimeError::new_err(format!("{error} ({e})")))
+    raised.unwrap_or_else(|e| pyo3::PyErr::from(Report::new(PythonExceptionBuildFailed::new(Cause::of(e)))))
 }

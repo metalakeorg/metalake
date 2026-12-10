@@ -8,6 +8,7 @@ use datafusion::arrow::array::{RecordBatch, RecordBatchReader};
 use datafusion::arrow::datatypes::SchemaRef;
 use futures_util::{Stream, stream};
 use metalake_client::{Details, Error, Lake, Mode, Session, StartAt, TablePath, WriterOptions, Written};
+use metalake_errors::{InvalidChangeFeedRange, InvalidChangeFeedStart, InvalidDuration};
 use pyo3::prelude::*;
 use pyo3::types::PyCapsule;
 use pyo3_arrow::ffi::to_schema_pycapsule;
@@ -226,10 +227,7 @@ impl PyTable {
         if let Some(until) = until.filter(|until| *until < after) {
             return Err(to_python(
                 py,
-                Error::usage(format!(
-                    "changes of {} after {after} up to {until}: the end comes before the start",
-                    self.path
-                )),
+                Error::condition(InvalidChangeFeedRange::new(self.path.to_string(), after, until).python()),
             ));
         }
         let name = self.path.to_string().replace('\'', "''");
@@ -260,18 +258,30 @@ impl PyTable {
         let start = match (start, after, since) {
             (_, Some(after), None) => StartAt::After(after),
             (_, None, Some(since)) => StartAt::Time(since),
-            (_, Some(_), Some(_)) => return Err(to_python(py, Error::usage("follow takes after or since, not both"))),
+            (_, Some(_), Some(_)) => {
+                return Err(to_python(
+                    py,
+                    Error::condition(InvalidChangeFeedStart::new(self.path.to_string()).ambiguous()),
+                ));
+            }
             ("snapshot", None, None) => StartAt::Snapshot,
             ("latest", None, None) => StartAt::Latest,
             (other, None, None) => {
                 let message = format!("follow starts at \"snapshot\" or \"latest\", not {other:?}");
-                return Err(to_python(py, Error::usage(message)));
+                return Err(to_python(
+                    py,
+                    Error::condition(
+                        InvalidChangeFeedStart::new(self.path.to_string())
+                            .value(other)
+                            .unsupported_value(),
+                    ),
+                ));
             }
         };
         let interval = Duration::try_from_secs_f64(interval)
             .ok()
             .filter(|i| !i.is_zero())
-            .ok_or_else(|| to_python(py, Error::usage("the interval is a number of seconds above 0")))?;
+            .ok_or_else(|| to_python(py, Error::condition(InvalidDuration::new(self.path.to_string()))))?;
         let (lake, path) = (self.lake.clone(), self.path.clone());
         let follower = wait(py, async move { lake.follow(&path, start).await })?;
         let follower = follower.map_err(|e| to_python(py, e))?;
@@ -296,7 +306,7 @@ impl PyTable {
     ) -> PyResult<PyWriter> {
         self.owner.check(py, "Table")?;
         let commit_every = Duration::try_from_secs_f64(commit_every)
-            .map_err(|_| to_python(py, Error::usage("commit_every is a number of seconds")))?;
+            .map_err(|_| to_python(py, Error::condition(InvalidDuration::new(self.path.to_string()))))?;
         let options = WriterOptions {
             app_id,
             mode: upsert_on.map_or(Mode::Append, Mode::Upsert),
