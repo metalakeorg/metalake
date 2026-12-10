@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use metalake_client::Error;
+use metalake_errors::{LakeNotOpen, LakeProcessMismatch};
 use pyo3::prelude::*;
 
 use crate::errors::to_python;
@@ -34,11 +35,11 @@ impl Owner {
     pub fn check(&self, py: Python<'_>, what: &str) -> PyResult<()> {
         if self.process != std::process::id() {
             let message = format!("this {what} was opened in another process: connect again in this one");
-            return Err(to_python(py, Error::usage(message)));
+            return Err(to_python(py, Error::condition(LakeProcessMismatch::new(what, what))));
         }
         if self.closed.load(Ordering::Acquire) {
             let message = format!("this {what} belongs to a closed Lake: connect again");
-            return Err(to_python(py, Error::usage(message)));
+            return Err(to_python(py, Error::condition(LakeNotOpen::new())));
         }
         Ok(())
     }
