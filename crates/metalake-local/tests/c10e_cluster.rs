@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use metalake::{Catalog, CatalogConfig};
-use metalake_local::{Binaries, Cluster, Error};
+use metalake_local::{Binaries, Cluster};
 
 /// A path for a new lake, which does not exist yet.
 fn path() -> PathBuf {
@@ -84,7 +84,7 @@ fn pg_cluster_unsupported_version() -> Result<(), Box<dyn std::error::Error>> {
     Cluster::init(&lake, binaries.clone())?;
     fs::write(lake.join("postgres/PG_VERSION"), "16\n")?;
     match Cluster::open(&lake, binaries) {
-        Err(Error::Version { found }) => assert_eq!(found, "16"),
+        Err(e) if e.is("POSTGRES_BINARY_VERSION_MISMATCH") => assert_eq!(e.param("found").as_deref(), Some("16")),
         other => panic!("{other:?}"),
     }
     fs::remove_dir_all(&lake)?;
@@ -94,7 +94,10 @@ fn pg_cluster_unsupported_version() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn pg_binaries_unsupported_version() {
     let none = Binaries::at(path());
-    assert!(matches!(none, Err(Error::Binaries(_))), "{none:?}");
+    assert!(
+        matches!(&none, Err(e) if e.is("POSTGRES_BINARY_RUN_FAILED")),
+        "{none:?}"
+    );
 }
 
 /// What the tests below run as a process of its own: it brings up the server of the lake in `LAKE`, says how to reach it

@@ -49,7 +49,7 @@ impl Binaries {
         let binaries = Self { bin };
         let found = binaries.major()?;
         if found != MAJOR {
-            return Err(Error::condition(
+            return Err(Error::new(
                 PostgresBinaryVersionMismatch::new(
                     binaries.bin.display().to_string(),
                     found.to_string(),
@@ -75,7 +75,7 @@ impl Binaries {
             .tool("pg_ctl")
             .arg("--version")
             .output()
-            .map_err(|e| Error::condition(PostgresBinaryRunFailed::new(Cause::of(e))))?;
+            .map_err(|e| Error::new(PostgresBinaryRunFailed::new(Cause::of(e))))?;
         let version = String::from_utf8_lossy(&output.stdout);
         let major = version
             .split_whitespace()
@@ -83,7 +83,7 @@ impl Binaries {
             .and_then(|v| v.split('.').next())
             .and_then(|v| v.parse().ok());
         major.ok_or_else(|| {
-            Error::condition(
+            Error::new(
                 PostgresBinaryVersionMismatch::new(self.bin.display().to_string(), version.trim(), MAJOR.to_string())
                     .unreadable(),
             )
@@ -94,8 +94,18 @@ impl Binaries {
 /// Fetches the binaries into `target`, which appears whole or not at all.
 fn fetch(target: &Path) -> Result<()> {
     let wanted = VersionReq::parse(&format!("={MAJOR}")).expect("a version requirement");
-    let (_, archive) = get_archive(URL, &wanted)?;
-    extract(URL, &archive, target)?;
+    let (_, archive) = get_archive(URL, &wanted).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArtifactDownloadFailed::new(
+            URL,
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
+    extract(URL, &archive, target).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArtifactDownloadFailed::new(
+            URL,
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     Ok(())
 }
 
@@ -103,5 +113,5 @@ fn home() -> Result<PathBuf> {
     env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .ok_or_else(|| Error::condition(HomeDirectoryNotFound::new(ENVIRONMENT).binary()))
+        .ok_or_else(|| Error::new(HomeDirectoryNotFound::new(ENVIRONMENT).binary()))
 }

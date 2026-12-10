@@ -57,10 +57,18 @@ pub struct Cluster {
 impl Cluster {
     /// A new cluster in `lake`, which is made if need be.
     pub fn init(lake: &Path, binaries: Binaries) -> Result<Self> {
-        fs::create_dir_all(lake)?;
+        fs::create_dir_all(lake).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         let cluster = Self {
             binaries,
-            lake: std::path::absolute(lake)?,
+            lake: std::path::absolute(lake).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?,
         };
         let mut initdb = cluster.binaries.tool("initdb");
         initdb
@@ -68,7 +76,11 @@ impl Cluster {
             .arg(cluster.data())
             .args(["-U", USER, "-E", "UTF8", "--locale=C", "--data-checksums"]);
         if WINDOWS {
-            fs::write(cluster.password_file(), Uuid::new_v4().simple().to_string())?;
+            fs::write(cluster.password_file(), Uuid::new_v4().simple().to_string()).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
             initdb
                 .arg("--auth=scram-sha-256")
                 .arg("--pwfile")
@@ -79,8 +91,17 @@ impl Cluster {
         run("creating the lake's Postgres", &mut initdb)?;
         let mut settings = OpenOptions::new()
             .append(true)
-            .open(cluster.data().join("postgresql.conf"))?;
-        settings.write_all(SETTINGS.as_bytes())?;
+            .open(cluster.data().join("postgresql.conf"))
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
+        settings.write_all(SETTINGS.as_bytes()).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         Ok(cluster)
     }
 
@@ -88,12 +109,20 @@ impl Cluster {
     pub fn open(lake: &Path, binaries: Binaries) -> Result<Self> {
         let cluster = Self {
             binaries,
-            lake: std::path::absolute(lake)?,
+            lake: std::path::absolute(lake).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?,
         };
-        let version = fs::read_to_string(cluster.data().join("PG_VERSION"))?;
+        let version = fs::read_to_string(cluster.data().join("PG_VERSION")).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         match version.trim() {
             found if found == MAJOR.to_string() => Ok(cluster),
-            found => Err(Error::condition(PostgresBinaryVersionMismatch::new(
+            found => Err(Error::new(PostgresBinaryVersionMismatch::new(
                 cluster.data().display().to_string(),
                 found,
                 MAJOR.to_string(),
@@ -111,7 +140,12 @@ impl Cluster {
             .arg(self.data())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .status()?;
+            .status()
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         Ok(status.success())
     }
 
@@ -143,7 +177,7 @@ impl Cluster {
             thread::sleep(READY_POLL);
         }
         Err(self.with_log(
-            Error::condition(PostgresBinaryRunFailed::new(Cause::from(format!(
+            Error::new(PostgresBinaryRunFailed::new(Cause::from(format!(
                 "not ready after {READY_WAIT:?}"
             ))))
             .attach(FrameKind::operation("starting the lake's Postgres")),
@@ -173,20 +207,45 @@ impl Cluster {
             .create(true)
             .truncate(false)
             .write(true)
-            .open(self.lake.join(".gate"))?;
-        gate.lock()?;
+            .open(self.lake.join(".gate"))
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
+        gate.lock().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         Ok(gate)
     }
 
     /// Starts the server and waits until it takes connections.
     fn start(&self) -> Result<()> {
         if !WINDOWS {
-            fs::create_dir_all(self.socket_dir()?)?;
+            fs::create_dir_all(self.socket_dir()?).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
             return self.start_with(&self.socket_settings()?);
         }
         let mut last = None;
         for _ in 0..PORT_ATTEMPTS {
-            let port = TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port();
+            let port = TcpListener::bind(("127.0.0.1", 0))
+                .map_err(|e| {
+                    metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                        metalake_errors::Cause::of(e),
+                    ))
+                })?
+                .local_addr()
+                .map_err(|e| {
+                    metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                        metalake_errors::Cause::of(e),
+                    ))
+                })?
+                .port();
             let settings = format!("listen_addresses = '127.0.0.1'\nport = {port}\n");
             match self.start_with(&settings) {
                 Ok(()) => return Ok(()),
@@ -197,12 +256,16 @@ impl Cluster {
     }
 
     fn start_with(&self, settings: &str) -> Result<()> {
-        fs::write(self.data().join("where.conf"), settings)?;
+        fs::write(self.data().join("where.conf"), settings).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         let code = self.pg_ctl_start()?;
         if code == 0 {
             return Ok(());
         }
-        let failure = Error::condition(PostgresBinaryRunFailed::new(Cause::from(format!("exit code {code}"))))
+        let failure = Error::new(PostgresBinaryRunFailed::new(Cause::from(format!("exit code {code}"))))
             .attach(FrameKind::operation("starting the lake's Postgres"));
         Err(self.with_log(failure))
     }
@@ -230,7 +293,11 @@ impl Cluster {
             let host = quoted(&self.socket_dir()?.to_string_lossy());
             return Ok(format!("host={host} port={SOCKET_PORT} user={USER} dbname={DATABASE}"));
         }
-        let password = fs::read_to_string(self.password_file())?;
+        let password = fs::read_to_string(self.password_file()).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         let port = self.port()?;
         Ok(format!(
             "host=127.0.0.1 port={port} user={USER} password={password} dbname={DATABASE}"
@@ -239,10 +306,14 @@ impl Cluster {
 
     /// The port the server took, which its PID file says on its fourth line.
     fn port(&self) -> Result<String> {
-        let pid = fs::read_to_string(self.pid_file())?;
+        let pid = fs::read_to_string(self.pid_file()).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::LocalPostgresSetupFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         let port = pid.lines().nth(3).map(str::trim).filter(|p| !p.is_empty());
         port.map(str::to_string).ok_or_else(|| {
-            Error::condition(PostgresBinaryRunFailed::new(Cause::from("its PID file has no port")))
+            Error::new(PostgresBinaryRunFailed::new(Cause::from("its PID file has no port")))
                 .attach(FrameKind::operation("reading the lake's Postgres"))
         })
     }
@@ -380,7 +451,11 @@ fn run_inheriting_nothing(program: &Path, args: &[&OsStr]) -> Result<i32> {
             &mut process,
         );
         if created == 0 {
-            return Err(std::io::Error::last_os_error().into());
+            return Err(metalake_errors_transport::report::Report::new(
+                metalake_errors::PostgresBinaryRunFailed::new(metalake_errors::Cause::of(
+                    std::io::Error::last_os_error(),
+                )),
+            ));
         }
         WaitForSingleObject(process.process, INFINITE);
         let mut code = 1;
@@ -410,17 +485,29 @@ fn quoted(value: &str) -> String {
 /// Runs a tool of Postgres that starts nothing to its end, its output kept to explain a failure.
 fn run(what: &str, command: &mut Command) -> Result<()> {
     let output = env::temp_dir().join(format!("metalake-{}.out", Uuid::new_v4().simple()));
-    let file = File::create(&output)?;
+    let file = File::create(&output).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     let status = command
         .stdin(Stdio::null())
-        .stdout(file.try_clone()?)
+        .stdout(file.try_clone().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?)
         .stderr(file)
         .status();
     let said = fs::read_to_string(&output).unwrap_or_default();
     let _ = fs::remove_file(&output);
-    match status? {
+    match status.map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })? {
         status if status.success() => Ok(()),
-        status => Err(Error::condition(PostgresBinaryRunFailed::new(Cause::from(format!(
+        status => Err(Error::new(PostgresBinaryRunFailed::new(Cause::from(format!(
             "{status}: {}",
             said.trim()
         ))))
