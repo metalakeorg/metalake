@@ -60,11 +60,18 @@ mod tests {
     fn no_commit_time_says_how_to_turn_it_on() {
         let refused = no_commit_time("postgres://u@h:5432/db");
         assert_eq!(refused.kind(), ErrorKind::Unsupported);
-        let said = refused.to_string();
-        assert!(
-            said.starts_with("Unsupported (0A000, TT-1): commit time not tracked: postgres postgres://u@h:5432/db"),
-            "{said}"
-        );
+        assert_eq!(refused.rule(), Some("TT-1"));
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "COMMIT_TIME_NOT_TRACKED");
+        assert_eq!(report.param("postgres").as_deref(), Some("postgres://u@h:5432/db"));
+        let said = report
+            .frames()
+            .iter()
+            .find_map(|f| match f.kind() {
+                FrameKind::Operation(remedy) => Some(remedy.as_str()),
+                _ => None,
+            })
+            .expect("the remedy");
         for remedy in [
             "track_commit_timestamp=on",
             "parameter group",

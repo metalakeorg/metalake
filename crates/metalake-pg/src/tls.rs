@@ -583,13 +583,17 @@ mod tests {
 
     #[test]
     fn pairs_keys_taken_out() {
-        let (rest, found) =
+        let refused =
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it''s'")
-                .unwrap_err_or_ok();
+                .unwrap_err();
         // A quote is escaped by a backslash, not doubled: the last pair above is malformed.
-        assert!(found.is_none() && rest.contains("(malformed)"), "{rest}");
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "INVALID_CONNECTION_STRING.MALFORMED");
         // The string the error shows has no password, not even one it could not read.
-        assert!(!rest.contains("password") && !rest.contains("it''s"), "{rest}");
+        let shown = report.param("connection_string").unwrap_or_default();
+        for said in [shown, refused.to_string()] {
+            assert!(!said.contains("password") && !said.contains("it''s"), "{said}");
+        }
 
         let (rest, found) =
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it\\'s'")
@@ -620,12 +624,10 @@ mod tests {
             assert_eq!((found.mode, found.mode.driver()), (mode, driver));
         }
         let error = split("host=h sslmode=allow").unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("(invalid sslmode): part sslmode, value allow"),
-            "{error}"
-        );
+        let report = error.report().expect("a condition");
+        assert_eq!(report.condition().name(), "INVALID_CONNECTION_STRING.INVALID_SSLMODE");
+        assert_eq!(report.param("part").as_deref(), Some("sslmode"));
+        assert_eq!(report.param("value").as_deref(), Some("allow"));
     }
 
     #[test]
@@ -636,12 +638,12 @@ mod tests {
                 .expect("no roots are read");
         }
         let missing = tls(SslMode::VerifyFull, true, Roots::File("/nowhere/ca.pem".into())).connector();
-        assert!(
-            missing
-                .err()
-                .unwrap()
-                .to_string()
-                .contains("certificate /nowhere/ca.pem not found (root file)")
+        let missing = missing.err().unwrap();
+        let report = missing.report().expect("a condition");
+        assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.ROOT_FILE");
+        assert_eq!(
+            report.param("certificate"),
+            Some(std::path::Path::new("/nowhere/ca.pem").display().to_string())
         );
         let dir = std::env::temp_dir().join(format!("metalake-tls-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -651,21 +653,10 @@ mod tests {
             .connector()
             .err()
             .unwrap();
-        assert!(error.to_string().contains("holds no certificate"), "{error}");
+        let report = error.report().expect("a condition");
+        assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.ROOT_FILE");
+        assert_eq!(report.param("cause").as_deref(), Some("it holds no certificate"));
         std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    trait UnwrapErrOrOk {
-        fn unwrap_err_or_ok(self) -> (String, Option<Tls>);
-    }
-
-    impl UnwrapErrOrOk for Result<(String, Tls)> {
-        fn unwrap_err_or_ok(self) -> (String, Option<Tls>) {
-            match self {
-                Ok((rest, tls)) => (rest, Some(tls)),
-                Err(e) => (e.to_string(), None),
-            }
-        }
     }
 
     #[test]
