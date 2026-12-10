@@ -1,8 +1,6 @@
 //! The generic codecs, written by hand: one per form of boundary (CT1). Each reads what is generated for its
 //! boundary in [`crate::generado`] and the capsule through the `Condition` trait.
 
-use metalake_errors::Raw;
-
 pub mod arroyo;
 pub mod cli;
 #[cfg(feature = "datafusion")]
@@ -22,7 +20,4 @@ pub mod servicio;
 pub enum Undecoded {
     /// A part is missing or has the wrong shape.
     Malformed(String),
-    /// The name and parameters are not those of a condition of this catalog (an unknown name, a version across):
-    /// the raw form, whole, waits for the fallback condition (H8).
-    Unknown(Raw),
 }

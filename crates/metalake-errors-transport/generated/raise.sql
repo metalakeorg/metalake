@@ -5043,6 +5043,24 @@ begin
     )::text;
 end $$;
 
+-- UNKNOWN_CONDITION: SQLSTATE 58M07 · failed · never. Optional: cause.
+create or replace function @schema@.raise_unknown_condition(
+  condition_name text,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58M07',
+    message = @schema@.render('unknown condition <condition_name>[: <cause>]', jsonb_build_object(
+      'condition_name', condition_name, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'UNKNOWN_CONDITION',
+      'params', jsonb_strip_nulls(jsonb_build_object('condition_name', condition_name, 'cause', cause))
+    )::text;
+end $$;
+
 -- UNSUPPORTED_ARROW_TYPE: SQLSTATE 0A000 · usage · never. Optional: column, value, cause.
 create or replace function @schema@.raise_unsupported_arrow_type(
   type text,

@@ -84,11 +84,8 @@ fn lossless_back() {
 fn an_unknown_condition_keeps_its_raw_form() {
     let (_, mut body) = problem::project(&comun::sequence_out_of_range());
     body["condition"] = "SEQUENCE_FROM_THE_FUTURE".into();
-    match problem::decode(&body) {
-        Err(metalake_errors_transport::codec::Undecoded::Unknown(raw)) => {
-            assert_eq!(raw.name, "SEQUENCE_FROM_THE_FUTURE");
-            assert_eq!(raw.params.len(), 4);
-        }
-        other => panic!("{other:?}"),
-    }
+    let r = problem::decode(&body).expect("decodes");
+    assert_eq!(r.condition().name(), "UNKNOWN_CONDITION");
+    assert_eq!(r.param("condition_name").as_deref(), Some("SEQUENCE_FROM_THE_FUTURE"));
+    assert_eq!(r.param("cause").map(|c| c.split(", ").count()), Some(4));
 }

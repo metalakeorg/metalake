@@ -194,7 +194,7 @@ pub fn decode(value: &Value) -> Result<Report, Undecoded> {
         .map(|(n, v)| Ok((n.clone(), text(v, n)?)))
         .collect::<Result<Vec<_>, Undecoded>>()?;
     let raw = Raw { name, params };
-    let condition = Error::decode(&raw).map_err(|_| Undecoded::Unknown(raw))?;
+    let condition = Error::decode(&raw).unwrap_or_else(|_| crate::codec::entrada::unknown(&raw));
     let instance = Instance::parse(&text(field("instance")?, "instance")?)
         .ok_or_else(|| Undecoded::Malformed("`instance` is not 32 hexadecimal digits".into()))?;
     let frames = field("frames")?

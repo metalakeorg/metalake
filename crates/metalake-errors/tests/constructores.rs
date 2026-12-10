@@ -5228,6 +5228,18 @@ fn every_constructor_builds_its_condition() {
             "unexpected engine url part: value x, y: z",
         ),
         (
+            UnknownCondition::new("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .into(),
+            "UNKNOWN_CONDITION",
+            "unknown condition x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            UnknownCondition::new("x, y: z").into(),
+            "UNKNOWN_CONDITION",
+            "unknown condition x, y: z",
+        ),
+        (
             UnsupportedArrowType::new("decimal(10,2)")
                 .column("amount")
                 .value("x, y: z")

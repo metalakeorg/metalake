@@ -4208,6 +4208,19 @@ params = [
   { name = "engine_type", type = "identifier", optional = true },
 ]
 
+[conditions.UNKNOWN_CONDITION]
+class = "boundary"
+area = "internal"
+sqlstate = "58M07"
+kind = "failed"
+retry = "never"
+http = 500
+message = "unknown condition <condition_name>[: <cause>]"
+params = [
+  { name = "condition_name", type = "value" },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.UNSUPPORTED_ARROW_TYPE]
 class = "condition"
 area = "schema"

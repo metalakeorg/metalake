@@ -179,7 +179,9 @@ fn postgres_unknown_raw_is_kept() {
         message: "x",
         detail: Some(r#"{"condition": "CANNOT_DROP_EVERYTHING", "params": {}}"#),
     });
-    assert!(matches!(decoded, Err(Undecoded::Unknown(raw)) if raw.name == "CANNOT_DROP_EVERYTHING"));
+    let r = report(decoded.expect("decodes"));
+    assert_eq!(r.condition().name(), "UNKNOWN_CONDITION");
+    assert_eq!(r.param("condition_name").as_deref(), Some("CANNOT_DROP_EVERYTHING"));
 }
 
 // ── a foreign service ───────────────────────────────────────────────────────────────────────────────────────────

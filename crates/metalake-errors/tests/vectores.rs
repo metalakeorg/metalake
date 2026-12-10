@@ -5239,6 +5239,19 @@ const CASES: &[Case] = &[
         "unexpected engine url part: value x, y: z",
     ),
     (
+        "UNKNOWN_CONDITION",
+        &[
+            ("condition_name", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "unknown condition x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "UNKNOWN_CONDITION",
+        &[("condition_name", "x, y: z")],
+        "unknown condition x, y: z",
+    ),
+    (
         "UNSUPPORTED_ARROW_TYPE",
         &[
             ("type", "decimal(10,2)"),

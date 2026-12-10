@@ -945,9 +945,6 @@ message = "rule: la regla de la especificación no está en conditions.toml"
 [gap.H2]
 message = "hint: el remedio no está en conditions.toml"
 
-[gap.H8]
-message = "decodificación: un nombre desconocido (versión cruzada) no tiene condición de reserva"
-
 [vector.cannot-drop-ref-postgres]
 boundary = "postgres"
 condition = "CANNOT_DROP_REF"

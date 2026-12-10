@@ -1729,6 +1729,12 @@ export interface UnexpectedEngineUrlPart {
   params: { value: string; engine_type?: string };
 }
 
+/** `UNKNOWN_CONDITION`: unknown condition <condition_name>[: <cause>] */
+export interface UnknownCondition {
+  condition: 'UNKNOWN_CONDITION';
+  params: { condition_name: string; cause?: string };
+}
+
 /** `UNSUPPORTED_ARROW_TYPE`: unsupported arrow type <type>[, column <column>][, value <value>][: <cause>] */
 export interface UnsupportedArrowType {
   condition: 'UNSUPPORTED_ARROW_TYPE';
@@ -2184,6 +2190,7 @@ export type Condition =
   | UnexpectedConnectionStringCredential
   | UnexpectedEngineOption
   | UnexpectedEngineUrlPart
+  | UnknownCondition
   | UnsupportedArrowType
   | UnsupportedChangeFeedColumnChange
   | UnsupportedChangeFeedOnChildBranch
@@ -2468,6 +2475,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'UNEXPECTED_CONNECTION_STRING_CREDENTIAL',
   'UNEXPECTED_ENGINE_OPTION',
   'UNEXPECTED_ENGINE_URL_PART',
+  'UNKNOWN_CONDITION',
   'UNSUPPORTED_ARROW_TYPE',
   'UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE',
   'UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH',

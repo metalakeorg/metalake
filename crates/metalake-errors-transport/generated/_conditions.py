@@ -3322,6 +3322,19 @@ class UnexpectedEngineUrlPart(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class UnknownCondition(MetaLakeError):
+    """UNKNOWN_CONDITION: unknown condition <condition_name>[: <cause>]
+
+    SQLSTATE 58M07 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "UNKNOWN_CONDITION"
+    sqlstate: ClassVar[str] = "58M07"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class UnsupportedArrowType(UsageError):
     """UNSUPPORTED_ARROW_TYPE: unsupported arrow type <type>[, column <column>][, value <value>][: <cause>]
 
@@ -3992,6 +4005,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UNEXPECTED_CONNECTION_STRING_CREDENTIAL": UnexpectedConnectionStringCredential,
     "UNEXPECTED_ENGINE_OPTION": UnexpectedEngineOption,
     "UNEXPECTED_ENGINE_URL_PART": UnexpectedEngineUrlPart,
+    "UNKNOWN_CONDITION": UnknownCondition,
     "UNSUPPORTED_ARROW_TYPE": UnsupportedArrowType,
     "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE": UnsupportedChangeFeedColumnChange,
     "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH": UnsupportedChangeFeedOnChildBranch,
@@ -4278,6 +4292,7 @@ __all__ = [
     "UnexpectedConnectionStringCredential",
     "UnexpectedEngineOption",
     "UnexpectedEngineUrlPart",
+    "UnknownCondition",
     "UnsupportedArrowType",
     "UnsupportedChangeFeedColumnChange",
     "UnsupportedChangeFeedOnChildBranch",

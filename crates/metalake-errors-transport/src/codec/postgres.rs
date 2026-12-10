@@ -6,7 +6,7 @@ use metalake_errors::{Cause, Error, Raw};
 use serde_json::Value;
 
 use crate::codec::Undecoded;
-use crate::codec::entrada::{Inbound, Value as Slot, build, decide, unforeseen};
+use crate::codec::entrada::{Inbound, Value as Slot, build, decide, unforeseen, unknown};
 use crate::generado::postgres::MATCH;
 use crate::report::Report;
 
@@ -40,7 +40,7 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
             detail,
         } => {
             if let Some(raw) = detail.and_then(raw_of) {
-                let condition = Error::decode(&raw).map_err(|_| Undecoded::Unknown(raw))?;
+                let condition = Error::decode(&raw).unwrap_or_else(|_| unknown(&raw));
                 return Ok(Inbound::Report(Report::new(condition)));
             }
             let target = decide(&MATCH, |slot| (slot == "C").then_some(Slot::Text(sqlstate)))
