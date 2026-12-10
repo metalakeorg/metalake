@@ -1280,6 +1280,45 @@ begin
     )::text;
 end $$;
 
+-- ICEBERG_COMMIT_CONFLICT: SQLSTATE 40001 · conflict · never.
+create or replace function @schema@.raise_iceberg_commit_conflict(reason text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '40001',
+    message = @schema@.render('iceberg commit conflict: <reason>', jsonb_build_object('reason', reason)),
+    detail = jsonb_build_object(
+      'condition', 'ICEBERG_COMMIT_CONFLICT',
+      'params', jsonb_strip_nulls(jsonb_build_object('reason', reason))
+    )::text;
+end $$;
+
+-- ICEBERG_REF_READ_ONLY: SQLSTATE 25006 · usage · never.
+create or replace function @schema@.raise_iceberg_ref_read_only(ref text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '25006',
+    message = @schema@.render('iceberg ref <ref> read only', jsonb_build_object('ref', ref)),
+    detail = jsonb_build_object(
+      'condition', 'ICEBERG_REF_READ_ONLY',
+      'params', jsonb_strip_nulls(jsonb_build_object('ref', ref))
+    )::text;
+end $$;
+
+-- ICEBERG_REQUEST_INVALID: SQLSTATE 22023 · usage · never.
+create or replace function @schema@.raise_iceberg_request_invalid(reason text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('iceberg request invalid: <reason>', jsonb_build_object('reason', reason)),
+    detail = jsonb_build_object(
+      'condition', 'ICEBERG_REQUEST_INVALID',
+      'params', jsonb_strip_nulls(jsonb_build_object('reason', reason))
+    )::text;
+end $$;
+
 -- ICEBERG_SERVER_NOT_STOPPED: SQLSTATE 55006 · usage · call. Optional: wait.
 create or replace function @schema@.raise_iceberg_server_not_stopped(
   server text,
@@ -2993,6 +3032,19 @@ begin
       'params', jsonb_strip_nulls(jsonb_build_object(
         'statement', statement, 'clause', clause, 'expected', expected, 'kind', kind, 'key', to_jsonb(key)::text
       ))
+    )::text;
+end $$;
+
+-- INVALID_TABLE_PATH: SQLSTATE 22023 · usage · never.
+create or replace function @schema@.raise_invalid_table_path(path text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('invalid table path <path>', jsonb_build_object('path', path)),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_TABLE_PATH',
+      'params', jsonb_strip_nulls(jsonb_build_object('path', path))
     )::text;
 end $$;
 

@@ -1066,6 +1066,36 @@ const CASES: &[Case] = &[
         "home directory not found (binary): variable amount",
     ),
     (
+        "ICEBERG_COMMIT_CONFLICT",
+        &[("reason", "x, y: z")],
+        "iceberg commit conflict: x, y: z",
+    ),
+    (
+        "ICEBERG_COMMIT_CONFLICT",
+        &[("reason", "x, y: z")],
+        "iceberg commit conflict: x, y: z",
+    ),
+    (
+        "ICEBERG_REF_READ_ONLY",
+        &[("ref", "main")],
+        "iceberg ref main read only",
+    ),
+    (
+        "ICEBERG_REF_READ_ONLY",
+        &[("ref", "main")],
+        "iceberg ref main read only",
+    ),
+    (
+        "ICEBERG_REQUEST_INVALID",
+        &[("reason", "x, y: z")],
+        "iceberg request invalid: x, y: z",
+    ),
+    (
+        "ICEBERG_REQUEST_INVALID",
+        &[("reason", "x, y: z")],
+        "iceberg request invalid: x, y: z",
+    ),
+    (
         "ICEBERG_SERVER_NOT_STOPPED",
         &[
             ("server", "https://engine.example:8443"),
@@ -3319,6 +3349,16 @@ const CASES: &[Case] = &[
         "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
         &[("statement", "select 1")],
         "invalid statement select 1 syntax (pipeline options)",
+    ),
+    (
+        "INVALID_TABLE_PATH",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid table path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_TABLE_PATH",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid table path s3://lake/t/f.parquet",
     ),
     (
         "INVALID_TYPE_PARAMETER",

@@ -462,6 +462,24 @@ export interface HomeDirectoryNotFound {
   params: { variable: string };
 }
 
+/** `ICEBERG_COMMIT_CONFLICT`: iceberg commit conflict: <reason> */
+export interface IcebergCommitConflict {
+  condition: 'ICEBERG_COMMIT_CONFLICT';
+  params: { reason: string };
+}
+
+/** `ICEBERG_REF_READ_ONLY`: iceberg ref <ref> read only */
+export interface IcebergRefReadOnly {
+  condition: 'ICEBERG_REF_READ_ONLY';
+  params: { ref: string };
+}
+
+/** `ICEBERG_REQUEST_INVALID`: iceberg request invalid: <reason> */
+export interface IcebergRequestInvalid {
+  condition: 'ICEBERG_REQUEST_INVALID';
+  params: { reason: string };
+}
+
 /** `ICEBERG_SERVER_NOT_STOPPED`: iceberg server <server> not stopped: url <url>[, wait <wait>] */
 export interface IcebergServerNotStopped {
   condition: 'ICEBERG_SERVER_NOT_STOPPED';
@@ -991,6 +1009,12 @@ export interface InvalidStatementSyntax {
     | 'INVALID_STATEMENT_SYNTAX.PIPELINE_VERB'
     | 'INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS';
   params: { statement: string; clause?: string; expected?: string; kind?: string; key?: string };
+}
+
+/** `INVALID_TABLE_PATH`: invalid table path <path> */
+export interface InvalidTablePath {
+  condition: 'INVALID_TABLE_PATH';
+  params: { path: string };
 }
 
 /** `INVALID_TYPE_PARAMETER`: invalid type <type> parameter: value <value> */
@@ -2067,6 +2091,9 @@ export type Condition =
   | FilterValueTypeMismatch
   | HistoryLimitOutOfRange
   | HomeDirectoryNotFound
+  | IcebergCommitConflict
+  | IcebergRefReadOnly
+  | IcebergRequestInvalid
   | IcebergServerNotStopped
   | IcebergServerRefUpdateFailed
   | IcebergServerStartFailed
@@ -2134,6 +2161,7 @@ export type Condition =
   | InvalidSessionOptionValue
   | InvalidSortOrder
   | InvalidStatementSyntax
+  | InvalidTablePath
   | InvalidTypeParameter
   | InvalidUsingSyntax
   | InvalidWarehousePath
@@ -2361,6 +2389,9 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'FILTER_VALUE_TYPE_MISMATCH',
   'HISTORY_LIMIT_OUT_OF_RANGE',
   'HOME_DIRECTORY_NOT_FOUND',
+  'ICEBERG_COMMIT_CONFLICT',
+  'ICEBERG_REF_READ_ONLY',
+  'ICEBERG_REQUEST_INVALID',
   'ICEBERG_SERVER_NOT_STOPPED',
   'ICEBERG_SERVER_REF_UPDATE_FAILED',
   'ICEBERG_SERVER_START_FAILED',
@@ -2428,6 +2459,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_SESSION_OPTION_VALUE',
   'INVALID_SORT_ORDER',
   'INVALID_STATEMENT_SYNTAX',
+  'INVALID_TABLE_PATH',
   'INVALID_TYPE_PARAMETER',
   'INVALID_USING_SYNTAX',
   'INVALID_WAREHOUSE_PATH',

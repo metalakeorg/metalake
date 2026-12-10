@@ -944,6 +944,45 @@ class HomeDirectoryNotFound(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class IcebergCommitConflict(ConflictError):
+    """ICEBERG_COMMIT_CONFLICT: iceberg commit conflict: <reason>
+
+    SQLSTATE 40001 · conflict · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "ICEBERG_COMMIT_CONFLICT"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergRefReadOnly(UsageError):
+    """ICEBERG_REF_READ_ONLY: iceberg ref <ref> read only
+
+    SQLSTATE 25006 · usage · never retried · HTTP 403.
+    """
+
+    name: ClassVar[str] = "ICEBERG_REF_READ_ONLY"
+    sqlstate: ClassVar[str] = "25006"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergRequestInvalid(UsageError):
+    """ICEBERG_REQUEST_INVALID: iceberg request invalid: <reason>
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "ICEBERG_REQUEST_INVALID"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class IcebergServerNotStopped(UsageError):
     """ICEBERG_SERVER_NOT_STOPPED: iceberg server <server> not stopped: url <url>[, wait <wait>]
 
@@ -1850,6 +1889,19 @@ class InvalidStatementSyntax(UsageError):
 
     name: ClassVar[str] = "INVALID_STATEMENT_SYNTAX"
     sqlstate: ClassVar[str] = "42601"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class InvalidTablePath(UsageError):
+    """INVALID_TABLE_PATH: invalid table path <path>
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_TABLE_PATH"
+    sqlstate: ClassVar[str] = "22023"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
@@ -3944,6 +3996,9 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "FILTER_VALUE_TYPE_MISMATCH": FilterValueTypeMismatch,
     "HISTORY_LIMIT_OUT_OF_RANGE": HistoryLimitOutOfRange,
     "HOME_DIRECTORY_NOT_FOUND": HomeDirectoryNotFound,
+    "ICEBERG_COMMIT_CONFLICT": IcebergCommitConflict,
+    "ICEBERG_REF_READ_ONLY": IcebergRefReadOnly,
+    "ICEBERG_REQUEST_INVALID": IcebergRequestInvalid,
     "ICEBERG_SERVER_NOT_STOPPED": IcebergServerNotStopped,
     "ICEBERG_SERVER_REF_UPDATE_FAILED": IcebergServerRefUpdateFailed,
     "ICEBERG_SERVER_START_FAILED": IcebergServerStartFailed,
@@ -4011,6 +4066,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_SESSION_OPTION_VALUE": InvalidSessionOptionValue,
     "INVALID_SORT_ORDER": InvalidSortOrder,
     "INVALID_STATEMENT_SYNTAX": InvalidStatementSyntax,
+    "INVALID_TABLE_PATH": InvalidTablePath,
     "INVALID_TYPE_PARAMETER": InvalidTypeParameter,
     "INVALID_USING_SYNTAX": InvalidUsingSyntax,
     "INVALID_WAREHOUSE_PATH": InvalidWarehousePath,
@@ -4240,6 +4296,9 @@ __all__ = [
     "FilterValueTypeMismatch",
     "HistoryLimitOutOfRange",
     "HomeDirectoryNotFound",
+    "IcebergCommitConflict",
+    "IcebergRefReadOnly",
+    "IcebergRequestInvalid",
     "IcebergServerNotStopped",
     "IcebergServerRefUpdateFailed",
     "IcebergServerStartFailed",
@@ -4307,6 +4366,7 @@ __all__ = [
     "InvalidSessionOptionValue",
     "InvalidSortOrder",
     "InvalidStatementSyntax",
+    "InvalidTablePath",
     "InvalidTypeParameter",
     "InvalidUsingSyntax",
     "InvalidWarehousePath",

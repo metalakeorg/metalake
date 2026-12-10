@@ -1047,6 +1047,36 @@ fn every_constructor_builds_its_condition() {
             "home directory not found (binary): variable amount",
         ),
         (
+            IcebergCommitConflict::new("x, y: z").into(),
+            "ICEBERG_COMMIT_CONFLICT",
+            "iceberg commit conflict: x, y: z",
+        ),
+        (
+            IcebergCommitConflict::new("x, y: z").into(),
+            "ICEBERG_COMMIT_CONFLICT",
+            "iceberg commit conflict: x, y: z",
+        ),
+        (
+            IcebergRefReadOnly::new("main").into(),
+            "ICEBERG_REF_READ_ONLY",
+            "iceberg ref main read only",
+        ),
+        (
+            IcebergRefReadOnly::new("main").into(),
+            "ICEBERG_REF_READ_ONLY",
+            "iceberg ref main read only",
+        ),
+        (
+            IcebergRequestInvalid::new("x, y: z").into(),
+            "ICEBERG_REQUEST_INVALID",
+            "iceberg request invalid: x, y: z",
+        ),
+        (
+            IcebergRequestInvalid::new("x, y: z").into(),
+            "ICEBERG_REQUEST_INVALID",
+            "iceberg request invalid: x, y: z",
+        ),
+        (
             IcebergServerNotStopped::new("https://engine.example:8443", "https://engine.example:8443")
                 .wait(std::time::Duration::from_secs(30))
                 .into(),
@@ -3320,6 +3350,16 @@ fn every_constructor_builds_its_condition() {
             InvalidStatementSyntax::new("select 1").pipeline_options().into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
             "invalid statement select 1 syntax (pipeline options)",
+        ),
+        (
+            InvalidTablePath::new("s3://lake/t/f.parquet").into(),
+            "INVALID_TABLE_PATH",
+            "invalid table path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidTablePath::new("s3://lake/t/f.parquet").into(),
+            "INVALID_TABLE_PATH",
+            "invalid table path s3://lake/t/f.parquet",
         ),
         (
             InvalidTypeParameter::new("decimal(10,2)", "x, y: z").into(),

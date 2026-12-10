@@ -1027,6 +1027,42 @@ params = []
 message = "home directory not found (binary): variable <variable>"
 params = []
 
+[conditions.ICEBERG_COMMIT_CONFLICT]
+class = "condition"
+area = "iceberg"
+sqlstate = "40001"
+kind = "conflict"
+retry = "never"
+http = 409
+message = "iceberg commit conflict: <reason>"
+params = [
+  { name = "reason", type = "value" },
+]
+
+[conditions.ICEBERG_REF_READ_ONLY]
+class = "condition"
+area = "iceberg"
+sqlstate = "25006"
+kind = "usage"
+retry = "never"
+http = 403
+message = "iceberg ref <ref> read only"
+params = [
+  { name = "ref", type = "ref_name" },
+]
+
+[conditions.ICEBERG_REQUEST_INVALID]
+class = "condition"
+area = "iceberg"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "iceberg request invalid: <reason>"
+params = [
+  { name = "reason", type = "value" },
+]
+
 [conditions.ICEBERG_SERVER_NOT_STOPPED]
 class = "condition"
 area = "lake_connection"
@@ -2535,6 +2571,18 @@ params = []
 [conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE_OPTIONS]
 message = "invalid statement <statement> syntax (pipeline options)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
 params = []
+
+[conditions.INVALID_TABLE_PATH]
+class = "condition"
+area = "core"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid table path <path>"
+params = [
+  { name = "path", type = "path" },
+]
 
 [conditions.INVALID_TYPE_PARAMETER]
 class = "condition"
