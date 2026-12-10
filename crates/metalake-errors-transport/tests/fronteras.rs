@@ -11,7 +11,9 @@ use std::sync::Arc;
 use datafusion_common::{Column, DataFusionError, SchemaError};
 use metalake_errors::{Cause, EngineUnavailable, PostgresConnectFailed, TableSnapshotConflict};
 use metalake_errors_transport::codec::entrada::Inbound;
-use metalake_errors_transport::codec::{Undecoded, arroyo, cli, datafusion, iceberg_rest, postgres, proceso, servicio};
+use metalake_errors_transport::codec::{
+    Undecoded, arroyo, cli, datafusion, iceberg_rest, postgres, proceso, servicio, spark,
+};
 use metalake_errors_transport::report::Report;
 
 fn report(inbound: Inbound) -> Report {
@@ -309,4 +311,80 @@ fn a_library_enters_once_as_its_condition_with_the_error_as_cause() {
         .and_then(|e| e.downcast_ref::<std::io::Error>())
         .expect("the io::Error");
     assert_eq!(io.kind(), std::io::ErrorKind::NotFound);
+}
+
+// ── the engines and the cloud: Spark Connect, Flink, an engine run here, a credential endpoint ─────────────────
+
+fn spark_failure<'a>(code: i32, class: Option<&'a str>, state: Option<&'a str>) -> spark::Failure<'a> {
+    spark::Failure {
+        engine: "spark",
+        url: "sc://spark:15002",
+        code,
+        message: "[TABLE_OR_VIEW_NOT_FOUND] The table `nope` cannot be found.",
+        error_class: class,
+        sql_state: state,
+    }
+}
+
+#[test]
+fn spark_connect_by_code_and_class() {
+    let down = report(spark::decode(&spark_failure(14, None, None)).expect("decodes"));
+    assert_eq!(down.condition().name(), "ENGINE_UNAVAILABLE");
+    let denied = report(spark::decode(&spark_failure(16, None, None)).expect("decodes"));
+    assert_eq!(denied.condition().name(), "ENGINE_ACCESS_DENIED");
+    let gone = report(spark::decode(&spark_failure(2, Some("INVALID_HANDLE.SESSION_CHANGED"), None)).expect("decodes"));
+    assert_eq!(gone.condition().name(), "ENGINE_SESSION_EXPIRED");
+    let failed =
+        report(spark::decode(&spark_failure(2, Some("TABLE_OR_VIEW_NOT_FOUND"), Some("42P01"))).expect("decodes"));
+    assert_eq!(failed.condition().name(), "ENGINE_STATEMENT_FAILED");
+    assert_eq!(failed.param("error_class").as_deref(), Some("TABLE_OR_VIEW_NOT_FOUND"));
+    assert_eq!(failed.param("engine_sqlstate").as_deref(), Some("42P01"));
+    assert_eq!(failed.param("engine").as_deref(), Some("spark"));
+}
+
+fn http<'a>(engine: &'a str, status: Option<u16>, body: &'a str) -> servicio::Answer<'a> {
+    servicio::Answer {
+        engine,
+        url: "http://host:8083/v1/sessions",
+        status,
+        body,
+    }
+}
+
+#[test]
+fn flink_by_status() {
+    let down = report(servicio::flink(&http("flink", None, "connection refused")).expect("decodes"));
+    assert_eq!(down.condition().name(), "ENGINE_UNAVAILABLE");
+    let failed = report(servicio::flink(&http("flink", Some(500), "ValidationException: no table")).expect("decodes"));
+    assert_eq!(failed.condition().name(), "ENGINE_STATEMENT_FAILED");
+    assert_eq!(failed.param("status").as_deref(), Some("500"));
+}
+
+#[test]
+fn a_cloud_credential_endpoint() {
+    let r = report(servicio::cloud(&http("aws", Some(403), "AccessDenied")).expect("decodes"));
+    assert_eq!(r.condition().name(), "CLOUD_CREDENTIAL_FAILED");
+    assert_eq!(r.param("status").as_deref(), Some("403"));
+    assert_eq!(r.param("cause").as_deref(), Some("AccessDenied"));
+}
+
+#[test]
+fn an_engine_run_here() {
+    let r = report(
+        proceso::engine(
+            &proceso::Run::Failed {
+                code: Some(1),
+                stderr: "Catalog Error: Table nope does not exist
+",
+            },
+            "duckdb",
+        )
+        .expect("decodes"),
+    );
+    assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+    assert_eq!(r.param("engine").as_deref(), Some("duckdb"));
+    assert_eq!(
+        r.param("cause").as_deref(),
+        Some("Catalog Error: Table nope does not exist")
+    );
 }

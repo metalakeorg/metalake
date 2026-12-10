@@ -14,6 +14,7 @@ pub mod proceso;
 #[cfg(feature = "python")]
 pub mod python;
 pub mod servicio;
+pub mod spark;
 
 /// Why a codec could not decode what a boundary brought (CT10: no panic, no guess; what came stays).
 #[derive(Debug, Clone, PartialEq)]
