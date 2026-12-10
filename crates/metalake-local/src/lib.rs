@@ -36,6 +36,16 @@ impl Error {
     pub fn condition(condition: impl Into<metalake_errors::Error>) -> Self {
         Self::Condition(metalake_errors_transport::report::Report::new(condition))
     }
+
+    /// Adds what this layer knows as a frame of the condition's report (the capsule's own `attach`, until the purge
+    /// leaves the capsule alone).
+    #[must_use]
+    pub fn attach(self, frame: metalake_errors_transport::report::FrameKind) -> Self {
+        match self {
+            Self::Condition(report) => Self::Condition(report.attach(frame)),
+            other => other,
+        }
+    }
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

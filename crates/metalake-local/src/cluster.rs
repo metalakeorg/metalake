@@ -15,6 +15,8 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use metalake_errors::{Cause, PostgresBinaryRunFailed, PostgresBinaryVersionMismatch};
+use metalake_errors_transport::report::FrameKind;
 use uuid::Uuid;
 
 use crate::{Binaries, Error, MAJOR, Result};
@@ -91,9 +93,11 @@ impl Cluster {
         let version = fs::read_to_string(cluster.data().join("PG_VERSION"))?;
         match version.trim() {
             found if found == MAJOR.to_string() => Ok(cluster),
-            found => Err(Error::Version {
-                found: found.to_string(),
-            }),
+            found => Err(Error::condition(PostgresBinaryVersionMismatch::new(
+                cluster.data().display().to_string(),
+                found,
+                MAJOR.to_string(),
+            ))),
         }
     }
 
@@ -138,10 +142,12 @@ impl Cluster {
             }
             thread::sleep(READY_POLL);
         }
-        Err(self.with_log(Error::Failed {
-            what: "starting the lake's Postgres".into(),
-            detail: format!("not ready after {READY_WAIT:?}"),
-        }))
+        Err(self.with_log(
+            Error::condition(PostgresBinaryRunFailed::new(Cause::from(format!(
+                "not ready after {READY_WAIT:?}"
+            ))))
+            .attach(FrameKind::operation("starting the lake's Postgres")),
+        ))
     }
 
     /// Stops the server if it is up, ending the sessions it has.
@@ -196,10 +202,8 @@ impl Cluster {
         if code == 0 {
             return Ok(());
         }
-        let failure = Error::Failed {
-            what: "starting the lake's Postgres".into(),
-            detail: format!("exit code {code}"),
-        };
+        let failure = Error::condition(PostgresBinaryRunFailed::new(Cause::from(format!("exit code {code}"))))
+            .attach(FrameKind::operation("starting the lake's Postgres"));
         Err(self.with_log(failure))
     }
 
@@ -237,9 +241,9 @@ impl Cluster {
     fn port(&self) -> Result<String> {
         let pid = fs::read_to_string(self.pid_file())?;
         let port = pid.lines().nth(3).map(str::trim).filter(|p| !p.is_empty());
-        port.map(str::to_string).ok_or_else(|| Error::Failed {
-            what: "reading the lake's Postgres".into(),
-            detail: "its PID file has no port".into(),
+        port.map(str::to_string).ok_or_else(|| {
+            Error::condition(PostgresBinaryRunFailed::new(Cause::from("its PID file has no port")))
+                .attach(FrameKind::operation("reading the lake's Postgres"))
         })
     }
 
@@ -283,12 +287,10 @@ impl Cluster {
         let log = fs::read_to_string(self.log()).unwrap_or_default();
         let lines: Vec<&str> = log.lines().collect();
         let tail = lines[lines.len().saturating_sub(5)..].join("\n");
-        match failure {
-            Error::Failed { what, detail } if !tail.is_empty() => Error::Failed {
-                what,
-                detail: format!("{detail}\n{tail}"),
-            },
-            other => other,
+        if tail.is_empty() {
+            failure
+        } else {
+            failure.attach(FrameKind::operation(tail))
         }
     }
 }
@@ -418,10 +420,11 @@ fn run(what: &str, command: &mut Command) -> Result<()> {
     let _ = fs::remove_file(&output);
     match status? {
         status if status.success() => Ok(()),
-        status => Err(Error::Failed {
-            what: what.to_string(),
-            detail: format!("{status}: {}", said.trim()),
-        }),
+        status => Err(Error::condition(PostgresBinaryRunFailed::new(Cause::from(format!(
+            "{status}: {}",
+            said.trim()
+        ))))
+        .attach(FrameKind::operation(what))),
     }
 }
 
