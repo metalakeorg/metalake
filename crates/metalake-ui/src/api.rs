@@ -23,6 +23,10 @@ use axum::routing::{get, post};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::{Stream, StreamExt};
+use metalake_errors::{
+    Cause, HistoryLimitOutOfRange, MalformedUiRequest, MissingStatement, NotebookStartFailed, UiLakeNotConfigured,
+    UiQueryParseFailed, UiRouteNotFound,
+};
 use serde::{Deserialize, Serialize};
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{IntoParams, Modify, OpenApi, ToSchema};
@@ -161,10 +165,11 @@ impl Backend for Detached {
 
 impl Detached {
     fn fault() -> Fault {
-        Fault::new(
-            Kind::Usage,
-            "this UI was started without a lake: run `metalake ui` in one",
-        )
+        Fault::condition(UiLakeNotConfigured::new(
+            std::env::current_dir()
+                .map(|d| d.display().to_string())
+                .unwrap_or_default(),
+        ))
     }
 }
 
@@ -358,14 +363,11 @@ pub struct History {
 impl History {
     /// The limit asked for, within bounds; a query that is not one, said as a usage fault, as every fault is JSON.
     fn limit(asked: Result<Query<History>, QueryRejection>) -> Result<i64, Fault> {
-        let Query(history) = asked.map_err(|e| Fault::new(Kind::Usage, e.body_text()))?;
+        let Query(history) = asked.map_err(|e| Fault::condition(UiQueryParseFailed::new(Cause::of(e))))?;
         match history.limit {
             None => Ok(HISTORY),
             Some(n) if (1..=HISTORY_MOST).contains(&n) => Ok(n),
-            Some(n) => Err(Fault::new(
-                Kind::Usage,
-                format!("limit {n}: between 1 and {HISTORY_MOST}"),
-            )),
+            Some(n) => Err(Fault::condition(HistoryLimitOutOfRange::new(n.to_string(), n))),
         }
     }
 }
@@ -802,10 +804,15 @@ async fn events(State(backend): State<Arc<dyn Backend>>) -> Response {
 async fn sql(State(backend): State<Arc<dyn Backend>>, body: Bytes) -> Response {
     let statement: Statement = match serde_json::from_slice(&body) {
         Ok(statement) => statement,
-        Err(e) => return answer::<()>(Err(Fault::new(Kind::Usage, format!("a request to run is JSON: {e}")))),
+        Err(e) => {
+            return answer::<()>(Err(Fault::condition(MalformedUiRequest::new(
+                String::from_utf8_lossy(&body).into_owned(),
+                Cause::of(e),
+            ))));
+        }
     };
     if statement.sql.trim().is_empty() {
-        return answer::<()>(Err(Fault::new(Kind::Usage, "no statement to run")));
+        return answer::<()>(Err(Fault::condition(MissingStatement::new().empty_text())));
     }
     let rows = match backend.sql(statement).await {
         Ok(rows) => rows,
@@ -842,10 +849,15 @@ async fn sql(State(backend): State<Arc<dyn Backend>>, body: Bytes) -> Response {
 async fn sql_run(State(backend): State<Arc<dyn Backend>>, body: Bytes) -> Response {
     let statement: Statement = match serde_json::from_slice(&body) {
         Ok(statement) => statement,
-        Err(e) => return answer::<()>(Err(Fault::new(Kind::Usage, format!("a request to run is JSON: {e}")))),
+        Err(e) => {
+            return answer::<()>(Err(Fault::condition(MalformedUiRequest::new(
+                String::from_utf8_lossy(&body).into_owned(),
+                Cause::of(e),
+            ))));
+        }
     };
     if statement.sql.trim().is_empty() {
-        return answer::<()>(Err(Fault::new(Kind::Usage, "no statement to run")));
+        return answer::<()>(Err(Fault::condition(MissingStatement::new().empty_text())));
     }
     let answers = match backend.run(statement).await {
         Ok(answers) => answers,
@@ -887,7 +899,7 @@ async fn notebook_state(State(notebook): State<Arc<Notebook>>) -> Response {
 async fn notebook_start(State(notebook): State<Arc<Notebook>>) -> Response {
     match notebook.start().await {
         Ok(()) => answer(Ok(said(&notebook).await)),
-        Err(why) => answer::<()>(Err(Fault::new(Kind::Failed, why))),
+        Err(why) => answer::<()>(Err(Fault::condition(NotebookStartFailed::new(why.to_string())))),
     }
 }
 
@@ -902,7 +914,7 @@ async fn said(notebook: &Notebook) -> NotebookState {
 }
 
 async fn no_route(uri: Uri) -> Response {
-    let fault = Fault::new(Kind::Usage, "no such path in MetaLake's UI API");
+    let fault = Fault::condition(UiRouteNotFound::new(uri.path()));
     json(
         StatusCode::NOT_FOUND,
         serde_json::to_string(&fault).expect("a fault is JSON"),

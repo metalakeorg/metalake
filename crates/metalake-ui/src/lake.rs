@@ -9,6 +9,7 @@ use datafusion::arrow::datatypes::{Int64Type, SchemaRef, UInt64Type};
 use datafusion::arrow::ipc::writer::StreamWriter;
 use futures_util::{StreamExt, TryStreamExt};
 use metalake_client::{Lake, Prepared, Session, SourcedStep, Step};
+use metalake_errors::{Cause, InternalErrorClient, MissingStatement};
 
 use crate::api::{
     Answer, Backend, Column, Commit, Fault, IcebergState, Kind, Mark, Marks, Named, Ref, RefDetails, Rows,
@@ -103,7 +104,7 @@ fn arrow_of(schema: &SchemaRef, batches: &[RecordBatch]) -> Result<Vec<u8>, Faul
         }
         writer.finish()
     })();
-    written.map_err(|e| Fault::new(Kind::Failed, format!("the rows could not be written as Arrow: {e}")))?;
+    written.map_err(|e| Fault::condition(InternalErrorClient::arrow_stream_write_failed(Cause::of(e))))?;
     Ok(arrow)
 }
 
@@ -207,7 +208,7 @@ impl Backend for Lake {
             // A text that cannot be split fails as a whole, before any statement runs.
             let steps: VecDeque<SourcedStep> = Session::sourced_steps(&statement.sql)?.into();
             if steps.is_empty() {
-                return Err(Fault::new(Kind::Usage, "no statement to run"));
+                return Err(Fault::condition(MissingStatement::new().empty_text()));
             }
             // One session for the run, as a SQL editor's: what a statement sets, the next sees.
             let session = Session::new(self).await?;
