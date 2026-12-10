@@ -114,7 +114,8 @@ async fn commit_of_key_by_ref() -> Result<(), Error> {
     }];
     stale.app_id = Some("refused".into());
     stale.app_version = Some(1);
-    assert!(p.commit(&on, &stale).await.is_err());
+    let refused = p.commit(&on, &stale).await.unwrap_err();
+    assert!(refused.rule().is_some_and(|r| r.starts_with("CMT-")), "{refused}");
     assert_eq!(
         p.commit_of_key(&on, 1, "refused").await?,
         None,

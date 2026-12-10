@@ -66,8 +66,14 @@ async fn vector_encoding_matches_reference() -> Result<(), Error> {
     for b in &damaged {
         let refused = on.query("select dv_positions($1)", &[b]).await;
         assert!(refused.is_err(), "the reference takes {b:02x?}");
-        assert!(
-            matches!(DeletionVector::from_blob(b), Err(CoreError::Corrupt(_))),
+        let refused = DeletionVector::from_blob(b).err();
+        assert_eq!(
+            refused
+                .as_ref()
+                .and_then(CoreError::report)
+                .map(|r| r.condition().name())
+                .as_deref(),
+            Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT"),
             "{b:02x?}"
         );
     }

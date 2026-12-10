@@ -39,12 +39,12 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     .await?;
 
     // An older protocol is refused until migrated: its `expire` would delete files a table only references.
-    for (key, value, back) in [
-        ("format_version", "2", "0"),
-        ("protocol_version", "0", "2"),
-        ("protocol_version", "1", "2"),
-        ("protocol_version", "3", "2"),
-        ("protocol_version", "x", "2"),
+    for (key, value, back, condition) in [
+        ("format_version", "2", "0", "UNSUPPORTED_FORMAT_VERSION"),
+        ("protocol_version", "0", "2", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "1", "2", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "3", "2", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "x", "2", "PROTOCOL_VERSION_MISMATCH"),
     ] {
         on.execute(
             &format!("update {p}.meta set value = $1 where key = $2"),
@@ -56,6 +56,15 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
             refused.as_ref().is_err_and(|e| e.kind() == ErrorKind::Unsupported),
             "{key} {value}: {refused:?}"
         );
+        let refused = refused.unwrap_err();
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), condition, "{key} {value}");
+        let found = if key == "format_version" {
+            "format_version"
+        } else {
+            "value"
+        };
+        assert_eq!(report.param(found).as_deref(), Some(value), "{key} {value}");
         on.execute(
             &format!("update {p}.meta set value = $1 where key = $2"),
             &[&back, &key],
@@ -83,7 +92,9 @@ async fn pool_exhausted_wait_timeout() -> Result<(), Error> {
         panic!("a pool of one gave a second connection");
     };
     assert_eq!(refused.kind(), ErrorKind::Postgres);
-    assert!(refused.to_string().contains("no connection of 1"), "{refused}");
+    let report = refused.report().expect("a condition");
+    assert_eq!(report.condition().name(), "POSTGRES_POOL_TIMEOUT");
+    assert_eq!(report.param("max").as_deref(), Some("1"));
     drop(held);
     let _freed = pool.get().await?;
     Ok(())
