@@ -162,7 +162,13 @@ async fn table_arrow_schema_by_ref() -> Result<(), Box<dyn std::error::Error>> {
             .report()
             .is_some_and(|r| r.condition().name().starts_with("REF_NOT_FOUND"))
     );
-    assert!(matches!(catalog.tag("dev").await, Err(Error::NotFound(_))));
+    let refused = catalog.tag("dev").await.unwrap_err();
+    let report = refused.report().expect("a condition");
+    assert_eq!(report.condition().name(), "REF_NOT_FOUND");
+    assert_eq!(
+        (report.param("ref").as_deref(), report.param("kind").as_deref()),
+        (Some("dev"), Some("tag"))
+    );
     Ok(())
 }
 
@@ -185,7 +191,11 @@ async fn storage_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         storage.delete(&file).await?;
         storage.delete(&file).await?;
         assert!(matches!(storage.get(&file).await, Err(Error::Storage(_))));
-        assert!(matches!(storage.path("s3://elsewhere/a"), Err(Error::Location(_))));
+        let refused = storage.path("s3://elsewhere/a").unwrap_err();
+        assert_eq!(
+            refused.report().map(|r| r.condition().name()).as_deref(),
+            Some("WAREHOUSE_PATH_MISMATCH")
+        );
     }
     std::fs::remove_dir_all(&dir)?;
     Ok(())

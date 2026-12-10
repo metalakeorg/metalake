@@ -275,7 +275,13 @@ mod tests {
     fn hdfs_needs_its_feature() {
         for location in ["hdfs://nn:8020/lake", "viewfs://cluster/lake"] {
             let error = Storage::new(location, Vec::<(String, String)>::new()).unwrap_err();
-            assert!(error.to_string().contains("build feature hdfs not enabled"), "{error}");
+            let report = error.report().expect("a condition");
+            assert_eq!(
+                report.condition().name(),
+                "BUILD_FEATURE_NOT_ENABLED.HDFS",
+                "{location}"
+            );
+            assert_eq!(report.param("feature").as_deref(), Some("hdfs"));
         }
     }
 }

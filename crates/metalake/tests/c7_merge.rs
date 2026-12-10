@@ -11,7 +11,7 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
-use common::{fresh_schema, url};
+use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::vectors::Deletes;
 use metalake::{
@@ -160,7 +160,10 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
         None,
         "the branch is empty after it (MRG-4)"
     );
-    assert!(matches!(dev.at(before).merge().commit().await, Err(Error::Invalid(_))));
+    assert_eq!(
+        refused_as(dev.at(before).merge().commit().await).as_deref(),
+        Some("REF_READ_ONLY.PAST_POINT")
+    );
 
     // The branch deletes from a file main removes: the merge is refused whole, its write to b too.
     let conflict = main.create_branch("conflict").await?;
@@ -177,7 +180,11 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
         matches!(&report, MergeReport::Refused { rule: Some(_), .. }),
         "{report:?}"
     );
-    assert!(matches!(conflict.merge().commit().await, Err(Error::Protocol(_))));
+    let refused = conflict.merge().commit().await;
+    assert!(
+        matches!(&refused, Err(Error::Protocol(e)) if e.rule().is_some()),
+        "{refused:?}"
+    );
     assert_eq!(
         keys(&catalog, &main, "b", &storage).await?,
         (100..105).collect::<Vec<_>>()

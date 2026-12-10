@@ -13,7 +13,7 @@ use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema};
 use bytes::Bytes;
-use common::{Counting, fresh_schema, url};
+use common::{Counting, fresh_schema, refused_as, url};
 use futures_util::stream::{self, StreamExt, TryStreamExt};
 use metalake::partition::Scalar;
 use metalake::vectors::DeletionVector;
@@ -187,12 +187,15 @@ async fn scan_applies_deletion_vectors() -> Result<(), Box<dyn std::error::Error
     let v = not_a_vector.vector.as_mut().unwrap();
     v.cardinality = 2;
     v.inline.as_mut().unwrap()[6] ^= 1;
-    for task in [wrong_count, not_a_vector] {
+    for (task, condition) in [
+        (wrong_count, "INTERNAL_ERROR_READ.DELETION_VECTOR_SIZE_MISMATCH"),
+        (not_a_vector, "DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT"),
+    ] {
         let refused = scan
             .read(stream::iter([Ok(task)]).boxed(), &storage)
             .try_collect::<Vec<_>>()
             .await;
-        assert!(matches!(refused, Err(Error::Corrupt(_))), "{refused:?}");
+        assert_eq!(refused_as(refused).as_deref(), Some(condition));
     }
     Ok(())
 }

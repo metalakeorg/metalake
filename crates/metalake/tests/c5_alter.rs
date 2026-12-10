@@ -11,7 +11,7 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int32Array, RecordBatch, StringArray, TimestampMicrosecondArray};
 use arrow_schema::{DataType, Field, Schema, TimeUnit};
-use common::{fresh_schema, url};
+use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::partition::Scalar;
 use metalake::{
@@ -94,7 +94,10 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
         [("k", "long", false), ("label", "string", false), ("n", "long", true)]
     );
     assert_eq!(u.fields()[0].field_id, t.fields()[0].field_id, "a column keeps its id");
-    assert!(matches!(dev.table(&["db"], "t").await, Err(Error::NotFound(_))));
+    assert_eq!(
+        refused_as(dev.table(&["db"], "t").await).as_deref(),
+        Some("TABLE_NOT_FOUND")
+    );
     let main_t = main.table(&["db"], "t").await?;
     assert_eq!(main_t.fields().len(), 3, "main is as it was");
 
@@ -122,7 +125,7 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
                 column: "k".into(),
                 ty: DataType::Int32,
             },
-            "TYP-3",
+            "CANNOT_CHANGE_COLUMN_TYPE",
         ),
         (
             TableChange::AddColumn {
@@ -132,28 +135,20 @@ async fn alter_a_table_with_rows() -> Result<(), Box<dyn std::error::Error>> {
                 default: None,
                 doc: None,
             },
-            "TYP-5",
+            "MISSING_COLUMN_DEFAULT",
         ),
         (
             TableChange::RenameColumn {
                 from: "k".into(),
                 to: "label".into(),
             },
-            "exists",
+            "COLUMN_ALREADY_EXISTS",
         ),
-        (TableChange::DropColumn("nope".into()), "column nope"),
+        (TableChange::DropColumn("nope".into()), "COLUMN_NOT_FOUND"),
     ];
-    for (change, says) in refusals {
-        let refused = dev
-            .transaction()
-            .alter(&u, std::slice::from_ref(&change))
-            .await
-            .err()
-            .map(|e| e.to_string());
-        assert!(
-            refused.as_deref().is_some_and(|r| r.contains(says)),
-            "{change:?}: {refused:?}"
-        );
+    for (change, condition) in refusals {
+        let refused = dev.transaction().alter(&u, std::slice::from_ref(&change)).await;
+        assert_eq!(refused_as(refused).as_deref(), Some(condition), "{change:?}");
     }
     assert_eq!(dev.table(&["db"], "u").await?.fields(), u.fields());
     Ok(())
@@ -289,53 +284,48 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
     let refusals = [
         (
             TableChange::AddPartitionField(PartitionTerm::new("ts", "day")),
-            "redundant",
+            "DUPLICATE_TIME_TRANSFORM",
         ),
         (
             TableChange::AddPartitionField(PartitionTerm::new("ts", "month")),
-            "has m",
+            "DUPLICATE_PARTITION_FIELD",
         ),
         (
             TableChange::AddPartitionField(PartitionTerm::new("k", "hour")),
-            "does not apply",
+            "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
         ),
         (
             TableChange::AddPartitionField(PartitionTerm::new("k", "bucket[0]")),
-            "not a partition transform",
+            "INVALID_PARTITION_TRANSFORM",
         ),
         (
             TableChange::AddPartitionField(PartitionTerm::new("k", "bucket[4]").named("ts")),
-            "column's name",
+            "PARTITION_FIELD_ALREADY_EXISTS.COLUMN_NAME",
         ),
         (
             TableChange::AddPartitionField(PartitionTerm::new("k", "bucket[4]").named("m")),
-            "named m exists",
+            "PARTITION_FIELD_ALREADY_EXISTS.PARTITION_FIELD",
         ),
         (
             TableChange::DropPartitionField(PartitionTerm::new("ts", "day")),
-            "partition field day(ts)",
+            "PARTITION_FIELD_NOT_FOUND",
         ),
         (
             TableChange::DropPartitionField(PartitionTerm::new("nope", "identity")),
-            "partition field",
+            "PARTITION_FIELD_NOT_FOUND",
         ),
         (
             TableChange::AddPartitionField(PartitionTerm::new("ts", "identity").named("at")),
-            "not served to Iceberg",
+            "UNSUPPORTED_PARTITION_SOURCE_TYPE",
         ),
-        (TableChange::DropColumn("ts".into()), "source of a partition field"),
+        (
+            TableChange::DropColumn("ts".into()),
+            "CANNOT_DROP_PARTITION_SOURCE_COLUMN",
+        ),
     ];
-    for (change, says) in refusals {
-        let refused = main
-            .transaction()
-            .alter(&t, std::slice::from_ref(&change))
-            .await
-            .err()
-            .map(|e| e.to_string());
-        assert!(
-            refused.as_deref().is_some_and(|r| r.contains(says)),
-            "{change:?}: {refused:?}"
-        );
+    for (change, condition) in refusals {
+        let refused = main.transaction().alter(&t, std::slice::from_ref(&change)).await;
+        assert_eq!(refused_as(refused).as_deref(), Some(condition), "{change:?}");
     }
 
     // A field dropped by its name, as a bare column names it: the table unpartitioned, spec 3.

@@ -156,11 +156,10 @@ mod tests {
         for name in Auth::NAMES {
             assert_eq!(Auth::parse(name).unwrap().name(), name);
         }
-        let refused = Auth::parse("kerberos").unwrap_err().to_string();
-        assert!(
-            refused.contains("invalid credential kerberos method: value kerberos"),
-            "{refused}"
-        );
+        let refused = Auth::parse("kerberos").unwrap_err();
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "INVALID_CREDENTIAL_METHOD");
+        assert_eq!(report.param("value").as_deref(), Some("kerberos"));
         assert!(Auth::Password.credential("host=h user=u").unwrap().is_none());
     }
 
@@ -172,7 +171,11 @@ mod tests {
         for name in Auth::NAMES {
             assert_eq!(Auth::named(Some(name)).unwrap().name(), name);
         }
-        assert!(Auth::named(Some("kerberos")).is_err());
+        let refused = Auth::named(Some("kerberos")).unwrap_err();
+        assert_eq!(
+            refused.report().map(|r| r.condition().name()),
+            Some("INVALID_CREDENTIAL_METHOD".into())
+        );
     }
 
     #[test]
@@ -181,14 +184,28 @@ mod tests {
         assert_eq!((kept.as_str(), none.is_none()), ("host=h user=u sslmode=disable", true));
 
         for auth in [Auth::AwsIam, Auth::GcpIam, Auth::AzureEntra] {
-            for refused in [
-                "host=h user=u sslmode=require",
-                "postgresql://u@h/db?sslmode=prefer",
-                "host=h user=u password=p sslmode=verify-full",
-                "postgresql://u:p@h/db",
+            for (refused, condition) in [
+                (
+                    "host=h user=u sslmode=require",
+                    "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES",
+                ),
+                (
+                    "postgresql://u@h/db?sslmode=prefer",
+                    "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES",
+                ),
+                (
+                    "host=h user=u password=p sslmode=verify-full",
+                    "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL",
+                ),
+                (
+                    "postgresql://u:p@h/db",
+                    "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL",
+                ),
             ] {
-                let error = auth.prepared(refused).expect_err(refused).to_string();
-                assert!(error.contains(&format!("credential {}", auth.name())), "{error}");
+                let error = auth.prepared(refused).expect_err(refused);
+                let report = error.report().expect("a condition");
+                assert_eq!(report.condition().name(), condition, "{refused}");
+                assert_eq!(report.param("credential").as_deref(), Some(auth.name()), "{refused}");
             }
         }
     }

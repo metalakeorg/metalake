@@ -6,7 +6,19 @@
 mod common;
 
 use common::url;
-use metalake::{Catalog, CatalogConfig};
+use metalake::{Catalog, CatalogConfig, Error};
+use metalake_errors_transport::report::FrameKind;
+
+/// Whether `e` is the refusal of TT-1: the condition of a Postgres that keeps no commit timestamps, by its rule.
+fn untimed(e: &Error) -> bool {
+    let rule = match e {
+        Error::Protocol(e) => e.rule(),
+        _ => None,
+    };
+    rule == Some("TT-1")
+        && e.report()
+            .is_some_and(|r| r.condition().name() == "COMMIT_TIME_NOT_TRACKED")
+}
 
 /// The catalog made while the server keeps commit timestamps.
 const KEPT: &str = "tt1_kept";
@@ -33,12 +45,20 @@ async fn kept() {
 async fn lost() {
     // A new catalog: refused before anything of it is made.
     let config = CatalogConfig::new(url(), REFUSED).warehouse("memory:///tt1");
-    let refused = Catalog::init(config.clone(), None).await.unwrap_err().to_string();
+    let refused = Catalog::init(config.clone(), None).await.unwrap_err();
+    assert!(untimed(&refused), "{refused}");
+    let report = refused.report().expect("a condition");
     assert!(
-        refused.starts_with("Unsupported (0A000, TT-1): commit time not tracked: postgres postgres://"),
+        report.param("postgres").is_some_and(|p| p.starts_with("postgres://")),
         "{refused}"
     );
-    assert!(refused.contains("turn track_commit_timestamp on"), "{refused}");
+    assert!(
+        report.frames().iter().any(|f| matches!(
+            f.kind(),
+            FrameKind::Operation(remedy) if remedy.contains("turn track_commit_timestamp on")
+        )),
+        "{refused}"
+    );
     let none = Catalog::connect(config).await.unwrap_err().to_string();
     assert!(none.contains("does not exist"), "{none}");
 
@@ -55,8 +75,7 @@ async fn lost() {
         .create_namespace(&["more"])
         .commit()
         .await
-        .unwrap_err()
-        .to_string();
-    assert!(write.starts_with("Unsupported (TT-1)"), "{write}");
+        .unwrap_err();
+    assert!(untimed(&write), "{write}");
     assert_eq!(names(main.namespaces().await.unwrap()), before);
 }

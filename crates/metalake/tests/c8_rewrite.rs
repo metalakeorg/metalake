@@ -227,6 +227,9 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     let mut deletes = Deletes::new();
     deletes.insert(files[1].file_id, 0);
     let refused = main.transaction().delete(&t, &storage, deletes).commit().await;
-    assert!(refused.is_err(), "{refused:?}");
+    assert!(
+        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("CMT-7")),
+        "{refused:?}"
+    );
     Ok(())
 }

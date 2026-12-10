@@ -212,7 +212,10 @@ mod tests {
         let unnamed = NameMapping::parse(r#"[{"names": ["gone"]}]"#, "t").unwrap();
         assert_eq!(unnamed.fields()[0].field_id, None);
         assert_eq!(unnamed.to_json(), r#"[{"names":["gone"]}]"#);
-        assert!(NameMapping::parse(r#"{"field-id": 1}"#, "t").is_err());
+        let refused = NameMapping::parse(r#"{"field-id": 1}"#, "t").unwrap_err();
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "INVALID_NAME_MAPPING");
+        assert_eq!(report.param("table").as_deref(), Some("t"));
     }
 
     #[test]

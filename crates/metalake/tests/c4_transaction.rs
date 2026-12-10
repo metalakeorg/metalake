@@ -203,7 +203,11 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
         partitioning: vec![],
         properties: vec![],
     });
-    assert!(matches!(no_column, Err(Error::Schema(_))));
+    let refused = no_column.err().expect("no column nope");
+    let report = refused.report().expect("a condition");
+    assert_eq!(report.condition().name(), "COLUMN_NOT_FOUND");
+    assert_eq!(report.param("column").as_deref(), Some("nope"));
+    assert_eq!(report.param("usage").as_deref(), Some("cluster key"));
     Ok(())
 }
 
@@ -272,6 +276,10 @@ async fn catalog_warehouse_default() -> Result<(), Box<dyn std::error::Error>> {
         partitioning: vec![],
         properties: vec![],
     });
-    assert!(matches!(no_location, Err(Error::Location(_))));
+    let refused = no_location.err().expect("no location");
+    assert_eq!(
+        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some("MISSING_TABLE_LOCATION")
+    );
     Ok(())
 }

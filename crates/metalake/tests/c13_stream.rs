@@ -435,7 +435,10 @@ async fn restore_after_intent_expired() -> Result<(), Box<dyn std::error::Error>
         .commit()
         .await;
     let refused = refused.expect_err("its intent expired");
-    assert!(refused.to_string().contains("RET-7"), "{refused}");
+    assert!(
+        matches!(&refused, Error::Protocol(e) if e.rule() == Some("RET-7")),
+        "{refused}"
+    );
 
     main.restore_prepared("job", 1, &files, &storage, Duration::from_secs(3600))
         .await?;
@@ -579,7 +582,11 @@ async fn chg5_start_from_time() -> Result<(), Box<dyn std::error::Error>> {
 
     // A reader from a cursor goes on from it, and is given no time.
     let cursor = read.cursor;
-    assert!(on.stream(&t, Start::Cursor(cursor)).await.is_err());
+    let refused = on.stream(&t, Start::Cursor(cursor)).await.unwrap_err();
+    assert_eq!(
+        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some("AMBIGUOUS_CHANGE_FEED_START")
+    );
     Ok(())
 }
 
@@ -611,7 +618,9 @@ async fn chg4_follow_behind_retention_refused() -> Result<(), Box<dyn std::error
     catalog.maintenance().expire().await?;
     settle().await;
     let late = stream.next().await.expect_err("it fell behind");
-    assert!(late.to_string().contains("keeps from"), "{late}");
+    let report = late.report().expect("a condition");
+    assert_eq!(report.condition().name(), "POINT_EXPIRED.CURSOR");
+    assert_eq!(report.param("ref").as_deref(), Some("main"));
     Ok(())
 }
 
@@ -634,9 +643,16 @@ async fn chg3_follow_unsupported_refs_refused() -> Result<(), Box<dyn std::error
         "{branch}"
     );
     let tag = main.create_tag("v1").await?;
-    assert!(tag.stream(&t, Start::Snapshot).await.is_err(), "a tag takes no commits");
-    assert!(
-        main.at(seq).stream(&t, Start::Snapshot).await.is_err(),
+    let refused = tag.stream(&t, Start::Snapshot).await.unwrap_err();
+    assert_eq!(
+        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some("REF_READ_ONLY.TAG"),
+        "a tag takes no commits"
+    );
+    let refused = main.at(seq).stream(&t, Start::Snapshot).await.unwrap_err();
+    assert_eq!(
+        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some("REF_READ_ONLY.PAST_POINT"),
         "nor does the past"
     );
     Ok(())

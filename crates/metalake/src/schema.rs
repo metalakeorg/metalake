@@ -311,17 +311,19 @@ mod tests {
 
     #[test]
     fn unsupported_types_refused() {
-        for ty in [
-            "variant",
-            "geometry",
-            "geography",
-            "decimal(39,0)",
-            "decimal(0,0)",
-            "fixed[0]",
-            "nonsense",
+        for (ty, condition) in [
+            ("variant", "UNSUPPORTED_TYPE"),
+            ("geometry", "UNSUPPORTED_TYPE"),
+            ("geography", "UNSUPPORTED_TYPE"),
+            ("decimal(39,0)", "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION"),
+            ("decimal(0,0)", "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION"),
+            ("fixed[0]", "INVALID_TYPE_PARAMETER.FIXED_LENGTH"),
+            ("nonsense", "UNSUPPORTED_TYPE"),
         ] {
             let refused = arrow_type(ty).unwrap_err();
-            assert!(refused.to_string().contains(ty), "{ty}: {refused}");
+            let report = refused.report().expect("a condition");
+            assert_eq!(report.condition().name(), condition, "{ty}");
+            assert_eq!(report.param("type").as_deref(), Some(ty));
         }
     }
 
@@ -419,11 +421,9 @@ mod tests {
         ] {
             let schema = Schema::new(vec![ArrowField::new("c", ty.clone(), true)]);
             let refused = spec_fields(&schema).unwrap_err();
-            assert!(
-                refused.report().map(|r| r.condition().name()) == Some("UNSUPPORTED_ARROW_TYPE".into())
-                    && refused.to_string().contains("column c"),
-                "{ty}: {refused}"
-            );
+            let report = refused.report().expect("a condition");
+            assert_eq!(report.condition().name(), "UNSUPPORTED_ARROW_TYPE", "{ty}");
+            assert_eq!(report.param("column").as_deref(), Some("c"), "{ty}");
         }
     }
 
@@ -431,10 +431,8 @@ mod tests {
     fn list_without_element_refused() {
         let fields = [field(4, None, 1, "tags", "list", false)];
         let refused = arrow_schema(&fields).unwrap_err();
-        assert_eq!(
-            refused.report().map(|r| r.condition().name()),
-            Some("INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD".into())
-        );
-        assert!(refused.to_string().contains("engine type list"), "{refused}");
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD");
+        assert_eq!(report.param("engine_type").as_deref(), Some("list"));
     }
 }

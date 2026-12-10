@@ -12,7 +12,7 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
-use common::{Counting, fresh_schema, url};
+use common::{Counting, fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::vectors::Deletes;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Retention, Scan, Storage, Table, TableWriter, WriteOptions};
@@ -371,7 +371,11 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await?;
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(main.transaction().append(late).commit().await.is_err());
+    let refused = main.transaction().append(late).commit().await;
+    assert!(
+        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("RET-7")),
+        "{refused:?}"
+    );
     Ok(())
 }
 
@@ -386,7 +390,7 @@ async fn ret7b_unlisted_live_file_refused() -> Result<(), Box<dyn std::error::Er
     let path = objects(&store).await[0].clone();
     store.delete(&path.as_str().into()).await?;
     let refused = catalog.maintenance().strays(&t, &storage, Duration::ZERO).await;
-    assert!(matches!(refused, Err(Error::Location(_))), "{refused:?}");
+    assert_eq!(refused_as(refused).as_deref(), Some("STORAGE_LISTING_FILE_NOT_FOUND"));
     Ok(())
 }
 

@@ -348,7 +348,12 @@ mod tests {
     fn transform_parse_and_field_name() {
         assert_eq!(Transform::parse("bucket[16]", "f").unwrap(), Transform::Bucket(16));
         assert_eq!(Transform::parse("truncate[4]", "f").unwrap(), Transform::Truncate(4));
-        assert!(Transform::parse("bucket[0]", "f").is_err() && Transform::parse("hours", "f").is_err());
+        for refused in ["bucket[0]", "hours"] {
+            let refused = Transform::parse(refused, "f").unwrap_err();
+            let report = refused.report().expect("a condition");
+            assert_eq!(report.condition().name(), "INVALID_PARTITION_TRANSFORM");
+            assert_eq!(report.param("partition_field").as_deref(), Some("f"));
+        }
         assert_eq!(Transform::Day.field_name("at"), "at_day");
         assert!(Transform::Month.applies("timestamptz") && Transform::Day.applies("date"));
         assert!(!Transform::Hour.applies("date") && !Transform::Truncate(4).applies("uuid"));

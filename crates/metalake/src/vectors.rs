@@ -214,18 +214,21 @@ mod tests {
             b[at] ^= 1;
             DeletionVector::from_blob(&b)
         };
-        for at in [0, 5, blob.len() - 1, 16] {
-            let refused = damaged(at).unwrap_err();
+        let corrupted = |refused: Result<DeletionVector>, what: &str| {
+            let refused = refused.expect_err(what);
             assert_eq!(
                 refused.report().map(|r| r.condition().name()),
                 Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT".into()),
-                "byte {at}"
+                "{what}"
             );
+        };
+        for at in [0, 5, blob.len() - 1, 16] {
+            corrupted(damaged(at), &format!("byte {at}"));
         }
-        assert!(DeletionVector::from_blob(&blob[..19]).unwrap_err().report().is_some());
+        corrupted(DeletionVector::from_blob(&blob[..19]), "short");
         let mut longer = blob.clone();
         longer.insert(10, 0);
-        assert!(DeletionVector::from_blob(&longer).unwrap_err().report().is_some());
+        corrupted(DeletionVector::from_blob(&longer), "longer");
         // Each check on its own, the checksum right: another magic, and bytes after the bitmap.
         let framed = |body: &[u8]| {
             let mut b = (body.len() as u32).to_be_bytes().to_vec();
@@ -235,24 +238,12 @@ mod tests {
         };
         let mut body = blob[4..blob.len() - 4].to_vec();
         body[0] = 0;
-        assert!(
-            DeletionVector::from_blob(&framed(&body))
-                .unwrap_err()
-                .report()
-                .is_some(),
-            "magic"
-        );
+        corrupted(DeletionVector::from_blob(&framed(&body)), "magic");
         let mut body = blob[4..blob.len() - 4].to_vec();
         body.push(0);
-        assert!(
-            DeletionVector::from_blob(&framed(&body))
-                .unwrap_err()
-                .report()
-                .is_some(),
-            "after"
-        );
+        corrupted(DeletionVector::from_blob(&framed(&body)), "after");
         let far = DeletionVector::from_positions([1 << 63]).to_blob();
-        assert!(DeletionVector::from_blob(&far).unwrap_err().report().is_some(), "2^63");
+        corrupted(DeletionVector::from_blob(&far), "2^63");
     }
 
     #[test]

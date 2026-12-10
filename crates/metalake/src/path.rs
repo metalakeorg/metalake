@@ -154,8 +154,10 @@ mod tests {
         assert_eq!(split_point("team@prod@1234"), Some(("team@prod", "1234")));
         assert_eq!(split_point("main"), None);
         assert!(check_ref_name("dev").is_ok());
-        let refused = check_ref_name("y@x").unwrap_err().to_string();
-        assert!(refused.contains("invalid ref y@x name"), "{refused}");
+        let refused = check_ref_name("y@x").unwrap_err();
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "INVALID_REF_NAME.CORE");
+        assert_eq!(report.param("ref").as_deref(), Some("y@x"));
     }
 
     fn name(on: &str, namespace: &[&str], table: &str) -> TablePath {
@@ -202,8 +204,7 @@ mod tests {
     #[test]
     fn parse_empty_part_refused() {
         for text in ["", ".", "a..b", ".t", "n."] {
-            let refused = TablePath::parse(text).unwrap_err();
-            assert!(refused.to_string().starts_with(&format!("{text}:")), "{refused}");
+            assert_eq!(TablePath::parse(text), Err(InvalidPath(text.to_string())));
         }
     }
 

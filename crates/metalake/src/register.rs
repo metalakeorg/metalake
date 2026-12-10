@@ -940,7 +940,10 @@ mod tests {
         assert_eq!(resolved(&memory, "/wh/hive/t/").unwrap(), "memory:///wh/hive/t");
         assert_eq!(resolved(&memory, "wh/hive/t").unwrap(), "memory:///wh/hive/t");
         assert_eq!(resolved(&memory, "memory:///wh/hive/t").unwrap(), "memory:///wh/hive/t");
-        assert!(resolved(&memory, "s3://other/t").is_err());
+        let refused = resolved(&memory, "s3://other/t").unwrap_err();
+        let report = refused.report().expect("a condition");
+        assert_eq!(report.condition().name(), "WAREHOUSE_PATH_MISMATCH");
+        assert_eq!(report.param("warehouse").as_deref(), Some("memory://"));
     }
 
     #[test]
