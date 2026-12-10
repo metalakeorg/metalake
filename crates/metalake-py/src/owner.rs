@@ -14,14 +14,17 @@ use crate::errors::to_python;
 pub struct Owner {
     process: u32,
     closed: Arc<AtomicBool>,
+    /// The lake it belongs to, which its errors name.
+    lake: Arc<str>,
 }
 
 impl Owner {
-    /// This process, open.
-    pub fn here() -> Self {
+    /// This process, open, on `lake`.
+    pub fn here(lake: &str) -> Self {
         Self {
             process: std::process::id(),
             closed: Arc::default(),
+            lake: Arc::from(lake),
         }
     }
 

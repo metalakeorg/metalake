@@ -308,7 +308,7 @@ impl PyTable {
         let (lake, path) = (self.lake.clone(), self.path.clone());
         let writer = wait(py, async move { lake.writer(&path, options).await })?;
         let writer = writer.map_err(|e| to_python(py, e))?;
-        Ok(PyWriter::new(self.owner.clone(), writer))
+        Ok(PyWriter::new(self.owner.clone(), writer, &self.path.to_string()))
     }
 
     fn __arrow_c_schema__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyCapsule>> {

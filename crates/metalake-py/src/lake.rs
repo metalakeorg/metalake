@@ -81,8 +81,11 @@ impl PyLake {
 
     fn new(py: Python<'_>, reached: metalake_client::Result<(Lake, Session)>) -> PyResult<Self> {
         let (lake, session) = reached.map_err(|e| to_python(py, e))?;
+        // By its directory, or by its schema for a lake its environment names alone: never by its Postgres, which may
+        // carry a password.
+        let name = lake.directory().map_or_else(|| lake.schema().to_owned(), |d| d.display().to_string());
         Ok(Self {
-            owner: Owner::here(),
+            owner: Owner::here(&name),
             lake: Arc::new(lake),
             session: Arc::new(session),
             following: Arc::new(Following::new()),
