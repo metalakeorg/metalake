@@ -2,7 +2,7 @@
 
 use axum::Json;
 use axum::extract::{Query, State as Shared};
-use metalake::Error;
+
 use metalake::path::{DEFAULT_CATALOG, MAIN};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -88,7 +88,7 @@ pub(crate) async fn config(Shared(state): Shared<State>, Query(asked): Query<Ask
 async fn has_catalog(state: &State, on: &str, catalog: &str) -> Result<(), Failure> {
     let found = match state.named(on).await {
         Ok(found) => found,
-        Err(Error::NotFound(_)) => return Err(Failure::no_warehouse(on)),
+        Err(e) if e.is("REF_NOT_FOUND") => return Err(Failure::no_warehouse(on)),
         Err(e) => return Err(e.into()),
     };
     let namespaces = found.namespaces().await?;

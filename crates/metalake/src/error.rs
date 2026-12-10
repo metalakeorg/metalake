@@ -53,6 +53,15 @@ impl Error {
         }
     }
 
+    /// Whether it was raised as the condition `name`: `NAME` matches the condition and each of its reasons, `NAME.REASON`
+    /// that reason alone. What code that decides by an error asks, in place of a legacy variant.
+    pub fn is(&self, name: &str) -> bool {
+        self.report().is_some_and(|report| {
+            let raised = report.condition().name();
+            raised == name || raised.strip_prefix(name).is_some_and(|rest| rest.starts_with('.'))
+        })
+    }
+
     /// Whether this is an object the store does not have.
     pub fn is_missing_object(&self) -> bool {
         matches!(self, Self::Storage(object_store::Error::NotFound { .. }))

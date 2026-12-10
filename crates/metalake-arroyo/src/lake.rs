@@ -93,6 +93,14 @@ fn classify(e: &metalake::Error) -> (ErrorDomain, RetryHint) {
         Error::NotFound(_) | Error::Invalid(_) | Error::Unsupported(_) | Error::Location(_) => {
             (ErrorDomain::User, RetryHint::NoRetry)
         }
+        // A condition by its kind: a wrong use is the user's, a conflict or a lost answer may pass, a failure is ours.
+        Error::Condition(report) => match report.condition().kind() {
+            metalake_errors::Kind::Usage => (ErrorDomain::User, RetryHint::NoRetry),
+            metalake_errors::Kind::Conflict | metalake_errors::Kind::Unknown => {
+                (ErrorDomain::External, RetryHint::WithBackoff)
+            }
+            metalake_errors::Kind::Failed => (ErrorDomain::Internal, RetryHint::NoRetry),
+        },
         _ => (ErrorDomain::Internal, RetryHint::NoRetry),
     }
 }

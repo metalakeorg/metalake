@@ -146,6 +146,18 @@ impl From<metalake::Error> for Failure {
             E::Protocol(e) => of_protocol(e.kind()),
             E::NotFound(_) => (StatusCode::NOT_FOUND, "NoSuchTableException"),
             E::Invalid(_) | E::Unsupported(_) | E::Location(_) => (StatusCode::BAD_REQUEST, "BadRequestException"),
+            // A condition as its legacy variant answered (the bridge, until this face projects the report): what is not
+            // found as `NotFound` was, the rest by its kind.
+            E::Condition(report) => {
+                let c = report.condition();
+                match c.kind() {
+                    _ if c.spec().name.ends_with("_NOT_FOUND") => (StatusCode::NOT_FOUND, "NoSuchTableException"),
+                    metalake_errors::Kind::Usage => (StatusCode::BAD_REQUEST, "BadRequestException"),
+                    metalake_errors::Kind::Conflict => (StatusCode::CONFLICT, "CommitFailedException"),
+                    metalake_errors::Kind::Unknown => (StatusCode::GATEWAY_TIMEOUT, "CommitStateUnknownException"),
+                    metalake_errors::Kind::Failed => (StatusCode::INTERNAL_SERVER_ERROR, "ServerErrorException"),
+                }
+            }
             _ => (StatusCode::INTERNAL_SERVER_ERROR, "ServerErrorException"),
         };
         Self::new(code, kind, error.to_string())

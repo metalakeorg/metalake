@@ -155,7 +155,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     }
     let existing = match on.table(r.namespace, r.name).await {
         Ok(table) => Some(table),
-        Err(Error::NotFound(_)) => None,
+        Err(e) if e.is("TABLE_NOT_FOUND") => None,
         Err(e) => return Err(e),
     };
     let name = format!("{}.{}", r.namespace.join("."), r.name);

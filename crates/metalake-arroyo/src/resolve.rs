@@ -199,13 +199,13 @@ async fn tables_of(catalog: &Catalog, wanted: &[Named], env: &Environment) -> an
         let path = &named.path;
         let on = match catalog.branch(&path.on).await {
             Ok(on) => on,
-            Err(metalake::Error::NotFound(_)) => continue,
+            Err(e) if e.is("REF_NOT_FOUND") => continue,
             Err(e) => return Err(anyhow!("{path}: {e}")),
         };
         let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
         let table = match on.table(&namespace, &path.name).await {
             Ok(table) => table,
-            Err(metalake::Error::NotFound(_)) => continue,
+            Err(e) if e.is("TABLE_NOT_FOUND") => continue,
             Err(e) => return Err(anyhow!("{path}: {e}")),
         };
         let fields = table

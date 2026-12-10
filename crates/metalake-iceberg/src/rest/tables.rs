@@ -7,7 +7,7 @@ use axum::extract::{Path, State as Shared};
 use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use metalake::path::{DEFAULT_CATALOG, MAIN};
-use metalake::{Error, Ref, Table};
+use metalake::{Ref, Table};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -118,7 +118,7 @@ fn qualified<S: AsRef<str>>(namespace: &[S], name: &str) -> String {
 /// The table a client names on the ref, or Iceberg's `NoSuchTableException` naming it.
 async fn found(on: &Ref, namespace: &[&str], name: &str) -> Result<Table, Failure> {
     on.table(namespace, name).await.map_err(|e| match e {
-        Error::NotFound(_) => Failure::no_table(&qualified(shown(namespace), name)),
+        e if e.is("TABLE_NOT_FOUND") => Failure::no_table(&qualified(shown(namespace), name)),
         other => other.into(),
     })
 }

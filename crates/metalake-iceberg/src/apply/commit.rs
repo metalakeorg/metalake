@@ -300,7 +300,7 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
     let on = match ref_name {
         "main" => served.clone(),
         other => state.named(other).await.map_err(|e| match e {
-            Error::NotFound(_) => ApplyError::from(Refused::Invalid(format!("no ref {other}"))),
+            e if e.is("REF_NOT_FOUND") => ApplyError::from(Refused::Invalid(format!("no ref {other}"))),
             other => other.into(),
         })?,
     };
@@ -416,6 +416,10 @@ async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Resul
             transaction = transaction.alter(table, &changes).await.map_err(|e| match e {
                 Error::Invalid(message) | Error::NotFound(message) | Error::Unsupported(message) => {
                     Refused::Invalid(message).into()
+                }
+                // A condition that is a wrong use is the client's to correct, as the variants above.
+                Error::Condition(report) if report.condition().kind() == metalake_errors::Kind::Usage => {
+                    Refused::Invalid(report.condition().message()).into()
                 }
                 other => ApplyError::from(other),
             })?;

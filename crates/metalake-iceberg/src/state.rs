@@ -153,7 +153,7 @@ impl State {
     /// A ref by name, branch or tag.
     pub(crate) async fn named(&self, name: &str) -> Result<Ref> {
         match self.catalog.branch(name).await {
-            Err(Error::NotFound(_)) => self.catalog.tag(name).await,
+            Err(e) if e.is("REF_NOT_FOUND") => self.catalog.tag(name).await,
             found => found,
         }
     }
