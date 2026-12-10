@@ -765,7 +765,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "arrow-error"
 discriminator = ["tipo"]
-condition = ["ARROW_BATCH_BUILD_FAILED", "ARROW_CAST_FAILED", "ARROW_READ_FAILED", "ARROW_WRITE_FAILED"]
+condition = ["ARROW_BATCH_BUILD_FAILED", "ARROW_CAST_FAILED", "ARROW_READ_FAILED", "ARROW_WRITE_FAILED", "CLI_OUTPUT_WRITE_FAILED"]
 
 [boundary."lib:arrow".decode]
 cause = "tipo"
@@ -779,7 +779,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "object-store"
 discriminator = ["tipo"]
-condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND"]
+condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND", "STORAGE_READ_FAILED", "STORAGE_WRITE_FAILED"]
 
 [boundary."lib:object_store".decode]
 cause = "tipo"
@@ -849,7 +849,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "std-io"
 discriminator = ["tipo"]
-condition = ["LAKE_FILE_READ_FAILED", "LAKE_FILE_WRITE_FAILED", "STATEMENT_FILE_READ_FAILED", "CURSOR_FILE_READ_FAILED"]
+condition = ["LAKE_FILE_READ_FAILED", "LAKE_FILE_WRITE_FAILED", "STATEMENT_FILE_READ_FAILED", "CURSOR_FILE_READ_FAILED", "CURSOR_FILE_WRITE_FAILED", "INGEST_INPUT_READ_FAILED", "CLI_OUTPUT_WRITE_FAILED", "UI_START_FAILED"]
 
 [boundary."lib:std-io".decode]
 cause = "tipo"

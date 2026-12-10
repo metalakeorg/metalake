@@ -444,6 +444,19 @@ class ChangeFeedRowsNotAvailable(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class CliOutputWriteFailed(MetaLakeError):
+    """CLI_OUTPUT_WRITE_FAILED: cli output write failed: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "CLI_OUTPUT_WRITE_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class CloudCredentialFailed(MetaLakeError):
     """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, status <status>]: <cause>
 
@@ -569,6 +582,19 @@ class CursorFileReadFailed(MetaLakeError):
     """
 
     name: ClassVar[str] = "CURSOR_FILE_READ_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class CursorFileWriteFailed(MetaLakeError):
+    """CURSOR_FILE_WRITE_FAILED: cursor file write failed: file <file>: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "CURSOR_FILE_WRITE_FAILED"
     sqlstate: ClassVar[str] = "58030"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
@@ -973,11 +999,24 @@ class IdempotencyVersionMismatch(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class IngestInputReadFailed(MetaLakeError):
+    """INGEST_INPUT_READ_FAILED: ingest input read failed: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "INGEST_INPUT_READ_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class InternalErrorClient(MetaLakeError):
     """INTERNAL_ERROR_CLIENT: internal error (client)
 
     SQLSTATE XX000 · failed · never retried · HTTP 500 · internal.
-    Subconditions: MISSING_ARTIFACT_CHECKSUM, INVALID_ICEBERG_SERVER_URL, STATE_FILE_SERIALIZE_FAILED, EMPTY_LAUNCH_COMMAND, UNEXPECTED_WRITE_RESPONSE, JSON_OUTPUT_SERIALIZE_FAILED, ARROW_STREAM_WRITE_FAILED.
+    Subconditions: MISSING_ARTIFACT_CHECKSUM, INVALID_ICEBERG_SERVER_URL, STATE_FILE_SERIALIZE_FAILED, EMPTY_LAUNCH_COMMAND, RUNTIME_START_FAILED, UNEXPECTED_WRITE_RESPONSE, JSON_OUTPUT_SERIALIZE_FAILED, ARROW_STREAM_WRITE_FAILED.
     """
 
     name: ClassVar[str] = "INTERNAL_ERROR_CLIENT"
@@ -3137,6 +3176,32 @@ class StoragePathParseFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class StorageReadFailed(MetaLakeError):
+    """STORAGE_READ_FAILED: storage read failed[, path <path>]: <cause>
+
+    SQLSTATE 58030 · failed · retry the call · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "STORAGE_READ_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
+
+
+class StorageWriteFailed(MetaLakeError):
+    """STORAGE_WRITE_FAILED: storage write failed[, path <path>]: <cause>
+
+    SQLSTATE 58030 · failed · retry the call · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "STORAGE_WRITE_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
+
+
 class TableAlreadyExists(UsageError):
     """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
 
@@ -3281,6 +3346,19 @@ class UiRouteNotFound(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+
+
+class UiStartFailed(MetaLakeError):
+    """UI_START_FAILED: ui start failed: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "UI_START_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
 
 
 class UnexpectedConnectionStringCredential(UsageError):
@@ -3447,6 +3525,19 @@ class UnsupportedInsertReplace(UsageError):
     """
 
     name: ClassVar[str] = "UNSUPPORTED_INSERT_REPLACE"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class UnsupportedMultipleStatements(UsageError):
+    """UNSUPPORTED_MULTIPLE_STATEMENTS: unsupported multiple statements: count <count>
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_MULTIPLE_STATEMENTS"
     sqlstate: ClassVar[str] = "0A000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
@@ -3789,6 +3880,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "CERTIFICATE_COPY_FAILED": CertificateCopyFailed,
     "CERTIFICATE_NOT_FOUND": CertificateNotFound,
     "CHANGE_FEED_ROWS_NOT_AVAILABLE": ChangeFeedRowsNotAvailable,
+    "CLI_OUTPUT_WRITE_FAILED": CliOutputWriteFailed,
     "CLOUD_CREDENTIAL_FAILED": CloudCredentialFailed,
     "COLUMN_ALREADY_EXISTS": ColumnAlreadyExists,
     "COLUMN_NOT_FOUND": ColumnNotFound,
@@ -3799,6 +3891,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "CONCURRENT_RESULT_READ": ConcurrentResultRead,
     "CONCURRENT_TABLE_DROP": ConcurrentTableDrop,
     "CURSOR_FILE_READ_FAILED": CursorFileReadFailed,
+    "CURSOR_FILE_WRITE_FAILED": CursorFileWriteFailed,
     "DATAFUSION_ERROR": DatafusionError,
     "DELETION_VECTOR_CONFLICT": DeletionVectorConflict,
     "DELETION_VECTOR_CORRUPTED": DeletionVectorCorrupted,
@@ -3829,6 +3922,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "ICEBERG_SERVER_REF_UPDATE_FAILED": IcebergServerRefUpdateFailed,
     "ICEBERG_SERVER_START_FAILED": IcebergServerStartFailed,
     "IDEMPOTENCY_VERSION_MISMATCH": IdempotencyVersionMismatch,
+    "INGEST_INPUT_READ_FAILED": IngestInputReadFailed,
     "INTERNAL_ERROR_CLIENT": InternalErrorClient,
     "INTERNAL_ERROR_COMMIT": InternalErrorCommit,
     "INTERNAL_ERROR_ENGINE": InternalErrorEngine,
@@ -3991,6 +4085,8 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "STORAGE_LISTING_FILE_NOT_FOUND": StorageListingFileNotFound,
     "STORAGE_LIST_FAILED": StorageListFailed,
     "STORAGE_PATH_PARSE_FAILED": StoragePathParseFailed,
+    "STORAGE_READ_FAILED": StorageReadFailed,
+    "STORAGE_WRITE_FAILED": StorageWriteFailed,
     "TABLE_ALREADY_EXISTS": TableAlreadyExists,
     "TABLE_NOT_FOUND": TableNotFound,
     "TABLE_SNAPSHOT_CONFLICT": TableSnapshotConflict,
@@ -4002,6 +4098,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UI_PORT_IN_USE": UiPortInUse,
     "UI_QUERY_PARSE_FAILED": UiQueryParseFailed,
     "UI_ROUTE_NOT_FOUND": UiRouteNotFound,
+    "UI_START_FAILED": UiStartFailed,
     "UNEXPECTED_CONNECTION_STRING_CREDENTIAL": UnexpectedConnectionStringCredential,
     "UNEXPECTED_ENGINE_OPTION": UnexpectedEngineOption,
     "UNEXPECTED_ENGINE_URL_PART": UnexpectedEngineUrlPart,
@@ -4015,6 +4112,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UNSUPPORTED_FORK": UnsupportedFork,
     "UNSUPPORTED_FORMAT_VERSION": UnsupportedFormatVersion,
     "UNSUPPORTED_INSERT_REPLACE": UnsupportedInsertReplace,
+    "UNSUPPORTED_MULTIPLE_STATEMENTS": UnsupportedMultipleStatements,
     "UNSUPPORTED_ORC_LAYOUT": UnsupportedOrcLayout,
     "UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE": UnsupportedPartitionedWriteOnCreate,
     "UNSUPPORTED_PARTITION_SOURCE_TYPE": UnsupportedPartitionSourceType,
@@ -4076,6 +4174,7 @@ __all__ = [
     "CertificateCopyFailed",
     "CertificateNotFound",
     "ChangeFeedRowsNotAvailable",
+    "CliOutputWriteFailed",
     "CloudCredentialFailed",
     "ColumnAlreadyExists",
     "ColumnNotFound",
@@ -4086,6 +4185,7 @@ __all__ = [
     "ConcurrentResultRead",
     "ConcurrentTableDrop",
     "CursorFileReadFailed",
+    "CursorFileWriteFailed",
     "DatafusionError",
     "DeletionVectorConflict",
     "DeletionVectorCorrupted",
@@ -4116,6 +4216,7 @@ __all__ = [
     "IcebergServerRefUpdateFailed",
     "IcebergServerStartFailed",
     "IdempotencyVersionMismatch",
+    "IngestInputReadFailed",
     "InternalErrorClient",
     "InternalErrorCommit",
     "InternalErrorEngine",
@@ -4278,6 +4379,8 @@ __all__ = [
     "StorageListFailed",
     "StorageListingFileNotFound",
     "StoragePathParseFailed",
+    "StorageReadFailed",
+    "StorageWriteFailed",
     "TableAlreadyExists",
     "TableNotFound",
     "TableSnapshotConflict",
@@ -4289,6 +4392,7 @@ __all__ = [
     "UiPortInUse",
     "UiQueryParseFailed",
     "UiRouteNotFound",
+    "UiStartFailed",
     "UnexpectedConnectionStringCredential",
     "UnexpectedEngineOption",
     "UnexpectedEngineUrlPart",
@@ -4302,6 +4406,7 @@ __all__ = [
     "UnsupportedFork",
     "UnsupportedFormatVersion",
     "UnsupportedInsertReplace",
+    "UnsupportedMultipleStatements",
     "UnsupportedOrcLayout",
     "UnsupportedPartitionSourceType",
     "UnsupportedPartitionedWriteOnCreate",

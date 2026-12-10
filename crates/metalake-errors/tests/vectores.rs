@@ -487,6 +487,16 @@ const CASES: &[Case] = &[
         "change feed rows not available: row 3",
     ),
     (
+        "CLI_OUTPUT_WRITE_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "cli output write failed: connection reset: retried, gave up",
+    ),
+    (
+        "CLI_OUTPUT_WRITE_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "cli output write failed: connection reset: retried, gave up",
+    ),
+    (
         "CLOUD_CREDENTIAL_FAILED",
         &[("status", "3"), ("cause", "connection reset: retried, gave up")],
         "cloud credential failed: status 3: connection reset: retried, gave up",
@@ -620,6 +630,22 @@ const CASES: &[Case] = &[
             ("cause", "connection reset: retried, gave up"),
         ],
         "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "CURSOR_FILE_WRITE_FAILED",
+        &[
+            ("file", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "CURSOR_FILE_WRITE_FAILED",
+        &[
+            ("file", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     (
         "DATAFUSION_ERROR",
@@ -1209,6 +1235,16 @@ const CASES: &[Case] = &[
         "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z",
     ),
     (
+        "INGEST_INPUT_READ_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "ingest input read failed: connection reset: retried, gave up",
+    ),
+    (
+        "INGEST_INPUT_READ_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "ingest input read failed: connection reset: retried, gave up",
+    ),
+    (
         "INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM",
         &[("artifact", "https://engine.example:8443")],
         "internal error (client): missing artifact checksum: artifact https://engine.example:8443",
@@ -1247,6 +1283,16 @@ const CASES: &[Case] = &[
         "INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND",
         &[],
         "internal error (client): empty launch command",
+    ),
+    (
+        "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "internal error (client): runtime start failed: connection reset: retried, gave up",
+    ),
+    (
+        "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "internal error (client): runtime start failed: connection reset: retried, gave up",
     ),
     (
         "INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE",
@@ -4950,6 +4996,32 @@ const CASES: &[Case] = &[
         "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up",
     ),
     (
+        "STORAGE_READ_FAILED",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "storage read failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "STORAGE_READ_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "storage read failed: connection reset: retried, gave up",
+    ),
+    (
+        "STORAGE_WRITE_FAILED",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "storage write failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "STORAGE_WRITE_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "storage write failed: connection reset: retried, gave up",
+    ),
+    (
         "TABLE_ALREADY_EXISTS",
         &[
             ("table", "test.default.orders"),
@@ -5211,6 +5283,16 @@ const CASES: &[Case] = &[
         "ui route not found: path s3://lake/t/f.parquet",
     ),
     (
+        "UI_START_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "ui start failed: connection reset: retried, gave up",
+    ),
+    (
+        "UI_START_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "ui start failed: connection reset: retried, gave up",
+    ),
+    (
         "UNEXPECTED_CONNECTION_STRING_CREDENTIAL",
         &[("value", "x, y: z")],
         "unexpected connection string credential: value x, y: z",
@@ -5386,6 +5468,16 @@ const CASES: &[Case] = &[
         "UNSUPPORTED_INSERT_REPLACE",
         &[("table", "test.default.orders"), ("operation", "amount")],
         "unsupported insert replace: operation amount, table test.default.orders",
+    ),
+    (
+        "UNSUPPORTED_MULTIPLE_STATEMENTS",
+        &[("count", "3")],
+        "unsupported multiple statements: count 3",
+    ),
+    (
+        "UNSUPPORTED_MULTIPLE_STATEMENTS",
+        &[("count", "3")],
+        "unsupported multiple statements: count 3",
     ),
     (
         "UNSUPPORTED_ORC_LAYOUT",

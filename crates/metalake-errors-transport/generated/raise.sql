@@ -561,6 +561,19 @@ begin
     )::text;
 end $$;
 
+-- CLI_OUTPUT_WRITE_FAILED: SQLSTATE 58030 · failed · never.
+create or replace function @schema@.raise_cli_output_write_failed(cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('cli output write failed: <cause>', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'CLI_OUTPUT_WRITE_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- CLOUD_CREDENTIAL_FAILED: SQLSTATE 28000 · failed · call. Optional: status.
 create or replace function @schema@.raise_cloud_credential_failed(
   cause text,
@@ -749,6 +762,21 @@ begin
     )),
     detail = jsonb_build_object(
       'condition', 'CURSOR_FILE_READ_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('file', file, 'cause', cause))
+    )::text;
+end $$;
+
+-- CURSOR_FILE_WRITE_FAILED: SQLSTATE 58030 · failed · never.
+create or replace function @schema@.raise_cursor_file_write_failed(file text, cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('cursor file write failed: file <file>: <cause>', jsonb_build_object(
+      'file', file, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'CURSOR_FILE_WRITE_FAILED',
       'params', jsonb_strip_nulls(jsonb_build_object('file', file, 'cause', cause))
     )::text;
 end $$;
@@ -1366,9 +1394,22 @@ begin
     )::text;
 end $$;
 
+-- INGEST_INPUT_READ_FAILED: SQLSTATE 58030 · failed · never.
+create or replace function @schema@.raise_ingest_input_read_failed(cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('ingest input read failed: <cause>', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'INGEST_INPUT_READ_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- INTERNAL_ERROR_CLIENT: SQLSTATE XX000 · failed · never. Optional: artifact, cause. Subconditions, by `reason`:
 -- MISSING_ARTIFACT_CHECKSUM, INVALID_ICEBERG_SERVER_URL, STATE_FILE_SERIALIZE_FAILED, EMPTY_LAUNCH_COMMAND,
--- UNEXPECTED_WRITE_RESPONSE, JSON_OUTPUT_SERIALIZE_FAILED, ARROW_STREAM_WRITE_FAILED.
+-- RUNTIME_START_FAILED, UNEXPECTED_WRITE_RESPONSE, JSON_OUTPUT_SERIALIZE_FAILED, ARROW_STREAM_WRITE_FAILED.
 create or replace function @schema@.raise_internal_error_client(
   artifact text default null,
   cause text default null,
@@ -1381,13 +1422,14 @@ declare
     when 'INVALID_ICEBERG_SERVER_URL' then 'internal error (client): invalid iceberg server url[: <cause>]'
     when 'STATE_FILE_SERIALIZE_FAILED' then 'internal error (client): state file serialize failed'
     when 'EMPTY_LAUNCH_COMMAND' then 'internal error (client): empty launch command'
+    when 'RUNTIME_START_FAILED' then 'internal error (client): runtime start failed: <cause>'
     when 'UNEXPECTED_WRITE_RESPONSE' then 'internal error (client): unexpected write response'
     when 'JSON_OUTPUT_SERIALIZE_FAILED' then 'internal error (client): json output serialize failed: <cause>'
     when 'ARROW_STREAM_WRITE_FAILED' then 'internal error (client): arrow stream write failed: <cause>'
     else 'internal error (client)'
   end;
 begin
-  if reason is null or reason not in ('MISSING_ARTIFACT_CHECKSUM', 'INVALID_ICEBERG_SERVER_URL', 'STATE_FILE_SERIALIZE_FAILED', 'EMPTY_LAUNCH_COMMAND', 'UNEXPECTED_WRITE_RESPONSE', 'JSON_OUTPUT_SERIALIZE_FAILED', 'ARROW_STREAM_WRITE_FAILED') then
+  if reason is null or reason not in ('MISSING_ARTIFACT_CHECKSUM', 'INVALID_ICEBERG_SERVER_URL', 'STATE_FILE_SERIALIZE_FAILED', 'EMPTY_LAUNCH_COMMAND', 'RUNTIME_START_FAILED', 'UNEXPECTED_WRITE_RESPONSE', 'JSON_OUTPUT_SERIALIZE_FAILED', 'ARROW_STREAM_WRITE_FAILED') then
     raise exception 'INTERNAL_ERROR_CLIENT has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using
@@ -4793,6 +4835,42 @@ begin
     )::text;
 end $$;
 
+-- STORAGE_READ_FAILED: SQLSTATE 58030 · failed · call. Optional: path.
+create or replace function @schema@.raise_storage_read_failed(
+  cause text,
+  path text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('storage read failed[, path <path>]: <cause>', jsonb_build_object(
+      'path', path, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'STORAGE_READ_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('path', path, 'cause', cause))
+    )::text;
+end $$;
+
+-- STORAGE_WRITE_FAILED: SQLSTATE 58030 · failed · call. Optional: path.
+create or replace function @schema@.raise_storage_write_failed(
+  cause text,
+  path text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('storage write failed[, path <path>]: <cause>', jsonb_build_object(
+      'path', path, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'STORAGE_WRITE_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('path', path, 'cause', cause))
+    )::text;
+end $$;
+
 -- TABLE_ALREADY_EXISTS: SQLSTATE 42P07 · usage · never.
 create or replace function @schema@.raise_table_already_exists("table" text, ref text, operation text) returns void
 language plpgsql as $$
@@ -5000,6 +5078,19 @@ begin
     detail = jsonb_build_object(
       'condition', 'UI_ROUTE_NOT_FOUND',
       'params', jsonb_strip_nulls(jsonb_build_object('path', path))
+    )::text;
+end $$;
+
+-- UI_START_FAILED: SQLSTATE 58030 · failed · never.
+create or replace function @schema@.raise_ui_start_failed(cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58030',
+    message = @schema@.render('ui start failed: <cause>', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'UI_START_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
     )::text;
 end $$;
 
@@ -5236,6 +5327,21 @@ begin
     detail = jsonb_build_object(
       'condition', 'UNSUPPORTED_INSERT_REPLACE',
       'params', jsonb_strip_nulls(jsonb_build_object('table', "table", 'operation', operation))
+    )::text;
+end $$;
+
+-- UNSUPPORTED_MULTIPLE_STATEMENTS: SQLSTATE 0A000 · usage · never.
+create or replace function @schema@.raise_unsupported_multiple_statements(count bigint) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '0A000',
+    message = @schema@.render('unsupported multiple statements: count <count>', jsonb_build_object(
+      'count', count::text
+    )),
+    detail = jsonb_build_object(
+      'condition', 'UNSUPPORTED_MULTIPLE_STATEMENTS',
+      'params', jsonb_strip_nulls(jsonb_build_object('count', count::text))
     )::text;
 end $$;
 

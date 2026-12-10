@@ -219,6 +219,12 @@ export interface ChangeFeedRowsNotAvailable {
   params: { row: string };
 }
 
+/** `CLI_OUTPUT_WRITE_FAILED`: cli output write failed: <cause> */
+export interface CliOutputWriteFailed {
+  condition: 'CLI_OUTPUT_WRITE_FAILED';
+  params: { cause: string };
+}
+
 /** `CLOUD_CREDENTIAL_FAILED`: cloud credential failed[, status <status>]: <cause> */
 export interface CloudCredentialFailed {
   condition: 'CLOUD_CREDENTIAL_FAILED';
@@ -278,6 +284,12 @@ export interface ConcurrentTableDrop {
 /** `CURSOR_FILE_READ_FAILED`: cursor file read failed: file <file>: <cause> */
 export interface CursorFileReadFailed {
   condition: 'CURSOR_FILE_READ_FAILED';
+  params: { file: string; cause: string };
+}
+
+/** `CURSOR_FILE_WRITE_FAILED`: cursor file write failed: file <file>: <cause> */
+export interface CursorFileWriteFailed {
+  condition: 'CURSOR_FILE_WRITE_FAILED';
   params: { file: string; cause: string };
 }
 
@@ -483,12 +495,19 @@ export interface IdempotencyVersionMismatch {
   params: { value: string; expected: string };
 }
 
+/** `INGEST_INPUT_READ_FAILED`: ingest input read failed: <cause> */
+export interface IngestInputReadFailed {
+  condition: 'INGEST_INPUT_READ_FAILED';
+  params: { cause: string };
+}
+
 /** `INTERNAL_ERROR_CLIENT`: internal error (client) */
 export type InternalErrorClient =
   | { condition: 'INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM'; params: { artifact: string } }
   | { condition: 'INTERNAL_ERROR_CLIENT.INVALID_ICEBERG_SERVER_URL'; params: { cause?: string } }
   | { condition: 'INTERNAL_ERROR_CLIENT.STATE_FILE_SERIALIZE_FAILED'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND'; params: Record<string, never> }
+  | { condition: 'INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED'; params: { cause: string } }
   | { condition: 'INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED'; params: { cause: string } }
   | { condition: 'INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED'; params: { cause: string } };
@@ -1633,6 +1652,18 @@ export interface StoragePathParseFailed {
   params: { url: string; cause: string };
 }
 
+/** `STORAGE_READ_FAILED`: storage read failed[, path <path>]: <cause> */
+export interface StorageReadFailed {
+  condition: 'STORAGE_READ_FAILED';
+  params: { path?: string; cause: string };
+}
+
+/** `STORAGE_WRITE_FAILED`: storage write failed[, path <path>]: <cause> */
+export interface StorageWriteFailed {
+  condition: 'STORAGE_WRITE_FAILED';
+  params: { path?: string; cause: string };
+}
+
 /** `TABLE_ALREADY_EXISTS`: table <table> already exists: ref <ref>, operation <operation> */
 export interface TableAlreadyExists {
   condition: 'TABLE_ALREADY_EXISTS';
@@ -1709,6 +1740,12 @@ export interface UiQueryParseFailed {
 export interface UiRouteNotFound {
   condition: 'UI_ROUTE_NOT_FOUND';
   params: { path: string };
+}
+
+/** `UI_START_FAILED`: ui start failed: <cause> */
+export interface UiStartFailed {
+  condition: 'UI_START_FAILED';
+  params: { cause: string };
 }
 
 /** `UNEXPECTED_CONNECTION_STRING_CREDENTIAL`: unexpected connection string credential: value <value> */
@@ -1790,6 +1827,12 @@ export interface UnsupportedFormatVersion {
 export interface UnsupportedInsertReplace {
   condition: 'UNSUPPORTED_INSERT_REPLACE';
   params: { table: string; operation: string };
+}
+
+/** `UNSUPPORTED_MULTIPLE_STATEMENTS`: unsupported multiple statements: count <count> */
+export interface UnsupportedMultipleStatements {
+  condition: 'UNSUPPORTED_MULTIPLE_STATEMENTS';
+  params: { count: string };
 }
 
 /** `UNSUPPORTED_ORC_LAYOUT`: unsupported orc layout: path <path> */
@@ -1974,6 +2017,7 @@ export type Condition =
   | CertificateCopyFailed
   | CertificateNotFound
   | ChangeFeedRowsNotAvailable
+  | CliOutputWriteFailed
   | CloudCredentialFailed
   | ColumnAlreadyExists
   | ColumnNotFound
@@ -1984,6 +2028,7 @@ export type Condition =
   | ConcurrentResultRead
   | ConcurrentTableDrop
   | CursorFileReadFailed
+  | CursorFileWriteFailed
   | DatafusionError
   | DeletionVectorConflict
   | DeletionVectorCorrupted
@@ -2014,6 +2059,7 @@ export type Condition =
   | IcebergServerRefUpdateFailed
   | IcebergServerStartFailed
   | IdempotencyVersionMismatch
+  | IngestInputReadFailed
   | InternalErrorClient
   | InternalErrorCommit
   | InternalErrorEngine
@@ -2176,6 +2222,8 @@ export type Condition =
   | StorageListingFileNotFound
   | StorageListFailed
   | StoragePathParseFailed
+  | StorageReadFailed
+  | StorageWriteFailed
   | TableAlreadyExists
   | TableNotFound
   | TableSnapshotConflict
@@ -2187,6 +2235,7 @@ export type Condition =
   | UiPortInUse
   | UiQueryParseFailed
   | UiRouteNotFound
+  | UiStartFailed
   | UnexpectedConnectionStringCredential
   | UnexpectedEngineOption
   | UnexpectedEngineUrlPart
@@ -2200,6 +2249,7 @@ export type Condition =
   | UnsupportedFork
   | UnsupportedFormatVersion
   | UnsupportedInsertReplace
+  | UnsupportedMultipleStatements
   | UnsupportedOrcLayout
   | UnsupportedPartitionedWriteOnCreate
   | UnsupportedPartitionSourceType
@@ -2259,6 +2309,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'CERTIFICATE_COPY_FAILED',
   'CERTIFICATE_NOT_FOUND',
   'CHANGE_FEED_ROWS_NOT_AVAILABLE',
+  'CLI_OUTPUT_WRITE_FAILED',
   'CLOUD_CREDENTIAL_FAILED',
   'COLUMN_ALREADY_EXISTS',
   'COLUMN_NOT_FOUND',
@@ -2269,6 +2320,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'CONCURRENT_RESULT_READ',
   'CONCURRENT_TABLE_DROP',
   'CURSOR_FILE_READ_FAILED',
+  'CURSOR_FILE_WRITE_FAILED',
   'DATAFUSION_ERROR',
   'DELETION_VECTOR_CONFLICT',
   'DELETION_VECTOR_CORRUPTED',
@@ -2299,6 +2351,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'ICEBERG_SERVER_REF_UPDATE_FAILED',
   'ICEBERG_SERVER_START_FAILED',
   'IDEMPOTENCY_VERSION_MISMATCH',
+  'INGEST_INPUT_READ_FAILED',
   'INTERNAL_ERROR_CLIENT',
   'INTERNAL_ERROR_COMMIT',
   'INTERNAL_ERROR_ENGINE',
@@ -2461,6 +2514,8 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'STORAGE_LISTING_FILE_NOT_FOUND',
   'STORAGE_LIST_FAILED',
   'STORAGE_PATH_PARSE_FAILED',
+  'STORAGE_READ_FAILED',
+  'STORAGE_WRITE_FAILED',
   'TABLE_ALREADY_EXISTS',
   'TABLE_NOT_FOUND',
   'TABLE_SNAPSHOT_CONFLICT',
@@ -2472,6 +2527,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'UI_PORT_IN_USE',
   'UI_QUERY_PARSE_FAILED',
   'UI_ROUTE_NOT_FOUND',
+  'UI_START_FAILED',
   'UNEXPECTED_CONNECTION_STRING_CREDENTIAL',
   'UNEXPECTED_ENGINE_OPTION',
   'UNEXPECTED_ENGINE_URL_PART',
@@ -2485,6 +2541,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'UNSUPPORTED_FORK',
   'UNSUPPORTED_FORMAT_VERSION',
   'UNSUPPORTED_INSERT_REPLACE',
+  'UNSUPPORTED_MULTIPLE_STATEMENTS',
   'UNSUPPORTED_ORC_LAYOUT',
   'UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE',
   'UNSUPPORTED_PARTITION_SOURCE_TYPE',

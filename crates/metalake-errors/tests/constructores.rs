@@ -490,6 +490,16 @@ fn every_constructor_builds_its_condition() {
             "change feed rows not available: row 3",
         ),
         (
+            CliOutputWriteFailed::new("connection reset: retried, gave up").into(),
+            "CLI_OUTPUT_WRITE_FAILED",
+            "cli output write failed: connection reset: retried, gave up",
+        ),
+        (
+            CliOutputWriteFailed::new("connection reset: retried, gave up").into(),
+            "CLI_OUTPUT_WRITE_FAILED",
+            "cli output write failed: connection reset: retried, gave up",
+        ),
+        (
             CloudCredentialFailed::new("connection reset: retried, gave up")
                 .status(3)
                 .into(),
@@ -615,6 +625,16 @@ fn every_constructor_builds_its_condition() {
             CursorFileReadFailed::new("s3://lake/t/f.parquet", "connection reset: retried, gave up").into(),
             "CURSOR_FILE_READ_FAILED",
             "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            CursorFileWriteFailed::new("s3://lake/t/f.parquet", "connection reset: retried, gave up").into(),
+            "CURSOR_FILE_WRITE_FAILED",
+            "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            CursorFileWriteFailed::new("s3://lake/t/f.parquet", "connection reset: retried, gave up").into(),
+            "CURSOR_FILE_WRITE_FAILED",
+            "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
         ),
         (
             DatafusionError::new("connection reset: retried, gave up").into(),
@@ -1165,6 +1185,16 @@ fn every_constructor_builds_its_condition() {
             "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z",
         ),
         (
+            IngestInputReadFailed::new("connection reset: retried, gave up").into(),
+            "INGEST_INPUT_READ_FAILED",
+            "ingest input read failed: connection reset: retried, gave up",
+        ),
+        (
+            IngestInputReadFailed::new("connection reset: retried, gave up").into(),
+            "INGEST_INPUT_READ_FAILED",
+            "ingest input read failed: connection reset: retried, gave up",
+        ),
+        (
             InternalErrorClient::missing_artifact_checksum("https://engine.example:8443").into(),
             "INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM",
             "internal error (client): missing artifact checksum: artifact https://engine.example:8443",
@@ -1204,6 +1234,16 @@ fn every_constructor_builds_its_condition() {
             InternalErrorClient::empty_launch_command().into(),
             "INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND",
             "internal error (client): empty launch command",
+        ),
+        (
+            InternalErrorClient::runtime_start_failed("connection reset: retried, gave up").into(),
+            "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED",
+            "internal error (client): runtime start failed: connection reset: retried, gave up",
+        ),
+        (
+            InternalErrorClient::runtime_start_failed("connection reset: retried, gave up").into(),
+            "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED",
+            "internal error (client): runtime start failed: connection reset: retried, gave up",
         ),
         (
             InternalErrorClient::unexpected_write_response().into(),
@@ -4937,6 +4977,30 @@ fn every_constructor_builds_its_condition() {
             "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up",
         ),
         (
+            StorageReadFailed::new("connection reset: retried, gave up")
+                .path("s3://lake/t/f.parquet")
+                .into(),
+            "STORAGE_READ_FAILED",
+            "storage read failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            StorageReadFailed::new("connection reset: retried, gave up").into(),
+            "STORAGE_READ_FAILED",
+            "storage read failed: connection reset: retried, gave up",
+        ),
+        (
+            StorageWriteFailed::new("connection reset: retried, gave up")
+                .path("s3://lake/t/f.parquet")
+                .into(),
+            "STORAGE_WRITE_FAILED",
+            "storage write failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            StorageWriteFailed::new("connection reset: retried, gave up").into(),
+            "STORAGE_WRITE_FAILED",
+            "storage write failed: connection reset: retried, gave up",
+        ),
+        (
             TableAlreadyExists::new("test.default.orders", "main", "amount").into(),
             "TABLE_ALREADY_EXISTS",
             "table test.default.orders already exists: ref main, operation amount",
@@ -5199,6 +5263,16 @@ fn every_constructor_builds_its_condition() {
             "ui route not found: path s3://lake/t/f.parquet",
         ),
         (
+            UiStartFailed::new("connection reset: retried, gave up").into(),
+            "UI_START_FAILED",
+            "ui start failed: connection reset: retried, gave up",
+        ),
+        (
+            UiStartFailed::new("connection reset: retried, gave up").into(),
+            "UI_START_FAILED",
+            "ui start failed: connection reset: retried, gave up",
+        ),
+        (
             UnexpectedConnectionStringCredential::new("x, y: z").into(),
             "UNEXPECTED_CONNECTION_STRING_CREDENTIAL",
             "unexpected connection string credential: value x, y: z",
@@ -5377,6 +5451,16 @@ fn every_constructor_builds_its_condition() {
             UnsupportedInsertReplace::new("test.default.orders", "amount").into(),
             "UNSUPPORTED_INSERT_REPLACE",
             "unsupported insert replace: operation amount, table test.default.orders",
+        ),
+        (
+            UnsupportedMultipleStatements::new(3).into(),
+            "UNSUPPORTED_MULTIPLE_STATEMENTS",
+            "unsupported multiple statements: count 3",
+        ),
+        (
+            UnsupportedMultipleStatements::new(3).into(),
+            "UNSUPPORTED_MULTIPLE_STATEMENTS",
+            "unsupported multiple statements: count 3",
         ),
         (
             UnsupportedOrcLayout::new("s3://lake/t/f.parquet").into(),

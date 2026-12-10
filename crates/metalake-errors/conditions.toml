@@ -476,6 +476,18 @@ params = [
   { name = "row", type = "number" },
 ]
 
+[conditions.CLI_OUTPUT_WRITE_FAILED]
+class = "boundary"
+area = "cli"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "cli output write failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
 [conditions.CLOUD_CREDENTIAL_FAILED]
 class = "boundary"
 area = "lake_connection"
@@ -611,6 +623,19 @@ kind = "failed"
 retry = "never"
 http = 500
 message = "cursor file read failed: file <file>: <cause>"
+params = [
+  { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.CURSOR_FILE_WRITE_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "cursor file write failed: file <file>: <cause>"
 params = [
   { name = "file", type = "path" },
   { name = "cause", type = "cause" },
@@ -1085,6 +1110,18 @@ params = []
 message = "idempotency version mismatch (unexpected version): value <value>, expected <expected>"
 params = []
 
+[conditions.INGEST_INPUT_READ_FAILED]
+class = "boundary"
+area = "io"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ingest input read failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
 [conditions.INTERNAL_ERROR_CLIENT]
 class = "internal"
 area = "internal"
@@ -1114,6 +1151,12 @@ params = []
 [conditions.INTERNAL_ERROR_CLIENT.sub.EMPTY_LAUNCH_COMMAND]
 message = "internal error (client): empty launch command"
 params = []
+
+[conditions.INTERNAL_ERROR_CLIENT.sub.RUNTIME_START_FAILED]
+message = "internal error (client): runtime start failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
 
 [conditions.INTERNAL_ERROR_CLIENT.sub.UNEXPECTED_WRITE_RESPONSE]
 message = "internal error (client): unexpected write response"
@@ -3989,6 +4032,32 @@ params = [
   { name = "cause", type = "cause" },
 ]
 
+[conditions.STORAGE_READ_FAILED]
+class = "boundary"
+area = "object_store"
+sqlstate = "58030"
+kind = "failed"
+retry = "call"
+http = 503
+message = "storage read failed[, path <path>]: <cause>"
+params = [
+  { name = "path", type = "path", optional = true },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.STORAGE_WRITE_FAILED]
+class = "boundary"
+area = "object_store"
+sqlstate = "58030"
+kind = "failed"
+retry = "call"
+http = 503
+message = "storage write failed[, path <path>]: <cause>"
+params = [
+  { name = "path", type = "path", optional = true },
+  { name = "cause", type = "cause" },
+]
+
 [conditions.TABLE_ALREADY_EXISTS]
 class = "condition"
 area = "writes"
@@ -4171,6 +4240,18 @@ params = [
   { name = "path", type = "path" },
 ]
 
+[conditions.UI_START_FAILED]
+class = "boundary"
+area = "cli"
+sqlstate = "58030"
+kind = "failed"
+retry = "never"
+http = 500
+message = "ui start failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
 [conditions.UNEXPECTED_CONNECTION_STRING_CREDENTIAL]
 class = "condition"
 area = "lake_connection"
@@ -4350,6 +4431,18 @@ message = "unsupported insert replace: operation <operation>, table <table>"
 params = [
   { name = "table", type = "qualified_name" },
   { name = "operation", type = "identifier" },
+]
+
+[conditions.UNSUPPORTED_MULTIPLE_STATEMENTS]
+class = "condition"
+area = "sql_session"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported multiple statements: count <count>"
+params = [
+  { name = "count", type = "number" },
 ]
 
 [conditions.UNSUPPORTED_ORC_LAYOUT]
