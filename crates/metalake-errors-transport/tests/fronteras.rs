@@ -102,13 +102,12 @@ fn arroyo_across_the_process_and_back_from_the_log() {
 
 #[test]
 fn arroyo_without_a_capsule_is_its_own_error() {
-    match arroyo::decode("2026-12-09T10:00:00Z ERROR the controller lost the worker") {
-        Ok(Inbound::Gap { gap, fields }) => {
-            assert_eq!(gap, "H9");
-            assert_eq!(fields[0].1, "2026-12-09T10:00:00Z ERROR the controller lost the worker");
-        }
-        other => panic!("{other:?}"),
-    }
+    let r = report(arroyo::decode("2026-12-09T10:00:00Z ERROR the controller lost the worker").expect("decodes"));
+    assert_eq!(r.condition().name(), "PIPELINE_ENGINE_FAILED");
+    assert_eq!(
+        r.param("cause").as_deref(),
+        Some("2026-12-09T10:00:00Z ERROR the controller lost the worker")
+    );
 }
 
 #[test]
@@ -139,22 +138,28 @@ fn postgres_raw_in_detail_comes_back_whole() {
 }
 
 #[test]
-fn postgres_own_errors_wait_in_their_gaps() {
+fn postgres_own_errors_are_their_reserve_conditions() {
     let inbound = postgres::decode(postgres::Failure::Response {
         sqlstate: "23505",
         message: "duplicate key value violates unique constraint \"ref_name_key\"",
         detail: Some("Key (name)=(dev) already exists."),
     })
     .expect("decodes");
-    match inbound {
-        Inbound::Gap { gap, fields } => {
-            assert_eq!(gap, "H4");
-            assert_eq!(fields[0], ("sqlstate".to_owned(), "23505".to_owned()));
-        }
-        Inbound::Report(r) => panic!("{r:?}"),
-    }
-    let closed = postgres::decode(postgres::Failure::Closed(Cause::from("connection closed"))).expect("decodes");
-    assert!(matches!(closed, Inbound::Gap { gap: "H5", .. }));
+    let r = report(inbound);
+    assert_eq!(r.condition().name(), "POSTGRES_ERROR");
+    assert_eq!(r.param("postgres_sqlstate").as_deref(), Some("23505"));
+    let serialization = postgres::decode(postgres::Failure::Response {
+        sqlstate: "40001",
+        message: "could not serialize access due to concurrent update",
+        detail: None,
+    })
+    .expect("decodes");
+    let r = report(serialization);
+    assert_eq!(r.condition().name(), "POSTGRES_SERIALIZATION_FAILED");
+    assert_eq!(r.condition().kind(), metalake_errors::Kind::Conflict);
+    let closed =
+        report(postgres::decode(postgres::Failure::Closed(Cause::from("connection closed"))).expect("decodes"));
+    assert_eq!(closed.condition().name(), "POSTGRES_CONNECTION_LOST");
 }
 
 /// Connecting is the driver failing, not an answer of Postgres: the library form (`lib:tokio_postgres`, G5). The
@@ -203,7 +208,7 @@ fn a_foreign_service_by_status() {
     );
     assert_eq!(
         failed.to_string(),
-        "engine statement failed: engine trino, url http://trino:8080/v1/statement, status 200: SYNTAX_ERROR: line 1:1: mismatched input"
+        "engine statement failed: engine trino, url http://trino:8080/v1/statement, status 200, class SYNTAX_ERROR: line 1:1: mismatched input"
     );
 }
 
@@ -278,7 +283,8 @@ fn datafusions_own_errors() {
     // Without a relation, COLUMN_NOT_FOUND lacks its table: the codec says so, it does not guess (CT10).
     assert!(matches!(datafusion::decode(field(None)), Err(Undecoded::Malformed(_))));
     let other = DataFusionError::Plan("no plan".into());
-    assert!(matches!(datafusion::decode(other), Ok(Inbound::Gap { gap: "H3", .. })));
+    let r = report(datafusion::decode(other).expect("decodes"));
+    assert_eq!(r.condition().name(), "DATAFUSION_ERROR");
 }
 
 // ── a library, at its point ─────────────────────────────────────────────────────────────────────────────────────

@@ -41,11 +41,15 @@ pub fn decode(answer: &Answer<'_>) -> Result<Inbound, Undecoded> {
     if let Some(status) = answer.status {
         values.push(("status", status.to_string()));
     }
+    // The engine's own class of the error (Trino's `errorName`), which ENGINE_STATEMENT_FAILED keeps as `error_class`.
+    if let Some(name) = error_name(answer.body) {
+        values.push(("error_class", name));
+    }
     build(target, &values)
 }
 
-/// What the service said: Trino's `error.message` (with its `errorName`) when the body is Trino's error, the body
-/// as it came otherwise.
+/// What the service said: Trino's `error.message` when the body is Trino's error (its `errorName` goes apart, as
+/// `error_class`), the body as it came otherwise.
 fn said(body: &str) -> String {
     let error = serde_json::from_str::<Value>(body)
         .ok()
@@ -55,10 +59,15 @@ fn said(body: &str) -> String {
             e.get("errorName").and_then(Value::as_str),
             e.get("message").and_then(Value::as_str),
         ) {
-            (Some(name), Some(message)) => format!("{name}: {message}"),
-            (None, Some(message)) => message.to_owned(),
+            (_, Some(message)) => message.to_owned(),
             _ => body.trim().to_owned(),
         },
         None => body.trim().to_owned(),
     }
+}
+
+/// Trino's `errorName`, when the body is Trino's error.
+fn error_name(body: &str) -> Option<String> {
+    let value = serde_json::from_str::<Value>(body).ok()?;
+    Some(value.get("error")?.get("errorName")?.as_str()?.to_owned())
 }

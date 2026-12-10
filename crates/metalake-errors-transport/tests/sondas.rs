@@ -158,11 +158,16 @@ fn the_legacy_probes_arrive_as_their_condition() {
         .count();
     assert_eq!(got.len(), proven, "every case the transport can prove is proven");
 
-    // the legacy gap stays a gap, not a guess: a SQLSTATE of Postgres's own, without a Raw
+    // a SQLSTATE of Postgres's own, without a Raw, is its reserve condition with the SQLSTATE: not a guess at which
+    // of ours it is
     let unique = postgres::decode(postgres::Failure::Response {
         sqlstate: "23505",
         message: "duplicate key",
         detail: None,
     });
-    assert!(matches!(unique, Ok(Inbound::Gap { gap: "H4", .. })));
+    let Ok(Inbound::Report(unique)) = unique else {
+        panic!("{unique:?}")
+    };
+    assert_eq!(unique.condition().name(), "POSTGRES_ERROR");
+    assert_eq!(unique.param("postgres_sqlstate").as_deref(), Some("23505"));
 }

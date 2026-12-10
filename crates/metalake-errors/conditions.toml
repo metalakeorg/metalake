@@ -476,6 +476,19 @@ params = [
   { name = "row", type = "number" },
 ]
 
+[conditions.CLOUD_CREDENTIAL_FAILED]
+class = "boundary"
+area = "lake_connection"
+sqlstate = "28000"
+kind = "failed"
+retry = "call"
+http = 503
+message = "cloud credential failed[, status <status>]: <cause>"
+params = [
+  { name = "status", type = "number", optional = true },
+  { name = "cause", type = "cause" },
+]
+
 [conditions.COLUMN_ALREADY_EXISTS]
 class = "condition"
 area = "writes"
@@ -600,6 +613,18 @@ http = 500
 message = "cursor file read failed: file <file>: <cause>"
 params = [
   { name = "file", type = "path" },
+  { name = "cause", type = "cause" },
+]
+
+[conditions.DATAFUSION_ERROR]
+class = "boundary"
+area = "engine_internals"
+sqlstate = "XX000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "datafusion error: <cause>"
+params = [
   { name = "cause", type = "cause" },
 ]
 
@@ -811,11 +836,13 @@ sqlstate = "58M01"
 kind = "failed"
 retry = "never"
 http = 500
-message = "engine statement failed[, engine <engine>][, url <url>][, status <status>]: <cause>"
+message = "engine statement failed[, engine <engine>][, url <url>][, status <status>][, class <error_class>][, engine sqlstate <engine_sqlstate>]: <cause>"
 params = [
   { name = "engine", type = "identifier", optional = true },
   { name = "url", type = "url", optional = true },
   { name = "status", type = "number", optional = true },
+  { name = "error_class", type = "identifier", optional = true },
+  { name = "engine_sqlstate", type = "value", optional = true },
   { name = "cause", type = "cause" },
 ]
 
@@ -3280,6 +3307,18 @@ params = [
   { name = "pipeline", type = "identifier" },
 ]
 
+[conditions.PIPELINE_ENGINE_FAILED]
+class = "boundary"
+area = "pipelines"
+sqlstate = "58M05"
+kind = "failed"
+retry = "never"
+http = 500
+message = "pipeline engine failed: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
 [conditions.PIPELINE_HOST_MISMATCH]
 class = "condition"
 area = "pipelines"
@@ -3491,6 +3530,18 @@ params = []
 message = "postgres binary version mismatch (unreadable): path <path>, found <found>, expected <expected>"
 params = []
 
+[conditions.POSTGRES_CONNECTION_LOST]
+class = "boundary"
+area = "postgres"
+sqlstate = "08006"
+kind = "unknown"
+retry = "never"
+http = 503
+message = "postgres connection lost: <cause>"
+params = [
+  { name = "cause", type = "cause" },
+]
+
 [conditions.POSTGRES_CONNECTION_STRING_PARSE_FAILED]
 class = "boundary"
 area = "postgres"
@@ -3515,6 +3566,19 @@ params = [
   { name = "cause", type = "cause" },
 ]
 
+[conditions.POSTGRES_ERROR]
+class = "boundary"
+area = "postgres"
+sqlstate = "58M06"
+kind = "failed"
+retry = "never"
+http = 500
+message = "postgres error <postgres_sqlstate>: <cause>"
+params = [
+  { name = "postgres_sqlstate", type = "value" },
+  { name = "cause", type = "cause" },
+]
+
 [conditions.POSTGRES_POOL_TIMEOUT]
 class = "condition"
 area = "postgres"
@@ -3527,6 +3591,19 @@ params = [
   { name = "postgres", type = "url" },
   { name = "max", type = "number" },
   { name = "wait", type = "duration" },
+]
+
+[conditions.POSTGRES_SERIALIZATION_FAILED]
+class = "boundary"
+area = "postgres"
+sqlstate = "40001"
+kind = "conflict"
+retry = "transaction"
+http = 409
+message = "postgres serialization failed <postgres_sqlstate>: <cause>"
+params = [
+  { name = "postgres_sqlstate", type = "value" },
+  { name = "cause", type = "cause" },
 ]
 
 [conditions.POSTGRES_TLS_SETUP_FAILED]

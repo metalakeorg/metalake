@@ -444,6 +444,19 @@ class ChangeFeedRowsNotAvailable(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class CloudCredentialFailed(MetaLakeError):
+    """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, status <status>]: <cause>
+
+    SQLSTATE 28000 · failed · retry the call · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "CLOUD_CREDENTIAL_FAILED"
+    sqlstate: ClassVar[str] = "28000"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
+
+
 class ColumnAlreadyExists(UsageError):
     """COLUMN_ALREADY_EXISTS: column <column> already exists: table <table>[, to <to>]
 
@@ -557,6 +570,19 @@ class CursorFileReadFailed(MetaLakeError):
 
     name: ClassVar[str] = "CURSOR_FILE_READ_FAILED"
     sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class DatafusionError(MetaLakeError):
+    """DATAFUSION_ERROR: datafusion error: <cause>
+
+    SQLSTATE XX000 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "DATAFUSION_ERROR"
+    sqlstate: ClassVar[str] = "XX000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "boundary"
@@ -760,7 +786,7 @@ class EngineSessionExpired(UnknownOutcomeError):
 
 
 class EngineStatementFailed(MetaLakeError):
-    """ENGINE_STATEMENT_FAILED: engine statement failed[, engine <engine>][, url <url>][, status <status>]: <cause>
+    """ENGINE_STATEMENT_FAILED: engine statement failed[, engine <engine>][, url <url>][, status <status>][, class <error_class>][, engine sqlstate <engine_sqlstate>]: <cause>
 
     SQLSTATE 58M01 · failed · never retried · HTTP 500.
     """
@@ -2529,6 +2555,19 @@ class PipelineAlreadyExists(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class PipelineEngineFailed(MetaLakeError):
+    """PIPELINE_ENGINE_FAILED: pipeline engine failed: <cause>
+
+    SQLSTATE 58M05 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "PIPELINE_ENGINE_FAILED"
+    sqlstate: ClassVar[str] = "58M05"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class PipelineHostMismatch(UsageError):
     """PIPELINE_HOST_MISMATCH: pipeline <pipeline> host mismatch: host <host>, expected <expected>
 
@@ -2701,6 +2740,19 @@ class PostgresBinaryVersionMismatch(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class PostgresConnectionLost(UnknownOutcomeError):
+    """POSTGRES_CONNECTION_LOST: postgres connection lost: <cause>
+
+    SQLSTATE 08006 · unknown · never retried · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "POSTGRES_CONNECTION_LOST"
+    sqlstate: ClassVar[str] = "08006"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
+
+
 class PostgresConnectionStringParseFailed(MetaLakeError):
     """POSTGRES_CONNECTION_STRING_PARSE_FAILED: postgres connection string parse failed: <cause>
 
@@ -2727,6 +2779,19 @@ class PostgresConnectFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class PostgresError(MetaLakeError):
+    """POSTGRES_ERROR: postgres error <postgres_sqlstate>: <cause>
+
+    SQLSTATE 58M06 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "POSTGRES_ERROR"
+    sqlstate: ClassVar[str] = "58M06"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class PostgresPoolTimeout(UnknownOutcomeError):
     """POSTGRES_POOL_TIMEOUT: postgres <postgres> pool timeout: max <max>, wait <wait>
 
@@ -2738,6 +2803,19 @@ class PostgresPoolTimeout(UnknownOutcomeError):
     retry: ClassVar[str] = "call"
     http: ClassVar[int] = 503
     class_: ClassVar[str] = "condition"
+
+
+class PostgresSerializationFailed(ConflictError):
+    """POSTGRES_SERIALIZATION_FAILED: postgres serialization failed <postgres_sqlstate>: <cause>
+
+    SQLSTATE 40001 · conflict · retry the transaction · HTTP 409 · boundary.
+    """
+
+    name: ClassVar[str] = "POSTGRES_SERIALIZATION_FAILED"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "transaction"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "boundary"
 
 
 class PostgresTlsSetupFailed(MetaLakeError):
@@ -3698,6 +3776,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "CERTIFICATE_COPY_FAILED": CertificateCopyFailed,
     "CERTIFICATE_NOT_FOUND": CertificateNotFound,
     "CHANGE_FEED_ROWS_NOT_AVAILABLE": ChangeFeedRowsNotAvailable,
+    "CLOUD_CREDENTIAL_FAILED": CloudCredentialFailed,
     "COLUMN_ALREADY_EXISTS": ColumnAlreadyExists,
     "COLUMN_NOT_FOUND": ColumnNotFound,
     "COLUMN_TYPE_MISMATCH": ColumnTypeMismatch,
@@ -3707,6 +3786,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "CONCURRENT_RESULT_READ": ConcurrentResultRead,
     "CONCURRENT_TABLE_DROP": ConcurrentTableDrop,
     "CURSOR_FILE_READ_FAILED": CursorFileReadFailed,
+    "DATAFUSION_ERROR": DatafusionError,
     "DELETION_VECTOR_CONFLICT": DeletionVectorConflict,
     "DELETION_VECTOR_CORRUPTED": DeletionVectorCorrupted,
     "DELETION_VECTOR_INTENT_EXPIRED": DeletionVectorIntentExpired,
@@ -3854,6 +3934,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "PARTITION_FIELD_ALREADY_EXISTS": PartitionFieldAlreadyExists,
     "PARTITION_FIELD_NOT_FOUND": PartitionFieldNotFound,
     "PIPELINE_ALREADY_EXISTS": PipelineAlreadyExists,
+    "PIPELINE_ENGINE_FAILED": PipelineEngineFailed,
     "PIPELINE_HOST_MISMATCH": PipelineHostMismatch,
     "PIPELINE_LOCK_NOT_AVAILABLE": PipelineLockNotAvailable,
     "PIPELINE_NOT_FOUND": PipelineNotFound,
@@ -3867,9 +3948,12 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "POINT_EXPIRED": PointExpired,
     "POSTGRES_BINARY_RUN_FAILED": PostgresBinaryRunFailed,
     "POSTGRES_BINARY_VERSION_MISMATCH": PostgresBinaryVersionMismatch,
+    "POSTGRES_CONNECTION_LOST": PostgresConnectionLost,
     "POSTGRES_CONNECTION_STRING_PARSE_FAILED": PostgresConnectionStringParseFailed,
     "POSTGRES_CONNECT_FAILED": PostgresConnectFailed,
+    "POSTGRES_ERROR": PostgresError,
     "POSTGRES_POOL_TIMEOUT": PostgresPoolTimeout,
+    "POSTGRES_SERIALIZATION_FAILED": PostgresSerializationFailed,
     "POSTGRES_TLS_SETUP_FAILED": PostgresTlsSetupFailed,
     "PROTOCOL_VERSION_MISMATCH": ProtocolVersionMismatch,
     "PYTHON_EXCEPTION_BUILD_FAILED": PythonExceptionBuildFailed,
@@ -3978,6 +4062,7 @@ __all__ = [
     "CertificateCopyFailed",
     "CertificateNotFound",
     "ChangeFeedRowsNotAvailable",
+    "CloudCredentialFailed",
     "ColumnAlreadyExists",
     "ColumnNotFound",
     "ColumnTypeMismatch",
@@ -3987,6 +4072,7 @@ __all__ = [
     "ConcurrentResultRead",
     "ConcurrentTableDrop",
     "CursorFileReadFailed",
+    "DatafusionError",
     "DeletionVectorConflict",
     "DeletionVectorCorrupted",
     "DeletionVectorIntentExpired",
@@ -4134,6 +4220,7 @@ __all__ = [
     "PartitionFieldAlreadyExists",
     "PartitionFieldNotFound",
     "PipelineAlreadyExists",
+    "PipelineEngineFailed",
     "PipelineHostMismatch",
     "PipelineLockNotAvailable",
     "PipelineNotFound",
@@ -4148,8 +4235,11 @@ __all__ = [
     "PostgresBinaryRunFailed",
     "PostgresBinaryVersionMismatch",
     "PostgresConnectFailed",
+    "PostgresConnectionLost",
     "PostgresConnectionStringParseFailed",
+    "PostgresError",
     "PostgresPoolTimeout",
+    "PostgresSerializationFailed",
     "PostgresTlsSetupFailed",
     "ProtocolVersionMismatch",
     "PythonExceptionBuildFailed",

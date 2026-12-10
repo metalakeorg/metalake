@@ -61,7 +61,7 @@ pub fn line(report: &Report) -> String {
 /// # Errors
 ///
 /// [`Undecoded`] when the capsule was cut to its budget, or it does not decode. A log without a capsule is an error of
-/// Arroyo itself: what `[[boundary.arroyo.match]]` says of it (H9), with the log as it came.
+/// Arroyo itself: what `[[boundary.arroyo.match]]` says of it (`PIPELINE_ENGINE_FAILED`), with the log as it came.
 pub fn decode(log: &str) -> Result<Inbound, Undecoded> {
     let plain = without_escapes(log);
     let Some(found) = plain

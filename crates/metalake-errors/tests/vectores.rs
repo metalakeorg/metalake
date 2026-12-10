@@ -487,6 +487,16 @@ const CASES: &[Case] = &[
         "change feed rows not available: row 3",
     ),
     (
+        "CLOUD_CREDENTIAL_FAILED",
+        &[("status", "3"), ("cause", "connection reset: retried, gave up")],
+        "cloud credential failed: status 3: connection reset: retried, gave up",
+    ),
+    (
+        "CLOUD_CREDENTIAL_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "cloud credential failed: connection reset: retried, gave up",
+    ),
+    (
         "COLUMN_ALREADY_EXISTS",
         &[
             ("column", "amount"),
@@ -610,6 +620,16 @@ const CASES: &[Case] = &[
             ("cause", "connection reset: retried, gave up"),
         ],
         "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "DATAFUSION_ERROR",
+        &[("cause", "connection reset: retried, gave up")],
+        "datafusion error: connection reset: retried, gave up",
+    ),
+    (
+        "DATAFUSION_ERROR",
+        &[("cause", "connection reset: retried, gave up")],
+        "datafusion error: connection reset: retried, gave up",
     ),
     (
         "DELETION_VECTOR_CONFLICT",
@@ -789,9 +809,11 @@ const CASES: &[Case] = &[
             ("engine", "amount"),
             ("url", "https://engine.example:8443"),
             ("status", "3"),
+            ("error_class", "amount"),
+            ("engine_sqlstate", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "engine statement failed: engine amount, url https://engine.example:8443, status 3: connection reset: retried, gave up",
+        "engine statement failed: engine amount, url https://engine.example:8443, status 3, class amount, engine sqlstate x, y: z: connection reset: retried, gave up",
     ),
     (
         "ENGINE_STATEMENT_FAILED",
@@ -4101,6 +4123,16 @@ const CASES: &[Case] = &[
         "pipeline amount already exists",
     ),
     (
+        "PIPELINE_ENGINE_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "pipeline engine failed: connection reset: retried, gave up",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "pipeline engine failed: connection reset: retried, gave up",
+    ),
+    (
         "PIPELINE_HOST_MISMATCH",
         &[("pipeline", "amount"), ("host", "amount"), ("expected", "x, y: z")],
         "pipeline amount host mismatch: host amount, expected x, y: z",
@@ -4393,6 +4425,16 @@ const CASES: &[Case] = &[
         "postgres binary version mismatch (unreadable): path s3://lake/t/f.parquet, found select 1, expected x, y: z",
     ),
     (
+        "POSTGRES_CONNECTION_LOST",
+        &[("cause", "connection reset: retried, gave up")],
+        "postgres connection lost: connection reset: retried, gave up",
+    ),
+    (
+        "POSTGRES_CONNECTION_LOST",
+        &[("cause", "connection reset: retried, gave up")],
+        "postgres connection lost: connection reset: retried, gave up",
+    ),
+    (
         "POSTGRES_CONNECTION_STRING_PARSE_FAILED",
         &[("cause", "connection reset: retried, gave up")],
         "postgres connection string parse failed: connection reset: retried, gave up",
@@ -4413,6 +4455,22 @@ const CASES: &[Case] = &[
         "postgres connect failed: connection reset: retried, gave up",
     ),
     (
+        "POSTGRES_ERROR",
+        &[
+            ("postgres_sqlstate", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres error x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "POSTGRES_ERROR",
+        &[
+            ("postgres_sqlstate", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres error x, y: z: connection reset: retried, gave up",
+    ),
+    (
         "POSTGRES_POOL_TIMEOUT",
         &[
             ("postgres", "https://engine.example:8443"),
@@ -4429,6 +4487,22 @@ const CASES: &[Case] = &[
             ("wait", "30s"),
         ],
         "postgres https://engine.example:8443 pool timeout: max 3, wait 30s",
+    ),
+    (
+        "POSTGRES_SERIALIZATION_FAILED",
+        &[
+            ("postgres_sqlstate", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres serialization failed x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "POSTGRES_SERIALIZATION_FAILED",
+        &[
+            ("postgres_sqlstate", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres serialization failed x, y: z: connection reset: retried, gave up",
     ),
     (
         "POSTGRES_TLS_SETUP_FAILED",

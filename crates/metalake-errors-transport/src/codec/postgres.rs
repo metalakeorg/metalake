@@ -47,7 +47,10 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
                 .ok_or_else(|| unforeseen("postgres"))?;
             build(
                 target,
-                &[("sqlstate", sqlstate.to_owned()), ("cause", message.to_owned())],
+                &[
+                    ("postgres_sqlstate", sqlstate.to_owned()),
+                    ("cause", message.to_owned()),
+                ],
             )
         }
         Failure::Closed(cause) => {

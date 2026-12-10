@@ -490,6 +490,18 @@ fn every_constructor_builds_its_condition() {
             "change feed rows not available: row 3",
         ),
         (
+            CloudCredentialFailed::new("connection reset: retried, gave up")
+                .status(3)
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED",
+            "cloud credential failed: status 3: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new("connection reset: retried, gave up").into(),
+            "CLOUD_CREDENTIAL_FAILED",
+            "cloud credential failed: connection reset: retried, gave up",
+        ),
+        (
             ColumnAlreadyExists::new("amount", "test.default.orders")
                 .to("x, y: z")
                 .into(),
@@ -603,6 +615,16 @@ fn every_constructor_builds_its_condition() {
             CursorFileReadFailed::new("s3://lake/t/f.parquet", "connection reset: retried, gave up").into(),
             "CURSOR_FILE_READ_FAILED",
             "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            DatafusionError::new("connection reset: retried, gave up").into(),
+            "DATAFUSION_ERROR",
+            "datafusion error: connection reset: retried, gave up",
+        ),
+        (
+            DatafusionError::new("connection reset: retried, gave up").into(),
+            "DATAFUSION_ERROR",
+            "datafusion error: connection reset: retried, gave up",
         ),
         (
             DeletionVectorConflict::new("s3://lake/t/f.parquet").into(),
@@ -777,9 +799,11 @@ fn every_constructor_builds_its_condition() {
                 .engine("amount")
                 .url("https://engine.example:8443")
                 .status(3)
+                .error_class("amount")
+                .engine_sqlstate("x, y: z")
                 .into(),
             "ENGINE_STATEMENT_FAILED",
-            "engine statement failed: engine amount, url https://engine.example:8443, status 3: connection reset: retried, gave up",
+            "engine statement failed: engine amount, url https://engine.example:8443, status 3, class amount, engine sqlstate x, y: z: connection reset: retried, gave up",
         ),
         (
             EngineStatementFailed::new("connection reset: retried, gave up").into(),
@@ -4145,6 +4169,16 @@ fn every_constructor_builds_its_condition() {
             "pipeline amount already exists",
         ),
         (
+            PipelineEngineFailed::new("connection reset: retried, gave up").into(),
+            "PIPELINE_ENGINE_FAILED",
+            "pipeline engine failed: connection reset: retried, gave up",
+        ),
+        (
+            PipelineEngineFailed::new("connection reset: retried, gave up").into(),
+            "PIPELINE_ENGINE_FAILED",
+            "pipeline engine failed: connection reset: retried, gave up",
+        ),
+        (
             PipelineHostMismatch::new("amount", "amount", "x, y: z").into(),
             "PIPELINE_HOST_MISMATCH",
             "pipeline amount host mismatch: host amount, expected x, y: z",
@@ -4430,6 +4464,16 @@ fn every_constructor_builds_its_condition() {
             "postgres binary version mismatch (unreadable): path s3://lake/t/f.parquet, found select 1, expected x, y: z",
         ),
         (
+            PostgresConnectionLost::new("connection reset: retried, gave up").into(),
+            "POSTGRES_CONNECTION_LOST",
+            "postgres connection lost: connection reset: retried, gave up",
+        ),
+        (
+            PostgresConnectionLost::new("connection reset: retried, gave up").into(),
+            "POSTGRES_CONNECTION_LOST",
+            "postgres connection lost: connection reset: retried, gave up",
+        ),
+        (
             PostgresConnectionStringParseFailed::new("connection reset: retried, gave up").into(),
             "POSTGRES_CONNECTION_STRING_PARSE_FAILED",
             "postgres connection string parse failed: connection reset: retried, gave up",
@@ -4450,6 +4494,16 @@ fn every_constructor_builds_its_condition() {
             "postgres connect failed: connection reset: retried, gave up",
         ),
         (
+            PostgresError::new("x, y: z", "connection reset: retried, gave up").into(),
+            "POSTGRES_ERROR",
+            "postgres error x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            PostgresError::new("x, y: z", "connection reset: retried, gave up").into(),
+            "POSTGRES_ERROR",
+            "postgres error x, y: z: connection reset: retried, gave up",
+        ),
+        (
             PostgresPoolTimeout::new("https://engine.example:8443", 3, std::time::Duration::from_secs(30)).into(),
             "POSTGRES_POOL_TIMEOUT",
             "postgres https://engine.example:8443 pool timeout: max 3, wait 30s",
@@ -4458,6 +4512,16 @@ fn every_constructor_builds_its_condition() {
             PostgresPoolTimeout::new("https://engine.example:8443", 3, std::time::Duration::from_secs(30)).into(),
             "POSTGRES_POOL_TIMEOUT",
             "postgres https://engine.example:8443 pool timeout: max 3, wait 30s",
+        ),
+        (
+            PostgresSerializationFailed::new("x, y: z", "connection reset: retried, gave up").into(),
+            "POSTGRES_SERIALIZATION_FAILED",
+            "postgres serialization failed x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            PostgresSerializationFailed::new("x, y: z", "connection reset: retried, gave up").into(),
+            "POSTGRES_SERIALIZATION_FAILED",
+            "postgres serialization failed x, y: z: connection reset: retried, gave up",
         ),
         (
             PostgresTlsSetupFailed::new("connection reset: retried, gave up").into(),

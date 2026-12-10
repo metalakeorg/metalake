@@ -561,6 +561,24 @@ begin
     )::text;
 end $$;
 
+-- CLOUD_CREDENTIAL_FAILED: SQLSTATE 28000 · failed · call. Optional: status.
+create or replace function @schema@.raise_cloud_credential_failed(
+  cause text,
+  status bigint default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '28000',
+    message = @schema@.render('cloud credential failed[, status <status>]: <cause>', jsonb_build_object(
+      'status', status::text, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'CLOUD_CREDENTIAL_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('status', status::text, 'cause', cause))
+    )::text;
+end $$;
+
 -- COLUMN_ALREADY_EXISTS: SQLSTATE 42701 · usage · never. Optional: to.
 create or replace function @schema@.raise_column_already_exists(
   "column" text,
@@ -732,6 +750,19 @@ begin
     detail = jsonb_build_object(
       'condition', 'CURSOR_FILE_READ_FAILED',
       'params', jsonb_strip_nulls(jsonb_build_object('file', file, 'cause', cause))
+    )::text;
+end $$;
+
+-- DATAFUSION_ERROR: SQLSTATE XX000 · failed · never.
+create or replace function @schema@.raise_datafusion_error(cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = 'XX000',
+    message = @schema@.render('datafusion error: <cause>', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'DATAFUSION_ERROR',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
     )::text;
 end $$;
 
@@ -1001,24 +1032,29 @@ begin
     )::text;
 end $$;
 
--- ENGINE_STATEMENT_FAILED: SQLSTATE 58M01 · failed · never. Optional: engine, url, status.
+-- ENGINE_STATEMENT_FAILED: SQLSTATE 58M01 · failed · never. Optional: engine, url, status, error_class,
+-- engine_sqlstate.
 create or replace function @schema@.raise_engine_statement_failed(
   cause text,
   engine text default null,
   url text default null,
-  status bigint default null
+  status bigint default null,
+  error_class text default null,
+  engine_sqlstate text default null
 ) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '58M01',
-    message = @schema@.render('engine statement failed[, engine <engine>][, url <url>][, status <status>]: <cause>', jsonb_build_object(
-      'engine', engine, 'url', url, 'status', status::text, 'cause', cause
+    message = @schema@.render('engine statement failed[, engine <engine>][, url <url>][, status <status>][, class <error_class>][, engine sqlstate <engine_sqlstate>]: <cause>', jsonb_build_object(
+      'engine', engine, 'url', url, 'status', status::text, 'error_class', error_class,
+      'engine_sqlstate', engine_sqlstate, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', 'ENGINE_STATEMENT_FAILED',
       'params', jsonb_strip_nulls(jsonb_build_object(
-        'engine', engine, 'url', url, 'status', status::text, 'cause', cause
+        'engine', engine, 'url', url, 'status', status::text, 'error_class', error_class,
+        'engine_sqlstate', engine_sqlstate, 'cause', cause
       ))
     )::text;
 end $$;
@@ -3926,6 +3962,19 @@ begin
     )::text;
 end $$;
 
+-- PIPELINE_ENGINE_FAILED: SQLSTATE 58M05 · failed · never.
+create or replace function @schema@.raise_pipeline_engine_failed(cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58M05',
+    message = @schema@.render('pipeline engine failed: <cause>', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'PIPELINE_ENGINE_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- PIPELINE_HOST_MISMATCH: SQLSTATE 55000 · usage · never.
 create or replace function @schema@.raise_pipeline_host_mismatch(pipeline text, host text, expected text) returns void
 language plpgsql as $$
@@ -4169,6 +4218,19 @@ begin
     )::text;
 end $$;
 
+-- POSTGRES_CONNECTION_LOST: SQLSTATE 08006 · unknown · never.
+create or replace function @schema@.raise_postgres_connection_lost(cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '08006',
+    message = @schema@.render('postgres connection lost: <cause>', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'POSTGRES_CONNECTION_LOST',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- POSTGRES_CONNECTION_STRING_PARSE_FAILED: SQLSTATE F0000 · failed · never.
 create or replace function @schema@.raise_postgres_connection_string_parse_failed(cause text) returns void
 language plpgsql as $$
@@ -4195,6 +4257,21 @@ begin
     )::text;
 end $$;
 
+-- POSTGRES_ERROR: SQLSTATE 58M06 · failed · never.
+create or replace function @schema@.raise_postgres_error(postgres_sqlstate text, cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58M06',
+    message = @schema@.render('postgres error <postgres_sqlstate>: <cause>', jsonb_build_object(
+      'postgres_sqlstate', postgres_sqlstate, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'POSTGRES_ERROR',
+      'params', jsonb_strip_nulls(jsonb_build_object('postgres_sqlstate', postgres_sqlstate, 'cause', cause))
+    )::text;
+end $$;
+
 -- POSTGRES_POOL_TIMEOUT: SQLSTATE 08006 · unknown · call.
 create or replace function @schema@.raise_postgres_pool_timeout(postgres text, max bigint, wait text) returns void
 language plpgsql as $$
@@ -4207,6 +4284,21 @@ begin
     detail = jsonb_build_object(
       'condition', 'POSTGRES_POOL_TIMEOUT',
       'params', jsonb_strip_nulls(jsonb_build_object('postgres', postgres, 'max', max::text, 'wait', wait))
+    )::text;
+end $$;
+
+-- POSTGRES_SERIALIZATION_FAILED: SQLSTATE 40001 · conflict · transaction.
+create or replace function @schema@.raise_postgres_serialization_failed(postgres_sqlstate text, cause text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '40001',
+    message = @schema@.render('postgres serialization failed <postgres_sqlstate>: <cause>', jsonb_build_object(
+      'postgres_sqlstate', postgres_sqlstate, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'POSTGRES_SERIALIZATION_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('postgres_sqlstate', postgres_sqlstate, 'cause', cause))
     )::text;
 end $$;
 

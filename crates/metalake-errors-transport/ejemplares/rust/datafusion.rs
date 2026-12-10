@@ -21,6 +21,6 @@ pub const MATCH: [Match; 3] = [
     Match {
         slot: None,
         when: When::Otherwise,
-        target: Target::Gap("H3"),
+        target: Target::Condition("DATAFUSION_ERROR"),
     },
 ];

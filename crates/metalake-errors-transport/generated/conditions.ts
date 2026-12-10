@@ -219,6 +219,12 @@ export interface ChangeFeedRowsNotAvailable {
   params: { row: string };
 }
 
+/** `CLOUD_CREDENTIAL_FAILED`: cloud credential failed[, status <status>]: <cause> */
+export interface CloudCredentialFailed {
+  condition: 'CLOUD_CREDENTIAL_FAILED';
+  params: { status?: string; cause: string };
+}
+
 /** `COLUMN_ALREADY_EXISTS`: column <column> already exists: table <table>[, to <to>] */
 export interface ColumnAlreadyExists {
   condition: 'COLUMN_ALREADY_EXISTS';
@@ -273,6 +279,12 @@ export interface ConcurrentTableDrop {
 export interface CursorFileReadFailed {
   condition: 'CURSOR_FILE_READ_FAILED';
   params: { file: string; cause: string };
+}
+
+/** `DATAFUSION_ERROR`: datafusion error: <cause> */
+export interface DatafusionError {
+  condition: 'DATAFUSION_ERROR';
+  params: { cause: string };
 }
 
 /** `DELETION_VECTOR_CONFLICT`: deletion vector conflict: file <file> */
@@ -367,10 +379,10 @@ export interface EngineSessionExpired {
   params: { engine: string; url: string; engine_type?: string };
 }
 
-/** `ENGINE_STATEMENT_FAILED`: engine statement failed[, engine <engine>][, url <url>][, status <status>]: <cause> */
+/** `ENGINE_STATEMENT_FAILED`: engine statement failed[, engine <engine>][, url <url>][, status <status>][, class <error_class>][, engine sqlstate <engine_sqlstate>]: <cause> */
 export interface EngineStatementFailed {
   condition: 'ENGINE_STATEMENT_FAILED';
-  params: { engine?: string; url?: string; status?: string; cause: string };
+  params: { engine?: string; url?: string; status?: string; error_class?: string; engine_sqlstate?: string; cause: string };
 }
 
 /** `ENGINE_TLS_SETUP_FAILED`: engine tls setup failed[, url <url>]: <cause> */
@@ -1328,6 +1340,12 @@ export interface PipelineAlreadyExists {
   params: { pipeline: string };
 }
 
+/** `PIPELINE_ENGINE_FAILED`: pipeline engine failed: <cause> */
+export interface PipelineEngineFailed {
+  condition: 'PIPELINE_ENGINE_FAILED';
+  params: { cause: string };
+}
+
 /** `PIPELINE_HOST_MISMATCH`: pipeline <pipeline> host mismatch: host <host>, expected <expected> */
 export interface PipelineHostMismatch {
   condition: 'PIPELINE_HOST_MISMATCH';
@@ -1415,6 +1433,12 @@ export interface PostgresBinaryVersionMismatch {
   params: { path: string; found: string; expected: string };
 }
 
+/** `POSTGRES_CONNECTION_LOST`: postgres connection lost: <cause> */
+export interface PostgresConnectionLost {
+  condition: 'POSTGRES_CONNECTION_LOST';
+  params: { cause: string };
+}
+
 /** `POSTGRES_CONNECTION_STRING_PARSE_FAILED`: postgres connection string parse failed: <cause> */
 export interface PostgresConnectionStringParseFailed {
   condition: 'POSTGRES_CONNECTION_STRING_PARSE_FAILED';
@@ -1427,10 +1451,22 @@ export interface PostgresConnectFailed {
   params: { cause: string };
 }
 
+/** `POSTGRES_ERROR`: postgres error <postgres_sqlstate>: <cause> */
+export interface PostgresError {
+  condition: 'POSTGRES_ERROR';
+  params: { postgres_sqlstate: string; cause: string };
+}
+
 /** `POSTGRES_POOL_TIMEOUT`: postgres <postgres> pool timeout: max <max>, wait <wait> */
 export interface PostgresPoolTimeout {
   condition: 'POSTGRES_POOL_TIMEOUT';
   params: { postgres: string; max: string; wait: string };
+}
+
+/** `POSTGRES_SERIALIZATION_FAILED`: postgres serialization failed <postgres_sqlstate>: <cause> */
+export interface PostgresSerializationFailed {
+  condition: 'POSTGRES_SERIALIZATION_FAILED';
+  params: { postgres_sqlstate: string; cause: string };
 }
 
 /** `POSTGRES_TLS_SETUP_FAILED`: postgres tls setup failed: <cause> */
@@ -1932,6 +1968,7 @@ export type Condition =
   | CertificateCopyFailed
   | CertificateNotFound
   | ChangeFeedRowsNotAvailable
+  | CloudCredentialFailed
   | ColumnAlreadyExists
   | ColumnNotFound
   | ColumnTypeMismatch
@@ -1941,6 +1978,7 @@ export type Condition =
   | ConcurrentResultRead
   | ConcurrentTableDrop
   | CursorFileReadFailed
+  | DatafusionError
   | DeletionVectorConflict
   | DeletionVectorCorrupted
   | DeletionVectorIntentExpired
@@ -2088,6 +2126,7 @@ export type Condition =
   | PartitionFieldAlreadyExists
   | PartitionFieldNotFound
   | PipelineAlreadyExists
+  | PipelineEngineFailed
   | PipelineHostMismatch
   | PipelineLockNotAvailable
   | PipelineNotFound
@@ -2101,9 +2140,12 @@ export type Condition =
   | PointExpired
   | PostgresBinaryRunFailed
   | PostgresBinaryVersionMismatch
+  | PostgresConnectionLost
   | PostgresConnectionStringParseFailed
   | PostgresConnectFailed
+  | PostgresError
   | PostgresPoolTimeout
+  | PostgresSerializationFailed
   | PostgresTlsSetupFailed
   | ProtocolVersionMismatch
   | PythonExceptionBuildFailed
@@ -2210,6 +2252,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'CERTIFICATE_COPY_FAILED',
   'CERTIFICATE_NOT_FOUND',
   'CHANGE_FEED_ROWS_NOT_AVAILABLE',
+  'CLOUD_CREDENTIAL_FAILED',
   'COLUMN_ALREADY_EXISTS',
   'COLUMN_NOT_FOUND',
   'COLUMN_TYPE_MISMATCH',
@@ -2219,6 +2262,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'CONCURRENT_RESULT_READ',
   'CONCURRENT_TABLE_DROP',
   'CURSOR_FILE_READ_FAILED',
+  'DATAFUSION_ERROR',
   'DELETION_VECTOR_CONFLICT',
   'DELETION_VECTOR_CORRUPTED',
   'DELETION_VECTOR_INTENT_EXPIRED',
@@ -2366,6 +2410,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'PARTITION_FIELD_ALREADY_EXISTS',
   'PARTITION_FIELD_NOT_FOUND',
   'PIPELINE_ALREADY_EXISTS',
+  'PIPELINE_ENGINE_FAILED',
   'PIPELINE_HOST_MISMATCH',
   'PIPELINE_LOCK_NOT_AVAILABLE',
   'PIPELINE_NOT_FOUND',
@@ -2379,9 +2424,12 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'POINT_EXPIRED',
   'POSTGRES_BINARY_RUN_FAILED',
   'POSTGRES_BINARY_VERSION_MISMATCH',
+  'POSTGRES_CONNECTION_LOST',
   'POSTGRES_CONNECTION_STRING_PARSE_FAILED',
   'POSTGRES_CONNECT_FAILED',
+  'POSTGRES_ERROR',
   'POSTGRES_POOL_TIMEOUT',
+  'POSTGRES_SERIALIZATION_FAILED',
   'POSTGRES_TLS_SETUP_FAILED',
   'PROTOCOL_VERSION_MISMATCH',
   'PYTHON_EXCEPTION_BUILD_FAILED',
