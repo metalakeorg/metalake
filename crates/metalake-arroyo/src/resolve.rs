@@ -16,6 +16,8 @@ use datafusion::sql::sqlparser::ast::{Statement, TableObject};
 use datafusion::sql::sqlparser::dialect::ArroyoDialect;
 use datafusion::sql::sqlparser::parser::Parser;
 use metalake::{Catalog, CatalogConfig, TablePath, environment};
+use metalake_errors::{CannotWritePipelineSource, Cause, UnsupportedPipelineColumnType};
+use metalake_errors_transport::report::Report;
 
 use crate::MetaLakeConnector;
 use crate::config::{MetaLakeProfile, MetaLakeSink, MetaLakeSource, MetaLakeTable, MetaLakeTableType, StartMode};
@@ -76,10 +78,7 @@ pub fn names_of(query: &str) -> anyhow::Result<Vec<Named>> {
     let written_paths: HashSet<TablePath> = written.iter().filter(|r| !created.contains(*r)).map(path_of).collect();
     let mut sources = read.iter().filter(|r| !created.contains(*r));
     if let Some(both) = sources.find(|r| written_paths.contains(&path_of(r))) {
-        bail!(
-            "{} is both read and written by this pipeline: it would feed itself",
-            path_of(both)
-        );
+        return Err(anyhow::Error::new(Report::new(CannotWritePipelineSource::new(path_of(both).to_string()))).into());
     }
 
     let named = |reference: &TableReference, role| Named {
@@ -212,8 +211,13 @@ async fn tables_of(catalog: &Catalog, wanted: &[Named], env: &Environment) -> an
             .fields()
             .iter()
             .map(|field| {
-                SourceField::try_from(field.as_ref().clone())
-                    .map_err(|e| anyhow!("{path}: column {} has a type Arroyo does not take: {e}", field.name()))
+                SourceField::try_from(field.as_ref().clone()).map_err(|e| {
+                    anyhow::Error::new(Report::new(UnsupportedPipelineColumnType::new(
+                        field.name(),
+                        path.to_string(),
+                        Cause::from(e),
+                    )))
+                })
             })
             .collect::<anyhow::Result<Vec<_>>>()?;
         let schema = ConnectionSchema::try_new(None, None, None, fields, None, Some(false), Default::default())?;

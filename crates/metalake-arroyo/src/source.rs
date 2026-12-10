@@ -19,6 +19,8 @@ use async_trait::async_trait;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use metalake::Start;
+use metalake_errors::InternalErrorPipeline;
+use metalake_errors_transport::report::Report;
 use tokio::select;
 use tokio::time::MissedTickBehavior;
 use tracing::{debug, info, warn};
@@ -43,7 +45,12 @@ pub struct MetaLakeSourceFunc {
 impl MetaLakeSourceFunc {
     pub fn new(profile: MetaLakeProfile, table: MetaLakeTable) -> anyhow::Result<Self> {
         let MetaLakeTableType::Source(source) = table.table_type.clone() else {
-            anyhow::bail!("{} is not a source", table.qualified_name());
+            return Err(
+                anyhow::Error::new(Report::new(InternalErrorPipeline::connector_role_mismatch(
+                    table.qualified_name(),
+                )))
+                .into(),
+            );
         };
         Ok(Self { profile, table, source })
     }
