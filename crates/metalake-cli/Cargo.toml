@@ -22,6 +22,7 @@ distributed = ["metalake-client/distributed"]
 
 [dependencies]
 metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
 metalake-client = { path = "../metalake-client" }
 metalake-iceberg = { path = "../metalake-iceberg" }
 metalake-ui = { path = "../metalake-ui" }
