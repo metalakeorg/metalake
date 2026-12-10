@@ -97,6 +97,17 @@ impl Report {
         self.0.condition.condition()
     }
 
+    /// The wire form of one parameter of its condition, if it has a value: with [`Condition::name`], what a test
+    /// checks to know which condition was raised, and on what.
+    #[must_use]
+    pub fn param(&self, name: &str) -> Option<String> {
+        self.condition()
+            .params()
+            .into_iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v)
+    }
+
     /// The condition as the enum of the catalog, to match on.
     #[must_use]
     pub fn error(&self) -> &Error {
