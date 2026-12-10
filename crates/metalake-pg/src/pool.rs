@@ -122,9 +122,10 @@ impl Target {
     /// The target of a libpq connection string or URL.
     pub fn of(url: &str) -> Result<Self> {
         let (rest, tls) = tls::split(url)?;
-        let config: tokio_postgres::Config = tls.driver_string(&rest).parse().map_err(|e: tokio_postgres::Error| {
-            Error::condition(PostgresConnectionStringParseFailed::new(Cause::of(e)))
-        })?;
+        let config: tokio_postgres::Config = tls
+            .driver_string(&rest)
+            .parse()
+            .map_err(|e: tokio_postgres::Error| Error::new(PostgresConnectionStringParseFailed::new(Cause::of(e))))?;
         // A socket is a host only on Unix, so that elsewhere every host is one by name or address.
         #[allow(clippy::unnecessary_find_map)]
         let host = config.get_hosts().iter().find_map(|host| match host {
@@ -133,7 +134,7 @@ impl Target {
             tokio_postgres::config::Host::Unix(_) => None,
         });
         let host = host.ok_or_else(|| {
-            Error::condition(
+            Error::new(
                 InvalidConnectionString::new(crate::tls::redacted(url))
                     .part("host")
                     .missing_part(),
@@ -142,7 +143,7 @@ impl Target {
         let user = config
             .get_user()
             .ok_or_else(|| {
-                Error::condition(
+                Error::new(
                     InvalidConnectionString::new(crate::tls::redacted(url))
                         .part("user")
                         .missing_part(),
@@ -185,9 +186,10 @@ impl Pool {
     /// The same, connecting with `credential`'s password, when one is given, in place of any the string names.
     pub fn connecting(url: &str, size: usize, wait: Duration, credential: Option<Arc<dyn Credential>>) -> Result<Self> {
         let (rest, tls) = tls::split(url)?;
-        let config: tokio_postgres::Config = tls.driver_string(&rest).parse().map_err(|e: tokio_postgres::Error| {
-            Error::condition(PostgresConnectionStringParseFailed::new(Cause::of(e)))
-        })?;
+        let config: tokio_postgres::Config = tls
+            .driver_string(&rest)
+            .parse()
+            .map_err(|e: tokio_postgres::Error| Error::new(PostgresConnectionStringParseFailed::new(Cause::of(e))))?;
         let settings = ManagerConfig {
             recycling_method: RecyclingMethod::Fast,
         };
@@ -219,7 +221,7 @@ impl Pool {
             }))
             .wait_timeout(Some(wait))
             .build()
-            .map_err(|e| Error::condition(PostgresConnectFailed::new(Cause::of(e))))?;
+            .map_err(|e| Error::new(PostgresConnectFailed::new(Cause::of(e))))?;
         Ok(Self(pool, wait, fresh, opener))
     }
 
@@ -228,14 +230,16 @@ impl Pool {
     pub async fn listen(&self, channel: &str) -> Result<Listener> {
         let mut config = self.3.config.clone();
         if let Some(fresh) = &self.2 {
-            config.password(
-                fresh
-                    .password()
-                    .await
-                    .map_err(|e| e.context("the catalog's credential"))?,
-            );
+            config.password(fresh.password().await.map_err(|e| {
+                e.attach(metalake_errors_transport::report::FrameKind::operation(
+                    "the catalog's credential",
+                ))
+            })?);
         }
-        let (client, mut connection) = config.connect(self.3.tls.clone()).await?;
+        let (client, mut connection) = config
+            .connect(self.3.tls.clone())
+            .await
+            .map_err(crate::entrada::postgres)?;
         let (send, receive) = mpsc::unbounded_channel();
         // The connection is driven here, so that its notifications are read: they come between answers.
         tokio::spawn(async move {
@@ -250,7 +254,8 @@ impl Pool {
         });
         client
             .batch_execute(&format!("listen {}", crate::quote_ident(channel)))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(Listener {
             _client: client,
             receive,
@@ -271,9 +276,9 @@ impl Pool {
             None => None,
         };
         self.0.get().await.map_err(|e| match (e, unrefreshed) {
-            (deadpool_postgres::PoolError::Backend(_), Some(credential)) => {
-                credential.context("the catalog's credential")
-            }
+            (deadpool_postgres::PoolError::Backend(_), Some(credential)) => credential.attach(
+                metalake_errors_transport::report::FrameKind::operation("the catalog's credential"),
+            ),
             (e, _) => self.failure(e),
         })
     }
@@ -296,16 +301,16 @@ impl Pool {
 
     fn failure(&self, e: deadpool_postgres::PoolError) -> Error {
         match e {
-            deadpool_postgres::PoolError::Backend(e) => Error::from(e),
+            deadpool_postgres::PoolError::Backend(e) => crate::entrada::postgres(e),
             deadpool_postgres::PoolError::Timeout(_) => {
                 let size = self.0.status().max_size;
-                Error::condition(PostgresPoolTimeout::new(
+                Error::new(PostgresPoolTimeout::new(
                     self.postgres(),
                     i64::try_from(size).unwrap_or(i64::MAX),
                     self.1,
                 ))
             }
-            e => Error::condition(PostgresConnectFailed::new(Cause::of(e))),
+            e => Error::new(PostgresConnectFailed::new(Cause::of(e))),
         }
     }
 }

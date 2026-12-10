@@ -38,7 +38,8 @@ pub async fn versions(session: &impl Session, schema: &str) -> Result<Versions> 
     let row = session
         .client()
         .query_one(&format!("select * from {}.versions()", quote_ident(schema)), &[])
-        .await?;
+        .await
+        .map_err(crate::entrada::postgres)?;
     Ok(Versions {
         format_version: row.get("format_version"),
         writer_version: row.get("writer_version"),
@@ -55,7 +56,11 @@ pub(crate) fn newer(protocol: Option<&str>) -> bool {
 /// Where the catalog in `schema` puts the files of a table that names no location (LAY-2), if it says.
 pub async fn warehouse(session: &impl Session, schema: &str) -> Result<Option<String>> {
     let select = format!("select value from {}.meta where key = 'warehouse'", quote_ident(schema));
-    let row = session.client().query_opt(&select, &[]).await?;
+    let row = session
+        .client()
+        .query_opt(&select, &[])
+        .await
+        .map_err(crate::entrada::postgres)?;
     Ok(row.map(|r| r.get(0)))
 }
 
@@ -64,7 +69,7 @@ pub async fn warehouse(session: &impl Session, schema: &str) -> Result<Option<St
 pub async fn check_versions(session: &impl Session, schema: &str) -> Result<Versions> {
     let found = versions(session, schema).await?;
     if !FORMAT_VERSIONS.contains(&found.format_version.as_str()) {
-        return Err(Error::condition(
+        return Err(Error::new(
             UnsupportedFormatVersion::new(schema)
                 .format_version(&found.format_version)
                 .known(FORMAT_VERSIONS.iter().map(|v| (*v).to_owned()).collect::<Vec<_>>()),
@@ -75,7 +80,7 @@ pub async fn check_versions(session: &impl Session, schema: &str) -> Result<Vers
             true => "the catalog is ahead of this client: upgrade it",
             false => "run `metalake migrate`",
         };
-        return Err(Error::condition(
+        return Err(Error::new(
             ProtocolVersionMismatch::new(action, found.protocol_version.clone().unwrap_or_default())
                 .protocol_version(PROTOCOL_VERSION),
         ));

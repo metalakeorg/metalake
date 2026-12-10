@@ -44,7 +44,7 @@ impl SslMode {
             "verify-ca" => Self::VerifyCa,
             "verify-full" => Self::VerifyFull,
             other => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     InvalidConnectionString::new(shown)
                         .part("sslmode")
                         .value(other)
@@ -158,7 +158,7 @@ impl Tls {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let builder = ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
-            .map_err(|e| Error::condition(PostgresTlsSetupFailed::new(Cause::of(e))))?;
+            .map_err(|e| Error::new(PostgresTlsSetupFailed::new(Cause::of(e))))?;
         let config = match self.mode {
             SslMode::Disable | SslMode::Prefer | SslMode::Require => builder
                 .dangerous()
@@ -167,7 +167,7 @@ impl Tls {
             SslMode::VerifyCa => {
                 let chain = WebPkiServerVerifier::builder_with_provider(Arc::new(self.roots()?), provider)
                     .build()
-                    .map_err(|e| Error::condition(PostgresTlsSetupFailed::new(Cause::of(e))))?;
+                    .map_err(|e| Error::new(PostgresTlsSetupFailed::new(Cause::of(e))))?;
                 builder
                     .dangerous()
                     .with_custom_certificate_verifier(Arc::new(ChainOnly(chain)))
@@ -185,12 +185,12 @@ impl Tls {
                 let found = rustls_native_certs::load_native_certs();
                 store.add_parsable_certificates(found.certs);
                 if store.is_empty() {
-                    return Err(Error::condition(CertificateNotFound::new("system").system_roots()));
+                    return Err(Error::new(CertificateNotFound::new("system").system_roots()));
                 }
             }
             Roots::File(path) => {
                 let unreadable = |e: &dyn std::fmt::Display| {
-                    Error::condition(
+                    Error::new(
                         CertificateNotFound::new(path.display().to_string())
                             .cause(e.to_string())
                             .root_file(),
@@ -349,7 +349,7 @@ fn decode(value: &str, shown: &str) -> Result<String> {
             b'%' => {
                 let hex = value.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
                 let byte =
-                    hex.ok_or_else(|| Error::condition(InvalidConnectionString::new(shown).value(value).malformed()))?;
+                    hex.ok_or_else(|| Error::new(InvalidConnectionString::new(shown).value(value).malformed()))?;
                 out.push(byte);
                 i += 3;
             }
@@ -363,7 +363,7 @@ fn decode(value: &str, shown: &str) -> Result<String> {
             }
         }
     }
-    String::from_utf8(out).map_err(|_| Error::condition(InvalidConnectionString::new(shown).value(value).malformed()))
+    String::from_utf8(out).map_err(|_| Error::new(InvalidConnectionString::new(shown).value(value).malformed()))
 }
 
 /// libpq's `key=value` pairs without `sslmode` and `sslrootcert`, and their values. Each kept value is written again
@@ -383,7 +383,7 @@ fn split_pairs(pairs: &str, shown: &str) -> Result<Parts> {
 /// libpq's `key = value` pairs: a value is quoted with `'`, in which `\` escapes the next character, or runs to the
 /// next whitespace.
 fn parse_pairs(text: &str, shown: &str) -> Result<Vec<(String, String)>> {
-    let malformed = || Error::condition(InvalidConnectionString::new(shown).malformed());
+    let malformed = || Error::new(InvalidConnectionString::new(shown).malformed());
     let mut chars = text.chars().peekable();
     let mut pairs = Vec::new();
     loop {
@@ -587,7 +587,7 @@ mod tests {
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it''s'")
                 .unwrap_err();
         // A quote is escaped by a backslash, not doubled: the last pair above is malformed.
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "INVALID_CONNECTION_STRING.MALFORMED");
         // The string the error shows has no password, not even one it could not read.
         let shown = report.param("connection_string").unwrap_or_default();
@@ -624,7 +624,7 @@ mod tests {
             assert_eq!((found.mode, found.mode.driver()), (mode, driver));
         }
         let error = split("host=h sslmode=allow").unwrap_err();
-        let report = error.report().expect("a condition");
+        let report = &error;
         assert_eq!(report.condition().name(), "INVALID_CONNECTION_STRING.INVALID_SSLMODE");
         assert_eq!(report.param("part").as_deref(), Some("sslmode"));
         assert_eq!(report.param("value").as_deref(), Some("allow"));
@@ -639,7 +639,7 @@ mod tests {
         }
         let missing = tls(SslMode::VerifyFull, true, Roots::File("/nowhere/ca.pem".into())).connector();
         let missing = missing.err().unwrap();
-        let report = missing.report().expect("a condition");
+        let report = &missing;
         assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.ROOT_FILE");
         assert_eq!(
             report.param("certificate"),
@@ -653,7 +653,7 @@ mod tests {
             .connector()
             .err()
             .unwrap();
-        let report = error.report().expect("a condition");
+        let report = &error;
         assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.ROOT_FILE");
         assert_eq!(report.param("cause").as_deref(), Some("it holds no certificate"));
         std::fs::remove_dir_all(dir).unwrap();

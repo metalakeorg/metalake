@@ -20,7 +20,8 @@ pub async fn check_commit_time(client: &impl GenericClient) -> Result<()> {
 pub async fn commit_time_kept(client: &impl GenericClient) -> Result<bool> {
     let row = client
         .query_one("select current_setting('track_commit_timestamp')", &[])
-        .await?;
+        .await
+        .map_err(crate::entrada::postgres)?;
     Ok(row.get::<_, String>(0) == "on")
 }
 
@@ -33,7 +34,8 @@ pub async fn server(client: &impl GenericClient) -> Result<String> {
              coalesce(inet_server_port(), 5432), current_database()::text",
             &[],
         )
-        .await?;
+        .await
+        .map_err(crate::entrada::postgres)?;
     let (user, host, port, database): (String, String, i32, String) = (row.get(0), row.get(1), row.get(2), row.get(3));
     Ok(format!("postgres://{user}@{host}:{port}/{database}"))
 }
@@ -46,9 +48,7 @@ const REMEDY: &str = "turn track_commit_timestamp on and restart the server, the
 
 /// The refusal of the Postgres `postgres` names, which keeps no commit timestamps, saying how to turn them on (TT-1).
 pub fn no_commit_time(postgres: &str) -> Error {
-    Error::condition(CommitTimeNotTracked::new(postgres))
-        .with_rule("TT-1")
-        .attach(FrameKind::operation(REMEDY))
+    Error::new(CommitTimeNotTracked::new(postgres)).attach(FrameKind::operation(REMEDY))
 }
 
 #[cfg(test)]
@@ -58,7 +58,7 @@ mod tests {
     #[test]
     fn no_commit_time_says_how_to_turn_it_on() {
         let refused = no_commit_time("postgres://u@h:5432/db");
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "COMMIT_TIME_NOT_TRACKED");
         assert_eq!(report.param("postgres").as_deref(), Some("postgres://u@h:5432/db"));
         let said = report
