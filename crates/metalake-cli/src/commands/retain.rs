@@ -13,10 +13,14 @@ use metalake_errors::InvalidRetentionScope;
 pub async fn run(args: &Retain, lake: &Lake, out: &Out) -> Result<(), Error> {
     let criteria = args.max_age.is_some() || args.min_snapshots.is_some() || args.min_seq.is_some();
     if args.on.is_some() && !criteria {
-        return Err(Error::condition(InvalidRetentionScope::new().missing_criterion()));
+        let mut scope = InvalidRetentionScope::new().missing_criterion();
+        scope.retention = args.grace;
+        return Err(Error::condition(scope));
     }
     if args.on.is_none() && (criteria || args.grace.is_none()) {
-        return Err(Error::condition(InvalidRetentionScope::new().missing_ref()));
+        let mut scope = InvalidRetentionScope::new().missing_ref();
+        scope.retention = args.max_age.or(args.grace);
+        return Err(Error::condition(scope));
     }
 
     if let Some(grace) = args.grace {

@@ -54,7 +54,6 @@ pub async fn run(args: &Follow, lake: &Lake, format: Option<Format>) -> Result<(
                 (schema.clone(), writer)
             });
             if *columns != schema {
-                let at = follower.position().map_or("its start".to_string(), |p| p.to_string());
                 return Err(Error::condition(
                     UnsupportedChangeFeedColumnChange::new(path.to_string()).csv_output(),
                 ));
