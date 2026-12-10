@@ -47,7 +47,7 @@ fn the_contract_has_no_error() {
     assert!(errors.is_empty(), "{}", errors.join("\n"));
     assert_eq!(
         (count(&found, Severity::Warning), count(&found, Severity::Note)),
-        (6, 1),
+        (5, 1),
         "{found:#?}"
     );
 }
@@ -165,7 +165,7 @@ const MUTATIONS: &[(&str, &str, Change)] = &[
     (
         "match sin destino",
         "K11",
-        Change::Sub(r#"^(otherwise = true)\ngap = "H9"$"#, "${1}"),
+        Change::Sub(r#"^(otherwise = true)\ncondition = "CLOUD_CREDENTIAL_FAILED"$"#, "${1}"),
     ),
     (
         "dos match iguales",
@@ -181,9 +181,9 @@ const MUTATIONS: &[(&str, &str, Change)] = &[
         Change::Sub(r#"^(slot = "errorClass")$"#, "${1}\n\"el resto\" = true"),
     ),
     (
-        "gap de ranura hacia un hueco inexistente",
+        "parte hacia una ranura inexistente",
         "K6",
-        Change::Sub(r#"^("cuerpo.errorName") = "H6"$"#, r#"${1} = "H99""#),
+        Change::Sub(r#"^("condition.hint") = "H"$"#, r#"${1} = "H99""#),
     ),
     (
         "marca en una ranura que ningún códec usa",
