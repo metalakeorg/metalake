@@ -118,8 +118,9 @@ def test_spark_without_iceberg_refused(directory, lake):
         lake = metalake.connect({str(directory / "lake")!r})
         try:
             lake.iceberg.spark(session)
-        except metalake.UsageError as refused:
-            assert "spark.jars.packages" in str(refused), refused
+        except metalake.errors.lookup("ENGINE_LAKE_NOT_CONFIGURED") as refused:
+            assert refused.params == {{"engine": "spark"}}, refused
+            assert "spark.jars.packages" in "".join(refused.__notes__), refused.__notes__
             print("refused")
         finally:
             session.stop()
@@ -173,8 +174,9 @@ def test_flink_without_jars_refused(directory, lake):
         lake = metalake.connect({str(directory / "lake")!r})
         try:
             lake.iceberg.flink(environment)
-        except metalake.UsageError as refused:
-            assert "HADOOP_CLASSPATH=" in str(refused), refused
+        except metalake.errors.lookup("ENGINE_LAKE_NOT_CONFIGURED") as refused:
+            assert refused.params == {{"engine": "flink"}}, refused
+            assert "HADOOP_CLASSPATH=" in "".join(refused.__notes__), refused.__notes__
             print("refused")
         """
     )

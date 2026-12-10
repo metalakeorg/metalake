@@ -4,12 +4,27 @@ Each engine is a library of its own, imported only when it is asked for: MetaLak
 the engine's own object, so what one knows of each keeps working.
 """
 
+import json
 import threading
 from types import SimpleNamespace
 import warnings
 from typing import Any
 
-from .errors import UsageError
+from ._metalake import _raised
+
+
+def _condition(name, params, note=None):
+    """The exception of a condition of the catalog, built by the extension, which renders its message as every other
+    failure's; what to do about it, which the catalog does not hold yet, is its note (PEP 678)."""
+    # each parameter in its wire form: a list as its JSON array, anything else as its text
+    wire = {
+        key: json.dumps(list(value)) if isinstance(value, (list, tuple)) else str(value)
+        for key, value in params.items()
+    }
+    exception = _raised(name, wire)
+    if note:
+        exception.add_note(note)
+    return exception
 
 SPARK_EXTENSIONS = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
 HADOOP_CLASSPATH = "HADOOP_CLASSPATH"
@@ -22,8 +37,10 @@ def _engine(module, method, extra):
     try:
         return importlib.import_module(module)
     except ImportError as missing:
-        raise ImportError(
-            f"lake.iceberg.{method}() needs {module}: pip install 'metalake[{extra}]'"
+        raise _condition(
+            "PYTHON_LIBRARY_NOT_INSTALLED.MISSING",
+            {"library": module, "operation": f"iceberg.{method}", "extra": extra},
+            f"pip install 'metalake[{extra}]'",
         ) from missing
 
 
@@ -72,7 +89,7 @@ def _iceberg_in(session, profile):
         jvm.org.apache.spark.util.Utils.classForName("org.apache.iceberg.spark.SparkCatalog", True, False)
     except Exception:
         start = "".join(f"\n    .config({key!r}, {value!r})" for key, value in profile.startup.items())
-        raise UsageError(f"this SparkSession started without Iceberg; start it with:{start}") from None
+        raise _condition("ENGINE_LAKE_NOT_CONFIGURED", {"engine": "spark"}, f"start the session with:{start}") from None
     if SPARK_EXTENSIONS not in (session.conf.get("spark.sql.extensions", "") or ""):
         warnings.warn(
             f"MERGE INTO and Iceberg's procedures need spark.sql.extensions={SPARK_EXTENSIONS} as the session starts",
@@ -129,9 +146,11 @@ def _classpath_in(profile):
         try:
             jvm.java.lang.Class.forName(name)
         except Exception:
-            raise UsageError(
+            raise _condition(
+                "ENGINE_LAKE_NOT_CONFIGURED",
+                {"engine": "flink"},
                 f"this Flink started without the lake's jars ({name}); start it with "
-                f"{HADOOP_CLASSPATH}={profile.startup[HADOOP_CLASSPATH]}"
+                f"{HADOOP_CLASSPATH}={profile.startup[HADOOP_CLASSPATH]}",
             ) from None
 
 
@@ -140,7 +159,11 @@ def _same_version(engine, installed, profile, runtime):
     named = next(artifact for artifact in profile.artifacts if runtime in artifact)
     built = named.split(runtime)[1].split("_")[0].split(":")[0]
     if not installed.startswith(built + "."):
-        raise UsageError(f"{engine} {installed} is installed; the lake's Iceberg runtime is for {engine} {built}")
+        raise _condition(
+            "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
+            {"library": engine, "expected": built, "value": installed},
+            f"the lake's Iceberg runtime is for {engine} {built}",
+        )
 
 
 # `USING duckdb …`, in the process `metalake._worker` runs: a connection per lake, made as `lake.iceberg.duckdb()`
@@ -152,7 +175,7 @@ _local_lock = threading.Lock()
 def run_local(engine, setup, sql):
     """One statement on a local engine, connected by `setup` the first time: its rows, as Arrow."""
     if engine != "duckdb":
-        raise UsageError(f"USING {engine}: the engines that run here are duckdb")
+        raise _condition("ENGINE_NOT_FOUND.USING", {"engine": engine, "engines": ["duckdb"]})
     duckdb_module = _using("duckdb")
     pyarrow = _using("pyarrow")
     with _local_lock:
@@ -175,7 +198,11 @@ def _arrow_of(relation):
     for name in ("to_arrow_table", "fetch_arrow_table", "arrow"):
         if hasattr(relation, name):
             return getattr(relation, name)()
-    raise UsageError("this DuckDB answers no Arrow: pip install -U \"metalake[duckdb]\"")
+    raise _condition(
+        "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
+        {"library": "duckdb", "extra": "duckdb"},
+        'this DuckDB answers no Arrow: pip install -U "metalake[duckdb]"',
+    )
 
 
 def _using(module):
@@ -186,7 +213,8 @@ def _using(module):
     try:
         return importlib.import_module(module)
     except ImportError as missing:
-        raise ImportError(
-            f"USING duckdb needs {module}, which this metalake's Python does not have: "
-            f"{sys.executable} -m pip install \"metalake[duckdb]\""
+        raise _condition(
+            "PYTHON_LIBRARY_NOT_INSTALLED.MISSING",
+            {"library": module, "operation": "USING duckdb", "extra": "duckdb"},
+            f'{sys.executable} -m pip install "metalake[duckdb]"',
         ) from missing

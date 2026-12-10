@@ -19,3 +19,22 @@ pub fn to_python(py: Python<'_>, error: Error) -> PyErr {
     })();
     raised.unwrap_or_else(|e| pyo3::PyErr::from(Report::new(PythonExceptionBuildFailed::new(Cause::of(e)))))
 }
+
+/// The exception of a condition the Python side raises, by its name (`NAME` or `NAME.REASON`) and its parameters in
+/// their wire form: built here, so that its message is the catalog's, rendered once, as every other failure's.
+#[pyfunction]
+#[pyo3(name = "_raised")]
+pub fn raised(
+    py: Python<'_>,
+    condition: String,
+    params: std::collections::BTreeMap<String, String>,
+) -> PyResult<Py<pyo3::exceptions::PyBaseException>> {
+    let raw = metalake_errors::Raw {
+        name: condition,
+        params: params.into_iter().collect(),
+    };
+    let decoded = metalake_errors::Error::decode(&raw)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{}: {e:?}", raw.name)))?;
+    let exception = metalake_errors_transport::codec::python::project(py, &Report::new(decoded))?;
+    Ok(exception.value(py).clone().unbind())
+}

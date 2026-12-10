@@ -60,5 +60,6 @@ fn _metalake(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(lake::init, module)?)?;
     module.add_function(wrap_pyfunction!(lake::migrate, module)?)?;
     module.add_function(wrap_pyfunction!(lake::stop, module)?)?;
+    module.add_function(wrap_pyfunction!(errors::raised, module)?)?;
     module.add_function(wrap_pyfunction!(cli, module)?)
 }
