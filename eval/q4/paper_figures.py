@@ -39,7 +39,7 @@ def main(analysis: Path, out: Path) -> None:
     fig, ax = plt.subplots(figsize=SIZE)
     ax.plot(gb, [stats[f"B/{lv}"]["s3_bytes"]["median"] / 1e6 for lv in levels], marker="s", label="S3")
     ax.plot(gb, [stats[f"B/{lv}"]["pg_bytes"]["median"] / 1e6 for lv in levels], marker="o", label="PostgreSQL")
-    ax.set(xscale="log", yscale="log", xlabel="Data scanned (GB)", ylabel="MB per query")
+    ax.set(xscale="log", yscale="log", xlabel="Data scanned (GB)", ylabel="Network traffic\nper query (MB)")
     gb_ticks(ax)
     # Six decades in 1.35 inches pack the minor ticks into a solid band.
     ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
