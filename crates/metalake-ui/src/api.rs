@@ -3,9 +3,10 @@
 //! and a path that does not exist answers 401 to a request without the token, which so learns nothing of which do.
 //!
 //! The router translates and adds no rule: each path asks the [`Backend`], which over a lake is metalake-client, the
-//! logic every face calls; its answer is written as JSON, a failure as the client's [`Kind`] and message. The types
+//! logic every face calls; its answer is written as JSON, a failure as its condition's problem (RFC 9457, the transport's `ui-api` codec). The types
 //! answered are the API's own, described in its OpenAPI spec ([`openapi`]), from which the frontend's are generated.
 
+use metalake_errors_transport::report::Report;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::future::Future;
@@ -165,7 +166,7 @@ impl Backend for Detached {
 
 impl Detached {
     fn fault() -> Fault {
-        Fault::condition(UiLakeNotConfigured::new(
+        Fault::new(UiLakeNotConfigured::new(
             std::env::current_dir()
                 .map(|d| d.display().to_string())
                 .unwrap_or_default(),
@@ -363,11 +364,11 @@ pub struct History {
 impl History {
     /// The limit asked for, within bounds; a query that is not one, said as a usage fault, as every fault is JSON.
     fn limit(asked: Result<Query<History>, QueryRejection>) -> Result<i64, Fault> {
-        let Query(history) = asked.map_err(|e| Fault::condition(UiQueryParseFailed::new(Cause::of(e))))?;
+        let Query(history) = asked.map_err(|e| Fault::new(UiQueryParseFailed::new(Cause::of(e))))?;
         match history.limit {
             None => Ok(HISTORY),
             Some(n) if (1..=HISTORY_MOST).contains(&n) => Ok(n),
-            Some(n) => Err(Fault::condition(HistoryLimitOutOfRange::new(n.to_string(), n))),
+            Some(n) => Err(Fault::new(HistoryLimitOutOfRange::new(n.to_string(), n))),
         }
     }
 }
@@ -429,19 +430,6 @@ pub struct NotebookState {
     pub install: String,
 }
 
-/// What a failure means to whoever called, as the command line's exit codes and Python's exceptions say it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum Kind {
-    /// The request was wrong: what it names does not exist, or cannot be asked so.
-    Usage,
-    Failed,
-    /// A write that conflicts with another was refused; nothing changed.
-    Conflict,
-    /// The connection was lost, and a write that was sent may or may not have taken effect.
-    Unknown,
-}
-
 /// One statement of a run, as `POST /api/v1/sql/run` answers it: one line of its NDJSON.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct StepResult {
@@ -471,9 +459,10 @@ pub struct StepResult {
     /// What a write did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub written: Option<WrittenResult>,
-    /// Why it failed.
+    /// Why it failed: its condition's problem.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub fault: Option<Fault>,
+    #[schema(value_type = Option<Problem>)]
+    pub fault: Option<serde_json::Value>,
 }
 
 /// How a statement of a run ended: it ran, it failed, or it was not run, after one that failed.
@@ -517,7 +506,7 @@ impl From<StepAnswer> for StepResult {
             StepOutcome::Done => {}
             StepOutcome::Failed(fault) => {
                 result.state = StepState::Error;
-                result.fault = Some(fault);
+                result.fault = Some(metalake_errors_transport::codec::problem::body(&fault));
             }
             StepOutcome::Skipped => result.state = StepState::Skipped,
         }
@@ -525,61 +514,39 @@ impl From<StepAnswer> for StepResult {
     }
 }
 
-/// A failure, as the command line's `--format json` says it.
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct Fault {
-    pub kind: Kind,
-    pub message: String,
-    /// The specification's rule a refused write broke.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rule: Option<String>,
-    /// Postgres's SQLSTATE.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
-    /// Whether the same request may succeed if made again.
-    pub retryable: bool,
-}
+/// The capsule: what carries an error between layers.
+pub type Fault = Report;
 
-impl Fault {
-    pub fn new(kind: Kind, message: impl Into<String>) -> Self {
-        Self {
-            kind,
-            message: message.into(),
-            rule: None,
-            code: None,
-            retryable: false,
-        }
-    }
-
-    /// The failure of a condition of the catalog (the bridge to conditions, until the API answers with the problem
-    /// of its condition): its kind, message, SQLSTATE and retry policy are the condition's.
-    #[track_caller]
-    pub fn condition(condition: impl Into<metalake_errors::Error>) -> Self {
-        let report = metalake_errors_transport::report::Report::new(condition);
-        let c = report.condition();
-        Self {
-            kind: match c.kind() {
-                metalake_errors::Kind::Usage => Kind::Usage,
-                metalake_errors::Kind::Conflict => Kind::Conflict,
-                metalake_errors::Kind::Failed => Kind::Failed,
-                metalake_errors::Kind::Unknown => Kind::Unknown,
-            },
-            message: c.message(),
-            rule: None,
-            code: Some(c.sqlstate().to_owned()),
-            retryable: c.retry() != metalake_errors::Retry::Never,
-        }
-    }
-
-    /// The answer's status: a wrong request is the client's, a failure the server's, a lost connection its Postgres's.
-    fn status(&self) -> StatusCode {
-        match self.kind {
-            Kind::Usage => StatusCode::BAD_REQUEST,
-            Kind::Failed => StatusCode::INTERNAL_SERVER_ERROR,
-            Kind::Conflict => StatusCode::CONFLICT,
-            Kind::Unknown => StatusCode::BAD_GATEWAY,
-        }
-    }
+/// A failure as the API answers it: its condition's problem object (RFC 9457), which the transport's `ui-api`
+/// codec writes. Described here for the spec alone: the body is the codec's.
+#[derive(Serialize, ToSchema)]
+#[allow(dead_code)]
+pub struct Problem {
+    /// `urn:metalake:condition:` and the condition's name.
+    #[serde(rename = "type")]
+    pub type_: String,
+    /// The condition's message.
+    pub detail: String,
+    /// This failure's own identifier.
+    pub instance: String,
+    /// The condition's name: `NAME` or `NAME.REASON`.
+    pub condition: String,
+    /// Its parameters, by name, in their wire form.
+    pub params: BTreeMap<String, String>,
+    pub sqlstate: String,
+    /// `usage`, `conflict`, `failed` or `unknown`.
+    pub kind: String,
+    /// Whether the same request may be made again: `never`, `call` or `backoff`.
+    pub retry: String,
+    pub class: String,
+    /// What it went through, innermost first.
+    #[schema(value_type = Vec<Object>)]
+    pub frames: Vec<serde_json::Value>,
+    /// Where it was raised.
+    pub site: String,
+    /// What caused it, as problems.
+    #[schema(value_type = Vec<Object>)]
+    pub causes: Vec<serde_json::Value>,
 }
 
 /// The paths under `/api`, over `backend`; and the Notebook's, over `notebook`.
@@ -615,7 +582,7 @@ pub fn lake_router(backend: Arc<dyn Backend>) -> Router {
 /// The API's version.
 #[utoipa::path(get, path = "/api/v1/version", tag = "api", responses(
     (status = 200, description = "The API's version", body = Version),
-    (status = 401, description = "Without the run's token", body = Fault),
+    (status = 401, description = "Without the run's token", body = Problem),
 ))]
 async fn version() -> Response {
     answer(Ok(Version { api: VERSION }))
@@ -624,9 +591,9 @@ async fn version() -> Response {
 /// What the lake is: its catalog, its warehouse, its versions and its refs.
 #[utoipa::path(get, path = "/api/v1/status", tag = "lake", responses(
     (status = 200, description = "What the lake is", body = Status),
-    (status = 401, description = "Without the run's token", body = Fault),
-    (status = 500, description = "The lake could not be read", body = Fault),
-    (status = 502, description = "The connection to its Postgres was lost", body = Fault),
+    (status = 401, description = "Without the run's token", body = Problem),
+    (status = 500, description = "The lake could not be read", body = Problem),
+    (status = 503, description = "The connection to its Postgres was lost", body = Problem),
 ))]
 async fn status(State(backend): State<Arc<dyn Backend>>) -> Response {
     answer(backend.status().await)
@@ -635,8 +602,8 @@ async fn status(State(backend): State<Arc<dyn Backend>>) -> Response {
 /// Every branch and tag.
 #[utoipa::path(get, path = "/api/v1/refs", tag = "catalog", responses(
     (status = 200, description = "Every branch and tag", body = [Ref]),
-    (status = 401, description = "Without the run's token", body = Fault),
-    (status = 500, description = "The lake could not be read", body = Fault),
+    (status = 401, description = "Without the run's token", body = Problem),
+    (status = 500, description = "The lake could not be read", body = Problem),
 ))]
 async fn refs(State(backend): State<Arc<dyn Backend>>) -> Response {
     answer(backend.refs().await)
@@ -647,9 +614,9 @@ async fn refs(State(backend): State<Arc<dyn Backend>>) -> Response {
     params(("ref" = String, Path, description = "The branch or tag, percent-encoded")),
     responses(
         (status = 200, description = "Its tables", body = [Table]),
-        (status = 400, description = "No such ref", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 500, description = "The lake could not be read", body = Fault),
+        (status = 404, description = "No such ref", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 500, description = "The lake could not be read", body = Problem),
     ))]
 async fn tables(State(backend): State<Arc<dyn Backend>>, Path(on): Path<String>) -> Response {
     answer(backend.tables(&on).await)
@@ -660,9 +627,9 @@ async fn tables(State(backend): State<Arc<dyn Backend>>, Path(on): Path<String>)
     params(("ref" = String, Path, description = "The branch or tag, percent-encoded")),
     responses(
         (status = 200, description = "The ref", body = RefDetails),
-        (status = 400, description = "No such ref", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 500, description = "The lake could not be read", body = Fault),
+        (status = 404, description = "No such ref", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 500, description = "The lake could not be read", body = Problem),
     ))]
 async fn ref_details(State(backend): State<Arc<dyn Backend>>, Path(on): Path<String>) -> Response {
     answer(backend.ref_details(&on).await)
@@ -673,9 +640,10 @@ async fn ref_details(State(backend): State<Arc<dyn Backend>>, Path(on): Path<Str
     params(("ref" = String, Path, description = "The branch or tag, percent-encoded"), History),
     responses(
         (status = 200, description = "Its commits", body = [Commit]),
-        (status = 400, description = "No such ref, or a limit out of bounds", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 500, description = "The lake could not be read", body = Fault),
+        (status = 404, description = "No such ref", body = Problem),
+        (status = 400, description = "A limit out of bounds", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 500, description = "The lake could not be read", body = Problem),
     ))]
 async fn commits(
     State(backend): State<Arc<dyn Backend>>,
@@ -696,9 +664,9 @@ async fn commits(
     ),
     responses(
         (status = 200, description = "The schema", body = SchemaDetails),
-        (status = 400, description = "No such ref or schema", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 500, description = "The lake could not be read", body = Fault),
+        (status = 404, description = "No such ref or schema", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 500, description = "The lake could not be read", body = Problem),
     ))]
 async fn schema_details(
     State(backend): State<Arc<dyn Backend>>,
@@ -716,9 +684,9 @@ async fn schema_details(
     ),
     responses(
         (status = 200, description = "The table", body = TableDetails),
-        (status = 400, description = "No such ref or table", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 500, description = "The lake could not be read", body = Fault),
+        (status = 404, description = "No such ref or table", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 500, description = "The lake could not be read", body = Problem),
     ))]
 async fn table_details(
     State(backend): State<Arc<dyn Backend>>,
@@ -737,9 +705,10 @@ async fn table_details(
     ),
     responses(
         (status = 200, description = "Its snapshots", body = [Snapshot]),
-        (status = 400, description = "No such ref or table, or a limit out of bounds", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 500, description = "The lake could not be read", body = Fault),
+        (status = 404, description = "No such ref or table", body = Problem),
+        (status = 400, description = "A limit out of bounds", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 500, description = "The lake could not be read", body = Problem),
     ))]
 async fn snapshots(
     State(backend): State<Arc<dyn Backend>>,
@@ -761,8 +730,8 @@ pub fn levels(schema: &str) -> Vec<String> {
 /// long as the request is open. A `fault` ends them; the frontend asks again.
 #[utoipa::path(get, path = "/api/v1/events", tag = "catalog", responses(
     (status = 200, description = "Events `mark`, and a last `fault` if one comes", content_type = "text/event-stream", body = Mark),
-    (status = 401, description = "Without the run's token", body = Fault),
-    (status = 500, description = "The lake could not be watched", body = Fault),
+    (status = 401, description = "Without the run's token", body = Problem),
+    (status = 500, description = "The lake could not be watched", body = Problem),
 ))]
 async fn events(State(backend): State<Arc<dyn Backend>>) -> Response {
     let marks = match backend.watch().await {
@@ -772,7 +741,9 @@ async fn events(State(backend): State<Arc<dyn Backend>>) -> Response {
     let events = marks.map(|mark| {
         let event = match mark {
             Ok(mark) => Event::default().event("mark").data(to_json(&mark)),
-            Err(fault) => Event::default().event("fault").data(to_json(&fault)),
+            Err(fault) => Event::default()
+                .event("fault")
+                .data(metalake_errors_transport::codec::problem::wire(&fault)),
         };
         Ok::<_, Infallible>(event)
     });
@@ -795,24 +766,24 @@ async fn events(State(backend): State<Arc<dyn Backend>>) -> Response {
                 ("metalake-rows" = u64, description = "How many rows it holds"),
                 ("metalake-truncated" = bool, description = "Whether the statement answered more"),
             )),
-        (status = 400, description = "A statement that is wrong, or refused", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 403, description = "From another origin than the UI's own", body = Fault),
-        (status = 409, description = "A write that conflicts with another; nothing changed", body = Fault),
-        (status = 500, description = "The statement failed", body = Fault),
+        (status = 400, description = "A statement that is wrong, or refused", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 403, description = "From another origin than the UI's own", body = Problem),
+        (status = 409, description = "A write that conflicts with another; nothing changed", body = Problem),
+        (status = 500, description = "The statement failed", body = Problem),
     ))]
 async fn sql(State(backend): State<Arc<dyn Backend>>, body: Bytes) -> Response {
     let statement: Statement = match serde_json::from_slice(&body) {
         Ok(statement) => statement,
         Err(e) => {
-            return answer::<()>(Err(Fault::condition(MalformedUiRequest::new(
+            return answer::<()>(Err(Fault::new(MalformedUiRequest::new(
                 String::from_utf8_lossy(&body).into_owned(),
                 Cause::of(e),
             ))));
         }
     };
     if statement.sql.trim().is_empty() {
-        return answer::<()>(Err(Fault::condition(MissingStatement::new().empty_text())));
+        return answer::<()>(Err(Fault::new(MissingStatement::new().empty_text())));
     }
     let rows = match backend.sql(statement).await {
         Ok(rows) => rows,
@@ -842,22 +813,22 @@ async fn sql(State(backend): State<Arc<dyn Backend>>, body: Bytes) -> Response {
     responses(
         (status = 200, description = "One line per statement, as each ends", content_type = "application/x-ndjson",
             body = StepResult),
-        (status = 400, description = "No statement, or a text that cannot be split", body = Fault),
-        (status = 401, description = "Without the run's token", body = Fault),
-        (status = 403, description = "From another origin than the UI's own", body = Fault),
+        (status = 400, description = "No statement, or a text that cannot be split", body = Problem),
+        (status = 401, description = "Without the run's token", body = Problem),
+        (status = 403, description = "From another origin than the UI's own", body = Problem),
     ))]
 async fn sql_run(State(backend): State<Arc<dyn Backend>>, body: Bytes) -> Response {
     let statement: Statement = match serde_json::from_slice(&body) {
         Ok(statement) => statement,
         Err(e) => {
-            return answer::<()>(Err(Fault::condition(MalformedUiRequest::new(
+            return answer::<()>(Err(Fault::new(MalformedUiRequest::new(
                 String::from_utf8_lossy(&body).into_owned(),
                 Cause::of(e),
             ))));
         }
     };
     if statement.sql.trim().is_empty() {
-        return answer::<()>(Err(Fault::condition(MissingStatement::new().empty_text())));
+        return answer::<()>(Err(Fault::new(MissingStatement::new().empty_text())));
     }
     let answers = match backend.run(statement).await {
         Ok(answers) => answers,
@@ -883,7 +854,7 @@ fn to_json(value: &impl Serialize) -> String {
 /// at each time, so that an install while the UI runs is seen.
 #[utoipa::path(get, path = "/api/v1/notebook", tag = "notebook", responses(
     (status = 200, description = "What the Notebook can do here", body = NotebookState),
-    (status = 401, description = "Without the run's token", body = Fault),
+    (status = 401, description = "Without the run's token", body = Problem),
 ))]
 async fn notebook_state(State(notebook): State<Arc<Notebook>>) -> Response {
     answer(Ok(said(&notebook).await))
@@ -892,14 +863,14 @@ async fn notebook_state(State(notebook): State<Arc<Notebook>>) -> Response {
 /// Starts the UI's JupyterLab, unless it runs already, and answers once it serves; what the Notebook can do then.
 #[utoipa::path(post, path = "/api/v1/notebook/start", tag = "notebook", responses(
     (status = 200, description = "JupyterLab serves", body = NotebookState),
-    (status = 401, description = "Without the run's token", body = Fault),
-    (status = 403, description = "From another origin than the UI's own", body = Fault),
-    (status = 500, description = "JupyterLab did not start, with why", body = Fault),
+    (status = 401, description = "Without the run's token", body = Problem),
+    (status = 403, description = "From another origin than the UI's own", body = Problem),
+    (status = 500, description = "JupyterLab did not start, with why", body = Problem),
 ))]
 async fn notebook_start(State(notebook): State<Arc<Notebook>>) -> Response {
     match notebook.start().await {
         Ok(()) => answer(Ok(said(&notebook).await)),
-        Err(why) => answer::<()>(Err(Fault::condition(NotebookStartFailed::new(why.to_string())))),
+        Err(why) => answer::<()>(Err(Fault::new(NotebookStartFailed::new(why.to_string())))),
     }
 }
 
@@ -914,11 +885,7 @@ async fn said(notebook: &Notebook) -> NotebookState {
 }
 
 async fn no_route(uri: Uri) -> Response {
-    let fault = Fault::condition(UiRouteNotFound::new(uri.path()));
-    json(
-        StatusCode::NOT_FOUND,
-        serde_json::to_string(&fault).expect("a fault is JSON"),
-    )
+    answer::<()>(Err(Fault::new(UiRouteNotFound::new(uri.path()))))
 }
 
 /// The API's spec.
@@ -956,11 +923,23 @@ pub fn openapi() -> String {
 
 /// `value` as JSON, or the failure with its status.
 fn answer<T: Serialize>(value: Result<T, Fault>) -> Response {
-    let (status, body) = match value {
-        Ok(value) => (StatusCode::OK, serde_json::to_string(&value)),
-        Err(fault) => (fault.status(), serde_json::to_string(&fault)),
-    };
-    json(status, body.expect("the API's types are JSON"))
+    match value {
+        Ok(value) => json(StatusCode::OK, to_json(&value)),
+        Err(fault) => {
+            let status = StatusCode::from_u16(fault.condition().http()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            problem(status, &fault)
+        }
+    }
+}
+
+/// A failure as its problem (RFC 9457), the transport's `ui-api` codec's, with `status`.
+fn problem(status: StatusCode, fault: &Fault) -> Response {
+    let mut response = json(status, metalake_errors_transport::codec::problem::wire(fault));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json"),
+    );
+    response
 }
 
 fn json(status: StatusCode, body: String) -> Response {

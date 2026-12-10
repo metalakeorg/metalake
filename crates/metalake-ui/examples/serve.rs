@@ -11,7 +11,7 @@
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
-use metalake_ui::api::{Answer, Backend, Detached, Fault, Kind, Mark, Marks, Ref, Rows, Statement, Status, Table};
+use metalake_ui::api::{Answer, Backend, Detached, Fault, Mark, Marks, Ref, Rows, Statement, Status, Table};
 use metalake_ui::browser::{self, Redirect};
 use tokio::net::TcpListener;
 
@@ -31,7 +31,7 @@ async fn main() -> std::io::Result<()> {
         Arc::new(Detached)
     };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
-    let token = metalake_ui::Token::from_environment()?;
+    let token = metalake_ui::Token::from_environment().map_err(|e| std::io::Error::other(e.to_string()))?;
     let url = metalake_ui::url(listener.local_addr()?, &token);
     println!("{url}");
     let redirect = if no_browser {
@@ -85,7 +85,7 @@ impl Default for Sample {
 
 impl Backend for Sample {
     fn status(&self) -> Answer<'_, Status> {
-        Box::pin(async { Err(Fault::new(Kind::Usage, "a sample lake has no status")) })
+        Box::pin(async { Err(Fault::new(metalake_errors::UiLakeNotConfigured::new("sample"))) })
     }
 
     fn refs(&self) -> Answer<'_, Vec<Ref>> {
@@ -112,18 +112,13 @@ impl Backend for Sample {
             if known {
                 Ok(tables)
             } else {
-                Err(Fault::new(Kind::Usage, format!("no ref {on}")))
+                Err(Fault::new(metalake_errors::RefNotFound::new(on)))
             }
         })
     }
 
     fn sql(&self, _: Statement) -> Answer<'_, Rows> {
-        Box::pin(async {
-            Err(Fault::new(
-                Kind::Usage,
-                "a sample lake runs no statement: run `metalake ui` in a lake",
-            ))
-        })
+        Box::pin(async { Err(Fault::new(metalake_errors::UiLakeNotConfigured::new("sample"))) })
     }
 
     fn watch(&self) -> Answer<'_, Marks> {

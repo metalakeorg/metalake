@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { columnFromArray, int64, tableFromColumns, tableToIPC } from "@uwdata/flechette";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryPage } from "./Query";
+import { problem } from "./test/problem";
 
 /** A lake of two branches: `main` with `default.sales.orders`, `dev` with `default.default.t` too (I7). */
 const LAKE: Record<string, unknown> = {
@@ -57,7 +58,7 @@ async function runs(request: Request): Promise<Response> {
   const statement = (await request.json()) as { sql: string; branch: string; limit: number };
   asked.push(statement);
   if (statement.sql === "refuse") {
-    const fault = { kind: "usage", message: "the text cannot be read", retryable: false };
+    const fault = problem("INVALID_STATEMENT_SYNTAX", "usage", "the text cannot be read");
     return new Response(JSON.stringify(fault), { status: 400, headers: { "content-type": "application/json" } });
   }
   const table = tableFromColumns({ k: columnFromArray([1n, 2n], int64()) });
@@ -70,7 +71,7 @@ async function runs(request: Request): Promise<Response> {
     if (failed) return { index, sql, state: "skipped" };
     if (sql === "fail") {
       failed = true;
-      const fault = { kind: "conflict", message: "a write conflicts with another", retryable: true };
+      const fault = problem("TABLE_SNAPSHOT_CONFLICT", "conflict", "a write conflicts with another");
       return { index, sql, state: "error", ms: 1, fault, ref: on };
     }
     const used = /^use (?:branch|tag) (\S+)$/i.exec(sql);
@@ -103,7 +104,7 @@ beforeEach(() => {
       protected: false,
     }));
     const body = path === "/api/v1/refs" ? [...(LAKE[path] as unknown[]), ...branches] : LAKE[path];
-    return new Response(JSON.stringify(body ?? { kind: "usage", message: "no such path", retryable: false }), {
+    return new Response(JSON.stringify(body ?? problem("UI_ROUTE_NOT_FOUND", "failed", "no such path")), {
       status: body ? 200 : 404,
       headers: { "content-type": "application/json" },
     });

@@ -33,7 +33,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -43,7 +43,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -74,7 +74,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -105,7 +105,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -115,7 +115,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -125,7 +125,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -159,7 +159,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -169,7 +169,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -206,22 +206,22 @@
               }
             }
           },
-          "400": {
-            "description": "No such ref",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Fault"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Without the run's token",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -231,7 +231,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -282,11 +282,11 @@
             }
           },
           "400": {
-            "description": "No such ref, or a limit out of bounds",
+            "description": "A limit out of bounds",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -296,7 +296,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -306,7 +316,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -352,22 +362,22 @@
               }
             }
           },
-          "400": {
-            "description": "No such ref or schema",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Fault"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Without the run's token",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref or schema",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -377,7 +387,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -417,22 +427,22 @@
               }
             }
           },
-          "400": {
-            "description": "No such ref",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Fault"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Without the run's token",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -442,7 +452,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -497,22 +507,22 @@
               }
             }
           },
-          "400": {
-            "description": "No such ref or table",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Fault"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Without the run's token",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref or table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -522,7 +532,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -591,11 +601,11 @@
             }
           },
           "400": {
-            "description": "No such ref or table, or a limit out of bounds",
+            "description": "A limit out of bounds",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -605,7 +615,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref or table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -615,7 +635,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -668,7 +688,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -678,7 +698,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -688,7 +708,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -698,7 +718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -708,7 +728,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -749,7 +769,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -759,7 +779,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -769,7 +789,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -800,7 +820,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -810,17 +830,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
           },
-          "502": {
+          "503": {
             "description": "The connection to its Postgres was lost",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -851,7 +871,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Fault"
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -941,41 +961,6 @@
           }
         }
       },
-      "Fault": {
-        "type": "object",
-        "description": "A failure, as the command line's `--format json` says it.",
-        "required": [
-          "kind",
-          "message",
-          "retryable"
-        ],
-        "properties": {
-          "code": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Postgres's SQLSTATE."
-          },
-          "kind": {
-            "$ref": "#/components/schemas/Kind"
-          },
-          "message": {
-            "type": "string"
-          },
-          "retryable": {
-            "type": "boolean",
-            "description": "Whether the same request may succeed if made again."
-          },
-          "rule": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The specification's rule a refused write broke."
-          }
-        }
-      },
       "IcebergState": {
         "type": "object",
         "description": "Where a table's Iceberg metadata stands, for a table set to write it on commit.",
@@ -1019,16 +1004,6 @@
             "description": "The sequence its latest metadata file serves."
           }
         }
-      },
-      "Kind": {
-        "type": "string",
-        "description": "What a failure means to whoever called, as the command line's exit codes and Python's exceptions say it.",
-        "enum": [
-          "usage",
-          "failed",
-          "conflict",
-          "unknown"
-        ]
       },
       "Mark": {
         "type": "object",
@@ -1105,6 +1080,84 @@
           "running": {
             "type": "boolean",
             "description": "Whether the UI's JupyterLab runs now."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "A failure as the API answers it: its condition's problem object (RFC 9457), which the transport's `ui-api`\ncodec writes. Described here for the spec alone: the body is the codec's.",
+        "required": [
+          "type",
+          "detail",
+          "instance",
+          "condition",
+          "params",
+          "sqlstate",
+          "kind",
+          "retry",
+          "class",
+          "frames",
+          "site",
+          "causes"
+        ],
+        "properties": {
+          "causes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "What caused it, as problems."
+          },
+          "class": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string",
+            "description": "The condition's name: `NAME` or `NAME.REASON`."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The condition's message."
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "What it went through, innermost first."
+          },
+          "instance": {
+            "type": "string",
+            "description": "This failure's own identifier."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`usage`, `conflict`, `failed` or `unknown`."
+          },
+          "params": {
+            "type": "object",
+            "description": "Its parameters, by name, in their wire form.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "retry": {
+            "type": "string",
+            "description": "Whether the same request may be made again: `never`, `call` or `backoff`."
+          },
+          "site": {
+            "type": "string",
+            "description": "Where it was raised."
+          },
+          "sqlstate": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "`urn:metalake:condition:` and the condition's name."
           }
         }
       },
@@ -1403,8 +1456,8 @@
           "fault": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Fault",
-                "description": "Why it failed."
+                "$ref": "#/components/schemas/Problem",
+                "description": "Why it failed: its condition's problem."
               },
               {
                 "type": "null"

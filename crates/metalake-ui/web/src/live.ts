@@ -64,7 +64,7 @@ export async function marks(
     if (done) return;
     for (const sent of parser.push(value)) {
       if (sent.event === "mark") onMark(JSON.parse(sent.data) as Mark);
-      if (sent.event === "fault") throw new Error((JSON.parse(sent.data) as Fault).message);
+      if (sent.event === "fault") throw new Error((JSON.parse(sent.data) as Fault).detail);
     }
   }
 }

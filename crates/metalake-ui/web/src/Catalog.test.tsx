@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CatalogPage } from "./Catalog";
+import { problem } from "./test/problem";
 import { SAMPLE } from "./views";
 
 /** A lake of a branch and a tag, each with a table of its own, in the schema `shop` of the catalog `default` (I7). */
@@ -67,7 +68,7 @@ beforeEach(() => {
     const path = new URL(request.url).pathname;
     if (path === "/api/v1/sql") asked.push(await request.clone().json());
     const body = LAKE[path];
-    return new Response(JSON.stringify(body ?? { kind: "usage", message: "no such path", retryable: false }), {
+    return new Response(JSON.stringify(body ?? problem("UI_ROUTE_NOT_FOUND", "failed", "no such path")), {
       status: body ? 200 : 404,
       headers: { "content-type": "application/json" },
     });

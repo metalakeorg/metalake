@@ -623,7 +623,11 @@ mod access {
             let headers = [(header::HOST, HOST), (header::AUTHORIZATION, bearer.as_str())];
             let with = ask(Method::GET, path, &headers).await;
             assert_eq!(with.status, StatusCode::NOT_FOUND, "{path}");
-            assert_eq!(with.header(header::CONTENT_TYPE), Some("application/json"), "{path}");
+            assert_eq!(
+                with.header(header::CONTENT_TYPE),
+                Some("application/problem+json"),
+                "{path}"
+            );
         }
     }
 
@@ -706,8 +710,8 @@ mod api {
 
     use super::{Answer, HOST, Memory, send, send_body};
     use crate::api::{
-        self, Backend, Detached, Fault, Kind, Mark, Marks, Named, Ref, Rows, Statement, Status, StepAnswer,
-        StepAnswers, StepOutcome, Table,
+        self, Backend, Detached, Fault, Mark, Marks, Named, Ref, Rows, Statement, Status, StepAnswer, StepAnswers,
+        StepOutcome, Table,
     };
     use crate::guard::Access;
     use crate::{Token, router_with};
@@ -763,7 +767,7 @@ mod api {
             let answer = match on {
                 "main" => self.or(vec![table("sales", "orders"), table("default", "t")]),
                 "dev/1" => self.or(vec![table("default", "t")]),
-                _ => Err(Fault::new(Kind::Usage, format!("no ref {on}"))),
+                _ => Err(Fault::new(metalake_errors::RefNotFound::new(on))),
             };
             Box::pin(async move { answer })
         }
@@ -771,7 +775,7 @@ mod api {
         /// The statement's text, branch and limit, said back as the rows' bytes; `fail` fails as the lake would.
         fn sql(&self, statement: Statement) -> api::Answer<'_, Rows> {
             let answer = if statement.sql == "fail" {
-                Err(Fault::new(Kind::Conflict, "a write conflicts with another"))
+                Err(Fault::new(metalake_errors::TableSnapshotConflict::new("demo.t")))
             } else {
                 let said = format!("{}|{:?}|{}", statement.sql, statement.branch, statement.limit());
                 self.or(Rows {
@@ -787,7 +791,7 @@ mod api {
         /// failure, and one not run. `fail` cannot be split, as a text the lake cannot read.
         fn run(&self, statement: Statement) -> api::Answer<'_, StepAnswers> {
             let answer = if statement.sql == "fail" {
-                Err(Fault::new(Kind::Usage, "the text cannot be read"))
+                Err(Fault::new(metalake_errors::InvalidStatementSyntax::new("fail")))
             } else {
                 let said = format!("{:?}|{}", statement.branch, statement.limit());
                 let step = |index: usize, sql: &str, ms: Option<u64>, outcome: StepOutcome| StepAnswer {
@@ -824,7 +828,7 @@ mod api {
                         2,
                         "select nope",
                         Some(1),
-                        StepOutcome::Failed(Fault::new(Kind::Usage, "no column nope")),
+                        StepOutcome::Failed(Fault::new(metalake_errors::ColumnNotFound::new("nope", "t"))),
                     ),
                     step(3, "drop table t", None, StepOutcome::Skipped),
                 ];
@@ -857,7 +861,9 @@ mod api {
                     recent: 9,
                     deleted: 0,
                 }),
-                Err(Fault::new(Kind::Unknown, "the connection was lost")),
+                Err(Fault::new(metalake_errors::PostgresConnectionLost::new(
+                    "the connection was lost",
+                ))),
             ];
             let answer = self.or(Box::pin(futures_util::stream::iter(marks)) as Marks);
             Box::pin(async move { answer })
@@ -910,29 +916,47 @@ mod api {
         assert_eq!(body["refs"][0]["kind"], "branch");
     }
 
-    /// Each kind of failure with its status, said as the command line's `--format json` says it.
+    /// A failure answers its condition's status, with its problem (RFC 9457) as the body.
     #[tokio::test]
-    async fn fault_by_kind() {
+    async fn fault_by_condition() {
         let cases = [
-            (Kind::Usage, StatusCode::BAD_REQUEST, "usage"),
-            (Kind::Failed, StatusCode::INTERNAL_SERVER_ERROR, "failed"),
-            (Kind::Conflict, StatusCode::CONFLICT, "conflict"),
-            (Kind::Unknown, StatusCode::BAD_GATEWAY, "unknown"),
+            (
+                Fault::new(metalake_errors::RefNotFound::new("nope")),
+                StatusCode::NOT_FOUND,
+                "REF_NOT_FOUND",
+                "usage",
+            ),
+            (
+                Fault::new(metalake_errors::TableSnapshotConflict::new("demo.t")),
+                StatusCode::CONFLICT,
+                "TABLE_SNAPSHOT_CONFLICT",
+                "conflict",
+            ),
+            (
+                Fault::new(metalake_errors::PostgresConnectionLost::new("the connection was lost")),
+                StatusCode::SERVICE_UNAVAILABLE,
+                "POSTGRES_CONNECTION_LOST",
+                "unknown",
+            ),
+            (
+                Fault::new(metalake_errors::UiStartFailed::new("the catalog said no")),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "UI_START_FAILED",
+                "failed",
+            ),
         ];
-        for (kind, code, name) in cases {
-            let fault = Fault {
-                code: Some("40001".into()),
-                retryable: true,
-                ..Fault::new(kind, "the catalog said no")
-            };
+        for (fault, code, condition, kind) in cases {
             let answer = ask(over(Given(Err(fault))), "/api/v1/status").await;
-            assert_eq!(answer.status, code, "{name}");
+            assert_eq!(answer.status, code, "{condition}");
+            assert_eq!(
+                answer.header(header::CONTENT_TYPE),
+                Some("application/problem+json"),
+                "{condition}"
+            );
             let body = json(&answer);
-            assert_eq!(body["kind"], name);
-            assert_eq!(body["message"], "the catalog said no");
-            assert_eq!(body["code"], "40001");
-            assert_eq!(body["retryable"], true);
-            assert!(body.get("rule").is_none(), "absent, not null: {body}");
+            assert_eq!(body["type"], format!("urn:metalake:condition:{condition}"));
+            assert_eq!(body["condition"], condition);
+            assert_eq!(body["kind"], kind);
         }
     }
 
@@ -967,11 +991,8 @@ mod api {
             "/api/v1/events",
         ] {
             let answer = ask(over(Detached), path).await;
-            assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{path}");
-            assert!(
-                json(&answer)["message"].as_str().unwrap().contains("without a lake"),
-                "{path}"
-            );
+            assert_eq!(answer.status, StatusCode::CONFLICT, "{path}");
+            assert_eq!(json(&answer)["condition"], "UI_LAKE_NOT_CONFIGURED", "{path}");
         }
     }
 
@@ -996,8 +1017,9 @@ mod api {
         assert_eq!(dev.status, StatusCode::OK);
         assert_eq!(json(&dev).as_array().unwrap().len(), 1);
         let none = ask(over(Given::lake()), "/api/v1/refs/nope/tables").await;
-        assert_eq!(none.status, StatusCode::BAD_REQUEST);
-        assert_eq!(json(&none)["message"], "no ref nope");
+        assert_eq!(none.status, StatusCode::NOT_FOUND);
+        assert_eq!(json(&none)["condition"], "REF_NOT_FOUND");
+        assert_eq!(json(&none)["params"]["ref"], "nope");
     }
 
     /// The marks as server-sent events, each a `mark`; a fault is the last event.
@@ -1010,13 +1032,16 @@ mod api {
         let body = String::from_utf8(answer.body).unwrap();
         let events: Vec<&str> = body.split("\n\n").filter(|e| !e.is_empty()).collect();
         assert_eq!(
-            events,
+            events[..2],
             [
                 "event: mark\ndata: {\"seq\":7,\"recent\":7,\"deleted\":0}",
                 "event: mark\ndata: {\"seq\":9,\"recent\":9,\"deleted\":0}",
-                "event: fault\ndata: {\"kind\":\"unknown\",\"message\":\"the connection was lost\",\"retryable\":false}",
             ]
         );
+        assert_eq!(events.len(), 3);
+        let fault: serde_json::Value =
+            serde_json::from_str(events[2].strip_prefix("event: fault\ndata: ").expect("a fault, last")).unwrap();
+        assert_eq!(fault["condition"], "POSTGRES_CONNECTION_LOST");
     }
 
     /// Every path of the spec is behind the token: the spec and the router are walked together, so that a path added
@@ -1093,14 +1118,18 @@ mod api {
     #[tokio::test]
     async fn sql_refuses_what_it_cannot_run() {
         let cases = [
-            ("not json", StatusCode::BAD_REQUEST, "is JSON"),
-            (r#"{"sql":"  "}"#, StatusCode::BAD_REQUEST, "no statement"),
-            (r#"{"sql":"fail"}"#, StatusCode::CONFLICT, "conflicts"),
+            ("not json", StatusCode::BAD_REQUEST, "MALFORMED_UI_REQUEST"),
+            (
+                r#"{"sql":"  "}"#,
+                StatusCode::BAD_REQUEST,
+                "MISSING_STATEMENT.EMPTY_TEXT",
+            ),
+            (r#"{"sql":"fail"}"#, StatusCode::CONFLICT, "TABLE_SNAPSHOT_CONFLICT"),
         ];
-        for (body, code, said) in cases {
+        for (body, code, condition) in cases {
             let answer = run(body, Some(ORIGIN)).await;
             assert_eq!(answer.status, code, "{body}");
-            assert!(json(&answer)["message"].as_str().unwrap().contains(said), "{body}");
+            assert_eq!(json(&answer)["condition"], condition, "{body}");
         }
     }
 
@@ -1160,7 +1189,7 @@ mod api {
 
         let failed = &lines[2];
         assert_eq!(failed["state"], "error");
-        assert_eq!(failed["fault"]["message"], "no column nope");
+        assert_eq!(failed["fault"]["condition"], "COLUMN_NOT_FOUND");
 
         let skipped = &lines[3];
         assert_eq!(
@@ -1177,14 +1206,14 @@ mod api {
     #[tokio::test]
     async fn run_refuses_what_it_cannot_run() {
         let cases = [
-            ("not json", "is JSON"),
-            (r#"{"sql":"  "}"#, "no statement"),
-            (r#"{"sql":"fail"}"#, "cannot be read"),
+            ("not json", "MALFORMED_UI_REQUEST"),
+            (r#"{"sql":"  "}"#, "MISSING_STATEMENT.EMPTY_TEXT"),
+            (r#"{"sql":"fail"}"#, "INVALID_STATEMENT_SYNTAX"),
         ];
-        for (body, said) in cases {
+        for (body, condition) in cases {
             let answer = run_all(body, Some(ORIGIN)).await;
             assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{body}");
-            assert!(json(&answer)["message"].as_str().unwrap().contains(said), "{body}");
+            assert_eq!(json(&answer)["condition"], condition, "{body}");
         }
     }
 

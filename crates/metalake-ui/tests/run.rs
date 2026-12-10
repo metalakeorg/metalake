@@ -51,7 +51,7 @@ async fn run(lake: &Lake, sql: &str, limit: Option<usize>) -> Vec<StepAnswer> {
     let answers = lake
         .run(statement(sql, limit))
         .await
-        .unwrap_or_else(|f| panic!("{sql}: {}", f.message));
+        .unwrap_or_else(|f| panic!("{sql}: {f}"));
     answers.collect().await
 }
 

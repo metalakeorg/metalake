@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { follow, marks, Parser, same } from "./live";
+import { problem } from "./test/problem";
 
 describe("Parser", () => {
   it("splits events however the text is cut, and skips comments", () => {
@@ -24,7 +25,7 @@ describe("marks", () => {
     const seen: number[] = [];
     const text =
       'event: mark\ndata: {"seq":1,"recent":1,"deleted":0}\n\nevent: mark\ndata: {"seq":2,"recent":1,"deleted":0}\n\n' +
-      'event: fault\ndata: {"kind":"unknown","message":"lost","retryable":false}\n\n';
+      `event: fault\ndata: ${JSON.stringify(problem("POSTGRES_CONNECTION_LOST", "unknown", "lost"))}\n\n`;
     await expect(marks((m) => seen.push(m.seq), new AbortController().signal, serving(text))).rejects.toThrow("lost");
     expect(seen).toEqual([1, 2]);
   });

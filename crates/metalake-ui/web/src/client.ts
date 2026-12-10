@@ -7,14 +7,14 @@ import { decode, type Result } from "./result";
 import type { components, paths } from "./schema";
 
 export type Status = components["schemas"]["Status"];
-export type Fault = components["schemas"]["Fault"];
+export type Fault = components["schemas"]["Problem"];
 
-/** A request the API answered with a failure: its kind and message, as the command line says them. */
+/** A request the API answered with a failure: its condition's problem (RFC 9457). */
 export class Failure extends Error {
   readonly fault: Fault;
 
   constructor(fault: Fault) {
-    super(fault.message);
+    super(fault.detail);
     this.name = "Failure";
     this.fault = fault;
   }
