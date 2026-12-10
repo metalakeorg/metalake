@@ -366,10 +366,9 @@ mod tests {
     #[test]
     fn read_and_written_refused() {
         let refused = names_of("INSERT INTO shop.t SELECT * FROM shop.t").unwrap_err();
-        assert!(
-            refused.to_string().contains("shop.t is both read and written"),
-            "{refused}"
-        );
+        let r = refused.downcast_ref::<Report>().expect("a condition");
+        assert_eq!(r.condition().name(), "CANNOT_WRITE_PIPELINE_SOURCE");
+        assert_eq!(r.param("table").as_deref(), Some("default.shop.t"));
     }
 
     #[test]
@@ -379,15 +378,14 @@ mod tests {
 
     #[test]
     fn read_and_written_by_two_spellings_refused() {
-        for query in [
-            "INSERT INTO shop.t SELECT * FROM main.shop.t",
-            "INSERT INTO t SELECT * FROM main.default.t",
+        for (query, table) in [
+            ("INSERT INTO shop.t SELECT * FROM main.shop.t", "main.shop.t"),
+            ("INSERT INTO t SELECT * FROM main.default.t", "main.default.t"),
         ] {
             let refused = names_of(query).unwrap_err();
-            assert!(
-                refused.to_string().contains("both read and written"),
-                "{query}: {refused}"
-            );
+            let r = refused.downcast_ref::<Report>().expect("a condition");
+            assert_eq!(r.condition().name(), "CANNOT_WRITE_PIPELINE_SOURCE", "{query}");
+            assert_eq!(r.param("table").as_deref(), Some(table), "{query}");
         }
     }
 

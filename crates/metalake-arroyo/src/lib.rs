@@ -339,11 +339,25 @@ mod tests {
 
     #[test]
     fn connection_invalid_schema_refused() {
-        let error = |result: anyhow::Result<Connection>| result.unwrap_err().to_string();
-        assert!(error(connect(source(None), None)).contains("columns declared"));
+        let refused = |result: anyhow::Result<Connection>| {
+            let e = result.unwrap_err();
+            let r = e.downcast_ref::<Report>().expect("a condition");
+            (r.condition().name(), r.param("table"))
+        };
+        let table = Some("main:shop.orders".to_string());
+        assert_eq!(
+            refused(connect(source(None), None)),
+            ("INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS".to_string(), table.clone())
+        );
         let json = Format::Json(JsonFormat::default());
-        assert!(error(connect(source(None), Some(&columns(Some(json))))).contains("no 'format'"));
-        assert!(error(connect(source(Some("yesterday")), Some(&columns(None)))).contains("RFC 3339"));
+        assert_eq!(
+            refused(connect(source(None), Some(&columns(Some(json))))),
+            ("INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT".to_string(), table)
+        );
+        let e = connect(source(Some("yesterday")), Some(&columns(None))).unwrap_err();
+        let r = e.downcast_ref::<Report>().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_CONNECTOR_OPTION.MALFORMED_TIME");
+        assert_eq!(r.param("option").as_deref(), Some("time"));
     }
 
     #[test]

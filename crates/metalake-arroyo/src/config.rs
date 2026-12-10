@@ -431,7 +431,10 @@ mod tests {
             intent_ttl_seconds: Some(60),
             ..Default::default()
         };
-        assert!(short.validate().unwrap_err().to_string().contains("at least"));
+        let refused = short.validate().unwrap_err();
+        let r = refused.downcast_ref::<Report>().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE");
+        assert_eq!(r.param("option").as_deref(), Some("sink.intent_ttl"));
     }
 
     #[test]
