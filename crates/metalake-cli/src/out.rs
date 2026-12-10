@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use metalake_client::Error;
+use metalake_errors::{Cause, InternalErrorClient};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Format {
@@ -45,7 +46,8 @@ impl Out {
     /// What a verb answers: one object per line in `json`, its text otherwise.
     pub fn value<T: Serialize + Display>(&self, value: &T) -> Result<(), Error> {
         let mut text = match self.format {
-            Format::Json => serde_json::to_string(value).map_err(|e| Error::failed(e.to_string()))?,
+            Format::Json => serde_json::to_string(value)
+                .map_err(|e| Error::condition(InternalErrorClient::json_output_serialize_failed(Cause::of(e))))?,
             Format::Table | Format::Csv => value.to_string(),
         };
         text.push('\n');
@@ -55,7 +57,10 @@ impl Out {
     /// A list of what a verb answers, under `columns`: as its own values in `json`, and otherwise through what prints a
     /// statement's rows, so that there is one way to print a table.
     pub async fn records<T: Serialize>(&self, columns: &[&str], rows: &[T]) -> Result<(), Error> {
-        let to_value = |row| serde_json::to_value(row).map_err(|e| Error::failed(e.to_string()));
+        let to_value = |row| {
+            serde_json::to_value(row)
+                .map_err(|e| Error::condition(InternalErrorClient::json_output_serialize_failed(Cause::of(e))))
+        };
         let values = rows.iter().map(to_value).collect::<Result<Vec<Value>, Error>>()?;
         if self.format == Format::Json {
             let lines: Vec<String> = values.iter().map(|v| format!("{v}\n")).collect();

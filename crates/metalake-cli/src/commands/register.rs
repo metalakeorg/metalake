@@ -2,6 +2,7 @@
 //! printed whatever happened; refused files make it fail, having committed nothing.
 
 use metalake_client::{Error, Lake, RegisterRequest, RegisterSchemaRequest};
+use metalake_errors::{CannotRegisterRejectedFiles, SchemaTablesNotRegistered};
 
 use crate::args::{Register, RegisterSchema};
 use crate::out::Out;
@@ -26,9 +27,10 @@ pub async fn run(args: &Register, lake: &Lake, out: &Out) -> Result<(), Error> {
     out.value(&report)?;
     match report.refused.len() {
         0 => Ok(()),
-        n => Err(Error::usage(format!(
-            "{n} files refused, and nothing registered: see the report"
-        ))),
+        n => Err(Error::condition(
+            CannotRegisterRejectedFiles::new(report.refused[0].path.as_str(), i64::try_from(n).unwrap_or(i64::MAX))
+                .problems(report.refused.iter().map(|r| format!("{}: {}", r.path, r.why))),
+        )),
     }
 }
 
@@ -53,8 +55,16 @@ pub async fn schema(args: &RegisterSchema, lake: &Lake, out: &Out) -> Result<(),
         .iter()
         .filter(|t| t.error.is_some() || t.report.as_ref().is_some_and(|r| !r.refused.is_empty()))
         .count();
-    Err(Error::usage(format!(
-        "{unregistered} of {} tables not registered: see the report",
-        report.tables.len()
-    )))
+    Err(Error::condition(
+        SchemaTablesNotRegistered::new(
+            &report.schema,
+            i64::try_from(unregistered).unwrap_or(i64::MAX),
+            report
+                .tables
+                .iter()
+                .filter(|t| t.error.is_some() || t.report.as_ref().is_some_and(|r| !r.refused.is_empty()))
+                .map(|t| t.name.clone()),
+        )
+        .total(i64::try_from(report.tables.len()).unwrap_or(i64::MAX)),
+    ))
 }
