@@ -16,7 +16,7 @@ use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, StatusCode, Uri, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -901,7 +901,7 @@ async fn said(notebook: &Notebook) -> NotebookState {
     }
 }
 
-async fn no_route() -> Response {
+async fn no_route(uri: Uri) -> Response {
     let fault = Fault::new(Kind::Usage, "no such path in MetaLake's UI API");
     json(
         StatusCode::NOT_FOUND,
