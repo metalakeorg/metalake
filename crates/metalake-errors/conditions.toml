@@ -4655,6 +4655,20 @@ params = [
   { name = "variable", type = "identifier", optional = true },
 ]
 
+[conditions.UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE]
+class = "condition"
+area = "pipelines"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported pipeline parallelism change: table <table>, value <value>, expected <expected>"
+params = [
+  { name = "table", type = "qualified_name" },
+  { name = "value", type = "value" },
+  { name = "expected", type = "value" },
+]
+
 [conditions.UNSUPPORTED_PIPELINE_RUNNER_PLATFORM]
 class = "condition"
 area = "pipelines"

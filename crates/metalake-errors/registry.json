@@ -7350,6 +7350,18 @@
     "pipeline": "identifier!"
    }
   },
+  "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "0A000",
+   "estado": "activo",
+   "firma": {
+    "table": "qualified_name!",
+    "value": "value!",
+    "expected": "value!"
+   }
+  },
   "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM": {
    "tipo": "condicion",
    "claves": [

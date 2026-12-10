@@ -1934,6 +1934,12 @@ export interface UnsupportedPipelineOnLocalPostgres {
   params: { pipeline: string; variable?: string };
 }
 
+/** `UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE`: unsupported pipeline parallelism change: table <table>, value <value>, expected <expected> */
+export interface UnsupportedPipelineParallelismChange {
+  condition: 'UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE';
+  params: { table: string; value: string; expected: string };
+}
+
 /** `UNSUPPORTED_PIPELINE_RUNNER_PLATFORM`: unsupported pipeline <pipeline> runner platform[, variable <variable>] */
 export interface UnsupportedPipelineRunnerPlatform {
   condition: 'UNSUPPORTED_PIPELINE_RUNNER_PLATFORM';
@@ -2332,6 +2338,7 @@ export type Condition =
   | UnsupportedPartitionSourceType
   | UnsupportedPipelineColumnType
   | UnsupportedPipelineOnLocalPostgres
+  | UnsupportedPipelineParallelismChange
   | UnsupportedPipelineRunnerPlatform
   | UnsupportedPipelineStatement
   | UnsupportedProjectedPartitionType
@@ -2635,6 +2642,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'UNSUPPORTED_PARTITION_SOURCE_TYPE',
   'UNSUPPORTED_PIPELINE_COLUMN_TYPE',
   'UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES',
+  'UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE',
   'UNSUPPORTED_PIPELINE_RUNNER_PLATFORM',
   'UNSUPPORTED_PIPELINE_STATEMENT',
   'UNSUPPORTED_PROJECTED_PARTITION_TYPE',

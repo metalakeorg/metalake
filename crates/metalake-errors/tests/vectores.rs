@@ -5664,6 +5664,24 @@ const CASES: &[Case] = &[
         "unsupported pipeline amount on local postgres",
     ),
     (
+        "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE",
+        &[
+            ("table", "test.default.orders"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+        ],
+        "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z",
+    ),
+    (
+        "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE",
+        &[
+            ("table", "test.default.orders"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+        ],
+        "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z",
+    ),
+    (
         "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM",
         &[("pipeline", "amount"), ("variable", "amount")],
         "unsupported pipeline amount runner platform: variable amount",

@@ -5602,6 +5602,21 @@ begin
     )::text;
 end $$;
 
+-- UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE: SQLSTATE 0A000 · usage · never.
+create or replace function @schema@.raise_unsupported_pipeline_parallelism_change("table" text, value text, expected text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '0A000',
+    message = @schema@.render('unsupported pipeline parallelism change: table <table>, value <value>, expected <expected>', jsonb_build_object(
+      'table', "table", 'value', value, 'expected', expected
+    )),
+    detail = jsonb_build_object(
+      'condition', 'UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE',
+      'params', jsonb_strip_nulls(jsonb_build_object('table', "table", 'value', value, 'expected', expected))
+    )::text;
+end $$;
+
 -- UNSUPPORTED_PIPELINE_RUNNER_PLATFORM: SQLSTATE 0A000 · failed · never. Optional: variable.
 create or replace function @schema@.raise_unsupported_pipeline_runner_platform(
   pipeline text,

@@ -3753,6 +3753,19 @@ class UnsupportedPipelineOnLocalPostgres(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class UnsupportedPipelineParallelismChange(UsageError):
+    """UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE: unsupported pipeline parallelism change: table <table>, value <value>, expected <expected>
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class UnsupportedPipelineRunnerPlatform(MetaLakeError):
     """UNSUPPORTED_PIPELINE_RUNNER_PLATFORM: unsupported pipeline <pipeline> runner platform[, variable <variable>]
 
@@ -4272,6 +4285,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UNSUPPORTED_PARTITION_SOURCE_TYPE": UnsupportedPartitionSourceType,
     "UNSUPPORTED_PIPELINE_COLUMN_TYPE": UnsupportedPipelineColumnType,
     "UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES": UnsupportedPipelineOnLocalPostgres,
+    "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE": UnsupportedPipelineParallelismChange,
     "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM": UnsupportedPipelineRunnerPlatform,
     "UNSUPPORTED_PIPELINE_STATEMENT": UnsupportedPipelineStatement,
     "UNSUPPORTED_PROJECTED_PARTITION_TYPE": UnsupportedProjectedPartitionType,
@@ -4577,6 +4591,7 @@ __all__ = [
     "UnsupportedPartitionedWriteOnCreate",
     "UnsupportedPipelineColumnType",
     "UnsupportedPipelineOnLocalPostgres",
+    "UnsupportedPipelineParallelismChange",
     "UnsupportedPipelineRunnerPlatform",
     "UnsupportedPipelineStatement",
     "UnsupportedProjectedPartitionType",

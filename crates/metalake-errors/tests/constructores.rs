@@ -5662,6 +5662,16 @@ fn every_constructor_builds_its_condition() {
             "unsupported pipeline amount on local postgres",
         ),
         (
+            UnsupportedPipelineParallelismChange::new("test.default.orders", "x, y: z", "x, y: z").into(),
+            "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE",
+            "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z",
+        ),
+        (
+            UnsupportedPipelineParallelismChange::new("test.default.orders", "x, y: z", "x, y: z").into(),
+            "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE",
+            "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z",
+        ),
+        (
             UnsupportedPipelineRunnerPlatform::new("amount")
                 .variable("amount")
                 .into(),
