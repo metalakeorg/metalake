@@ -33,7 +33,12 @@ fn batches_of(
     let (sender, mut receiver) = mpsc::channel(AHEAD);
     thread::spawn(move || {
         for batch in reader {
-            if sender.blocking_send(batch.map_err(Error::from)).is_err() {
+            if sender
+                .blocking_send(
+                    batch.map_err(|e| Error::new(metalake_errors::ArrowReadFailed::new(metalake_errors::Cause::of(e)))),
+                )
+                .is_err()
+            {
                 break;
             }
         }
@@ -92,7 +97,7 @@ pub struct PyTable {
 impl PyTable {
     /// The table named, which must exist.
     pub fn open(py: Python<'_>, owner: Owner, lake: Arc<Lake>, session: Arc<Session>, name: &str) -> PyResult<Self> {
-        let path = TablePath::parse_on(name, &session.current_ref()).map_err(|e| to_python(py, e.into()))?;
+        let path = TablePath::parse_on(name, &session.current_ref()).map_err(|e| to_python(py, e))?;
         let (reached, wanted) = (lake.clone(), path.clone());
         wait(py, async move { reached.table(&wanted).await.map(|_| ()) })?.map_err(|e| to_python(py, e))?;
         Ok(Self {
@@ -227,7 +232,7 @@ impl PyTable {
         if let Some(until) = until.filter(|until| *until < after) {
             return Err(to_python(
                 py,
-                Error::condition(InvalidChangeFeedRange::new(self.path.to_string(), after, until).python()),
+                Error::new(InvalidChangeFeedRange::new(self.path.to_string(), after, until).python()),
             ));
         }
         let name = self.path.to_string().replace('\'', "''");
@@ -261,7 +266,7 @@ impl PyTable {
             (_, Some(_), Some(_)) => {
                 return Err(to_python(
                     py,
-                    Error::condition(InvalidChangeFeedStart::new(self.path.to_string()).ambiguous()),
+                    Error::new(InvalidChangeFeedStart::new(self.path.to_string()).ambiguous()),
                 ));
             }
             ("snapshot", None, None) => StartAt::Snapshot,
@@ -269,7 +274,7 @@ impl PyTable {
             (other, None, None) => {
                 return Err(to_python(
                     py,
-                    Error::condition(
+                    Error::new(
                         InvalidChangeFeedStart::new(self.path.to_string())
                             .value(other)
                             .unsupported_value(),
@@ -283,7 +288,7 @@ impl PyTable {
             .ok_or_else(|| {
                 to_python(
                     py,
-                    Error::condition(InvalidDuration::new(self.path.to_string()).argument("interval")),
+                    Error::new(InvalidDuration::new(self.path.to_string()).argument("interval")),
                 )
             })?;
         let (lake, path) = (self.lake.clone(), self.path.clone());
@@ -312,7 +317,7 @@ impl PyTable {
         let commit_every = Duration::try_from_secs_f64(commit_every).map_err(|_| {
             to_python(
                 py,
-                Error::condition(InvalidDuration::new(self.path.to_string()).argument("commit_every")),
+                Error::new(InvalidDuration::new(self.path.to_string()).argument("commit_every")),
             )
         })?;
         let options = WriterOptions {

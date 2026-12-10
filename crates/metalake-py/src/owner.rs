@@ -39,16 +39,13 @@ impl Owner {
         if self.process != std::process::id() {
             return Err(to_python(
                 py,
-                Error::condition(
+                Error::new(
                     LakeProcessMismatch::new(std::process::id().to_string(), self.process.to_string()).object(what),
                 ),
             ));
         }
         if self.closed.load(Ordering::Acquire) {
-            return Err(to_python(
-                py,
-                Error::condition(LakeNotOpen::new(&*self.lake).object(what)),
-            ));
+            return Err(to_python(py, Error::new(LakeNotOpen::new(&*self.lake).object(what))));
         }
         Ok(())
     }

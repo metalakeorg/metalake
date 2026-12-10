@@ -77,7 +77,10 @@ impl Pump {
                 }
             };
             while let Some(batch) = stream.next().await {
-                if sender.send(batch.map_err(Error::from)).is_err() {
+                if sender
+                    .send(batch.map_err(metalake_errors_transport::codec::datafusion::report))
+                    .is_err()
+                {
                     break;
                 }
                 let Ok(permit) = held.acquire().await else {
@@ -150,7 +153,7 @@ impl Iterator for Reader {
                 Ok(None) => return None,
                 Ok(Some(Ok(batch))) => return Some(Ok(batch)),
                 Ok(Some(Err(error))) => {
-                    let said = ArrowError::ExternalError(error.message.clone().into());
+                    let said = ArrowError::ExternalError(error.to_string().into());
                     self.stop(Stopped::Failed(error));
                     return Some(Err(said));
                 }
@@ -354,7 +357,7 @@ impl Batches {
             Ok(pump) => pump,
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => {
-                return Err(to_python(py, Error::condition(ConcurrentResultRead::new())));
+                return Err(to_python(py, Error::new(ConcurrentResultRead::new())));
             }
         };
         let Some(reading) = pump.as_mut() else {

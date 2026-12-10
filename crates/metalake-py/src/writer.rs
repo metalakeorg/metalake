@@ -37,7 +37,7 @@ impl PyWriter {
     }
 
     fn closed(table: &str) -> Error {
-        Error::condition(WriterNotOpen::new(table))
+        Error::new(WriterNotOpen::new(table))
     }
 
     /// Closes it without committing what it holds.
@@ -95,7 +95,7 @@ impl PyWriter {
                     self.abandon(py)?;
                     return Err(to_python(
                         py,
-                        Error::condition(WriterInputReadFailed::new(
+                        Error::new(WriterInputReadFailed::new(
                             i64::try_from(committed.len()).unwrap_or(i64::MAX),
                             Cause::of(e),
                         )),

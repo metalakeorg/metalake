@@ -302,18 +302,15 @@ impl PyLake {
             // The ref is there: what is left to refuse is the point.
             match lake.find_ref(&name).await {
                 Ok(_) => Ok(Some(true)),
-                Err(e) => Err(Error::usage(e.to_string())),
+                Err(e) => Err(e),
             }
         })?
         .map_err(|e| to_python(py, e))?;
         let Some(at_point) = at_point else {
-            return Err(to_python(py, Error::condition(RefNotFound::new(r#ref).session())));
+            return Err(to_python(py, Error::new(RefNotFound::new(r#ref).session())));
         };
         if at_point && self.following.engaged.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(to_python(
-                py,
-                Error::condition(CannotMoveToPointWithEngines::new(r#ref)),
-            ));
+            return Err(to_python(py, Error::new(CannotMoveToPointWithEngines::new(r#ref))));
         }
         if at_point {
             let (session, on) = (self.session.clone(), r#ref.clone());

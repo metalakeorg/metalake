@@ -1,36 +1,23 @@
-"""What can go wrong, one for one with the exit codes of the command line."""
+"""MetaLake's exceptions: the bases by kind (written by hand) and one class per condition (generated).
+
+Catch a kind (``except UsageError``) or a condition (``except TableNotFound``); read ``e.condition``, ``e.params``,
+``e.sqlstate``, ``e.retry`` and ``e.instance``; the frames are in ``e.__notes__``, the report below in
+``e.__cause__``.
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from ._metalake import Done as _Done
-
-
-class MetaLakeError(Exception):
-    """A failure. `rule` is the protocol's rule it broke, `code` its SQLSTATE, and `retryable` whether trying again may
-    work. From `maintain`, `done` is what had been done."""
-
-    def __init__(self, message: str, rule: str | None = None, code: str | None = None, retryable: bool = False):
-        super().__init__(message)
-        self.rule = rule
-        self.code = code
-        self.retryable = retryable
-        self.done: list[_Done] = []
-
-    def __reduce__(self):
-        # Across processes, as `multiprocessing` sends it. What `maintain` had done stays behind.
-        return (type(self), (self.args[0], self.rule, self.code, self.retryable))
+from metalake._base import ConflictError, MetaLakeError, UnknownOutcomeError, UsageError
+from metalake._conditions import *  # noqa: F403 (the generated classes, listed in their __all__)
+from metalake._conditions import CONDITIONS
 
 
-class UsageError(MetaLakeError, ValueError):
-    """A wrong use: nothing was tried."""
+def lookup(name: str) -> type[MetaLakeError]:
+    """The class of a condition, by its name: ``NAME`` or ``NAME.REASON``.
+
+    Raises ``KeyError`` for a name that is not a condition of this catalog.
+    """
+    return CONDITIONS[name.partition(".")[0]]
 
 
-class ConflictError(MetaLakeError):
-    """A write that conflicts with another was refused, and nothing changed."""
-
-
-class UnknownOutcomeError(MetaLakeError):
-    """The connection was lost: a write that was sent may or may not have taken effect."""
+__all__ = ["ConflictError", "MetaLakeError", "UnknownOutcomeError", "UsageError", "lookup", *CONDITIONS]

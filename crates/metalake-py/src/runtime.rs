@@ -62,7 +62,7 @@ where
     F::Output: Send + 'static,
 {
     if cfg!(target_os = "macos") && forked() {
-        return Err(to_python(py, Error::condition(UnsupportedFork::new())));
+        return Err(to_python(py, Error::new(UnsupportedFork::new())));
     }
     let (sender, mut receiver) = channel();
     let task = spawn(async move {
@@ -80,7 +80,7 @@ where
             }
             // A panic ends its task, and an `except Exception` must see it, which a panic that reached Python would pass.
             Err(RecvTimeoutError::Disconnected) => {
-                return Err(to_python(py, Error::condition(InternalErrorTask::background())));
+                return Err(to_python(py, Error::new(InternalErrorTask::background())));
             }
         }
     }
