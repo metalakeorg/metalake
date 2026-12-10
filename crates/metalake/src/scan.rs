@@ -18,9 +18,7 @@ use bytes::Bytes;
 use futures_util::future::BoxFuture;
 use futures_util::stream::{self, BoxStream};
 use futures_util::{FutureExt, StreamExt, TryStreamExt};
-use metalake_errors::{
-    ArrowReadFailed, Cause, ColumnNotFound, FilterValueTypeMismatch, InternalErrorRead, ParquetReadFailed,
-};
+use metalake_errors::{ArrowReadFailed, Cause, ColumnNotFound, FilterValueTypeMismatch, InternalErrorRead};
 use metalake_pg::Prune;
 use metalake_pg::records::ListedFile;
 use metalake_pg::records::{PlannedFile, PlannedVector};
@@ -186,7 +184,7 @@ impl Scan {
                 let name = name.as_ref();
                 all.field_with_name(name)
                     .cloned()
-                    .map_err(|_| Error::condition(ColumnNotFound::new(name, self.table.name())))
+                    .map_err(|_| Error::new(ColumnNotFound::new(name, self.table.name())))
             })
             .collect::<Result<Vec<_>>>()?;
         self.columns = Arc::new(Schema::new(fields));
@@ -219,12 +217,12 @@ impl Scan {
             .fields()
             .iter()
             .find(|f| f.parent_field_id.is_none() && f.name == column)
-            .ok_or_else(|| Error::condition(ColumnNotFound::new(column, self.table.name())))?
+            .ok_or_else(|| Error::new(ColumnNotFound::new(column, self.table.name())))?
             .clone();
         let encode = |v: Option<Scalar<'_>>| match v {
             None => Ok(None),
             Some(v) => bounds::value(&field.ty, v).map(Some).ok_or_else(|| {
-                Error::condition(FilterValueTypeMismatch::new(
+                Error::new(FilterValueTypeMismatch::new(
                     column,
                     (format!("{v:?}")).to_string(),
                     field.ty.to_string(),
@@ -286,7 +284,7 @@ impl Scan {
         Ok(files
             .map(move |file| {
                 let _ = &session;
-                Ok(file?)
+                file
             })
             .boxed())
     }
@@ -459,13 +457,13 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
             if positions {
                 let position = batch
                     .column_by_name(vectors::POSITION)
-                    .ok_or_else(|| Error::condition(InternalErrorRead::missing_row_position_column()))?;
+                    .ok_or_else(|| Error::new(InternalErrorRead::missing_row_position_column()))?;
                 answered.push(Arc::new(Int64Array::from(vec![file_id; batch.num_rows()])));
                 answered.push(position.clone());
             }
             let rows = RecordBatchOptions::new().with_row_count(Some(batch.num_rows()));
             RecordBatch::try_new_with_options(schema.clone(), answered, &rows)
-                .map_err(|e| Error::condition(ArrowReadFailed::new(Cause::of(e))))
+                .map_err(|e| Error::new(ArrowReadFailed::new(Cause::of(e))))
         })
         .boxed())
 }
@@ -496,17 +494,18 @@ pub(crate) async fn vector(file_id: i64, at: Option<&TaskVector>, storage: &Stor
             let blob = storage
                 .store()
                 .get_range(&storage.path(path)?, start..start + at.size as u64)
-                .await?;
+                .await
+                .map_err(crate::storage::read_failed)?;
             DeletionVector::from_blob(&blob)?
         }
         (None, None) => {
-            return Err(Error::condition(InternalErrorRead::missing_deletion_vector_content(
+            return Err(Error::new(InternalErrorRead::missing_deletion_vector_content(
                 file_id.to_string(),
             )));
         }
     };
     if vector.cardinality() != at.cardinality as u64 {
-        return Err(Error::condition(InternalErrorRead::deletion_vector_size_mismatch(
+        return Err(Error::new(InternalErrorRead::deletion_vector_size_mismatch(
             file_id.to_string(),
         )));
     }
@@ -521,7 +520,7 @@ fn retyped(array: &ArrayRef, ty: &DataType) -> Result<ArrayRef> {
     }
     let data = array.to_data().into_builder().data_type(ty.clone()).build();
     Ok(make_array(
-        data.map_err(|e| Error::condition(ArrowReadFailed::new(Cause::of(e))))?,
+        data.map_err(|e| Error::new(ArrowReadFailed::new(Cause::of(e))))?,
     ))
 }
 
@@ -554,9 +553,7 @@ impl Source {
                 store: storage.store().clone(),
                 path: storage.path(path)?,
             }),
-            (None, None) => Err(Error::condition(InternalErrorRead::missing_file_content(
-                file_id.to_string(),
-            ))),
+            (None, None) => Err(Error::new(InternalErrorRead::missing_file_content(file_id.to_string()))),
         }
     }
 }
@@ -665,15 +662,10 @@ impl From<PlannedVector> for TaskVector {
 }
 
 fn external(e: object_store::Error) -> ParquetError {
-    ParquetError::External(Box::new(e))
+    metalake_errors_transport::codec::parquet::tunnel(crate::storage::read_failed(e))
 }
 
 fn read_error(e: ParquetError) -> Error {
-    match e {
-        ParquetError::External(inner) => match inner.downcast::<object_store::Error>() {
-            Ok(e) => Error::Storage(*e),
-            Err(other) => Error::condition(ParquetReadFailed::new(("Parquet").to_string(), other.to_string())),
-        },
-        other => Error::condition(ParquetReadFailed::new("Parquet", Cause::of(other))),
-    }
+    use metalake_errors_transport::codec::parquet::{Side, decode};
+    decode(e, Side::Read("Parquet"))
 }

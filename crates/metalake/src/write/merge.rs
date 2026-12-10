@@ -118,14 +118,14 @@ impl Merge {
             let result = async { catalog.protocol().merge(&catalog.pg_session().await?, &call).await }.await;
             match result {
                 Ok(merged) => return Ok(merged.map(|r| r.commit_seq)),
-                Err(e) if attempt < ATTEMPTS && repeatable(e.kind(), false) => continue,
-                Err(e) if attempt < ATTEMPTS && e.rule() == Some("MRG-5") => {
+                Err(e) if attempt < ATTEMPTS && repeatable(&e, false) => continue,
+                Err(e) if attempt < ATTEMPTS && e.param("rule").as_deref() == Some("MRG-5") => {
                     call.vectors = self.unions(true).await?;
                     if call.vectors.is_empty() {
-                        return Err(e.into());
+                        return Err(e);
                     }
                 }
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(e),
             }
         }
     }
@@ -145,7 +145,7 @@ impl Merge {
         let parent = rows
             .iter()
             .find(|r| r.name == parent)
-            .ok_or_else(|| Error::condition(DependentRefNotFound::new(parent)))?
+            .ok_or_else(|| Error::new(DependentRefNotFound::new(parent)))?
             .ref_id;
         let mut sets = Vec::new();
         for name in self.branch.tables().await? {
@@ -196,13 +196,13 @@ async fn union_of(
 
 async fn files(catalog: &Catalog, ref_id: i32, table: &Table, at: Option<i64>) -> Result<BTreeMap<i64, PlannedFile>> {
     let session = catalog.session().await?;
-    Ok(catalog
+    catalog
         .protocol()
         .plan(&session, ref_id, table.id(), at, None)
         .await?
         .map_ok(|f| (f.file_id, f))
         .try_collect()
-        .await?)
+        .await
 }
 
 fn parse(report: Value) -> MergeReport {

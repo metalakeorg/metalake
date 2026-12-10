@@ -64,7 +64,7 @@ impl Ref {
 async fn check(storage: &Storage, path: String) -> Result<()> {
     match storage.store().head(&storage.path(&path)?).await {
         Ok(_) => Ok(()),
-        Err(object_store::Error::NotFound { .. }) => Err(Error::condition(EpochFileNotFound::new(path))),
-        Err(e) => Err(e.into()),
+        Err(object_store::Error::NotFound { .. }) => Err(Error::new(EpochFileNotFound::new(path))),
+        Err(e) => Err(crate::storage::read_failed(e)),
     }
 }

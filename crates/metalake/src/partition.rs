@@ -54,7 +54,7 @@ impl Transform {
             _ => match (width("bucket["), width("truncate[")) {
                 (Some(n), _) => Self::Bucket(n),
                 (_, Some(w)) => Self::Truncate(w),
-                _ => return Err(Error::condition(InvalidPartitionTransform::new(field).value(s))),
+                _ => return Err(Error::new(InvalidPartitionTransform::new(field).value(s))),
             },
         })
     }
@@ -105,7 +105,7 @@ impl Transform {
     /// others. A null maps to null.
     pub fn apply(&self, ty: &str, value: Scalar<'_>) -> Result<Value> {
         let refuse = || {
-            Error::condition(InternalErrorWrite::partition_transform_type_mismatch(
+            Error::new(InternalErrorWrite::partition_transform_type_mismatch(
                 ty.to_string(),
                 format!("{value:?}"),
             ))
@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(Transform::parse("truncate[4]", "f").unwrap(), Transform::Truncate(4));
         for refused in ["bucket[0]", "hours"] {
             let refused = Transform::parse(refused, "f").unwrap_err();
-            let report = refused.report().expect("a condition");
+            let report = &refused;
             assert_eq!(report.condition().name(), "INVALID_PARTITION_TRANSFORM");
             assert_eq!(report.param("partition_field").as_deref(), Some("f"));
         }

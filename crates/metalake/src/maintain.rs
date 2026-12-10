@@ -120,7 +120,7 @@ impl Maintenance {
         for task in self.files(table).await? {
             let path = task.path.filter(|p| under(p));
             if let Some(path) = path.filter(|p| !spelled.contains(p.as_str())) {
-                return Err(Error::condition(StorageListingFileNotFound::new(
+                return Err(Error::new(StorageListingFileNotFound::new(
                     path,
                     prefixes.iter().map(ToString::to_string),
                 )));
@@ -190,7 +190,7 @@ impl Maintenance {
             async move {
                 match storage.tail(&path, size, FOOTER_TAIL.min(size)).await {
                     Ok(tail) => Ok(footer_of(&tail).map(|footer| (path, footer))),
-                    Err(e) if e.is_missing_object() => Ok(None),
+                    Err(e) if e.is("STORAGE_OBJECT_NOT_FOUND") => Ok(None),
                     Err(e) => Err(e),
                 }
             }
@@ -225,9 +225,8 @@ impl Maintenance {
             .await?
             .into_iter()
             .find(|r| r.id() == table.ref_id());
-        let on = on.ok_or_else(|| {
-            Error::condition(DependentRefNotFound::new(table.ref_id().to_string()).table(table.name()))
-        })?;
+        let on =
+            on.ok_or_else(|| Error::new(DependentRefNotFound::new(table.ref_id().to_string()).table(table.name())))?;
         let options = WriteOptions {
             stored: true,
             ..Default::default()

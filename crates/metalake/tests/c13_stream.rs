@@ -436,7 +436,7 @@ async fn restore_after_intent_expired() -> Result<(), Box<dyn std::error::Error>
         .await;
     let refused = refused.expect_err("its intent expired");
     assert!(
-        matches!(&refused, Error::Protocol(e) if e.rule() == Some("RET-7")),
+        matches!(&refused, e if e.param("rule").as_deref() == Some("RET-7")),
         "{refused}"
     );
 
@@ -467,11 +467,8 @@ async fn cmt10_restore_collected_file_refused() -> Result<(), Box<dyn std::error
         .await
         .expect_err("its object went");
     assert!(
-        gone.report()
-            .is_some_and(|r| r.condition().name().starts_with("POINT_EXPIRED"))
-            || gone
-                .report()
-                .is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND")),
+        Some(&gone).is_some_and(|r| r.condition().name().starts_with("POINT_EXPIRED"))
+            || Some(&gone).is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND")),
         "{gone}"
     );
     Ok(())
@@ -584,7 +581,7 @@ async fn chg5_start_from_time() -> Result<(), Box<dyn std::error::Error>> {
     let cursor = read.cursor;
     let refused = on.stream(&t, Start::Cursor(cursor)).await.unwrap_err();
     assert_eq!(
-        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
         Some("AMBIGUOUS_CHANGE_FEED_START")
     );
     Ok(())
@@ -618,7 +615,7 @@ async fn chg4_follow_behind_retention_refused() -> Result<(), Box<dyn std::error
     catalog.maintenance().expire().await?;
     settle().await;
     let late = stream.next().await.expect_err("it fell behind");
-    let report = late.report().expect("a condition");
+    let report = &late;
     assert_eq!(report.condition().name(), "POINT_EXPIRED.CURSOR");
     assert_eq!(report.param("ref").as_deref(), Some("main"));
     Ok(())
@@ -636,7 +633,7 @@ async fn chg3_follow_unsupported_refs_refused() -> Result<(), Box<dyn std::error
         .await
         .expect_err("a merge would go unsaid");
     assert!(
-        branch.report().is_some_and(|r| r
+        Some(&branch).is_some_and(|r| r
             .condition()
             .name()
             .starts_with("UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH")),
@@ -645,13 +642,13 @@ async fn chg3_follow_unsupported_refs_refused() -> Result<(), Box<dyn std::error
     let tag = main.create_tag("v1").await?;
     let refused = tag.stream(&t, Start::Snapshot).await.unwrap_err();
     assert_eq!(
-        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
         Some("REF_READ_ONLY.TAG"),
         "a tag takes no commits"
     );
     let refused = main.at(seq).stream(&t, Start::Snapshot).await.unwrap_err();
     assert_eq!(
-        refused.report().map(|r| r.condition().name()).as_deref(),
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
         Some("REF_READ_ONLY.PAST_POINT"),
         "nor does the past"
     );
@@ -685,7 +682,7 @@ async fn follow_definition_change_refused() -> Result<(), Box<dyn std::error::Er
     settle().await;
     let changed = stream.next().await.expect_err("its schema is not the table's");
     assert!(
-        changed.report().is_some_and(|r| r
+        Some(&changed).is_some_and(|r| r
             .condition()
             .name()
             .starts_with("UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE")),
@@ -810,18 +807,14 @@ async fn follow_after_refusals() -> Result<(), Box<dyn std::error::Error>> {
     // A sequence the catalog has not drawn would leave out commits still to come.
     let ahead = main.stream(&t, Start::After(made + 1000)).await.unwrap_err();
     assert!(
-        ahead
-            .report()
-            .is_some_and(|r| r.condition().name().starts_with("SEQUENCE_OUT_OF_RANGE")),
+        Some(&ahead).is_some_and(|r| r.condition().name().starts_with("SEQUENCE_OUT_OF_RANGE")),
         "{ahead}"
     );
 
     // Before the table existed there is no read to follow from.
     let before = main.stream(&t, Start::After(0)).await.unwrap_err();
     assert!(
-        before
-            .report()
-            .is_some_and(|r| r.condition().name().starts_with("TABLE_SNAPSHOT_NOT_FOUND")),
+        Some(&before).is_some_and(|r| r.condition().name().starts_with("TABLE_SNAPSHOT_NOT_FOUND")),
         "{before}"
     );
 
@@ -829,9 +822,7 @@ async fn follow_after_refusals() -> Result<(), Box<dyn std::error::Error>> {
     let then = main.as_of(std::time::SystemTime::now());
     let timed = then.stream(&t, Start::After(made)).await.unwrap_err();
     assert!(
-        timed
-            .report()
-            .is_some_and(|r| r.condition().name().starts_with("AMBIGUOUS_CHANGE_FEED_START")),
+        Some(&timed).is_some_and(|r| r.condition().name().starts_with("AMBIGUOUS_CHANGE_FEED_START")),
         "{timed}"
     );
 

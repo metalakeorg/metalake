@@ -5,6 +5,7 @@
 //! A name says no ref: the ref is the session's, as `USE BRANCH`, a selector or `lake.on` set it, and a branch covers
 //! every catalog of the lake. A catalog is the first level of a nested namespace, the schema the levels after it.
 
+use metalake_errors_transport::report::Report;
 use std::fmt;
 
 use metalake_errors::InvalidRefName;
@@ -29,7 +30,7 @@ pub fn split_point(name: &str) -> Option<(&str, &str)> {
 /// Refuses a new ref's name that holds `@` (BR-4), as the protocol does, with the same words.
 pub fn check_ref_name(name: &str) -> crate::Result<()> {
     if name.contains(POINT_SEPARATOR) {
-        return Err(crate::Error::condition(InvalidRefName::new(name).core()));
+        return Err(crate::Error::new(InvalidRefName::new(name).core()));
     }
     Ok(())
 }
@@ -43,17 +44,8 @@ pub struct TablePath {
     pub name: String,
 }
 
-/// A name that names no table.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InvalidPath(String);
-
-impl fmt::Display for InvalidPath {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: a table is [[catalog.]schema.]table", self.0)
-    }
-}
-
-impl std::error::Error for InvalidPath {}
+/// The capsule: what carries an error between layers.
+pub type InvalidPath = Report;
 
 impl TablePath {
     /// A name as text, on `main`: its parts split at dots, the first of three or more the catalog, the last the table,
@@ -66,7 +58,7 @@ impl TablePath {
     pub fn parse_on(text: &str, on: &str) -> Result<Self, InvalidPath> {
         let parts: Vec<&str> = text.split(NAMESPACE_SEPARATOR).collect();
         if parts.iter().any(|part| part.is_empty()) {
-            return Err(InvalidPath(text.to_string()));
+            return Err(InvalidPath::new(metalake_errors::InvalidTablePath::new(text)));
         }
         let (namespace, name) = match parts.as_slice() {
             [name] => (vec![DEFAULT_CATALOG, DEFAULT_NAMESPACE], *name),
@@ -155,7 +147,7 @@ mod tests {
         assert_eq!(split_point("main"), None);
         assert!(check_ref_name("dev").is_ok());
         let refused = check_ref_name("y@x").unwrap_err();
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "INVALID_REF_NAME.CORE");
         assert_eq!(report.param("ref").as_deref(), Some("y@x"));
     }
@@ -204,7 +196,9 @@ mod tests {
     #[test]
     fn parse_empty_part_refused() {
         for text in ["", ".", "a..b", ".t", "n."] {
-            assert_eq!(TablePath::parse(text), Err(InvalidPath(text.to_string())));
+            let refused = TablePath::parse(text).unwrap_err();
+            assert!(refused.is("INVALID_TABLE_PATH"), "{refused}");
+            assert_eq!(refused.param("path").as_deref(), Some(text));
         }
     }
 

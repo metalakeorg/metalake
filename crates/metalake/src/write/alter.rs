@@ -132,18 +132,15 @@ where
                 doc,
             } => {
                 if column(&fields, table.name(), name).is_ok() {
-                    return Err(Error::condition(ColumnAlreadyExists::new(
-                        name,
-                        table.name().to_string(),
-                    )));
+                    return Err(Error::new(ColumnAlreadyExists::new(name, table.name().to_string())));
                 }
                 if *required && default.as_ref().is_none_or(Value::is_null) {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         MissingColumnDefault::new(table.name().to_string()).column(name),
                     ));
                 }
                 let ty = spec_type(ty).map_err(|e| {
-                    Error::condition(
+                    Error::new(
                         UnsupportedArrowType::new(ty.to_string())
                             .column(name)
                             .cause(Cause::of(e)),
@@ -177,7 +174,7 @@ where
                 // The files written with a spec over it read its type to read their partition (STA-4). Specs are the
                 // table's, on every ref (ID-5): a merge brings another branch's files, and their spec, to this one.
                 if let Some(spec_id) = spec_over(table, id) {
-                    return Err(Error::condition(CannotDropPartitionSourceColumn::new(name, spec_id)));
+                    return Err(Error::new(CannotDropPartitionSourceColumn::new(name, spec_id)));
                 }
                 fields.remove(&id);
                 // A column added by these same changes is never written.
@@ -189,7 +186,7 @@ where
             TableChange::RenameColumn { from, to } => {
                 let id = column(&fields, table.name(), from)?;
                 if column(&fields, table.name(), to).is_ok() {
-                    return Err(Error::condition(ColumnAlreadyExists::new(to, table.name())));
+                    return Err(Error::new(ColumnAlreadyExists::new(to, table.name())));
                 }
                 fields.get_mut(&id).expect("found").name = to.clone();
                 changed.insert(id);
@@ -197,7 +194,7 @@ where
             TableChange::Widen { column: name, ty } => {
                 let id = column(&fields, table.name(), name)?;
                 let to = spec_type(ty).map_err(|e| {
-                    Error::condition(
+                    Error::new(
                         UnsupportedArrowType::new(ty.to_string())
                             .column(name)
                             .cause(Cause::of(e)),
@@ -205,11 +202,7 @@ where
                 })?;
                 let field = fields.get_mut(&id).expect("found");
                 if !widens(&field.ty, &to) {
-                    return Err(Error::condition(CannotChangeColumnType::new(
-                        name,
-                        to,
-                        field.ty.to_string(),
-                    )));
+                    return Err(Error::new(CannotChangeColumnType::new(name, to, field.ty.to_string())));
                 }
                 field.ty = to;
                 changed.insert(id);
@@ -269,7 +262,7 @@ fn column(fields: &BTreeMap<i32, Field>, table: &str, name: &str) -> Result<i32>
         .values()
         .find(|f| f.parent_field_id.is_none() && f.name == name)
         .map(|f| f.field_id)
-        .ok_or_else(|| Error::condition(ColumnNotFound::new(name, table)))
+        .ok_or_else(|| Error::new(ColumnNotFound::new(name, table)))
 }
 
 /// A field of a partition spec (TBL-3), with its id once it has one.
@@ -283,7 +276,7 @@ struct SpecField {
 
 impl SpecField {
     fn of(value: &Value) -> Result<Self> {
-        let malformed = || Error::condition(InternalErrorLake::malformed_partition_field());
+        let malformed = || Error::new(InternalErrorLake::malformed_partition_field());
         let int = |v: &Value| v.as_i64().and_then(|v| i32::try_from(v).ok());
         Ok(Self {
             source_id: int(&value["source_ids"][0]).ok_or_else(malformed)?,
@@ -319,25 +312,25 @@ fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> 
         PartitionSource::Column(name) => column(fields, table, name)?,
         PartitionSource::FieldId(id) if fields.contains_key(id) => *id,
         PartitionSource::FieldId(id) => {
-            return Err(Error::condition(ColumnNotFound::new(id.to_string(), table).field_id()));
+            return Err(Error::new(ColumnNotFound::new(id.to_string(), table).field_id()));
         }
     };
     let source = &fields[&source_id];
     let transform =
         Transform::parse(&term.transform, term.name.as_deref().unwrap_or(&term.transform)).map_err(|_| {
-            Error::condition(
+            Error::new(
                 InvalidPartitionTransform::new(term.name.as_deref().unwrap_or(&term.transform)).value(&term.transform),
             )
         })?;
     if !usable_source(fields, source) {
-        return Err(Error::condition(
+        return Err(Error::new(
             InvalidPartitionField::new((term.name.as_deref().unwrap_or(&term.transform)).to_string())
                 .column(source.name.to_string())
                 .source_not_primitive(),
         ));
     }
     if !transform.applies(&source.ty) {
-        return Err(Error::condition(
+        return Err(Error::new(
             InvalidPartitionField::new(transform.to_string())
                 .column(source.name.to_string())
                 .r#type(source.ty.to_string())
@@ -349,7 +342,7 @@ fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> 
     let served = ["boolean", "int", "long", "float", "double", "string", "date"];
     let keeps_type = matches!(transform, Transform::Identity | Transform::Truncate(_));
     if keeps_type && !served.contains(&source.ty.as_str()) {
-        return Err(Error::condition(UnsupportedPartitionSourceType::new(
+        return Err(Error::new(UnsupportedPartitionSourceType::new(
             transform.to_string(),
             source.name.to_string(),
             source.ty.to_string(),
@@ -396,7 +389,7 @@ fn usable_source(fields: &BTreeMap<i32, Field>, field: &Field) -> bool {
 fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>, table: &str) -> Result<()> {
     let source = &fields[&new.source_id];
     if let Some(same) = spec.iter().find(|f| f.same_term(&new)) {
-        return Err(Error::condition(DuplicatePartitionField::new(
+        return Err(Error::new(DuplicatePartitionField::new(
             new.transform.to_string(),
             same.name.to_string(),
         )));
@@ -405,13 +398,13 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>,
         .iter()
         .any(|f| f.source_id == new.source_id && f.transform.is_time() && new.transform.is_time())
     {
-        return Err(Error::condition(DuplicateTimeTransform::new(
+        return Err(Error::new(DuplicateTimeTransform::new(
             new.transform.to_string(),
             source.name.to_string(),
         )));
     }
     if spec.iter().any(|f| f.name == new.name) {
-        return Err(Error::condition(
+        return Err(Error::new(
             PartitionFieldAlreadyExists::new(&new.name, table).partition_field(),
         ));
     }
@@ -421,7 +414,7 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>,
             .values()
             .any(|f| f.parent_field_id.is_none() && f.name == new.name)
     {
-        return Err(Error::condition(
+        return Err(Error::new(
             PartitionFieldAlreadyExists::new(&new.name, table).column_name(),
         ));
     }
@@ -442,7 +435,7 @@ fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>,
             PartitionSource::Column(name) => name.clone(),
             PartitionSource::FieldId(id) => format!("field {id}"),
         };
-        Error::condition(PartitionFieldNotFound::new(
+        Error::new(PartitionFieldNotFound::new(
             &term.transform,
             table,
             format!("{}({source})", term.transform),

@@ -75,7 +75,7 @@ impl TryFrom<Described> for Table {
 
     fn try_from(described: Described) -> Result<Self> {
         let definition: Value = serde_json::from_str(&described.definition).map_err(|e| {
-            Error::condition(InternalErrorLake::malformed_table_definition_with(|s| {
+            Error::new(InternalErrorLake::malformed_table_definition_with(|s| {
                 s.cause(Cause::of(e))
             }))
         })?;
@@ -87,7 +87,7 @@ impl Table {
     /// The table `describe` answered for a read of `ref_id` at `seq`.
     pub(crate) fn from_definition(ref_id: i32, seq: i64, d: &Value) -> Result<Self> {
         let malformed = |what: &str| {
-            Error::condition(InternalErrorLake::malformed_table_definition_with(|s| {
+            Error::new(InternalErrorLake::malformed_table_definition_with(|s| {
                 s.cause(format!("describe answered a definition without {what}"))
             }))
         };
@@ -303,7 +303,7 @@ mod tests {
         };
         let refused = Table::try_from(described).unwrap_err();
         assert_eq!(
-            refused.report().map(|r| r.condition().name()),
+            Some(&refused).map(|r| r.condition().name()),
             Some("INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION".into())
         );
     }

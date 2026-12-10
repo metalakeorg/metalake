@@ -182,7 +182,7 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
     );
     let refused = conflict.merge().commit().await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule().is_some()),
+        matches!(&refused, Err(e) if e.param("rule").as_deref().is_some()),
         "{refused:?}"
     );
     assert_eq!(
@@ -224,7 +224,7 @@ async fn merge_selected_table_and_split() -> Result<(), Box<dyn std::error::Erro
     cross.transaction().append(both).commit().await?;
     let refused = cross.merge().tables(&[&a]).commit().await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("MRG-7")),
+        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("MRG-7")),
         "{refused:?}"
     );
     cross.merge().tables(&[&a]).split().commit().await?;
@@ -255,7 +255,7 @@ async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>>
     );
     let refused = dev.merge().commit().await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("MRG-5")),
+        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("MRG-5")),
         "{refused:?}"
     );
 

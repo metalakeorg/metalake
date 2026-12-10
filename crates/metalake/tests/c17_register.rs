@@ -177,7 +177,7 @@ async fn c17_register_a_hive_directory() -> Result<(), Box<dyn std::error::Error
         ..request(true, false)
     };
     let refused = register(&main, &storage, &elsewhere).await.unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "WAREHOUSE_PATH_MISMATCH");
     assert_eq!(report.param("value").as_deref(), Some("s3://other/hive"));
     assert_eq!(report.param("warehouse").as_deref(), Some("memory://"));
@@ -264,7 +264,7 @@ async fn c17_register_discovers_and_remembers() -> Result<(), Box<dyn std::error
         ..found(None)
     };
     let said = register(&main, &storage, &unknown).await.unwrap_err();
-    let report = said.report().expect("a condition");
+    let report = &said;
     assert_eq!(report.condition().name(), "MISSING_REGISTER_SOURCE.TABLE_NOT_FOUND");
     assert_eq!(report.param("table").as_deref(), Some("ventas.nada"));
 
@@ -373,7 +373,7 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     // A table is not a schema.
     let parted = register_schema(&main, &storage, &schema("/wh/hive/curated.db/ventas")).await;
     let parted = parted.unwrap_err();
-    let report = parted.report().expect("a condition");
+    let report = &parted;
     assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE");
     assert!(
         report.param("path").is_some_and(|p| p.starts_with("dt=")),
@@ -381,7 +381,7 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     );
     let own = register_schema(&main, &storage, &schema("/wh/hive/curated.db/clientes")).await;
     let own = own.unwrap_err();
-    let report = own.report().expect("a condition");
+    let report = &own;
     assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE");
     assert_eq!(report.param("path").as_deref(), Some("000000_0"), "files of its own");
     Ok(())

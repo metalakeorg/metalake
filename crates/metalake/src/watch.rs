@@ -171,7 +171,7 @@ impl Marks {
             self.marks
                 .changed()
                 .await
-                .map_err(|_| Error::condition(InternalErrorTask::background()))?;
+                .map_err(|_| Error::new(InternalErrorTask::background()))?;
             if let Some(mark) = *self.marks.borrow_and_update() {
                 return Ok(mark);
             }

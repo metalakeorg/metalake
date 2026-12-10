@@ -133,7 +133,7 @@ impl Ref {
     pub async fn stream(&self, table: &Table, start: Start) -> Result<TableStream> {
         let from = self.time();
         if from.is_some() && matches!(start, Start::Cursor(_) | Start::After(_)) {
-            return Err(Error::condition(AmbiguousChangeFeedStart::new(table.name())));
+            return Err(Error::new(AmbiguousChangeFeedStart::new(table.name())));
         }
         // A sequence has no time to follow the feed from; a time does.
         let branch = if from.is_some() { self.latest() } else { self.clone() };
@@ -141,7 +141,7 @@ impl Ref {
         let catalog = self.catalog();
         let refs = catalog.describe_refs().await?;
         if refs.iter().any(|r| r.ref_id == self.id() && r.parent.is_some()) {
-            return Err(Error::condition(UnsupportedChangeFeedOnChildBranch::new(self.name())));
+            return Err(Error::new(UnsupportedChangeFeedOnChildBranch::new(self.name())));
         }
         let (table, from) = match from {
             Some(time) => {
@@ -153,7 +153,7 @@ impl Ref {
         let table = &table;
         let head = table
             .snapshot_id()
-            .ok_or_else(|| Error::condition(TableSnapshotNotFound::new(table.name(), self.name()).no_snapshot()))?;
+            .ok_or_else(|| Error::new(TableSnapshotNotFound::new(table.name(), self.name()).no_snapshot()))?;
         let schema_seq = schema_seq(catalog, table, head).await?;
         let schema = change_schema(table.schema());
         let (cursor, position) = match &start {
@@ -271,11 +271,7 @@ impl Ref {
     /// old (CHG-1): chained, `(a, b]` then `(b, c]` take each commit once.
     pub async fn changes(&self, table: &Table, after: i64, until: Option<i64>) -> Result<TableChanges> {
         if let Some(until) = until.filter(|until| *until < after) {
-            return Err(Error::condition(InvalidChangeFeedRange::new(
-                table.name(),
-                after,
-                until,
-            )));
+            return Err(Error::new(InvalidChangeFeedRange::new(table.name(), after, until)));
         }
         let mut stream = self.stream(table, Start::After(after)).await?;
         let mut tasks = Vec::new();
@@ -301,7 +297,7 @@ async fn cursor_after(branch: &Ref, table: &Table, seq: i64) -> Result<StreamCur
     let catalog = branch.catalog();
     let (_, stable) = catalog.stable_point().await?;
     if seq > stable {
-        return Err(Error::condition(SequenceOutOfRange::new(
+        return Err(Error::new(SequenceOutOfRange::new(
             table.name(),
             seq,
             stable,
@@ -312,7 +308,7 @@ async fn cursor_after(branch: &Ref, table: &Table, seq: i64) -> Result<StreamCur
     let p = catalog.protocol();
     let snapshot = p.snapshot_at(&session, branch.id(), table.id(), Some(seq)).await?;
     let snapshot = snapshot.ok_or_else(|| {
-        Error::condition(
+        Error::new(
             TableSnapshotNotFound::new(table.name(), branch.name())
                 .seq(seq)
                 .before_creation(),
@@ -424,7 +420,7 @@ impl TableStream {
         if position < floor {
             let current = p.snapshot_at(&session, id, table_id, Some(floor)).await?;
             if current.is_some_and(|s| s > position) {
-                return Err(Error::condition(
+                return Err(Error::new(
                     PointExpired::new(self.branch.name())
                         .table(self.table.name())
                         .position(position)
@@ -439,9 +435,7 @@ impl TableStream {
         if let Some(last) = last
             && schema_seq(&self.catalog, &self.table, last.commit_seq).await? > self.schema_seq
         {
-            return Err(Error::condition(UnsupportedChangeFeedColumnChange::new(
-                self.table.name(),
-            )));
+            return Err(Error::new(UnsupportedChangeFeedColumnChange::new(self.table.name())));
         }
 
         let (mut tasks, mut position) = (Vec::new(), self.position);
@@ -484,7 +478,7 @@ async fn seq_as_of(branch: &Ref, table: &Table, time: SystemTime) -> Result<i64>
     }
     let seq = p.as_of_time(&session, branch.id(), table.id(), time).await?;
     seq.ok_or_else(|| {
-        Error::condition(
+        Error::new(
             TableSnapshotNotFound::new(table.name(), branch.name())
                 .time((format!("{time:?}")).to_string())
                 .before_creation(),
@@ -496,7 +490,7 @@ async fn seq_as_of(branch: &Ref, table: &Table, time: SystemTime) -> Result<i64>
 async fn schema_seq(catalog: &Catalog, table: &Table, snapshot: i64) -> Result<i64> {
     let found = catalog.ancestors(table, &[snapshot], 1, None).await?;
     let found = found.last().map(|s| s.schema_seq);
-    found.ok_or_else(|| Error::condition(InternalErrorLake::table_snapshot_not_found(table.name(), snapshot)))
+    found.ok_or_else(|| Error::new(InternalErrorLake::table_snapshot_not_found(table.name(), snapshot)))
 }
 
 /// What a file's change delivers: an added file's live rows; a removed file's rows that were live, by the vector it had;
@@ -508,7 +502,7 @@ fn task_of(seq: i64, committed_at: SystemTime, c: CommitChange) -> Result<Stream
         "removed" => (RowChange::Delete, TaskRows::Live, before),
         "vector" => (RowChange::Delete, TaskRows::DeletedSince(before), after),
         other => {
-            return Err(Error::condition(InternalErrorLake::malformed_commit_change_with(|s| {
+            return Err(Error::new(InternalErrorLake::malformed_commit_change_with(|s| {
                 s.value(other)
             })));
         }
@@ -541,7 +535,7 @@ fn optional_vector(value: &Option<Value>) -> Result<Option<TaskVector>> {
 /// A vector as CHG-2 gives it, in JSON.
 fn vector_of(v: &Value) -> Result<TaskVector> {
     let number = |key: &str| v.get(key).and_then(Value::as_i64);
-    let needed = |key: &str| number(key).ok_or_else(|| Error::condition(InternalErrorLake::malformed_commit_change()));
+    let needed = |key: &str| number(key).ok_or_else(|| Error::new(InternalErrorLake::malformed_commit_change()));
     let inline = v.get("inline").and_then(Value::as_str).map(hex).transpose()?;
     Ok(TaskVector {
         begin_seq: 0,
@@ -555,7 +549,7 @@ fn vector_of(v: &Value) -> Result<TaskVector> {
 
 /// The bytes of a `bytea` as JSON writes it: `\x` and two digits for each.
 fn hex(text: &str) -> Result<Vec<u8>> {
-    let corrupt = || Error::condition(InternalErrorLake::malformed_commit_change());
+    let corrupt = || Error::new(InternalErrorLake::malformed_commit_change());
     let digits = text.strip_prefix("\\x").ok_or_else(corrupt)?;
     if !digits.len().is_multiple_of(2) || !digits.is_ascii() {
         return Err(corrupt());
@@ -587,13 +581,12 @@ fn with_change(
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|d| i64::try_from(d.as_micros()).ok())
-        .ok_or_else(|| Error::condition(InternalErrorLake::commit_time_out_of_range(seq)))?;
+        .ok_or_else(|| Error::new(InternalErrorLake::commit_time_out_of_range(seq)))?;
     let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
     columns.push(Arc::new(StringArray::from(vec![change.name(); rows])));
     columns.push(Arc::new(Int64Array::from(vec![seq; rows])));
     columns.push(Arc::new(
         TimestampMicrosecondArray::from(vec![micros; rows]).with_timezone("UTC"),
     ));
-    RecordBatch::try_new(schema.clone(), columns)
-        .map_err(|e| Error::condition(ArrowBatchBuildFailed::new(Cause::of(e))))
+    RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::new(ArrowBatchBuildFailed::new(Cause::of(e))))
 }

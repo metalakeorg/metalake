@@ -53,7 +53,7 @@ impl Auth {
             "gcp-iam" => Self::GcpIam,
             "azure-entra" => Self::AzureEntra,
             other => {
-                return Err(metalake_pg::Error::condition(InvalidCredentialMethod::new(name, other)).into());
+                return Err(metalake_pg::Error::new(InvalidCredentialMethod::new(name, other)));
             }
         })
     }
@@ -84,8 +84,7 @@ impl Auth {
     #[cfg_attr(not(feature = "s3"), allow(unused_variables))]
     pub fn credential(self, postgres: &str) -> crate::Result<Option<Arc<dyn Credential>>> {
         #[allow(unused_variables)]
-        let unbuilt =
-            |cloud: &str| metalake_pg::Error::condition(BuildFeatureNotEnabled::new(cloud).cloud_credential());
+        let unbuilt = |cloud: &str| metalake_pg::Error::new(BuildFeatureNotEnabled::new(cloud).cloud_credential());
         match self {
             Self::Password => Ok(None),
             #[cfg(feature = "s3")]
@@ -113,17 +112,18 @@ impl Auth {
         }
         let name = self.name();
         if crate::environment::has_password(postgres) {
-            return Err(metalake_pg::Error::condition(
+            return Err(metalake_pg::Error::new(
                 AmbiguousPostgresCredential::new(name).connection_string_credential(),
-            )
-            .into());
+            ));
         }
         let (_, tls) = metalake_pg::tls::split(postgres)?;
         let postgres = match (tls.named, tls.mode) {
             (false, _) => with_mode(postgres, "verify-full"),
             (true, mode) if mode >= SslMode::VerifyCa => postgres.to_string(),
             (true, _) => {
-                return Err(metalake_pg::Error::condition(CannotSendCredentialToUnverifiedPostgres::new(name)).into());
+                return Err(metalake_pg::Error::new(CannotSendCredentialToUnverifiedPostgres::new(
+                    name,
+                )));
             }
         };
         let credential = self.credential(&postgres)?;
@@ -144,7 +144,9 @@ fn with_mode(postgres: &str, mode: &str) -> String {
 /// A failure of a cloud's identity, for the credentials of the cloud features (not yet in the inventory of points).
 #[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
 pub(crate) fn error(message: impl Into<String>) -> metalake_pg::Error {
-    metalake_pg::Error::new(metalake_pg::ErrorKind::Postgres, message)
+    metalake_pg::Error::new(metalake_errors::CloudCredentialFailed::new(
+        metalake_errors::Cause::from(message.into()),
+    ))
 }
 
 #[cfg(test)]
@@ -157,7 +159,7 @@ mod tests {
             assert_eq!(Auth::parse(name).unwrap().name(), name);
         }
         let refused = Auth::parse("kerberos").unwrap_err();
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "INVALID_CREDENTIAL_METHOD");
         assert_eq!(report.param("value").as_deref(), Some("kerberos"));
         assert!(Auth::Password.credential("host=h user=u").unwrap().is_none());
@@ -173,7 +175,7 @@ mod tests {
         }
         let refused = Auth::named(Some("kerberos")).unwrap_err();
         assert_eq!(
-            refused.report().map(|r| r.condition().name()),
+            Some(&refused).map(|r| r.condition().name()),
             Some("INVALID_CREDENTIAL_METHOD".into())
         );
     }
@@ -203,7 +205,7 @@ mod tests {
                 ),
             ] {
                 let error = auth.prepared(refused).expect_err(refused);
-                let report = error.report().expect("a condition");
+                let report = &error;
                 assert_eq!(report.condition().name(), condition, "{refused}");
                 assert_eq!(report.param("credential").as_deref(), Some(auth.name()), "{refused}");
             }

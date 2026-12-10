@@ -141,18 +141,12 @@ async fn table_with_id_resolves_by_name() -> Result<(), Error> {
     let dev = main.create_branch("dev").await?;
     dev.transaction().define(id, json!({"drop": true})).commit().await?;
     assert!(
-        dev.table_with_id(id)
-            .await
-            .unwrap_err()
-            .report()
+        Some(&dev.table_with_id(id).await.unwrap_err())
             .is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND"))
     );
     assert!(main.table_with_id(id).await.is_ok(), "main still has it");
     assert!(
-        main.table_with_id(Uuid::from_u128(7))
-            .await
-            .unwrap_err()
-            .report()
+        Some(&main.table_with_id(Uuid::from_u128(7)).await.unwrap_err())
             .is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND"))
     );
     Ok(())

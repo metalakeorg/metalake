@@ -11,13 +11,7 @@ use metalake_errors_transport::report::FrameKind;
 
 /// Whether `e` is the refusal of TT-1: the condition of a Postgres that keeps no commit timestamps, by its rule.
 fn untimed(e: &Error) -> bool {
-    let rule = match e {
-        Error::Protocol(e) => e.rule(),
-        _ => None,
-    };
-    rule == Some("TT-1")
-        && e.report()
-            .is_some_and(|r| r.condition().name() == "COMMIT_TIME_NOT_TRACKED")
+    e.is("COMMIT_TIME_NOT_TRACKED")
 }
 
 /// The catalog made while the server keeps commit timestamps.
@@ -47,7 +41,7 @@ async fn lost() {
     let config = CatalogConfig::new(url(), REFUSED).warehouse("memory:///tt1");
     let refused = Catalog::init(config.clone(), None).await.unwrap_err();
     assert!(untimed(&refused), "{refused}");
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert!(
         report.param("postgres").is_some_and(|p| p.starts_with("postgres://")),
         "{refused}"

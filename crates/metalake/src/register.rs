@@ -145,7 +145,7 @@ struct Candidate {
 pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<Report> {
     for (column, ty) in &r.partition {
         if !PARTITION_TYPES.contains(ty) {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidRegisterPartitionField::new(column.to_string())
                     .column(column.to_string())
                     .r#type(ty.to_string())
@@ -165,9 +165,9 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
             .properties()
             .get(SOURCE_PROPERTY)
             .cloned()
-            .ok_or_else(|| Error::condition(MissingRegisterSource::new(name.to_string(), on.name()).no_source()))?,
+            .ok_or_else(|| Error::new(MissingRegisterSource::new(name.to_string(), on.name()).no_source()))?,
         (None, None) => {
-            return Err(Error::condition(
+            return Err(Error::new(
                 MissingRegisterSource::new(name.to_string(), on.name()).table_not_found(),
             ));
         }
@@ -198,7 +198,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     let mapping = match &existing {
         Some(table) => Some(
             NameMapping::of_table(table)?
-                .ok_or_else(|| Error::condition(NameMappingNotFound::new(&report.table, on.name())))?,
+                .ok_or_else(|| Error::new(NameMappingNotFound::new(&report.table, on.name())))?,
         ),
         None => None,
     };
@@ -437,7 +437,7 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
         let relative = object.url[source.len()..].trim_start_matches('/');
         let Some((first, _)) = relative.split_once('/') else {
             if !(relative.starts_with('_') || relative.starts_with('.')) {
-                return Err(Error::condition(
+                return Err(Error::new(
                     InvalidRegisterSchemaSource::new(
                         r.namespace.join("."),
                         source.to_string(),
@@ -452,7 +452,7 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
             continue;
         }
         if first.contains('=') {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidRegisterSchemaSource::new(
                     r.namespace.join("."),
                     source.to_string(),
@@ -549,7 +549,7 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
     };
     let (metadata, footer_size) = footer(storage, &listed)
         .await?
-        .map_err(|why| Error::condition(InternalErrorWrite::malformed_registered_footer(&c.url, why.to_string())))?;
+        .map_err(|why| Error::new(InternalErrorWrite::malformed_registered_footer(&c.url, why.to_string())))?;
     let statistics = stats::of_footer(table, &metadata, &HashMap::new());
     Ok(statistics.into_file_add(
         table.id(),
@@ -688,7 +688,7 @@ fn partitioning_of(table: &Table) -> Result<Vec<(String, String)>> {
                 (Some((name, ty)), Some("identity")) if PARTITION_TYPES.contains(ty) => {
                     Ok((name.to_string(), ty.to_string()))
                 }
-                _ => Err(Error::condition(UnsupportedRegisterPartition::new(
+                _ => Err(Error::new(UnsupportedRegisterPartition::new(
                     (f["name"].as_str().unwrap_or_default()).to_string(),
                     table.name(),
                     (column.map_or("", |(name, _)| *name)).to_string(),
@@ -789,7 +789,7 @@ fn check_partitioning(table: &Table, declared: &[(&str, &str)]) -> Result<()> {
         .map(|(c, _)| (c.to_string(), "identity".into()))
         .collect();
     if has != wanted {
-        return Err(Error::condition(RegisterPartitionConflict::new(
+        return Err(Error::new(RegisterPartitionConflict::new(
             wanted.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>().join(", "),
             table.name(),
             format!("{wanted:?}"),
@@ -881,7 +881,7 @@ impl Merged {
             }
         }
         if fields.is_empty() {
-            return Err(Error::condition(RegisterFilesNotFound::new(source)));
+            return Err(Error::new(RegisterFilesNotFound::new(source)));
         }
         Ok(Schema::new(fields))
     }
@@ -941,7 +941,7 @@ mod tests {
         assert_eq!(resolved(&memory, "wh/hive/t").unwrap(), "memory:///wh/hive/t");
         assert_eq!(resolved(&memory, "memory:///wh/hive/t").unwrap(), "memory:///wh/hive/t");
         let refused = resolved(&memory, "s3://other/t").unwrap_err();
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "WAREHOUSE_PATH_MISMATCH");
         assert_eq!(report.param("warehouse").as_deref(), Some("memory://"));
     }

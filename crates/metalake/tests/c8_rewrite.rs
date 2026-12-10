@@ -17,7 +17,6 @@ use metalake::vectors::Deletes;
 use metalake::{
     Catalog, CatalogConfig, Error, NewTable, Ref, Scan, ScanTask, Storage, Table, TableWriter, WriteOptions,
 };
-use metalake_pg::ErrorKind;
 
 fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
     let schema = Schema::new(vec![Field::new("k", DataType::Int64, false)]);
@@ -216,7 +215,7 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     delete_first(&main, &read, &storage, files[0].file_id).await?;
     let refused = catalog.maintenance().compact(&read, &storage).await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.kind() == ErrorKind::Invalid && e.rule() == Some("CMT-11")),
+        matches!(&refused, Err(e) if e.param("postgres_sqlstate").as_deref() == Some("22023") && e.param("rule").as_deref() == Some("CMT-11")),
         "{refused:?}"
     );
     let t = main.table(&["db"], "t").await?;
@@ -228,7 +227,7 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     deletes.insert(files[1].file_id, 0);
     let refused = main.transaction().delete(&t, &storage, deletes).commit().await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("CMT-7")),
+        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("CMT-7")),
         "{refused:?}"
     );
     Ok(())

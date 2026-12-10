@@ -15,7 +15,7 @@ use metalake_pg::{Pool, Protocol};
 
 /// The full name of the condition an error was raised as, if it was raised as one.
 fn condition(e: &Error) -> Option<String> {
-    e.report().map(|r| r.condition().name())
+    Some(&e).map(|r| r.condition().name())
 }
 
 fn url() -> String {
@@ -214,7 +214,7 @@ async fn writer_schema_mismatch_refused() -> Result<(), Box<dyn std::error::Erro
     columns[0] = Arc::new(Int64Array::from(vec![Some(1), None, Some(3)]));
     let with_null = RecordBatch::try_new(Arc::new(nullable), columns)?;
     let refused = writer.write(&with_null).await.unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "NOT_NULL_VIOLATION");
     assert_eq!(report.param("column").as_deref(), Some("k"));
 
@@ -235,7 +235,7 @@ async fn writer_schema_mismatch_refused() -> Result<(), Box<dyn std::error::Erro
     columns[0] = Arc::new(arrow_array::Int32Array::from(vec![1, 2, 3]));
     let wrong = RecordBatch::try_new(Arc::new(wrong), columns)?;
     let refused = writer.write(&wrong).await.unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "COLUMN_TYPE_MISMATCH");
     assert_eq!(report.param("column").as_deref(), Some("k"));
 

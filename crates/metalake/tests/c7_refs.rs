@@ -16,7 +16,7 @@ use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Scan, Storage, Table, TableWriter, WriteOptions};
 use metalake_pg::records::FileAdd;
-use metalake_pg::{Commit, ErrorKind, Pool, Protocol};
+use metalake_pg::{Commit, Pool, Protocol};
 use serde_json::json;
 
 fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
@@ -162,7 +162,7 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         .tables()
         .await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.kind() == ErrorKind::Invalid),
+        matches!(&refused, Err(e) if e.param("postgres_sqlstate").as_deref() == Some("22023")),
         "{refused:?}"
     );
 
@@ -228,7 +228,7 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(refs, ["main", "old", "v1"]);
     old.delete().await?;
     let refused = catalog.branch("old").await.unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "REF_NOT_FOUND");
     assert_eq!(report.param("ref").as_deref(), Some("old"));
     Ok(())

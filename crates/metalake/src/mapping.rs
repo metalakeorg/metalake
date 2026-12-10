@@ -40,7 +40,7 @@ impl NameMapping {
     pub fn parse(json: &str, table: &str) -> Result<Self> {
         serde_json::from_str(json)
             .map(Self)
-            .map_err(|e| Error::condition(InvalidNameMapping::new(table, Cause::of(e))))
+            .map_err(|e| Error::new(InvalidNameMapping::new(table, Cause::of(e))))
     }
 
     /// Iceberg's JSON of the mapping.
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(unnamed.fields()[0].field_id, None);
         assert_eq!(unnamed.to_json(), r#"[{"names":["gone"]}]"#);
         let refused = NameMapping::parse(r#"{"field-id": 1}"#, "t").unwrap_err();
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "INVALID_NAME_MAPPING");
         assert_eq!(report.param("table").as_deref(), Some("t"));
     }

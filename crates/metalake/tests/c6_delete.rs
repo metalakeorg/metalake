@@ -193,7 +193,7 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
     nowhere.insert(999_999, 0);
     let refused = main.transaction().delete(&t, &storage, nowhere).commit().await;
     let refused = refused.unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "CONCURRENT_FILE_REMOVE");
     assert_eq!(report.param("file").as_deref(), Some("999999"));
     assert_eq!(planned.iter().filter(|t| t.vector.is_some()).count(), 2);
@@ -261,7 +261,7 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
     main.transaction().remove(&read, [planned[0].file_id]).commit().await?;
     let refused = main.transaction().delete(&read, &storage, more).commit().await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("CMT-7")),
+        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("CMT-7")),
         "{refused:?}"
     );
     let orphans = Protocol::new(&schema).orphans(&pool.get().await?, Some(later)).await?;

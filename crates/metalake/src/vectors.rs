@@ -36,7 +36,7 @@ impl DeletionVector {
 
     /// The vector a `deletion-vector-v1` blob holds, after checking its length, magic and checksum.
     pub fn from_blob(blob: &[u8]) -> Result<Self> {
-        let corrupt = |_: &str| Error::condition(DeletionVectorCorrupted::malformed_content());
+        let corrupt = |_: &str| Error::new(DeletionVectorCorrupted::malformed_content());
         if blob.len() < 20 {
             return Err(corrupt("is too short"));
         }
@@ -53,8 +53,12 @@ impl DeletionVector {
             return Err(corrupt("has a checksum that does not match"));
         }
         let mut bitmap = &body[4..];
-        let positions = RoaringTreemap::deserialize_from(&mut bitmap)
-            .map_err(|e| corrupt(&format!("holds no Roaring bitmap: {e}")))?;
+        let positions =
+            RoaringTreemap::deserialize_from(&mut bitmap).map_err(|_e| {
+                metalake_errors_transport::report::Report::new(
+                    metalake_errors::DeletionVectorCorrupted::malformed_content(),
+                )
+            })?;
         if !bitmap.is_empty() {
             return Err(corrupt("has bytes after its bitmap"));
         }
@@ -176,12 +180,12 @@ impl Deletes {
             batch
                 .column_by_name(name)
                 .and_then(|c| c.as_primitive_opt::<Int64Type>())
-                .ok_or_else(|| Error::condition(MissingRowPositionColumns::new(name)))
+                .ok_or_else(|| Error::new(MissingRowPositionColumns::new(name)))
         };
         let (files, positions) = (column(FILE_ID)?, column(POSITION)?);
         for (file, position) in files.values().iter().zip(positions.values()) {
             let position = u64::try_from(*position)
-                .map_err(|_| Error::condition(RowPositionOutOfRange::new(i64::MAX, *position).negative()))?;
+                .map_err(|_| Error::new(RowPositionOutOfRange::new(i64::MAX, *position).negative()))?;
             self.insert(*file, position);
         }
         Ok(())
@@ -217,7 +221,7 @@ mod tests {
         let corrupted = |refused: Result<DeletionVector>, what: &str| {
             let refused = refused.expect_err(what);
             assert_eq!(
-                refused.report().map(|r| r.condition().name()),
+                Some(&refused).map(|r| r.condition().name()),
                 Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT".into()),
                 "{what}"
             );

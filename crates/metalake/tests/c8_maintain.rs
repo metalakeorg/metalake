@@ -18,7 +18,7 @@ use metalake::vectors::Deletes;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Retention, Scan, Storage, Table, TableWriter, WriteOptions};
 use metalake_pg::records::FileAdd;
 use metalake_pg::records::VectorSet;
-use metalake_pg::{Commit, ErrorKind, Merge, Pool, Protocol};
+use metalake_pg::{Commit, Merge, Pool, Protocol};
 use object_store::ObjectStoreExt;
 
 fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
@@ -178,7 +178,7 @@ async fn sweep_retries_failed_ignores_missing() -> Result<(), Box<dyn std::error
     store.report_missing(vec![paths[0].clone()]);
     store.refuse_deletes(vec![paths[1].clone()]);
     let failed = maintain.sweep(&storage).await;
-    assert!(matches!(failed, Err(Error::Storage(_))), "{failed:?}");
+    assert!(matches!(&failed, Err(e) if e.is("STORAGE_READ_FAILED")), "{failed:?}");
     let left = objects(&store).await;
     assert!(left.contains(&paths[1].to_string()), "{left:?}");
 
@@ -217,7 +217,7 @@ async fn orphan_upload_removed() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     store.refuse_deletes(refused);
     let failed = catalog.maintenance().batch(1).orphans(&storage).await;
-    assert!(matches!(failed, Err(Error::Storage(_))), "{failed:?}");
+    assert!(matches!(&failed, Err(e) if e.is("STORAGE_READ_FAILED")), "{failed:?}");
     assert_eq!(objects(&store).await.len(), 4);
     store.refuse_deletes(vec![]);
 
@@ -295,7 +295,9 @@ async fn cmt9_expired_puffin_intent_refused() -> Result<(), Box<dyn std::error::
         cardinality: 1,
         inline: None,
     };
-    let refused = |e: &metalake_pg::Error| e.kind() == ErrorKind::Invalid && e.rule() == Some("RET-7");
+    let refused = |e: &metalake_pg::Error| {
+        e.param("postgres_sqlstate").as_deref() == Some("22023") && e.param("rule").as_deref() == Some("RET-7")
+    };
 
     let commit = Commit {
         ref_id: main.id(),
@@ -373,7 +375,7 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     tokio::time::sleep(Duration::from_millis(50)).await;
     let refused = main.transaction().append(late).commit().await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("RET-7")),
+        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("RET-7")),
         "{refused:?}"
     );
     Ok(())

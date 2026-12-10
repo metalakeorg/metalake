@@ -111,7 +111,7 @@ impl Evolve {
                 .ok_or_else(|| ArrowError::SchemaError(format!("its partition value {value} is not a {}", spec.ty))),
             _ => self.of(field, file, rows),
         };
-        column.map_err(|e| Error::condition(ArrowCastFailed::new(field.name(), Cause::of(e))))
+        column.map_err(|e| Error::new(ArrowCastFailed::new(field.name(), Cause::of(e))))
     }
 
     fn of(&self, field: &ArrowField, file: Option<&ArrayRef>, rows: usize) -> Arrow<ArrayRef> {
@@ -407,7 +407,7 @@ mod tests {
         assert_eq!(nulls.null_count(), 3);
         let required = evolve.column(&arrow(&fields[1], DataType::Int64), None, 3);
         let cast_failed = |e: Error, field: &str| {
-            let report = e.report().expect("a condition");
+            let report = &e;
             assert_eq!(report.condition().name(), "ARROW_CAST_FAILED", "{field}");
             assert_eq!(report.param("field").as_deref(), Some(field));
         };

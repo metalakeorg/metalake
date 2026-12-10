@@ -21,7 +21,7 @@ pub fn url() -> String {
 
 /// The full name (`NAME` or `NAME.REASON`) of the condition an error was raised as, if it was raised as one.
 pub fn condition(e: &metalake::Error) -> Option<String> {
-    e.report().map(|r| r.condition().name())
+    Some(&e).map(|r| r.condition().name())
 }
 
 /// The full name of the condition a refused call was raised as; a call that was not refused fails the test.

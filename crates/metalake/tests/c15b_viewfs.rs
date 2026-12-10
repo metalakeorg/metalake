@@ -23,7 +23,7 @@ fn c15b_viewfs_without_fallback() {
     unsafe { std::env::set_var("HADOOP_CONF_DIR", &conf) };
 
     let refused = Storage::new("viewfs://cluster/lake", Vec::<(String, String)>::new()).unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "MISSING_VIEWFS_FALLBACK");
     assert_eq!(
         report.param("path").as_deref(),

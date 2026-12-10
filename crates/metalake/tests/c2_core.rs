@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use arrow_schema::{DataType, Field, Fields, Schema};
 use bytes::Bytes;
 use metalake::schema::FIELD_ID;
-use metalake::{Catalog, CatalogConfig, Error, Storage};
+use metalake::{Catalog, CatalogConfig, Storage};
 use metalake_pg::{Commit, CreateRef, Pool, Protocol};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -148,22 +148,15 @@ async fn table_arrow_schema_by_ref() -> Result<(), Box<dyn std::error::Error>> {
 
     assert_eq!(main.table(&["ops"], "t").await?.id(), other);
     assert!(
-        main.table(&["db"], "nope")
-            .await
-            .unwrap_err()
-            .report()
+        Some(&main.table(&["db"], "nope").await.unwrap_err())
             .is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND"))
     );
     assert!(
-        catalog
-            .branch("nope")
-            .await
-            .unwrap_err()
-            .report()
+        Some(&catalog.branch("nope").await.unwrap_err())
             .is_some_and(|r| r.condition().name().starts_with("REF_NOT_FOUND"))
     );
     let refused = catalog.tag("dev").await.unwrap_err();
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "REF_NOT_FOUND");
     assert_eq!(
         (report.param("ref").as_deref(), report.param("kind").as_deref()),
@@ -190,10 +183,10 @@ async fn storage_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(storage.get(&file).await?, Bytes::from_static(b"PAR1"));
         storage.delete(&file).await?;
         storage.delete(&file).await?;
-        assert!(matches!(storage.get(&file).await, Err(Error::Storage(_))));
+        assert!(matches!(storage.get(&file).await, Err(e) if e.is("STORAGE_OBJECT_NOT_FOUND")));
         let refused = storage.path("s3://elsewhere/a").unwrap_err();
         assert_eq!(
-            refused.report().map(|r| r.condition().name()).as_deref(),
+            Some(&refused).map(|r| r.condition().name()).as_deref(),
             Some("WAREHOUSE_PATH_MISMATCH")
         );
     }

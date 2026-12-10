@@ -15,7 +15,7 @@ use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::partition::Scalar;
 use metalake::{
-    Catalog, CatalogConfig, Error, NewTable, PartitionTerm, Scan, Storage, TableChange, TableWriter, WriteOptions,
+    Catalog, CatalogConfig, NewTable, PartitionTerm, Scan, Storage, TableChange, TableWriter, WriteOptions,
 };
 use serde_json::json;
 
@@ -262,12 +262,16 @@ async fn partition_evolution() -> Result<(), Box<dyn std::error::Error>> {
 
     // Back to month(ts): its term keeps the id it had in spec 0, as Iceberg recycles one.
     let back = TableChange::SetPartitioning(vec![PartitionTerm::new("ts", "month").named("m")]);
-    main.transaction().alter(&t, &[back.clone()]).await?.commit().await?;
+    main.transaction()
+        .alter(&t, std::slice::from_ref(&back))
+        .await?
+        .commit()
+        .await?;
     // A spec built on a read the table has changed since conflicts, rather than replace the spec committed meanwhile.
     let stale = TableChange::AddPartitionField(PartitionTerm::new("k", "bucket[4]"));
     let conflict = main.transaction().alter(&t, &[stale]).await?.commit().await;
     assert!(
-        matches!(&conflict, Err(Error::Protocol(e)) if e.kind() == metalake::ErrorKind::Conflict),
+        matches!(&conflict, Err(e) if e.condition().kind() == metalake_errors::Kind::Conflict),
         "{conflict:?}"
     );
     let t = main.table(&["db"], "t").await?;

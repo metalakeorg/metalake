@@ -36,7 +36,7 @@ fn child<'a>(fields: &'a [Field], parent: &Field, name: &str) -> Result<&'a Fiel
     fields
         .iter()
         .find(|f| f.parent_field_id == Some(parent.field_id) && f.name == name)
-        .ok_or_else(|| Error::condition(InternalErrorLake::missing_nested_field(parent.ty.to_string())))
+        .ok_or_else(|| Error::new(InternalErrorLake::missing_nested_field(parent.ty.to_string())))
 }
 
 fn arrow_field(fields: &[Field], f: &Field, name: &str) -> Result<ArrowField> {
@@ -79,20 +79,18 @@ pub fn arrow_type(ty: &str) -> Result<DataType> {
                 match (p, s) {
                     (Ok(p), Ok(s)) if (1..=38).contains(&p) => DataType::Decimal128(p, s),
                     _ => {
-                        return Err(Error::condition(
-                            InvalidTypeParameter::new(ty, other).decimal_precision(),
-                        ));
+                        return Err(Error::new(InvalidTypeParameter::new(ty, other).decimal_precision()));
                     }
                 }
             } else if let Some(length) = other.strip_prefix("fixed[").and_then(|r| r.strip_suffix(']')) {
                 match length.parse::<i32>() {
                     Ok(l) if l >= 1 => DataType::FixedSizeBinary(l),
                     _ => {
-                        return Err(Error::condition(InvalidTypeParameter::new(ty, other).fixed_length()));
+                        return Err(Error::new(InvalidTypeParameter::new(ty, other).fixed_length()));
                     }
                 }
             } else {
-                return Err(Error::condition(UnsupportedType::new(ty, other)));
+                return Err(Error::new(UnsupportedType::new(ty, other)));
             }
         }
     })
@@ -149,12 +147,12 @@ fn add_field(
                 ],
             ),
             _ => {
-                return Err(Error::condition(InvalidArrowMapType::new(ty.to_string(), name)));
+                return Err(Error::new(InvalidArrowMapType::new(ty.to_string(), name)));
             }
         },
         primitive => (
             spec_type(primitive).map_err(|e| {
-                Error::condition(
+                Error::new(
                     UnsupportedArrowType::new(ty.to_string())
                         .column(name)
                         .cause(Cause::of(e)),
@@ -200,7 +198,7 @@ pub fn spec_type(ty: &DataType) -> Result<String> {
         DataType::FixedSizeBinary(n) => format!("fixed[{n}]"),
         DataType::Decimal128(p, s) if *s >= 0 => format!("decimal({p},{s})"),
         other => {
-            return Err(Error::condition(
+            return Err(Error::new(
                 UnsupportedArrowType::new(ty.to_string()).value(other.to_string()),
             ));
         }
@@ -321,7 +319,7 @@ mod tests {
             ("nonsense", "UNSUPPORTED_TYPE"),
         ] {
             let refused = arrow_type(ty).unwrap_err();
-            let report = refused.report().expect("a condition");
+            let report = &refused;
             assert_eq!(report.condition().name(), condition, "{ty}");
             assert_eq!(report.param("type").as_deref(), Some(ty));
         }
@@ -421,7 +419,7 @@ mod tests {
         ] {
             let schema = Schema::new(vec![ArrowField::new("c", ty.clone(), true)]);
             let refused = spec_fields(&schema).unwrap_err();
-            let report = refused.report().expect("a condition");
+            let report = &refused;
             assert_eq!(report.condition().name(), "UNSUPPORTED_ARROW_TYPE", "{ty}");
             assert_eq!(report.param("column").as_deref(), Some("c"), "{ty}");
         }
@@ -431,7 +429,7 @@ mod tests {
     fn list_without_element_refused() {
         let fields = [field(4, None, 1, "tags", "list", false)];
         let refused = arrow_schema(&fields).unwrap_err();
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD");
         assert_eq!(report.param("engine_type").as_deref(), Some("list"));
     }
