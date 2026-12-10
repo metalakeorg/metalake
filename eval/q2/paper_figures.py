@@ -45,7 +45,7 @@ def main(analysis: Path, out: Path) -> None:
         ys = [c["median"] / 1e3 for c in cs]
         err = [[(c["median"] - c["low"]) / 1e3 for c in cs], [(c["high"] - c["median"]) / 1e3 for c in cs]]
         ax.errorbar(sizes, ys, yerr=err, marker=marker, color=color, capsize=1.5, elinewidth=0.5, label=label)
-    ax.set(xscale="log", yscale="log", xlabel="Files in the table", ylabel="Time to plan (s)")
+    ax.set(xscale="log", yscale="log", xlabel="Number of files", ylabel="Time to plan (s)")
     file_ticks(ax, sizes)
     ax.legend(frameon=False, loc="upper left")
     fig.tight_layout(pad=0.2)
@@ -56,7 +56,7 @@ def main(analysis: Path, out: Path) -> None:
                                                              ("S3", "PostgreSQL")):
         ax.plot(sizes, [c["median"] / 1e6 for c in cells(case, measure)], marker=marker, color=color,
                 label=f"{label}, {source}")
-    ax.set(xscale="log", yscale="log", xlabel="Files in the table", ylabel="Metadata read (MB)")
+    ax.set(xscale="log", yscale="log", xlabel="Number of files", ylabel="Metadata read (MB)")
     file_ticks(ax, sizes)
     ax.legend(frameon=False, loc="upper left")
     fig.tight_layout(pad=0.2)
