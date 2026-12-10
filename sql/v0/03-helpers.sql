@@ -11,6 +11,22 @@ begin
   raise exception 'metalake invalid: %', what using errcode = '22023', detail = rule;
 end $$;
 
+-- A refusal as its condition of the catalog: the SQLSTATE and the message the specification gives it, and in DETAIL
+-- the condition, its parameters (each its text) and the rule, which the client reads as the condition.
+create function @schema@.refuse_conflict(rule text, what text, condition text, params jsonb) returns void
+language plpgsql as $$
+begin
+  raise exception 'metalake conflict: %', what using errcode = '40001',
+    detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
+end $$;
+
+create function @schema@.refuse_invalid(rule text, what text, condition text, params jsonb) returns void
+language plpgsql as $$
+begin
+  raise exception 'metalake invalid: %', what using errcode = '22023',
+    detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
+end $$;
+
 -- TBL-1 for one table: whether t exists at (r, s), from its name's visible version alone.
 create function @schema@.table_visible(r int, t uuid, s bigint) returns boolean language sql stable as $$
   select coalesce((select not x.dropped

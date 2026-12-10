@@ -16,7 +16,8 @@ declare
 begin
   if e ? 'create' then
     if exists (select 1 from tbl where table_id = t) then
-      perform refuse_invalid('ID-3', format('table id %s exists', t));
+      perform refuse_invalid('ID-3', format('table id %s exists', t),
+        'INTERNAL_ERROR_COMMIT.DUPLICATE_TABLE_ID', '{}');
     end if;
     if table_id_named(r, array(select jsonb_array_elements_text(e -> 'create' -> 'namespace')), e -> 'create' ->> 'name',
                      latest) is not null then
@@ -32,15 +33,19 @@ begin
     if coalesce((x ->> 'new')::boolean, false) then
       if exists (select 1 from visible_fields(r, t, latest) v
                   where v.parent_field_id is not distinct from (x ->> 'parent_field_id')::int and v.name = x ->> 'name') then
-        perform refuse_conflict('CMT-7', format('a field named %s exists', x ->> 'name'));
+        perform refuse_conflict('CMT-7', format('a field named %s exists', x ->> 'name'),
+          'FIELD_CONFLICT.NAME_ALREADY_EXISTS', jsonb_build_object('field', x ->> 'name', 'table', t::text));
       end if;
     else
       select * into old from visible_fields(r, t, latest) v where v.field_id = (x ->> 'field_id')::int;
       if old.field_id is null then
-        perform refuse_conflict('CMT-7', format('field %s is not visible', x ->> 'field_id'));
+        perform refuse_conflict('CMT-7', format('field %s is not visible', x ->> 'field_id'),
+          'FIELD_CONFLICT.NOT_VISIBLE', jsonb_build_object('field', x ->> 'field_id', 'table', t::text));
       end if;
       if not field_type_change_allowed(t, old.field_id, old.type, x ->> 'type') then
-        perform refuse_conflict('TYP-3', format('field %s cannot change from %s to %s', old.field_id, old.type, x ->> 'type'));
+        perform refuse_conflict('TYP-3', format('field %s cannot change from %s to %s', old.field_id, old.type, x ->> 'type'),
+          'FIELD_TYPE_CONFLICT',
+          jsonb_build_object('field', old.field_id::text, 'type', x ->> 'type', 'from', old.type::text, 'to', x ->> 'type'));
       end if;
     end if;
   end loop;
@@ -86,7 +91,8 @@ begin
     if coalesce((x ->> 'new')::boolean, false) and not e ? 'create' and (
          (x ->> 'field_id')::int > (select last_field_id from table_counter where table_id = t)
          or exists (select 1 from field f where f.table_id = t and f.field_id = (x ->> 'field_id')::int)) then
-      perform refuse_invalid('ID-5', format('field id %s was not drawn for a new field', x ->> 'field_id'));
+      perform refuse_invalid('ID-5', format('field id %s was not drawn for a new field', x ->> 'field_id'),
+        'INTERNAL_ERROR_COMMIT.INVALID_FIELD_ID', jsonb_build_object('field', x ->> 'field_id'));
     end if;
     update field set end_seq = seq
      where table_id = t and field_id = (x ->> 'field_id')::int and ref_id = r and end_seq = open;
@@ -133,7 +139,8 @@ begin
          or exists (select 1 from partition_spec p, jsonb_array_elements(p.fields) y
                      where p.table_id = t and y -> 'field_id' = x -> 'field_id'
                        and (y -> 'source_ids' <> x -> 'source_ids' or y -> 'transform' <> x -> 'transform')) then
-        perform refuse_invalid('ID-5', format('partition field id %s was not drawn for its field', x -> 'field_id'));
+        perform refuse_invalid('ID-5', format('partition field id %s was not drawn for its field', x -> 'field_id'),
+          'INTERNAL_ERROR_COMMIT.INVALID_PARTITION_FIELD_ID', jsonb_build_object('field', x ->> 'field_id'));
       end if;
     end loop;
     update partition_spec set end_seq = seq where table_id = t and ref_id = r and end_seq = open;
@@ -471,7 +478,8 @@ begin
   for sp in select * from jsonb_array_elements(spaces) loop
     ns := array(select jsonb_array_elements_text(sp -> 'namespace'));
     if cardinality(ns) = 0 or array_position(ns, '') is not null then
-      perform refuse_invalid('NS-1', format('%s is not a namespace', sp -> 'namespace'));
+      perform refuse_invalid('NS-1', format('%s is not a namespace', sp -> 'namespace'),
+        'INVALID_NAMESPACE.EMPTY_PART', jsonb_build_object('namespace', (sp -> 'namespace')::text));
     end if;
     nv := namespace_version(r, ns, latest);
     if coalesce((sp ->> 'create')::boolean, false) then

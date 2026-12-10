@@ -14,17 +14,20 @@ begin
   -- BR-4: `@` separates a ref from a point in it, as `main@1234`.
   if strpos(create_ref.name, '@') > 0 then
     perform refuse_invalid('BR-4', format('%s is not a valid ref name: @ separates a ref from a point, as in main@1234',
-                                          create_ref.name));
+                                          create_ref.name),
+      'INVALID_REF_NAME', jsonb_build_object('ref', create_ref.name));
   end if;
   perform lock_ref(parent);
   select * into p from ref x where x.ref_id = parent;
   if p.ref_id is null or p.deleted then
-    perform refuse_invalid('BR-1', format('ref %s cannot be forked', parent));
+    perform refuse_invalid('BR-1', format('ref %s cannot be forked', parent),
+      'PARENT_REF_NOT_FOUND', jsonb_build_object('ref', create_ref.name, 'parent', parent::text));
   end if;
   fork := (select last_value from commit_seq_gen);
   if at is not null then
     if not exists (select 1 from kept_snapshots(parent) k where k = at) then
-      perform refuse_invalid('RET-6', format('%s is not a snapshot ref %s keeps', at, parent));
+      perform refuse_invalid('RET-6', format('%s is not a snapshot ref %s keeps', at, parent),
+        'REF_START_NOT_RETAINED', jsonb_build_object('ref', create_ref.name, 'point', at::text, 'parent', parent::text));
     end if;
     fork := at;
   end if;
@@ -183,19 +186,22 @@ declare
 begin
   select * into base from ref_base x where x.ref_id = b and x.end_seq = open;
   if base.ref_id is null then
-    perform refuse_invalid('MRG-1', format('ref %s has no parent to merge into', b));
+    perform refuse_invalid('MRG-1', format('ref %s has no parent to merge into', b),
+      'CANNOT_MERGE_REF.NO_PARENT', jsonb_build_object('ref', b::text));
   end if;
   p := base.parent_ref_id;
   perform lock_ref(p);
   perform 1 from ref x where x.ref_id = p and x.kind = 'branch' and not x.deleted;
   if not found then
-    perform refuse_invalid('MRG-1', format('ref %s does not take merges', p));
+    perform refuse_invalid('MRG-1', format('ref %s does not take merges', p),
+      'CANNOT_MERGE_REF.PARENT_NOT_MERGEABLE', jsonb_build_object('ref', b::text, 'parent', p::text));
   end if;
   perform lock_ref(b);
   select * into rb from ref x where x.ref_id = b;
   select * into base from ref_base x where x.ref_id = b and x.end_seq = open;
   if rb.kind <> 'branch' or rb.deleted or base.parent_ref_id <> p then
-    perform refuse_invalid('MRG-1', format('ref %s cannot be merged into %s', b, p));
+    perform refuse_invalid('MRG-1', format('ref %s cannot be merged into %s', b, p),
+      'CANNOT_MERGE_REF.NOT_CHILD_BRANCH', jsonb_build_object('ref', b::text, 'parent', p::text));
   end if;
   f := base.fork_seq;
 
@@ -239,7 +245,7 @@ begin
     if cardinality(selected) = 0 and jsonb_array_length(chosen) = 0
        and not exists (select 1 from namespace_property x where x.ref_id = b and x.end_seq = open
                           and under_any(x.namespace, picked_spaces)) then
-      perform refuse_invalid('MRG-6', 'the selection names nothing the branch changed');
+      perform refuse_invalid('MRG-6', 'the selection names nothing the branch changed', 'EMPTY_MERGE_SELECTION', '{}');
     end if;
   end if;
   rest := array(select x from unnest(tables) x where not x = any (selected));

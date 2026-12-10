@@ -3546,6 +3546,7 @@ dependencies = [
  "futures-util",
  "metalake",
  "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "parquet",
  "postgres-types",

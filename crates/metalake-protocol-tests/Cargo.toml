@@ -16,6 +16,7 @@ parquet.workspace = true
 bytes.workspace = true
 metalake-pg.workspace = true
 metalake-errors.workspace = true
+metalake-errors-transport.workspace = true
 futures-util.workspace = true
 deadpool-postgres.workspace = true
 tokio.workspace = true

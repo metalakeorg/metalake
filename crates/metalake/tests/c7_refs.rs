@@ -162,7 +162,8 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         .tables()
         .await;
     assert!(
-        matches!(&refused, Err(e) if e.param("postgres_sqlstate").as_deref() == Some("22023")),
+        matches!(&refused, Err(e) if e.is("TIME_NOT_STABLE")
+            && e.object(metalake_errors_transport::generado::concept::Concept::Sqlstate) == Some("22023")),
         "{refused:?}"
     );
 

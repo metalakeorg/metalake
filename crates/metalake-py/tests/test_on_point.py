@@ -111,9 +111,9 @@ def test_a_ref_named_with_at_is_refused(lake):
     """`@` separates a ref from a point (BR-4): a branch named `main@N` would take a session that reads `main` at N."""
     mark = lake.log("main", limit=1)[0].seq
     for create in (lake.branch, lake.tag):
-        with pytest.raises(metalake.UsageError, match="is not a valid ref name"):
+        with pytest.raises(metalake.errors.lookup("INVALID_REF_NAME")):
             create(f"main@{mark}")
-    with pytest.raises(metalake.UsageError, match="is not a valid ref name"):
+    with pytest.raises(metalake.errors.lookup("INVALID_REF_NAME")):
         lake.sql('create branch "team@prod"')
     assert not [r for r in lake.refs() if "@" in r.name]
 

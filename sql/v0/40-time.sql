@@ -32,7 +32,8 @@ declare
   own bigint;
 begin
   if at > now() - interval '1 second' then
-    perform refuse_invalid('TT-3', format('%s is less than one second ago', at));
+    perform refuse_invalid('TT-3', format('%s is less than one second ago', at),
+      'TIME_NOT_STABLE', jsonb_build_object('time', at::text, 'ref', r::text));
   end if;
   select * into base from ref_base b
    where b.ref_id = r and committed_time(b.begin_seq) <= at
@@ -57,7 +58,8 @@ declare
   own bigint;
 begin
   if at > now() - interval '1 second' then
-    perform refuse_invalid('TT-3', format('%s is less than one second ago', at));
+    perform refuse_invalid('TT-3', format('%s is less than one second ago', at),
+      'TIME_NOT_STABLE', jsonb_build_object('time', at::text, 'ref', r::text));
   end if;
   select * into base from ref_base b
    where b.ref_id = r and committed_time(b.begin_seq) <= at
