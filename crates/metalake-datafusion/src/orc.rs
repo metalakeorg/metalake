@@ -26,9 +26,7 @@ use datafusion::sql::sqlparser::ast::{
 };
 use datafusion_orc::OrcFormat;
 use metalake::Storage;
-use metalake_errors::{
-    Cause, InvalidOrcArguments, RegisterFilesNotFound, StorageListFailed, UnsupportedOrcLayout, WarehousePathMismatch,
-};
+use metalake_errors::{InvalidOrcArguments, RegisterFilesNotFound, UnsupportedOrcLayout};
 use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::changes::is_call;
@@ -76,11 +74,11 @@ pub(crate) async fn provider(
 ) -> Result<Arc<dyn TableProvider>, DataFusionError> {
     let url = storage
         .url_of(path)
-        .map_err(|_| tunnel(Report::new(WarehousePathMismatch::new(path, storage.base()))))?;
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let listed = storage
         .listed(&url)
         .await
-        .map_err(|e| tunnel(Report::new(StorageListFailed::new(Cause::of(e)))))?;
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let mut files = Vec::new();
     for object in listed {
         let relative = object.url[url.len()..].trim_start_matches('/');

@@ -56,19 +56,30 @@ impl DataSink for Insert {
             table,
             ..
         } = &self.table;
-        let mut writer =
-            TableWriter::new(catalog, table, storage.clone(), WriteOptions::default()).map_err(external)?;
+        let mut writer = TableWriter::new(catalog, table, storage.clone(), WriteOptions::default())
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let mut rows = 0;
         while let Some(batch) = data.try_next().await? {
             rows += batch.num_rows() as u64;
-            writer.write(&batch).await.map_err(external)?;
+            writer
+                .write(&batch)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         }
-        let files = writer.finish().await.map_err(external)?;
+        let files = writer
+            .finish()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let mut transaction = on.transaction().append(files);
         if self.overwrite {
-            transaction = transaction.replaces(table).await.map_err(external)?;
+            transaction = transaction
+                .replaces(table)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         }
-        details::commit(transaction, context).await.map_err(external)?;
+        details::commit(transaction, context)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         Ok(rows)
     }
 }
@@ -95,7 +106,8 @@ impl Selection {
     /// the process that plans or in one that runs a statement it was sent.
     pub(crate) fn new(table: MetaTable, filters: Vec<Expr>, state: &dyn Session) -> Result<Self> {
         let scan = Scan::new(&table.catalog, &table.table).with_positions();
-        let scan = filters::pruned(scan, &table.table, &filters).map_err(external)?;
+        let scan = filters::pruned(scan, &table.table, &filters)
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let names = DFSchema::try_from(scan.schema().clone())?;
         let filter = conjunction(filters.clone())
             .map(|f| state.create_physical_expr(f, &names))
@@ -130,7 +142,7 @@ impl Selection {
         self.scan
             .plan()
             .await
-            .map_err(external)?
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
             .try_collect()
             .await
             .map_err(external)
@@ -144,7 +156,7 @@ impl Selection {
         let tasks = stream::iter(tasks.into_iter().map(Ok)).boxed();
         let filter = self.filter.clone();
         let batches = self.scan.read(tasks, &self.table.storage).map(move |batch| {
-            let batch = batch.map_err(external)?;
+            let batch = batch.map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             let Some(filter) = &filter else {
                 return Ok(batch);
             };
@@ -211,7 +223,9 @@ impl DataSink for Delete {
         }
         if !deletes.is_empty() {
             let transaction = on.transaction().delete(table, storage, deletes);
-            details::commit(transaction, context).await.map_err(external)?;
+            details::commit(transaction, context)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         }
         Ok(rows)
     }
@@ -287,8 +301,8 @@ impl DataSink for Update {
             ..
         } = &self.rows.table;
         let mut batches = self.rows.rows().await?;
-        let mut writer =
-            TableWriter::new(catalog, table, storage.clone(), WriteOptions::default()).map_err(external)?;
+        let mut writer = TableWriter::new(catalog, table, storage.clone(), WriteOptions::default())
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let mut deletes = Deletes::new();
         let mut rows = 0;
         while let Some(batch) = batches.try_next().await? {
@@ -297,12 +311,20 @@ impl DataSink for Update {
             }
             rows += batch.num_rows() as u64;
             mark(&mut deletes, &batch);
-            writer.write(&self.updated(&batch)?).await.map_err(external)?;
+            writer
+                .write(&self.updated(&batch)?)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         }
-        let files = writer.finish().await.map_err(external)?;
+        let files = writer
+            .finish()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         if !deletes.is_empty() {
             let transaction = on.transaction().append(files).delete(table, storage, deletes);
-            details::commit(transaction, context).await.map_err(external)?;
+            details::commit(transaction, context)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         }
         Ok(rows)
     }

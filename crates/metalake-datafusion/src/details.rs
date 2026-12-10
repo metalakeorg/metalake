@@ -50,7 +50,7 @@ pub(crate) async fn commit(mut transaction: Transaction, context: &TaskContext) 
         }
         if let (Some(app), Some(version)) = (&options.app, options.app_version) {
             let version = i64::try_from(version).map_err(|_| {
-                metalake::Error::condition(
+                metalake::Error::new(
                     InvalidSessionOptionValue::new("metalake.app_version", version.to_string()).version_out_of_range(),
                 )
             })?;

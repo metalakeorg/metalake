@@ -242,7 +242,7 @@ async fn table_changes_qualified_and_quoted() {
 fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report> {
     let mut current = Some(error);
     while let Some(e) = current {
-        if let Some(r) = e.downcast_ref::<Error>().and_then(Error::report) {
+        if let Some(r) = e.downcast_ref::<Error>() {
             return Some(r);
         }
         if let Some(r) = e.downcast_ref::<Report>() {

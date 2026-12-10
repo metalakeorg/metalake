@@ -136,7 +136,7 @@ impl ExecutionPlan for ChangesExec {
     fn execute(&self, _: usize, _: Arc<TaskContext>) -> Result<SendableRecordBatchStream, DataFusionError> {
         let projection = self.projection.clone();
         let rows = self.changes.read(&self.storage).map(move |batch| {
-            let batch = batch.map_err(|e| DataFusionError::External(Box::new(e)))?;
+            let batch = batch.map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             match &projection {
                 Some(columns) => Ok(batch.project(columns)?),
                 None => Ok(batch),
@@ -322,7 +322,7 @@ fn call_of(factor: &TableFactor, on: &str) -> Result<Option<Call>, DataFusionErr
     let Value::SingleQuotedString(table) = table else {
         return Err(usage("the table is named as a string, as 'db.t'"));
     };
-    let path = TablePath::parse_on(table, on).map_err(|e| usage(&e.to_string()))?;
+    let path = TablePath::parse_on(table, on).map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     if until.is_some_and(|until| until < after) {
         return Err(usage("the end comes before the start"));
     }

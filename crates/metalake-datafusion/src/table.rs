@@ -58,7 +58,9 @@ impl fmt::Debug for MetaTable {
 impl MetaTable {
     /// The rows `filters` match, for a statement that writes them.
     fn selection(&self, state: &dyn Session, filters: Vec<Expr>) -> DataFusionResult<Selection> {
-        self.on.writable().map_err(external)?;
+        self.on
+            .writable()
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         Selection::new(self.clone(), filters, state)
     }
 
@@ -72,7 +74,7 @@ impl MetaTable {
             .get_or_try_init(|| self.catalog.latest(&statement.refs));
         let seq = points.await?.seq(&self.table).ok_or_else(|| {
             let name = self.table.name();
-            metalake::Error::condition(TableNotFound::new(name, self.on.name()).at_statement_start())
+            metalake::Error::new(TableNotFound::new(name, self.on.name()).at_statement_start())
         })?;
         match seq == self.table.seq() {
             true => Ok(self.table.clone()),
@@ -98,7 +100,7 @@ impl MetaTable {
         let planned: Vec<_> = scan
             .plan()
             .await
-            .map_err(external)?
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
             .map_err(external)
             .map_ok(|task| read::file(task, schema, &evolve, storage, positions.is_some()))
             .try_buffered(CONCURRENCY)
@@ -192,8 +194,12 @@ impl TableProvider for MetaTable {
         filters: &[Expr],
         limit: Option<usize>,
     ) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
-        let table = &self.at_statement().await.map_err(external)?;
-        let scan = filters::pruned(Scan::new(&self.catalog, table), table, filters).map_err(external)?;
+        let table = &self
+            .at_statement()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+        let scan = filters::pruned(Scan::new(&self.catalog, table), table, filters)
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         self.read(state, table, scan, projection, limit, None).await
     }
 
@@ -209,7 +215,9 @@ impl TableProvider for MetaTable {
                 insert_op.to_string(),
             ))));
         }
-        self.on.writable().map_err(external)?;
+        self.on
+            .writable()
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let sink = Insert {
             table: self.clone(),
             overwrite: insert_op == InsertOp::Overwrite,

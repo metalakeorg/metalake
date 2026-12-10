@@ -17,7 +17,6 @@ use futures_util::TryStreamExt;
 use metalake::vectors::Deletes;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Scan, ScanTask, Storage, TableWriter, WriteOptions};
 use metalake_datafusion::MetaLake;
-use metalake_pg::ErrorKind;
 
 struct Lake {
     catalog: Catalog,
@@ -268,7 +267,7 @@ async fn delete_retries_vector_union() -> Result<(), Box<dyn std::error::Error>>
         .commit()
         .await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.kind() == ErrorKind::Conflict && e.rule() == Some("DV-4")),
+        matches!(&refused, Err(e) if e.condition().kind() == metalake_errors::Kind::Conflict && e.param("rule").as_deref() == Some("DV-4")),
         "{refused:?}"
     );
     assert_eq!(lake.rows("db.t").await?, [(3, 3), (4, 4)]);

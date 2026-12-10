@@ -17,9 +17,7 @@ use datafusion::sql::sqlparser::ast::{
     AlterColumnOperation, AlterTable, AlterTableOperation, ColumnOption, DataType, Expr, Ident, RenameTableNameKind,
 };
 use futures_util::TryStreamExt;
-use metalake::{
-    Catalog, Error, NewTable, Ref, Storage, TableChange, TablePath, TableWriter, Transaction, WriteOptions,
-};
+use metalake::{Catalog, NewTable, Ref, Storage, TableChange, TablePath, TableWriter, Transaction, WriteOptions};
 use metalake_errors::{CannotSetColumnNotNull, InvalidColumnDefault, UnsupportedTableClause};
 use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 use serde_json::{Value, json};
@@ -40,11 +38,12 @@ pub(crate) struct Writing<'a> {
 /// catalog `ventas` too, if it is not there (I7). With `if not exists`, a namespace `on` has is passed over: no commit,
 /// as `create table if not exists` passes over a table.
 pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists: bool) -> DataFusionResult<()> {
-    on.writable().map_err(external)?;
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let there: Vec<Vec<String>> = on
         .namespaces()
         .await
-        .map_err(external)?
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
         .into_iter()
         .map(|row| row.namespace)
         .collect();
@@ -60,7 +59,11 @@ pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists:
         let levels: Vec<&str> = levels.iter().map(String::as_str).collect();
         transaction = transaction.create_namespace(&levels);
     }
-    transaction.commit().await.map(|_| ()).map_err(external)
+    transaction
+        .commit()
+        .await
+        .map(|_| ())
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// Creates the table a statement declares, in `namespace` of `on`: by its columns, or by a query's, with its rows. One
@@ -82,11 +85,12 @@ pub(crate) async fn create_table(
     if let Some(what) = refusal {
         return Err(tunnel(Report::new(UnsupportedTableClause::new(name).clause(what))));
     }
-    on.writable().map_err(external)?;
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     if create.if_not_exists {
         match on.table(namespace, name).await {
             Ok(_) => return Ok(()),
-            Err(Error::NotFound(_)) => {}
+            Err(e) if e.is("TABLE_NOT_FOUND") => {}
             Err(e) => return Err(external(e)),
         }
     }
@@ -102,13 +106,15 @@ pub(crate) async fn create_table(
             partitioning: vec![],
             properties: vec![],
         })
-        .map_err(external)?;
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let selects = !matches!(create.input.as_ref(), LogicalPlan::EmptyRelation(e) if !e.produce_one_row);
     let tx = match selects {
         true => filled(tx, id, create, &writing).await?,
         false => tx,
     };
-    details::commit(tx, &writing.context.task_ctx()).await.map_err(external)
+    details::commit(tx, &writing.context.task_ctx())
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// The rows of a `create table … as select`, written as the first files of the table the transaction creates.
@@ -118,7 +124,9 @@ async fn filled(
     create: &CreateMemoryTable,
     writing: &Writing<'_>,
 ) -> DataFusionResult<Transaction> {
-    let table = tx.created(id).map_err(external)?;
+    let table = tx
+        .created(id)
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let plan = writing.context.state().create_physical_plan(&create.input).await?;
     let mut rows = execute_stream(plan, writing.context.task_ctx())?;
     let mut writer = TableWriter::new(
@@ -127,11 +135,19 @@ async fn filled(
         writing.storage.clone(),
         WriteOptions::default(),
     )
-    .map_err(external)?;
+    .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     while let Some(batch) = rows.try_next().await? {
-        writer.write(&batch).await.map_err(external)?;
+        writer
+            .write(&batch)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     }
-    Ok(tx.append(writer.finish().await.map_err(external)?))
+    Ok(tx.append(
+        writer
+            .finish()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?,
+    ))
 }
 
 /// Changes the table an `alter table` names, at `path`, in one commit: columns added (last), dropped, renamed, widened or
@@ -153,7 +169,7 @@ pub(crate) async fn alter_table(
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
     let table = match on.table(&namespace, &path.name).await {
         Ok(table) => table,
-        Err(Error::NotFound(_)) if alter.if_exists => return Ok(()),
+        Err(e) if e.is("TABLE_NOT_FOUND") && alter.if_exists => return Ok(()),
         Err(e) => return Err(external(e)),
     };
     let normalize = context.state().config().options().sql_parser.enable_ident_normalization;
@@ -283,9 +299,16 @@ pub(crate) async fn alter_table(
     if changes.is_empty() {
         return Ok(());
     }
-    on.writable().map_err(external)?;
-    let tx = on.transaction().alter(&table, &changes).await.map_err(external)?;
-    details::commit(tx, &context.task_ctx()).await.map_err(external)
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    let tx = on
+        .transaction()
+        .alter(&table, &changes)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    details::commit(tx, &context.task_ctx())
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// Evolves the partitioning of the table at `path`, in one commit: a new default spec, which the files written before do
@@ -297,13 +320,23 @@ pub(crate) async fn alter_partitioning(
     context: &SessionContext,
 ) -> DataFusionResult<()> {
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
-    let table = on.table(&namespace, &path.name).await.map_err(external)?;
-    on.writable().map_err(external)?;
-    let tx = on.transaction().alter(&table, changes).await.map_err(external)?;
+    let table = on
+        .table(&namespace, &path.name)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    let tx = on
+        .transaction()
+        .alter(&table, changes)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     if tx.is_empty() {
         return Ok(());
     }
-    details::commit(tx, &context.task_ctx()).await.map_err(external)
+    details::commit(tx, &context.task_ctx())
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// The Arrow type a SQL type is, as this session's `create table` takes it.

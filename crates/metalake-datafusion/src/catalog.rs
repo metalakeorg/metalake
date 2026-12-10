@@ -151,7 +151,7 @@ impl MetaLake {
             return Ok(());
         }
         let Some(at) = self.shared.find(on).await? else {
-            return Err(Error::condition(RefNotFound::new(on).session()));
+            return Err(Error::new(RefNotFound::new(on).session()));
         };
         let mut namespaces: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for row in at.namespaces().await? {
@@ -246,7 +246,7 @@ impl MetaLake {
                 }
                 // An Iceberg warehouse puts `@` between a catalog and its ref (`ventas@dev`): no catalog holds one.
                 if namespace[0].contains('@') {
-                    return Err(external(Error::condition(
+                    return Err(external(Error::new(
                         InvalidCatalogName::new(&namespace[0]).in_schema_name(),
                     )));
                 }
@@ -330,8 +330,14 @@ impl MetaLake {
         for call in calls {
             let on = self.shared.named(&call.path.on).await?;
             let namespace: Vec<&str> = call.path.namespace.iter().map(String::as_str).collect();
-            let table = on.table(&namespace, &call.path.name).await.map_err(external)?;
-            let range = on.changes(&table, call.after, call.until).await.map_err(external)?;
+            let table = on
+                .table(&namespace, &call.path.name)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+            let range = on
+                .changes(&table, call.after, call.until)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             sources.push(self.source(changes::provider(range, self.shared.storage.clone())?));
         }
         if !sources.is_empty() {
@@ -360,8 +366,11 @@ impl Shared {
 
     /// The ref of a name a statement must find.
     async fn named(&self, name: &str) -> DataFusionResult<Ref> {
-        let found = self.find(name).await.map_err(external)?;
-        found.ok_or_else(|| external(Error::condition(RefNotFound::new(name).session())))
+        let found = self
+            .find(name)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+        found.ok_or_else(|| external(Error::new(RefNotFound::new(name).session())))
     }
 
     /// The ref a catalog's name names, at the point it carries, if any: a ref's own name, `@` included before BR-4,
@@ -519,7 +528,11 @@ impl SchemaProvider for Namespace {
             let sources = shared.sources.lock().expect("a source is only added or taken");
             return Ok(name.parse().ok().and_then(|name: u64| sources.get(&name).cloned()));
         }
-        let Some(on) = shared.find(&self.on).await.map_err(external)? else {
+        let Some(on) = shared
+            .find(&self.on)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
+        else {
             return Ok(None);
         };
         let path = TablePath::from_parts(&self.on, Some(&self.catalog), Some(&self.name), name);
@@ -532,7 +545,7 @@ impl SchemaProvider for Namespace {
                 table,
                 statement: None,
             }))),
-            Err(Error::NotFound(_)) => Ok(None),
+            Err(e) if e.is("TABLE_NOT_FOUND") => Ok(None),
             Err(e) => Err(external(e)),
         }
     }

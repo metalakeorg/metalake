@@ -477,7 +477,7 @@ async fn insert_commit_options() -> Result<(), Box<dyn std::error::Error>> {
 fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report> {
     let mut current = Some(error);
     while let Some(e) = current {
-        if let Some(r) = e.downcast_ref::<Error>().and_then(Error::report) {
+        if let Some(r) = e.downcast_ref::<Error>() {
             return Some(r);
         }
         if let Some(r) = e.downcast_ref::<Report>() {
@@ -493,7 +493,6 @@ fn assert_not_found(found: &Result<Table, Error>, name: &str) {
     let r = found
         .as_ref()
         .err()
-        .and_then(Error::report)
         .unwrap_or_else(|| panic!("{name}: {:?}", found.as_ref().err()));
     assert_eq!(r.condition().name(), "TABLE_NOT_FOUND");
     assert_eq!(r.param("table"), Some(format!("default.db.{name}")));

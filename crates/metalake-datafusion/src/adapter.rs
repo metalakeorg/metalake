@@ -18,8 +18,6 @@ use datafusion::physical_expr_adapter::{PhysicalExprAdapter, PhysicalExprAdapter
 use metalake::Evolve;
 use metalake::schema::FIELD_ID;
 
-use crate::catalog::external;
-
 /// Adapts each file of a table to it.
 #[derive(Debug)]
 pub(crate) struct ByFieldId {
@@ -75,7 +73,10 @@ impl FileAdapter {
             self.mapped.fields().iter().position(in_file)
         });
         let Some(at) = found else {
-            let constant: ArrayRef = self.evolve.column(field, None, 1).map_err(external)?;
+            let constant: ArrayRef = self
+                .evolve
+                .column(field, None, 1)
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             return Ok(Arc::new(Literal::new(ScalarValue::try_from_array(&constant, 0)?)));
         };
         let in_file = self.physical.field(at);
@@ -145,7 +146,10 @@ impl PhysicalExpr for Evolved {
                     .build()?,
             );
         }
-        let evolved = self.evolve.column(&self.field, Some(&file), rows).map_err(external)?;
+        let evolved = self
+            .evolve
+            .column(&self.field, Some(&file), rows)
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         Ok(ColumnarValue::Array(evolved))
     }
 

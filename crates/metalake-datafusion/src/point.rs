@@ -40,7 +40,7 @@ pub fn at(on: Ref, point: &str) -> metalake::Result<Ref> {
         return Ok(on.at(seq));
     }
     let nanos = string_to_timestamp_nanos(point)
-        .map_err(|e| Error::condition(MalformedPoint::new(point).cause(Cause::of(e)).ref_point()))?;
+        .map_err(|e| Error::new(MalformedPoint::new(point).cause(Cause::of(e)).ref_point()))?;
     Ok(on.as_of(UNIX_EPOCH + Duration::from_nanos(nanos.max(0) as u64)))
 }
 
