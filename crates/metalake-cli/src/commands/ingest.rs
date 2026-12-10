@@ -140,7 +140,7 @@ impl Ingestion<'_> {
             return Ok(());
         };
         let rows = concat_batches(&first.schema(), &rows)?;
-        let versions = versions(&rows, &column)?;
+        let versions = versions(&rows, &column, &self.args.table)?;
         let Some(top) = versions.iter().flatten().max() else {
             return Ok(());
         };
@@ -172,7 +172,7 @@ impl Ingestion<'_> {
 
     /// The rows past what the key reached, after checking, row by row, that their versions never go back.
     fn past_reached(&mut self, batch: RecordBatch, column: &str) -> Result<Option<RecordBatch>, Error> {
-        let versions = versions(&batch, column)?;
+        let versions = versions(&batch, column, &self.args.table)?;
         for version in versions.iter().flatten() {
             if let Some(highest) = self.highest.filter(|highest| version < *highest) {
                 return Err(Error::usage(format!(
@@ -189,7 +189,7 @@ impl Ingestion<'_> {
 }
 
 /// A batch's versions, by its version column, which every row has.
-fn versions(batch: &RecordBatch, column: &str) -> Result<Int64Array, Error> {
+fn versions(batch: &RecordBatch, column: &str, table: &str) -> Result<Int64Array, Error> {
     let values = batch
         .column_by_name(column)
         .ok_or_else(|| Error::usage(format!("{column} is not a column of the rows")))?;
