@@ -257,10 +257,10 @@ export interface ConcurrentFileRemove {
   params: { file: string; table?: string };
 }
 
-/** `CONCURRENT_RESULT_READ`: concurrent result read: row <row> */
+/** `CONCURRENT_RESULT_READ`: concurrent result read[, row <row>] */
 export interface ConcurrentResultRead {
   condition: 'CONCURRENT_RESULT_READ';
-  params: { row: string };
+  params: { row?: string };
 }
 
 /** `CONCURRENT_TABLE_DROP`: concurrent table <table> drop[, ref <ref>] */
@@ -1198,10 +1198,10 @@ export interface MissingRegisterSource {
   params: { table: string; ref: string };
 }
 
-/** `MISSING_REGISTER_TABLE`: missing register table: ref <ref> */
+/** `MISSING_REGISTER_TABLE`: missing register table[, ref <ref>] */
 export interface MissingRegisterTable {
   condition: 'MISSING_REGISTER_TABLE';
-  params: { ref: string };
+  params: { ref?: string };
 }
 
 /** `MISSING_RETENTION_CRITERION`: missing retention criterion: ref <ref> */
@@ -1732,10 +1732,10 @@ export interface UnsupportedEngineStorage {
   params: { engine: string; warehouse: string };
 }
 
-/** `UNSUPPORTED_FORK`: unsupported fork: lake <lake> */
+/** `UNSUPPORTED_FORK`: unsupported fork[, lake <lake>] */
 export interface UnsupportedFork {
   condition: 'UNSUPPORTED_FORK';
-  params: { lake: string };
+  params: { lake?: string };
 }
 
 /** `UNSUPPORTED_FORMAT_VERSION`: unsupported format version: catalog <catalog>[, format version <format_version>][, known <known>][, value <value>] */

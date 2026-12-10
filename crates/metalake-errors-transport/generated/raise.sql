@@ -687,13 +687,15 @@ begin
     )::text;
 end $$;
 
--- CONCURRENT_RESULT_READ: SQLSTATE 40001 · conflict · transaction.
-create or replace function @schema@.raise_concurrent_result_read("row" bigint) returns void
+-- CONCURRENT_RESULT_READ: SQLSTATE 40001 · conflict · transaction. Optional: row.
+create or replace function @schema@.raise_concurrent_result_read(
+  "row" bigint default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '40001',
-    message = @schema@.render('concurrent result read: row <row>', jsonb_build_object('row', "row"::text)),
+    message = @schema@.render('concurrent result read[, row <row>]', jsonb_build_object('row', "row"::text)),
     detail = jsonb_build_object(
       'condition', 'CONCURRENT_RESULT_READ',
       'params', jsonb_strip_nulls(jsonb_build_object('row', "row"::text))
@@ -3582,13 +3584,15 @@ begin
     )::text;
 end $$;
 
--- MISSING_REGISTER_TABLE: SQLSTATE 22023 · usage · never.
-create or replace function @schema@.raise_missing_register_table(ref text) returns void
+-- MISSING_REGISTER_TABLE: SQLSTATE 22023 · usage · never. Optional: ref.
+create or replace function @schema@.raise_missing_register_table(
+  ref text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '22023',
-    message = @schema@.render('missing register table: ref <ref>', jsonb_build_object('ref', ref)),
+    message = @schema@.render('missing register table[, ref <ref>]', jsonb_build_object('ref', ref)),
     detail = jsonb_build_object(
       'condition', 'MISSING_REGISTER_TABLE',
       'params', jsonb_strip_nulls(jsonb_build_object('ref', ref))
@@ -5061,13 +5065,15 @@ begin
     )::text;
 end $$;
 
--- UNSUPPORTED_FORK: SQLSTATE 0A000 · usage · never.
-create or replace function @schema@.raise_unsupported_fork(lake text) returns void
+-- UNSUPPORTED_FORK: SQLSTATE 0A000 · usage · never. Optional: lake.
+create or replace function @schema@.raise_unsupported_fork(
+  lake text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '0A000',
-    message = @schema@.render('unsupported fork: lake <lake>', jsonb_build_object('lake', lake)),
+    message = @schema@.render('unsupported fork[, lake <lake>]', jsonb_build_object('lake', lake)),
     detail = jsonb_build_object(
       'condition', 'UNSUPPORTED_FORK',
       'params', jsonb_strip_nulls(jsonb_build_object('lake', lake))

@@ -584,11 +584,7 @@ const CASES: &[Case] = &[
         &[("row", "3")],
         "concurrent result read: row 3",
     ),
-    (
-        "CONCURRENT_RESULT_READ",
-        &[("row", "3")],
-        "concurrent result read: row 3",
-    ),
+    ("CONCURRENT_RESULT_READ", &[], "concurrent result read"),
     (
         "CONCURRENT_TABLE_DROP",
         &[("table", "test.default.orders"), ("ref", "main")],
@@ -3830,11 +3826,7 @@ const CASES: &[Case] = &[
         &[("ref", "main")],
         "missing register table: ref main",
     ),
-    (
-        "MISSING_REGISTER_TABLE",
-        &[("ref", "main")],
-        "missing register table: ref main",
-    ),
+    ("MISSING_REGISTER_TABLE", &[], "missing register table"),
     (
         "MISSING_RETENTION_CRITERION",
         &[("ref", "main")],
@@ -5284,11 +5276,7 @@ const CASES: &[Case] = &[
         &[("lake", "s3://lake/t/f.parquet")],
         "unsupported fork: lake s3://lake/t/f.parquet",
     ),
-    (
-        "UNSUPPORTED_FORK",
-        &[("lake", "s3://lake/t/f.parquet")],
-        "unsupported fork: lake s3://lake/t/f.parquet",
-    ),
+    ("UNSUPPORTED_FORK", &[], "unsupported fork"),
     (
         "UNSUPPORTED_FORMAT_VERSION",
         &[

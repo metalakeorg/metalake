@@ -524,7 +524,7 @@ class ConcurrentFileRemove(ConflictError):
 
 
 class ConcurrentResultRead(ConflictError):
-    """CONCURRENT_RESULT_READ: concurrent result read: row <row>
+    """CONCURRENT_RESULT_READ: concurrent result read[, row <row>]
 
     SQLSTATE 40001 · conflict · retry the transaction · HTTP 409.
     """
@@ -2267,7 +2267,7 @@ class MissingRegisterSource(UsageError):
 
 
 class MissingRegisterTable(UsageError):
-    """MISSING_REGISTER_TABLE: missing register table: ref <ref>
+    """MISSING_REGISTER_TABLE: missing register table[, ref <ref>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     """
@@ -3324,7 +3324,7 @@ class UnsupportedEngineStorage(UsageError):
 
 
 class UnsupportedFork(UsageError):
-    """UNSUPPORTED_FORK: unsupported fork: lake <lake>
+    """UNSUPPORTED_FORK: unsupported fork[, lake <lake>]
 
     SQLSTATE 0A000 · usage · never retried · HTTP 400.
     """

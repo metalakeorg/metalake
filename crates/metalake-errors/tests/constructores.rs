@@ -575,14 +575,14 @@ fn every_constructor_builds_its_condition() {
             "concurrent file s3://lake/t/f.parquet remove",
         ),
         (
-            ConcurrentResultRead::new(3).into(),
+            ConcurrentResultRead::new().row(3).into(),
             "CONCURRENT_RESULT_READ",
             "concurrent result read: row 3",
         ),
         (
-            ConcurrentResultRead::new(3).into(),
+            ConcurrentResultRead::new().into(),
             "CONCURRENT_RESULT_READ",
-            "concurrent result read: row 3",
+            "concurrent result read",
         ),
         (
             ConcurrentTableDrop::new("test.default.orders").r#ref("main").into(),
@@ -3852,14 +3852,14 @@ fn every_constructor_builds_its_condition() {
             "missing register source (no source): table test.default.orders, ref main",
         ),
         (
-            MissingRegisterTable::new("main").into(),
+            MissingRegisterTable::new().r#ref("main").into(),
             "MISSING_REGISTER_TABLE",
             "missing register table: ref main",
         ),
         (
-            MissingRegisterTable::new("main").into(),
+            MissingRegisterTable::new().into(),
             "MISSING_REGISTER_TABLE",
-            "missing register table: ref main",
+            "missing register table",
         ),
         (
             MissingRetentionCriterion::new("main").into(),
@@ -5265,15 +5265,11 @@ fn every_constructor_builds_its_condition() {
             "unsupported engine amount storage: warehouse s3://lake/t/f.parquet",
         ),
         (
-            UnsupportedFork::new("s3://lake/t/f.parquet").into(),
+            UnsupportedFork::new().lake("s3://lake/t/f.parquet").into(),
             "UNSUPPORTED_FORK",
             "unsupported fork: lake s3://lake/t/f.parquet",
         ),
-        (
-            UnsupportedFork::new("s3://lake/t/f.parquet").into(),
-            "UNSUPPORTED_FORK",
-            "unsupported fork: lake s3://lake/t/f.parquet",
-        ),
+        (UnsupportedFork::new().into(), "UNSUPPORTED_FORK", "unsupported fork"),
         (
             UnsupportedFormatVersion::new("amount")
                 .format_version("3")

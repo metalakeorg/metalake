@@ -572,9 +572,9 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
-message = "concurrent result read: row <row>"
+message = "concurrent result read[, row <row>]"
 params = [
-  { name = "row", type = "number" },
+  { name = "row", type = "number", optional = true },
 ]
 
 [conditions.CONCURRENT_TABLE_DROP]
@@ -3006,9 +3006,9 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "missing register table: ref <ref>"
+message = "missing register table[, ref <ref>]"
 params = [
-  { name = "ref", type = "ref_name" },
+  { name = "ref", type = "ref_name", optional = true },
 ]
 
 [conditions.MISSING_RETENTION_CRITERION]
@@ -4227,9 +4227,9 @@ sqlstate = "0A000"
 kind = "usage"
 retry = "never"
 http = 400
-message = "unsupported fork: lake <lake>"
+message = "unsupported fork[, lake <lake>]"
 params = [
-  { name = "lake", type = "path" },
+  { name = "lake", type = "path", optional = true },
 ]
 
 [conditions.UNSUPPORTED_FORMAT_VERSION]
