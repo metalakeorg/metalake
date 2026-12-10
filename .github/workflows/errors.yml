@@ -62,13 +62,13 @@ jobs:
       - name: Clippy
         run: >-
           cargo clippy -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport
-          --features metalake-errors-transport/python-embed --all-targets -- -D warnings
+          --features metalake-errors-transport/python-embed,metalake-errors-transport/parquet --all-targets -- -D warnings
       # The generator against its canon (byte for byte), the catalog against its registry, the generated code, and the
       # transport: its rules and their mutations, its codecs, its vectors, the legacy probes.
       - name: Tests
         run: >-
           cargo test -p metalake-errors-gen -p metalake-errors -p metalake-errors-transport
-          --features metalake-errors-transport/python-embed
+          --features metalake-errors-transport/python-embed,metalake-errors-transport/parquet
       - name: Transport in Python, TypeScript and SQL
         run: |
           E=crates/metalake-errors-transport/ejemplares

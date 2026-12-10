@@ -3464,6 +3464,7 @@ dependencies = [
  "datafusion-common",
  "metalake-errors",
  "metalake-errors-gen",
+ "parquet",
  "pyo3",
  "serde_json",
  "toml_edit",

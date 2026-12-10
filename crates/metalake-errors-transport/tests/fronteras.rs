@@ -388,3 +388,22 @@ fn an_engine_run_here() {
         Some("Catalog Error: Table nope does not exist")
     );
 }
+
+// ── the parquet tunnel ──────────────────────────────────────────────────────────────────────────────────────────
+
+#[cfg(feature = "parquet")]
+#[test]
+fn parquet_tunnels_a_report_and_names_its_own_errors() {
+    use metalake_errors_transport::codec::parquet;
+    let report = Report::new(EngineUnavailable::new("e", "http://e").cause(Cause::from("down")));
+    let back = parquet::decode(parquet::tunnel(report.clone()), parquet::Side::Read("f.parquet"));
+    assert_eq!(back.condition().name(), "ENGINE_UNAVAILABLE");
+    assert_eq!(back.instance(), report.instance());
+    let own = ::parquet::errors::ParquetError::General("bad page".into());
+    let read = parquet::decode(own, parquet::Side::Read("f.parquet"));
+    assert_eq!(read.condition().name(), "PARQUET_READ_FAILED");
+    assert_eq!(read.param("value").as_deref(), Some("f.parquet"));
+    let own = ::parquet::errors::ParquetError::General("disk full".into());
+    let written = parquet::decode(own, parquet::Side::Write(None));
+    assert_eq!(written.condition().name(), "PARQUET_WRITE_FAILED");
+}

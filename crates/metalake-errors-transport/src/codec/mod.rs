@@ -7,6 +7,8 @@ pub mod cli;
 pub mod datafusion;
 pub mod entrada;
 pub mod iceberg_rest;
+#[cfg(feature = "parquet")]
+pub mod parquet;
 pub mod postgres;
 pub mod predicado;
 pub mod problem;
