@@ -29,6 +29,10 @@ pub enum LocalFailure {
     Failed(String),
     /// The process the engine runs in ended while it ran the statement: how it ended, as [`how_it_ended`] says.
     Stopped(String),
+    /// There is no Python to run the engine in.
+    NoPython,
+    /// The process the engine runs in did not start: why.
+    NotStarted(String),
 }
 
 /// How a process ended, in words: what an engine's native code does when it fails is end its process, by a code
@@ -122,6 +126,8 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
         LocalFailure::Stopped(how) => {
             Error::new(LocalEngineProcessFailed::new(using.engine.to_string(), how.to_string()))
         }
+        LocalFailure::NoPython => Error::new(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()),
+        LocalFailure::NotStarted(why) => Error::new(LocalEngineProcessFailed::new(using.engine.to_string(), why)),
     })?;
     Prepared::from_batches(schema, batches)
 }

@@ -36,16 +36,14 @@ struct Worker {
 
 impl Worker {
     fn start(module: &str) -> Result<Worker, LocalFailure> {
-        let python = PYTHON
-            .get()
-            .ok_or_else(|| LocalFailure::Failed("no Python to run the engine in".into()))?;
+        let python = PYTHON.get().ok_or(LocalFailure::NoPython)?;
         let mut child = Command::new(python)
             .args(["-m", module])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .map_err(|e| LocalFailure::Failed(format!("cannot start the engine's process: {e}")))?;
+            .map_err(|e| LocalFailure::NotStarted(e.to_string()))?;
         let requests = child.stdin.take().expect("piped");
         let answers = BufReader::new(child.stdout.take().expect("piped"));
         Ok(Worker {
