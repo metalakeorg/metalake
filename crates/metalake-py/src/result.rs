@@ -9,8 +9,6 @@ use datafusion::arrow::datatypes::SchemaRef;
 use datafusion::arrow::error::ArrowError;
 use futures_util::StreamExt;
 use metalake_client::{Error, Prepared};
-use metalake_errors::{ConcurrentResultRead, PythonLibraryNotInstalled};
-use metalake_errors_transport::report::Report;
 use pyo3::exceptions::{PyImportError, PyStopIteration};
 use pyo3::ffi;
 use pyo3::prelude::*;
@@ -250,11 +248,8 @@ fn recent(polars: &Bound<'_, PyModule>) -> PyResult<()> {
     let found = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
     if found < POLARS {
         let (major, minor) = POLARS;
-        return Err(pyo3::PyErr::from(Report::new(
-            PythonLibraryNotInstalled::new()
-                .expected(major)
-                .value(version)
-                .too_old(),
+        return Err(PyImportError::new_err(format!(
+            "to_polars needs polars {major}.{minor} or later, and this is {version}: pip install metalake[polars]"
         )));
     }
     Ok(())
@@ -264,12 +259,7 @@ fn recent(polars: &Bound<'_, PyModule>) -> PyResult<()> {
 fn library<'py>(py: Python<'py>, method: &str, name: &str, extra: &str) -> PyResult<Bound<'py, PyModule>> {
     py.import(name)
         .map_err(|e| match e.is_instance_of::<PyImportError>(py) {
-            true => pyo3::PyErr::from(Report::new(
-                PythonLibraryNotInstalled::new(name)
-                    .operation(method)
-                    .extra(extra)
-                    .missing(),
-            )),
+            true => PyImportError::new_err(format!("{method} needs {name}: pip install metalake[{extra}]")),
             false => e,
         })
 }
@@ -354,7 +344,7 @@ impl Batches {
             Ok(pump) => pump,
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => {
-                return Err(to_python(py, Error::condition(ConcurrentResultRead::new())));
+                return Err(to_python(py, Error::failed("another thread is reading this result")));
             }
         };
         let Some(reading) = pump.as_mut() else {

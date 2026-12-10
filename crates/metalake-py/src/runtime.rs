@@ -13,7 +13,6 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use metalake_client::Error;
-use metalake_errors::{InternalErrorTask, UnsupportedFork};
 use pyo3::prelude::*;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::AbortHandle;
@@ -63,7 +62,7 @@ where
 {
     if cfg!(target_os = "macos") && forked() {
         let message = "a process forked from one that used metalake cannot connect on macOS: start it with `spawn`";
-        return Err(to_python(py, Error::condition(UnsupportedFork::new())));
+        return Err(to_python(py, Error::usage(message)));
     }
     let (sender, mut receiver) = channel();
     let task = spawn(async move {
@@ -81,7 +80,10 @@ where
             }
             // A panic ends its task, and an `except Exception` must see it, which a panic that reached Python would pass.
             Err(RecvTimeoutError::Disconnected) => {
-                return Err(to_python(py, Error::condition(InternalErrorTask::background())));
+                return Err(to_python(
+                    py,
+                    Error::failed("a task of metalake panicked: this is a bug"),
+                ));
             }
         }
     }

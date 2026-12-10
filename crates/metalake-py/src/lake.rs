@@ -8,8 +8,6 @@ use metalake_client::{
     EngineConfig, EngineKind, Error, Lake, MaintainRequest, MergeRequest, PipelineOptions, RefKind, RegisterRequest,
     RegisterSchemaRequest, Retention, Session, Task, duration,
 };
-use metalake_errors::{CannotMoveToPointWithEngines, MissingRegisterTable, RefNotFound};
-use metalake_errors_transport::report::Report;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
@@ -303,12 +301,15 @@ impl PyLake {
         })?
         .map_err(|e| to_python(py, e))?;
         let Some(at_point) = at_point else {
-            return Err(to_python(py, Error::condition(RefNotFound::new(r#ref).session())));
+            return Err(to_python(py, Error::usage(format!("no ref {}", r#ref))));
         };
         if at_point && self.following.engaged.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(to_python(
                 py,
-                Error::condition(CannotMoveToPointWithEngines::new(r#ref)),
+                Error::usage(format!(
+                    "{}: the engines lake.iceberg connected follow a ref, not a point in it; a tag at that point is one",
+                    r#ref
+                )),
             ));
         }
         if at_point {
@@ -519,7 +520,7 @@ impl PyLake {
         on: Option<String>,
     ) -> PyResult<PyRegistered> {
         self.owner.check(py, "Lake")?;
-        let table = table.ok_or_else(|| pyo3::PyErr::from(Report::new(MissingRegisterTable::new(on))))?;
+        let table = table.ok_or_else(|| PyValueError::new_err("register needs the table: register(source, table)"))?;
         let partition = partition
             .map(|p| {
                 p.iter()

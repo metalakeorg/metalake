@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use datafusion::arrow::array::{RecordBatch, RecordBatchReader};
 use metalake_client::{Error, Writer, Wrote};
-use metalake_errors::{Cause, WriterInputReadFailed, WriterNotOpen};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3_arrow::input::AnyRecordBatch;
@@ -34,7 +33,7 @@ impl PyWriter {
     }
 
     fn closed() -> Error {
-        Error::condition(WriterNotOpen::new())
+        Error::usage("this writer is closed")
     }
 
     /// Closes it without committing what it holds.
@@ -92,7 +91,12 @@ impl PyWriter {
                     self.abandon(py)?;
                     return Err(to_python(
                         py,
-                        Error::condition(WriterInputReadFailed::new(committed.len(), Cause::of(e))),
+                        Error::failed(format!(
+                            "the rows could not be read: {e}. The writer dropped what it held and is closed; \
+                             {} commit(s) of this write stand, and with a key a new writer's `version` says where to \
+                             go on",
+                            committed.len()
+                        )),
                     ));
                 }
             };
