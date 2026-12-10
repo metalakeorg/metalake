@@ -110,8 +110,18 @@ pub fn ordered(report: &Report) -> Json {
                 let params = raw.params.iter().map(|(n, v)| (n.clone(), text(v.clone()))).collect();
                 out.push(("params", Json::Object(params)));
             }
-            // H1, H2: the catalog does not have them yet; the member joins when it does.
-            Member::Rule | Member::Hint => {}
+            // The rule this refusal applies, as the wire said it; else the catalog's, when it is the condition's only.
+            Member::Rule => {
+                let rule = report.rule().or(match condition.spec().rules {
+                    [one] => Some(*one),
+                    _ => None,
+                });
+                if let Some(rule) = rule {
+                    out.push(("rule", text(rule.to_owned())));
+                }
+            }
+            // H2: the catalog has no remedy yet; the member joins when it does.
+            Member::Hint => {}
             Member::Sqlstate => out.push(("sqlstate", text(condition.sqlstate()))),
             Member::Kind => out.push(("kind", text(vocabulario::kind(condition.kind())))),
             Member::Retry => out.push(("retry", text(vocabulario::retry(condition.retry())))),

@@ -206,6 +206,7 @@ class CannotChangeColumnType(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
 class CannotCommitToRef(UsageError):
@@ -219,6 +220,7 @@ class CannotCommitToRef(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-4",)
 
 
 class CannotDropPartitionSourceColumn(UsageError):
@@ -245,6 +247,7 @@ class CannotDropRef(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("BR-3",)
 
 
 class CannotDropSessionRef(UsageError):
@@ -271,6 +274,7 @@ class CannotMergePartialCommit(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-7",)
 
 
 class CannotMergeRef(UsageError):
@@ -285,6 +289,7 @@ class CannotMergeRef(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-1",)
 
 
 class CannotMoveToPointWithEngines(UsageError):
@@ -534,6 +539,7 @@ class CommitTimeNotTracked(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TT-1",)
 
 
 class ConcurrentFileAdd(ConflictError):
@@ -547,6 +553,7 @@ class ConcurrentFileAdd(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-9",)
 
 
 class ConcurrentFileRemove(ConflictError):
@@ -560,6 +567,7 @@ class ConcurrentFileRemove(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-7",)
 
 
 class ConcurrentResultRead(ConflictError):
@@ -586,6 +594,7 @@ class ConcurrentTableDrop(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-7",)
 
 
 class CursorFileReadFailed(MetaLakeError):
@@ -638,6 +647,7 @@ class DeletionVectorConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("DV-4",)
 
 
 class DeletionVectorCorrupted(MetaLakeError):
@@ -665,6 +675,7 @@ class DeletionVectorIntentExpired(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RET-7",)
 
 
 class DependentRefNotFound(UsageError):
@@ -717,6 +728,7 @@ class EmptyMergeSelection(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-6",)
 
 
 class EngineAccessDenied(MetaLakeError):
@@ -889,6 +901,7 @@ class FieldConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-7",)
 
 
 class FieldParentNotFound(UsageError):
@@ -902,6 +915,7 @@ class FieldParentNotFound(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-2",)
 
 
 class FieldTypeConflict(ConflictError):
@@ -915,6 +929,7 @@ class FieldTypeConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
 class FilterValueTypeMismatch(UsageError):
@@ -1323,6 +1338,7 @@ class InvalidClusterKey(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-5",)
 
 
 class InvalidColumnDefault(UsageError):
@@ -1350,6 +1366,7 @@ class InvalidCommitSummary(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-12",)
 
 
 class InvalidConnectionString(MetaLakeError):
@@ -1567,6 +1584,7 @@ class InvalidFieldType(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-1",)
 
 
 class InvalidIcebergServerUrl(UsageError):
@@ -1593,6 +1611,7 @@ class InvalidIdempotencyVersion(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-5",)
 
 
 class InvalidIdempotencyVersionColumn(UsageError):
@@ -1675,6 +1694,7 @@ class InvalidNamespace(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("NS-1",)
 
 
 class InvalidNameMapping(UsageError):
@@ -1728,6 +1748,7 @@ class InvalidPartitionField(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-3",)
 
 
 class InvalidPartitionFieldSyntax(UsageError):
@@ -1795,6 +1816,7 @@ class InvalidRefName(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("BR-4",)
 
 
 class InvalidRefStart(UsageError):
@@ -1863,6 +1885,7 @@ class InvalidReplaceCommit(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-11",)
 
 
 class InvalidRetentionScope(UsageError):
@@ -1904,6 +1927,7 @@ class InvalidSortOrder(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-4",)
 
 
 class InvalidStatementSyntax(UsageError):
@@ -2275,6 +2299,7 @@ class MergeDeletionVectorConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-5", "MRG-8")
 
 
 class MergeFileConflict(ConflictError):
@@ -2289,6 +2314,7 @@ class MergeFileConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-2", "MRG-5", "MRG-8")
 
 
 class MergeNamespaceConflict(ConflictError):
@@ -2302,6 +2328,7 @@ class MergeNamespaceConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MergeNamespaceViolation(UsageError):
@@ -2315,6 +2342,7 @@ class MergeNamespaceViolation(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-8", "NS-2")
 
 
 class MergeTableDefinitionConflict(ConflictError):
@@ -2328,6 +2356,7 @@ class MergeTableDefinitionConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MergeTableDropConflict(ConflictError):
@@ -2341,6 +2370,7 @@ class MergeTableDropConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-1",)
 
 
 class MergeTableNameConflict(ConflictError):
@@ -2354,6 +2384,7 @@ class MergeTableNameConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MergeTableViolation(ConflictError):
@@ -2367,6 +2398,7 @@ class MergeTableViolation(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MissingColumnDefault(UsageError):
@@ -2380,6 +2412,7 @@ class MissingColumnDefault(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-5",)
 
 
 class MissingCsvHeader(UsageError):
@@ -2577,6 +2610,7 @@ class NamespaceNotEmpty(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("NS-3",)
 
 
 class NamespaceStateMismatch(UsageError):
@@ -2591,6 +2625,7 @@ class NamespaceStateMismatch(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("NS-2",)
 
 
 class NameMappingNotFound(UsageError):
@@ -2643,6 +2678,7 @@ class ParentRefNotFound(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("BR-1",)
 
 
 class ParquetReadFailed(MetaLakeError):
@@ -2867,6 +2903,7 @@ class PointExpired(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CHG-2", "CHG-3", "TT-3")
 
 
 class PostgresBinaryRunFailed(MetaLakeError):
@@ -2998,6 +3035,7 @@ class ProtocolVersionMismatch(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("LAY-3",)
 
 
 class PythonExceptionBuildFailed(MetaLakeError):
@@ -3080,6 +3118,7 @@ class RefStartNotRetained(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RET-6",)
 
 
 class RegisterFilesNotFound(MetaLakeError):
@@ -3226,6 +3265,7 @@ class StaleCommitFile(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RET-7", "RET-8")
 
 
 class StaleIdempotencyVersion(UsageError):
@@ -3343,6 +3383,7 @@ class TableAlreadyExists(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-1",)
 
 
 class TableNotFound(UsageError):
@@ -3370,6 +3411,7 @@ class TableSnapshotConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-6",)
 
 
 class TableSnapshotNotFound(UsageError):
@@ -3410,6 +3452,7 @@ class TimeNotStable(UsageError):
     retry: ClassVar[str] = "call"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TT-3",)
 
 
 class UiAccessDenied(UsageError):
@@ -3659,6 +3702,7 @@ class UnsupportedFormatVersion(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("LAY-3",)
 
 
 class UnsupportedInsertReplace(UsageError):
@@ -3882,6 +3926,7 @@ class UnsupportedWriterVersion(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("LAY-5",)
 
 
 class UrlParseFailed(MetaLakeError):

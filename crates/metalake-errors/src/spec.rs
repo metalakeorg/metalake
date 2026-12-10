@@ -87,6 +87,8 @@ pub struct Spec {
     pub http: u16,
     /// A condition of another system with exactly this meaning (`spark:COLUMN_NOT_FOUND`).
     pub aligned: Option<&'static str>,
+    /// The rules of the specification its refusals break (`CMT-6`), none for a condition no rule governs.
+    pub rules: &'static [&'static str],
     /// The message template.
     pub message: &'static [Seg],
     /// The parameters, in canonical order.

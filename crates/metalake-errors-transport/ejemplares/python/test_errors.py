@@ -52,7 +52,7 @@ class Errors(unittest.TestCase):
 
     def test_kept_from_before(self):
         e = raised(TableSnapshotConflict, "TABLE_SNAPSHOT_CONFLICT", {})
-        self.assertEqual((e.code, e.retryable, e.rule), ("40001", True, None))
+        self.assertEqual((e.code, e.retryable, e.rule), ("40001", True, "CMT-6"))
         self.assertFalse(raised(SequenceOutOfRange, "SEQUENCE_OUT_OF_RANGE", {}).retryable)
 
     def test_catching_by_kind(self):

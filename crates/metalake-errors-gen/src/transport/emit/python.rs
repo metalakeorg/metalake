@@ -78,6 +78,15 @@ fn class(c: &Cond, base: &str) -> String {
     let _ = writeln!(o, "    retry: ClassVar[str] = \"{retry}\"");
     let _ = writeln!(o, "    http: ClassVar[int] = {}", c.http);
     let _ = writeln!(o, "    class_: ClassVar[str] = \"{class}\"");
+    if !c.rules.is_empty() {
+        let rules: Vec<String> = c.rules.iter().map(|r| format!("\"{r}\"")).collect();
+        let tuple = if rules.len() == 1 {
+            format!("{},", rules[0])
+        } else {
+            rules.join(", ")
+        };
+        let _ = writeln!(o, "    rules: ClassVar[tuple[str, ...]] = ({tuple})");
+    }
     o
 }
 

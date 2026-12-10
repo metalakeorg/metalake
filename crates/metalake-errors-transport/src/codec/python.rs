@@ -26,6 +26,9 @@ pub fn project(py: Python<'_>, report: &Report) -> PyResult<PyErr> {
     kwargs.set_item("params", params)?;
     kwargs.set_item("instance", report.instance().to_string())?;
     kwargs.set_item("site", problem::site(report))?;
+    if let Some(rule) = report.rule() {
+        kwargs.set_item("rule", rule)?;
+    }
     let exception = class.call((c.message(),), Some(&kwargs))?;
     for frame in report.frames() {
         let (file, line) = frame.site();

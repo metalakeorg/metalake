@@ -942,9 +942,6 @@ condition = ["INTERNAL_ERROR_CLIENT"]
 cause = "tipo"
 "condition.params" = "Display"
 
-[gap.H1]
-message = "rule: la regla de la especificación no está en conditions.toml"
-
 [gap.H2]
 message = "hint: el remedio no está en conditions.toml"
 

@@ -64,6 +64,7 @@ class FieldTypeConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
 class InternalErrorCommit(MetaLakeError):
@@ -199,6 +200,7 @@ class TableAlreadyExists(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-1",)
 
 
 class TableNotFound(UsageError):
@@ -226,6 +228,7 @@ class TableSnapshotConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-6",)
 
 
 CONDITIONS: dict[str, type[MetaLakeError]] = {

@@ -74,6 +74,7 @@ impl BuildFeatureNotEnabled {
         retry: Retry::Never,
         http: 500,
         aligned: None,
+        rules: &[],
         message: &[
             Lit("build feature "),
             Mark(0),
@@ -311,6 +312,7 @@ impl ColumnNotFound {
         retry: Retry::Never,
         http: 404,
         aligned: Some("spark:COLUMN_NOT_FOUND"),
+        rules: &[],
         message: &[
             Lit("column "),
             Mark(0),
@@ -507,6 +509,7 @@ impl EngineUnavailable {
         retry: Retry::Call,
         http: 503,
         aligned: None,
+        rules: &[],
         message: &[
             Lit("engine "),
             Mark(0),
@@ -737,7 +740,7 @@ impl From<EngineUnavailable> for Error {
 
 /// `FIELD_TYPE_CONFLICT`: `field <field> type conflict: type <type>[, from <from>][, to <to>]`
 ///
-/// SQLSTATE `40001` · conflict · retry the transaction · HTTP 409 · area `writes`.
+/// SQLSTATE `40001` · conflict · retry the transaction · HTTP 409 · area `writes` · rules `TYP-3`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct FieldTypeConflict {
@@ -763,6 +766,7 @@ impl FieldTypeConflict {
         retry: Retry::Transaction,
         http: 409,
         aligned: None,
+        rules: &["TYP-3"],
         message: &[
             Lit("field "),
             Mark(0),
@@ -1122,6 +1126,7 @@ impl InternalErrorCommit {
         retry: Retry::Never,
         http: 500,
         aligned: None,
+        rules: &[],
         message: &[Lit("internal error (commit)")],
         params: &[],
         subs: &[
@@ -1745,6 +1750,7 @@ impl InternalErrorIcebergServer {
         retry: Retry::Never,
         http: 500,
         aligned: None,
+        rules: &[],
         message: &[Lit("internal error (iceberg server)")],
         params: &[],
         subs: &[
@@ -2261,6 +2267,7 @@ impl InternalErrorLake {
         retry: Retry::Never,
         http: 500,
         aligned: None,
+        rules: &[],
         message: &[Lit("internal error (lake)")],
         params: &[],
         subs: &[
@@ -2648,6 +2655,7 @@ impl InvalidEngineType {
         retry: Retry::Never,
         http: 400,
         aligned: None,
+        rules: &[],
         message: &[Lit("invalid engine type "), Mark(0), Lit(": known "), Mark(1)],
         params: &[
             ParamSpec {
@@ -2768,6 +2776,7 @@ impl LakeCorrupted {
         retry: Retry::Never,
         http: 500,
         aligned: None,
+        rules: &[],
         message: &[Lit("lake corrupted")],
         params: &[],
         subs: &[SubSpec {
@@ -2893,6 +2902,7 @@ impl MissingStatement {
         retry: Retry::Never,
         http: 400,
         aligned: None,
+        rules: &[],
         message: &[Lit("missing statement")],
         params: &[],
         subs: &[
@@ -3010,6 +3020,7 @@ impl ParquetReadFailed {
         retry: Retry::Never,
         http: 500,
         aligned: None,
+        rules: &[],
         message: &[Lit("parquet read failed: value "), Mark(0), Lit(": "), Mark(1)],
         params: &[
             ParamSpec {
@@ -3088,7 +3099,7 @@ impl From<ParquetReadFailed> for Error {
 
 /// `TABLE_ALREADY_EXISTS`: `table <table> already exists: ref <ref>, operation <operation>`
 ///
-/// SQLSTATE `42P07` · usage · never retried · HTTP 400 · area `writes`.
+/// SQLSTATE `42P07` · usage · never retried · HTTP 400 · area `writes` · rules `TBL-1`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct TableAlreadyExists {
@@ -3112,6 +3123,7 @@ impl TableAlreadyExists {
         retry: Retry::Never,
         http: 400,
         aligned: None,
+        rules: &["TBL-1"],
         message: &[
             Lit("table "),
             Mark(0),
@@ -3258,6 +3270,7 @@ impl TableNotFound {
         retry: Retry::Never,
         http: 404,
         aligned: None,
+        rules: &[],
         message: &[
             Lit("table "),
             Mark(0),

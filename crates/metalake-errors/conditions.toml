@@ -218,6 +218,7 @@ sqlstate = "42804"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TYP-3"]
 message = "cannot change column <column> type: to <to>, engine type <engine_type>[, from <from>]"
 params = [
   { name = "column", type = "identifier" },
@@ -233,6 +234,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["CMT-4"]
 message = "cannot commit to ref <ref>"
 params = [
   { name = "ref", type = "ref_name" },
@@ -258,6 +260,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["BR-3"]
 message = "cannot drop ref <ref>"
 params = [
   { name = "ref", type = "ref_name" },
@@ -282,6 +285,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["MRG-7"]
 message = "cannot merge partial commit <commit>: seq <seq>"
 params = [
   { name = "commit", type = "commit_seq" },
@@ -295,6 +299,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["MRG-1"]
 message = "cannot merge ref <ref>[, branch <branch>][, parent <parent>][, path <path>]"
 params = [
   { name = "ref", type = "ref_name" },
@@ -571,6 +576,7 @@ sqlstate = "0A000"
 kind = "failed"
 retry = "never"
 http = 500
+rules = ["TT-1"]
 message = "commit time not tracked: postgres <postgres>[, seq <seq>]"
 params = [
   { name = "postgres", type = "url" },
@@ -584,6 +590,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["CMT-9"]
 message = "concurrent file <file> add[, path <path>]"
 params = [
   { name = "file", type = "path" },
@@ -597,6 +604,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["CMT-7"]
 message = "concurrent file <file> remove[, table <table>]"
 params = [
   { name = "file", type = "path" },
@@ -622,6 +630,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["CMT-7"]
 message = "concurrent table <table> drop[, ref <ref>]"
 params = [
   { name = "table", type = "qualified_name" },
@@ -673,6 +682,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["DV-4"]
 message = "deletion vector conflict: file <file>"
 params = [
   { name = "file", type = "path" },
@@ -699,6 +709,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["RET-7"]
 message = "deletion vector <deletion_vector> intent expired"
 params = [
   { name = "deletion_vector", type = "path" },
@@ -752,6 +763,7 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["MRG-6"]
 message = "empty merge selection"
 params = []
 
@@ -948,6 +960,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["CMT-7"]
 message = "field <field> conflict[, table <table>]"
 params = [
   { name = "field", type = "identifier" },
@@ -969,6 +982,7 @@ sqlstate = "42703"
 kind = "usage"
 retry = "never"
 http = 404
+rules = ["TYP-2"]
 message = "field <field> parent not found: table <table>[, type <type>][, known <known>]"
 params = [
   { name = "field", type = "identifier" },
@@ -984,6 +998,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["TYP-3"]
 message = "field <field> type conflict: type <type>[, from <from>][, to <to>]"
 params = [
   { name = "field", type = "identifier" },
@@ -1789,6 +1804,7 @@ sqlstate = "42P16"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TBL-5"]
 message = "invalid cluster key <cluster_key>"
 params = [
   { name = "cluster_key", type = "list" },
@@ -1822,6 +1838,7 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["CMT-12"]
 message = "invalid commit <commit> summary"
 params = [
   { name = "commit", type = "commit_seq" },
@@ -2135,6 +2152,7 @@ sqlstate = "42P16"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TYP-1"]
 message = "invalid field <field> type: type <type>"
 params = [
   { name = "field", type = "identifier" },
@@ -2161,6 +2179,7 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["CMT-5"]
 message = "invalid idempotency version: commit <commit>[, value <value>]"
 params = [
   { name = "commit", type = "commit_seq" },
@@ -2261,6 +2280,7 @@ sqlstate = "42602"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["NS-1"]
 message = "invalid namespace <namespace>"
 params = [
   { name = "namespace", type = "qualified_name" },
@@ -2318,6 +2338,7 @@ sqlstate = "42P16"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TBL-3"]
 message = "invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>]"
 params = [
   { name = "partition_field", type = "identifier" },
@@ -2404,6 +2425,7 @@ sqlstate = "42602"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["BR-4"]
 message = "invalid ref <ref> name"
 params = [
   { name = "ref", type = "ref_name" },
@@ -2498,6 +2520,7 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["CMT-11"]
 message = "invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
 params = [
   { name = "commit", type = "commit_seq" },
@@ -2564,6 +2587,7 @@ sqlstate = "42P16"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TBL-4"]
 message = "invalid sort order <sort_order>[, field <field>]"
 params = [
   { name = "sort_order", type = "number" },
@@ -2972,6 +2996,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-5", "MRG-8"]
 message = "merge deletion vector <deletion_vector> conflict[, scope <scope>]"
 params = [
   { name = "deletion_vector", type = "path" },
@@ -2997,6 +3022,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-2", "MRG-5", "MRG-8"]
 message = "merge file <file> conflict[, scope <scope>]"
 params = [
   { name = "file", type = "path" },
@@ -3018,6 +3044,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-3", "MRG-8"]
 message = "merge namespace conflict: schema <schema>[, scope <scope>]"
 params = [
   { name = "schema", type = "qualified_name" },
@@ -3031,6 +3058,7 @@ sqlstate = "23000"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["MRG-8", "NS-2"]
 message = "merge namespace violation: schema <schema>[, problems <problems>][, scope <scope>][, seq <seq>][, table <table>]"
 params = [
   { name = "schema", type = "qualified_name" },
@@ -3047,6 +3075,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-3", "MRG-8"]
 message = "merge table <table> definition conflict[, part <part>][, scope <scope>]"
 params = [
   { name = "table", type = "qualified_name" },
@@ -3061,6 +3090,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-1"]
 message = "merge table <table> drop conflict: path <path>[, parent <parent>]"
 params = [
   { name = "table", type = "qualified_name" },
@@ -3075,6 +3105,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-3", "MRG-8"]
 message = "merge table <table> name conflict[, scope <scope>]"
 params = [
   { name = "table", type = "qualified_name" },
@@ -3088,6 +3119,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["MRG-3", "MRG-8"]
 message = "merge table <table> violation: problems <problems>[, scope <scope>]"
 params = [
   { name = "table", type = "qualified_name" },
@@ -3102,6 +3134,7 @@ sqlstate = "23502"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TYP-5"]
 message = "missing column default: table <table>[, column <column>][, type <type>]"
 params = [
   { name = "column", type = "identifier", optional = true },
@@ -3306,6 +3339,7 @@ sqlstate = "2BP01"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["NS-3"]
 message = "namespace not empty: schema <schema>"
 params = [
   { name = "schema", type = "qualified_name" },
@@ -3318,6 +3352,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["NS-2"]
 message = "namespace <namespace> state mismatch: value <value>, expected <expected>[, table <table>]"
 params = [
   { name = "namespace", type = "qualified_name" },
@@ -3382,6 +3417,7 @@ sqlstate = "42704"
 kind = "usage"
 retry = "never"
 http = 404
+rules = ["BR-1"]
 message = "parent ref <ref> not found: parent <parent>"
 params = [
   { name = "ref", type = "ref_name" },
@@ -3627,6 +3663,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["CHG-2", "CHG-3", "TT-3"]
 message = "point expired: ref <ref>[, point <point>][, table <table>][, position <position>][, expected <expected>][, after <after>][, until <until>][, seq <seq>]"
 params = [
   { name = "ref", type = "ref_name" },
@@ -3782,6 +3819,7 @@ sqlstate = "0A000"
 kind = "failed"
 retry = "never"
 http = 500
+rules = ["LAY-3"]
 message = "protocol version mismatch: action <action>, value <value>[, protocol version <protocol_version>]"
 params = [
   { name = "action", type = "identifier" },
@@ -3896,6 +3934,7 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["RET-6"]
 message = "ref <ref> start not retained: point <point>, parent <parent>"
 params = [
   { name = "ref", type = "ref_name" },
@@ -4063,6 +4102,7 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
+rules = ["RET-7", "RET-8"]
 message = "stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
 params = [
   { name = "path", type = "path", optional = true },
@@ -4189,6 +4229,7 @@ sqlstate = "42P07"
 kind = "usage"
 retry = "never"
 http = 400
+rules = ["TBL-1"]
 message = "table <table> already exists: ref <ref>, operation <operation>"
 params = [
   { name = "table", type = "qualified_name" },
@@ -4236,6 +4277,7 @@ sqlstate = "40001"
 kind = "conflict"
 retry = "transaction"
 http = 409
+rules = ["CMT-6"]
 message = "table <table> snapshot conflict"
 params = [
   { name = "table", type = "qualified_name" },
@@ -4284,6 +4326,7 @@ sqlstate = "55M01"
 kind = "usage"
 retry = "call"
 http = 409
+rules = ["TT-3"]
 message = "time <time> not stable[, ref <ref>]"
 params = [
   { name = "time", type = "timestamp" },
@@ -4548,6 +4591,7 @@ sqlstate = "0A000"
 kind = "failed"
 retry = "never"
 http = 500
+rules = ["LAY-3"]
 message = "unsupported format version: catalog <catalog>[, format version <format_version>][, known <known>][, value <value>]"
 params = [
   { name = "catalog", type = "identifier" },
@@ -4794,6 +4838,7 @@ sqlstate = "0A000"
 kind = "failed"
 retry = "never"
 http = 500
+rules = ["LAY-5"]
 message = "unsupported writer version: catalog <catalog>[, writer version <writer_version>][, value <value>]"
 params = [
   { name = "catalog", type = "identifier" },

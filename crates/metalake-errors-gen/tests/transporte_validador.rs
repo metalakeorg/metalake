@@ -47,7 +47,7 @@ fn the_contract_has_no_error() {
     assert!(errors.is_empty(), "{}", errors.join("\n"));
     assert_eq!(
         (count(&found, Severity::Warning), count(&found, Severity::Note)),
-        (5, 1),
+        (4, 1),
         "{found:#?}"
     );
 }

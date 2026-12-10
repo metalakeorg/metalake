@@ -20,6 +20,7 @@ class MetaLakeError(Exception):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ()
 
     condition: str
     reason: str | None
@@ -27,19 +28,32 @@ class MetaLakeError(Exception):
     instance: str
     site: str
 
-    def __init__(self, message: str, *, condition: str, params: dict[str, str], instance: str, site: str) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        condition: str,
+        params: dict[str, str],
+        instance: str,
+        site: str,
+        rule: str | None = None,
+    ) -> None:
         super().__init__(message)
         self.condition = condition
         self.reason = condition.partition(".")[2] or None
         self.params = dict(params)
         self.instance = instance
         self.site = site
+        self._rule = rule
         # From `maintain`: what had been done.
         self.done: list[_Done] = []
 
     def __reduce__(self):
         # Across processes, as `multiprocessing` sends it. Its notes, and what `maintain` had done, stay behind.
-        return (_rebuilt, (type(self), self.message, self.condition, self.params, self.instance, self.site))
+        return (
+            _rebuilt,
+            (type(self), self.message, self.condition, self.params, self.instance, self.site, self._rule),
+        )
 
     @property
     def message(self) -> str:
@@ -58,9 +72,11 @@ class MetaLakeError(Exception):
 
     @property
     def rule(self) -> str | None:
-        """The rule of the specification a refusal broke, which travels as its parameter `rule`. Kept from before the
-        catalog, which does not have rules of its own yet (H1)."""
-        return self.params.get("rule")
+        """The rule of the specification this refusal applies: the one the protocol said, else the condition's own when
+        it has only one (its class's `rules`)."""
+        if self._rule is not None:
+            return self._rule
+        return self.rules[0] if len(self.rules) == 1 else None
 
 
 class UsageError(MetaLakeError, ValueError):
@@ -84,5 +100,8 @@ class UnknownOutcomeError(MetaLakeError):
     http: ClassVar[int] = 503
 
 
-def _rebuilt(cls: type[MetaLakeError], message: str, condition: str, params: dict[str, str], instance: str, site: str):
-    return cls(message, condition=condition, params=params, instance=instance, site=site)
+def _rebuilt(
+    cls: type[MetaLakeError], message: str, condition: str, params: dict[str, str], instance: str, site: str,
+    rule: str | None = None,
+):
+    return cls(message, condition=condition, params=params, instance=instance, site=site, rule=rule)
