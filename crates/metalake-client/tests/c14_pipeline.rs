@@ -81,14 +81,14 @@ async fn c14_pipeline_lifecycle() {
         .create_pipeline("totals", query, PipelineOptions::default(), "main")
         .await
         .unwrap_err();
-    let r = again.report.as_ref().expect("a condition");
+    let r = &again;
     assert_eq!(r.condition().name(), "PIPELINE_ALREADY_EXISTS");
     assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
     let other = lake
         .create_pipeline("other", query, PipelineOptions::default(), "main")
         .await
         .unwrap_err();
-    let r = other.report.as_ref().expect("a condition");
+    let r = &other;
     assert_eq!(r.condition().name(), "PIPELINE_TARGET_NOT_EMPTY");
 
     sql(&session, "insert into shop.orders values (5, 'bo', 15), (6, 'dee', 30)").await;
@@ -113,7 +113,7 @@ async fn c14_pipeline_lifecycle() {
     lake.drop_pipeline("totals").await.unwrap();
     assert!(lake.pipelines().await.unwrap().is_empty());
     let gone = lake.pipeline("totals").await.unwrap_err();
-    let r = gone.report.as_ref().expect("a condition");
+    let r = &gone;
     assert_eq!(r.condition().name(), "PIPELINE_NOT_FOUND");
     assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
 }

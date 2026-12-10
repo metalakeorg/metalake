@@ -22,7 +22,7 @@ use metalake_errors::{
 };
 
 use crate::write::{Details, TablePath, Written};
-use crate::{Error, Kind, Lake, Result, Session};
+use crate::{Error, Lake, Result, Session};
 
 /// How rows go into the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,13 +95,10 @@ impl Lake {
             Mode::Append => None,
             Mode::Upsert(keys) => {
                 if keys.is_empty() {
-                    return Err(Error::condition(MissingRowKey::new(path.to_string())));
+                    return Err(Error::new(MissingRowKey::new(path.to_string())));
                 }
                 if let Some(unknown) = keys.iter().find(|k| table.schema().column_with_name(k).is_none()) {
-                    return Err(Error::condition(ColumnNotFound::new(
-                        unknown,
-                        path.to_string().to_string(),
-                    )));
+                    return Err(Error::new(ColumnNotFound::new(unknown, path.to_string().to_string())));
                 }
                 Some(Session::new(self).await?)
             }
@@ -138,18 +135,18 @@ impl Writer {
     pub async fn write(&mut self, batch: RecordBatch, version: Option<i64>) -> Result<Wrote> {
         match (&self.options.app_id, version) {
             (Some(_), None) => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     IdempotencyVersionMismatch::new(format!("{version:?}"), "a version").missing_version(),
                 ));
             }
             (None, Some(_)) => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     IdempotencyVersionMismatch::new(format!("{version:?}"), "no version").unexpected_version(),
                 ));
             }
             (Some(_), Some(v)) if self.version.is_some_and(|stored| v <= stored) => return Ok(Wrote::Skipped),
             (Some(_), Some(v)) if self.pending.is_some_and(|held| v < held) => {
-                return Err(Error::condition(StaleIdempotencyVersion::new(
+                return Err(Error::new(StaleIdempotencyVersion::new(
                     v.to_string(),
                     self.pending.unwrap_or_default().to_string(),
                 )));
@@ -159,7 +156,7 @@ impl Writer {
         if let Some(first) = self.held.first()
             && first.schema() != batch.schema()
         {
-            return Err(Error::condition(WriterColumnsMismatch::new(
+            return Err(Error::new(WriterColumnsMismatch::new(
                 batch
                     .schema()
                     .fields()
@@ -294,14 +291,10 @@ impl Writer {
     /// Another writer has the key: what it holds is not this writer's to commit.
     fn taken(&mut self) -> Error {
         self.clear();
-        Error::new(
-            Kind::Conflict,
-            format!(
-                "the key {} on {} is not where this writer left it: another writer has it",
-                self.options.app_id.as_deref().unwrap_or_default(),
-                self.path.on
-            ),
-        )
+        Error::new(metalake_errors::IdempotencyKeyTaken::new(
+            [self.options.app_id.as_deref().unwrap_or_default()],
+            self.path.on.to_string(),
+        ))
     }
 
     /// Commits what it holds, and ends.
@@ -318,22 +311,41 @@ impl Writer {
 
 /// The rows held, with one row per key: the last one given of each.
 fn last_of_each_key(schema: &SchemaRef, held: &[RecordBatch], keys: &[String]) -> Result<RecordBatch> {
-    let all = concat_batches(schema, held)?;
+    let all = concat_batches(schema, held).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     let columns = keys
         .iter()
         .map(|k| {
             all.column_by_name(k)
                 .cloned()
-                .ok_or_else(|| Error::condition(WriterColumnNotFound::new(k, schema.to_string())))
+                .ok_or_else(|| Error::new(WriterColumnNotFound::new(k, schema.to_string())))
         })
         .collect::<Result<Vec<_>>>()?;
     let fields = columns.iter().map(|c| SortField::new(c.data_type().clone())).collect();
-    let rows = RowConverter::new(fields)?.convert_columns(&columns)?;
+    let rows = RowConverter::new(fields)
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?
+        .convert_columns(&columns)
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
     let mut seen = std::collections::HashSet::new();
     let mut kept: Vec<u32> = (0..all.num_rows() as u32)
         .rev()
         .filter(|i| seen.insert(rows.row(*i as usize)))
         .collect();
     kept.reverse();
-    Ok(take_record_batch(&all, &UInt32Array::from(kept))?)
+    take_record_batch(&all, &UInt32Array::from(kept)).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })
 }

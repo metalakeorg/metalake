@@ -99,14 +99,14 @@ async fn month_to_day_in_sql() {
 
     // Refused as Iceberg refuses them, and nothing changes.
     let redundant = refused(&session, "alter table demo.e add partition field hours(ts)").await;
-    let r = redundant.report.as_ref().expect("a condition");
+    let r = &redundant;
     assert_eq!(r.condition().name(), "DUPLICATE_TIME_TRANSFORM");
     assert_eq!(r.param("column").as_deref(), Some("ts"));
     let missing = refused(&session, "alter table demo.e drop partition field ts_month").await;
-    let r = missing.report.as_ref().expect("a condition");
+    let r = &missing;
     assert_eq!(r.condition().name(), "PARTITION_FIELD_NOT_FOUND");
     let wrong = refused(&session, "alter table demo.e add partition field truncate(4, ts)").await;
-    let r = wrong.report.as_ref().expect("a condition");
+    let r = &wrong;
     assert_eq!(r.condition().name(), "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH");
     assert_eq!(r.param("column").as_deref(), Some("ts"));
     let table = catalog
@@ -131,8 +131,7 @@ async fn month_to_day_in_sql() {
     assert!(
         !refused(&session, "alter table demo.e add partition (ts = 1)")
             .await
-            .message
-            .contains("PARTITION FIELD")
+            .is("INVALID_PARTITION_FIELD_SYNTAX")
     );
     lake.close();
 }

@@ -12,7 +12,7 @@ use datafusion::arrow::array::{Array, AsArray, Int64Array, RecordBatch};
 use datafusion::arrow::datatypes::Int64Type;
 use futures_util::{TryStreamExt, stream};
 use metalake::NewTable;
-use metalake_client::{Changes, Details, Follower, Kind, Lake, Session, StartAt, TablePath, WriterOptions};
+use metalake_client::{Changes, Details, Follower, Lake, Session, StartAt, TablePath, WriterOptions};
 
 fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
@@ -180,8 +180,12 @@ async fn changes_between_commits() {
     assert_eq!(rows(lake.changes(&t, one, Some(three)).await.unwrap().1).await, chained);
 
     let backwards = lake.changes(&t, two, Some(one)).await.err().expect("refused");
-    assert_eq!(backwards.kind, Kind::Usage, "{}", backwards.message);
-    let r = backwards.report.as_ref().expect("a condition");
+    assert_eq!(
+        backwards.condition().kind(),
+        metalake_errors::Kind::Usage,
+        "{backwards}"
+    );
+    let r = &backwards;
     assert_eq!(r.condition().name(), "INVALID_CHANGE_FEED_RANGE");
     assert_eq!(r.param("after").as_deref(), Some(two.to_string().as_str()));
     assert_eq!(r.param("until").as_deref(), Some(one.to_string().as_str()));
@@ -425,7 +429,7 @@ async fn follow_stops_at_renamed_column() {
     settle().await;
 
     let stopped = follower.next().await.err().expect("refused");
-    let r = stopped.report.as_ref().expect("a condition");
+    let r = &stopped;
     assert_eq!(
         r.condition().name(),
         "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.NOT_ADDITIVE"

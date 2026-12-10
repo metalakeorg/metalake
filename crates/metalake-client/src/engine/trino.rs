@@ -63,12 +63,12 @@ impl Trino {
     /// before anything is sent.
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         let secret = |variable: &str| {
-            std::env::var(variable).map_err(|_| Error::condition(EngineCredentialNotFound::new(name, variable)))
+            std::env::var(variable).map_err(|_| Error::new(EngineCredentialNotFound::new(name, variable)))
         };
         let mut headers = HeaderMap::new();
         let mut set = |key: &'static str, value: &str| -> Result<()> {
             let value = HeaderValue::from_str(value)
-                .map_err(|_| Error::condition(InvalidEngineHeaderValue::new(name).header(key).value(value)))?;
+                .map_err(|_| Error::new(InvalidEngineHeaderValue::new(name).header(key).value(value)))?;
             headers.insert(key, value);
             Ok(())
         };
@@ -92,7 +92,7 @@ impl Trino {
         let http = reqwest::Client::builder()
             .timeout(PAGE)
             .build()
-            .map_err(|e| Error::condition(EngineTlsSetupFailed::new(Cause::of(e))))?;
+            .map_err(|e| Error::new(EngineTlsSetupFailed::new(Cause::of(e))))?;
         Ok(Self {
             url: config.url.trim_end_matches('/').to_string(),
             catalog: config.catalog().to_string(),
@@ -119,10 +119,13 @@ impl Trino {
         let mut rows: Vec<Vec<Value>> = Vec::new();
         loop {
             if let Some(failed) = page.error {
-                let name = failed.error_name.map(|n| format!("{n}: ")).unwrap_or_default();
-                return Err(Error::condition(
-                    EngineStatementFailed::new(failed.message.to_string()).engine(name),
-                ));
+                let mut said = EngineStatementFailed::new(failed.message.to_string())
+                    .engine("trino")
+                    .url(self.url.to_string());
+                if let Some(class) = failed.error_name {
+                    said = said.error_class(class);
+                }
+                return Err(Error::new(said));
             }
             if columns.is_none() {
                 columns = page.columns;
@@ -139,7 +142,7 @@ impl Trino {
     /// One page, asked again while Trino says it is busy.
     async fn page(&self, request: reqwest::RequestBuilder) -> Result<Page> {
         let reach = |e: reqwest::Error| {
-            Error::condition(
+            Error::new(
                 EngineUnavailable::new("trino", self.url.to_string())
                     .cause(Cause::of(e))
                     .connection_failed(),
@@ -159,13 +162,13 @@ impl Trino {
                 continue;
             }
             if status.as_u16() == 401 {
-                return Err(Error::condition(
+                return Err(Error::new(
                     EngineAccessDenied::new("trino", self.url.to_string()).status(i64::from(status.as_u16())),
                 ));
             }
             if !status.is_success() {
                 let said = asked.text().await.unwrap_or_default();
-                return Err(Error::condition(
+                return Err(Error::new(
                     EngineStatementFailed::new(said.to_string())
                         .url(self.url.to_string())
                         .status(i64::from(status.as_u16())),
@@ -235,7 +238,14 @@ fn arrow_of(columns: &[Column], rows: &[Vec<Value>]) -> Result<(SchemaRef, Vec<R
     if columns.is_empty() {
         return Ok((schema, Vec::new()));
     }
-    Ok((schema.clone(), vec![RecordBatch::try_new(schema, arrays)?]))
+    Ok((
+        schema.clone(),
+        vec![RecordBatch::try_new(schema, arrays).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?],
+    ))
 }
 
 #[cfg(test)]
@@ -427,13 +437,15 @@ mod tests {
             let mut config = config(&url);
             config.token_env = None;
             let trino = Trino::new("trino_prod", &config).unwrap();
-            let refused = trino.sql("fail").await.unwrap_err().to_string();
-            assert!(
-                refused.contains("SYNTAX_ERROR: line 1:1: mismatched input"),
+            let refused = trino.sql("fail").await.unwrap_err();
+            assert!(refused.is("ENGINE_STATEMENT_FAILED"), "{refused}");
+            assert_eq!(
+                refused.param("error_class").as_deref(),
+                Some("SYNTAX_ERROR"),
                 "{refused}"
             );
             let nobody = trino.sql("nobody").await.unwrap_err();
-            let r = nobody.report.as_ref().expect("a condition");
+            let r = &nobody;
             assert_eq!(r.condition().name(), "ENGINE_ACCESS_DENIED");
             assert_eq!(r.param("status").as_deref(), Some("401"));
         }
@@ -443,7 +455,7 @@ mod tests {
             let mut config = config("http://127.0.0.1:1");
             config.token_env = Some("METALAKE_TEST_UNSET_TOKEN".into());
             let said = Trino::new("trino_prod", &config).unwrap_err();
-            let r = said.report.as_ref().expect("a condition");
+            let r = &said;
             assert_eq!(r.condition().name(), "ENGINE_CREDENTIAL_NOT_FOUND");
             assert_eq!(r.param("engine").as_deref(), Some("trino_prod"));
             assert_eq!(r.param("variable").as_deref(), Some("METALAKE_TEST_UNSET_TOKEN"));

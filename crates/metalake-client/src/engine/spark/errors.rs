@@ -83,17 +83,17 @@ pub(super) fn said(url: &str, status: &Status) -> Error {
         }
     }
     match status.code() {
-        Code::Unauthenticated | Code::PermissionDenied => Error::condition(
+        Code::Unauthenticated | Code::PermissionDenied => Error::new(
             EngineAccessDenied::new("spark", url)
                 .status(i64::from(status.code() as i32))
                 .cause(message.to_string()),
         ),
-        Code::Unavailable => Error::condition(
+        Code::Unavailable => Error::new(
             EngineUnavailable::new("spark", url)
                 .cause(message.to_string())
                 .connection_failed(),
         ),
-        _ => Error::condition(
+        _ => Error::new(
             EngineStatementFailed::new(message.to_string())
                 .url(url)
                 .status(i64::from(status.code() as i32)),
@@ -130,7 +130,7 @@ mod tests {
             &[("errorClass", "TABLE_OR_VIEW_NOT_FOUND"), ("sqlState", "42P01")],
         );
         let refused = said("sc://s", &status);
-        let r = refused.report.as_ref().expect("a condition");
+        let r = &refused;
         assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
         assert_eq!(r.param("url").as_deref(), Some("sc://s"));
         assert_eq!(
@@ -143,11 +143,11 @@ mod tests {
             &[("errorClass", "TABLE_OR_VIEW_NOT_FOUND"), ("sqlState", "42P01")],
         );
         let once = said("sc://s", &status);
-        let r = once.report.as_ref().expect("a condition");
+        let r = &once;
         assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
         assert!(!r.param("cause").unwrap().contains("(SQLSTATE"), "{r:?}");
         let plain = said("sc://s", &Status::internal("plain"));
-        let r = plain.report.as_ref().expect("a condition");
+        let r = &plain;
         assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
         assert_eq!(r.param("cause").as_deref(), Some("plain"));
     }
@@ -162,9 +162,9 @@ mod tests {
         )));
         assert!(!session_changed(&Status::internal("other")));
         let denied = said("sc://s", &Status::unauthenticated("no"));
-        let r = denied.report.as_ref().expect("a condition");
+        let r = &denied;
         assert_eq!(r.condition().name(), "ENGINE_ACCESS_DENIED");
         assert_eq!(r.param("engine").as_deref(), Some("spark"));
-        assert!(matches!(denied.kind, crate::Kind::Usage), "{:?}", denied.kind);
+        assert_eq!(denied.condition().kind(), metalake_errors::Kind::Failed);
     }
 }

@@ -22,34 +22,34 @@ pub fn duration(text: &str) -> Result<Duration> {
         .and_then(|n| n.parse::<u64>().ok());
     match (number, unit) {
         (Some(number), Some(unit)) => Ok(Duration::from_secs(number * unit)),
-        _ => Err(Error::condition(MalformedDuration::new(text))),
+        _ => Err(Error::new(MalformedDuration::new(text))),
     }
 }
 
 impl Lake {
     /// The commits of a ref, the latest first.
     pub async fn commits(&self, on: &str, limit: i64) -> Result<Vec<CommitEntry>> {
-        Ok(self.find_ref(on).await?.history(limit).await?)
+        self.find_ref(on).await?.history(limit).await
     }
 
     /// The snapshots of a table of a ref, by `[catalog.]schema.table`, the latest first.
     pub async fn snapshots(&self, on: &str, name: &str, limit: i64) -> Result<Vec<SnapshotEntry>> {
         let on = self.find_ref(on).await?;
         let table = table(&on, name).await?;
-        Ok(on.snapshots(&table, limit).await?)
+        on.snapshots(&table, limit).await
     }
 
     /// Says what a ref keeps, which `maintain` then acts on. It replaces all a ref said before, and a ref that says
     /// nothing keeps everything, so it must say something.
     pub async fn retain(&self, on: &str, retention: &Retention) -> Result<()> {
         if retention.max_age.is_none() && retention.min_snapshots.is_none() && retention.min_seq.is_none() {
-            return Err(Error::condition(MissingRetentionCriterion::new(on)));
+            return Err(Error::new(MissingRetentionCriterion::new(on)));
         }
-        Ok(self.find_ref(on).await?.set_retention(retention).await?)
+        self.find_ref(on).await?.set_retention(retention).await
     }
 
     /// Says how long an expired object waits before it is deleted, which reads should end within.
     pub async fn set_grace(&self, grace: Duration) -> Result<()> {
-        Ok(self.catalog.set_collect_grace(grace).await?)
+        self.catalog.set_collect_grace(grace).await
     }
 }

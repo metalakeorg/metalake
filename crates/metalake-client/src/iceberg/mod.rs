@@ -94,7 +94,7 @@ impl Iceberg<'_> {
 
     async fn set(&self, on: &str, tables: &[&str], value: Option<&str>) -> Result<Option<i64>> {
         if tables.is_empty() {
-            return Err(Error::condition(MissingTableList::new(on)));
+            return Err(Error::new(MissingTableList::new(on)));
         }
         let on = self.lake.find_ref(on).await?;
         let mut found: BTreeMap<Uuid, (String, Table)> = BTreeMap::new();
@@ -107,12 +107,12 @@ impl Iceberg<'_> {
                 Ok(t) => {
                     found.insert(t.id(), (name.to_string(), t));
                 }
-                Err(metalake::Error::NotFound(_)) => missing.push(name.to_string()),
-                Err(e) => return Err(e.into()),
+                Err(e) if e.is("TABLE_NOT_FOUND") => missing.push(name.to_string()),
+                Err(e) => return Err(e),
             }
         }
         if !missing.is_empty() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 TableNotFound::new((missing.join(", ")).to_string(), on.name()).in_table_list(),
             ));
         }
@@ -195,5 +195,5 @@ async fn latest_metadata(storage: &metalake::Storage, location: &str) -> Result<
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|_| Error::condition(InternalErrorTask::client()))?
+        .map_err(|_| Error::new(InternalErrorTask::client()))?
 }

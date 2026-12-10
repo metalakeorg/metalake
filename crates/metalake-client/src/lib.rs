@@ -34,7 +34,7 @@ pub use engine::{
     RuntimeMode, Spark, Trino, Using, UsingOf, check_engine_name, engine_rows, how_it_ended, set_local_runner,
     sql_on_engine, using_of,
 };
-pub use error::{Error, Kind, Result};
+pub use error::{Error, Result};
 pub use follow::{Changes, Follower, StartAt};
 pub use history::duration;
 pub use iceberg::{

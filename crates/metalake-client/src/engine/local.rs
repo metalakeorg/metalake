@@ -87,7 +87,7 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
     let runner = RUNNER
         .get()
         .cloned()
-        .ok_or_else(|| Error::condition(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()))?;
+        .ok_or_else(|| Error::new(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()))?;
     // On the session's ref: its namespaces and tables, as the selector of whatever face runs it says (I6). The
     // worker keeps a connection per setup, and the ref and its catalogs are part of it, so that one ref's connection is
     // never another's, and a catalog made since is attached by the next statement.
@@ -115,16 +115,12 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
     let (engine, sql) = (using.engine.clone(), using.sql.clone());
     let answered = tokio::task::spawn_blocking(move || runner(&engine, &setup, &sql))
         .await
-        .map_err(|e| Error::condition(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
+        .map_err(|e| Error::new(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
     let (schema, batches) = answered.map_err(|failure| match failure {
-        LocalFailure::Missing(_) => {
-            Error::condition(LocalEngineNotFound::new(using.engine.to_string()).package_not_found())
-        }
-        LocalFailure::Failed(said) => {
-            Error::condition(EngineStatementFailed::new(said.to_string()).engine(&using.engine))
-        }
+        LocalFailure::Missing(_) => Error::new(LocalEngineNotFound::new(using.engine.to_string()).package_not_found()),
+        LocalFailure::Failed(said) => Error::new(EngineStatementFailed::new(said.to_string()).engine(&using.engine)),
         LocalFailure::Stopped(how) => {
-            Error::condition(LocalEngineProcessFailed::new(using.engine.to_string(), how.to_string()))
+            Error::new(LocalEngineProcessFailed::new(using.engine.to_string(), how.to_string()))
         }
     })?;
     Prepared::from_batches(schema, batches)

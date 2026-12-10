@@ -75,7 +75,7 @@ impl Words {
         match self.next() {
             Some(Token::Word(w)) if w.quote_style.is_none() => Ok(w.value.to_ascii_lowercase()),
             Some(Token::Word(w)) => Ok(w.value),
-            _ => Err(Error::condition(
+            _ => Err(Error::new(
                 InvalidClauseSyntax::new(self.text()).clause(what).missing_name(),
             )),
         }
@@ -99,14 +99,14 @@ impl Words {
     pub(crate) fn number(&mut self, what: &str) -> Result<i64> {
         match self.next() {
             Some(Token::Number(n, _)) => n.parse().map_err(|_| {
-                Error::condition(
+                Error::new(
                     InvalidClauseSyntax::new(self.text())
                         .clause(what)
                         .value(n)
                         .expected_integer(),
                 )
             }),
-            other => Err(Error::condition(
+            other => Err(Error::new(
                 InvalidClauseSyntax::new(self.text())
                     .clause(what)
                     .value((format!("{other:?}")).to_string())
@@ -119,7 +119,7 @@ impl Words {
     pub(crate) fn string(&mut self, what: &str) -> Result<String> {
         match self.next() {
             Some(Token::SingleQuotedString(s)) => Ok(s),
-            _ => Err(Error::condition(
+            _ => Err(Error::new(
                 InvalidClauseSyntax::new(self.text()).clause(what).expected_string(),
             )),
         }
@@ -152,7 +152,7 @@ impl Words {
                 Some(Token::SemiColon) => continue,
                 Some(Token::Whitespace(Whitespace::Newline)) => continue,
                 Some(other) => {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         InvalidClauseSyntax::new(self.text())
                             .value(other.to_string())
                             .trailing_text(),
@@ -186,7 +186,7 @@ mod tests {
         words.keyword();
         words.keyword();
         let missing = words.name("a branch").unwrap_err();
-        let r = missing.report.as_ref().expect("a condition");
+        let r = &missing;
         assert_eq!(r.condition().name(), "INVALID_CLAUSE_SYNTAX.MISSING_NAME");
         assert_eq!(r.param("clause").as_deref(), Some("a branch"));
     }

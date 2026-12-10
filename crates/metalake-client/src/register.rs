@@ -30,7 +30,7 @@ impl RegisterRequest {
         let (column, ty) = text
             .split_once(':')
             .filter(|(c, t)| !c.is_empty() && !t.is_empty())
-            .ok_or_else(|| Error::condition(InvalidRegisterPartitionField::new(text).value(text).malformed()))?;
+            .ok_or_else(|| Error::new(InvalidRegisterPartitionField::new(text).value(text).malformed()))?;
         Ok((column.to_string(), ty.to_lowercase()))
     }
 }
@@ -66,7 +66,7 @@ impl Lake {
             check: request.check,
             batch: BATCH,
         };
-        Ok(register::register_schema(&on, &self.storage()?, &register).await?)
+        register::register_schema(&on, &self.storage()?, &register).await
     }
 
     /// Registers the files under `request.source` as a table's. A run with refused files commits nothing and answers
@@ -93,6 +93,6 @@ impl Lake {
             check: request.check,
             batch: BATCH,
         };
-        Ok(register::register(&on, &self.storage()?, &register).await?)
+        register::register(&on, &self.storage()?, &register).await
     }
 }

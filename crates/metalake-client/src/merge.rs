@@ -73,7 +73,12 @@ impl Lake {
 
         let (merged, rebased) = match merge.report().await? {
             MergeReport::Nothing => return Ok(outcome(request, "nothing")),
-            MergeReport::Refused { rule, message } if request.check => return Err(Error::conflict(rule, message)),
+            MergeReport::Refused { rule, message } if request.check => {
+                return Err(Error::new(metalake_errors::MergeCheckRefused::new(
+                    rule.unwrap_or_default(),
+                    message,
+                )));
+            }
             // A commit says why better than a report does: its refusal has a kind.
             MergeReport::Refused { .. } => (vec![], vec![]),
             MergeReport::Merges { merged, rebased } => (merged, rebased),

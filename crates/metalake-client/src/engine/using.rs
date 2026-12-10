@@ -61,7 +61,7 @@ pub fn using_of(text: &str) -> Result<Option<UsingOf>> {
     let (named, engine) = match at.next() {
         Some((i, Token::Word(w))) if w.quote_style.is_none() => (i, w.value.to_ascii_lowercase()),
         _ => {
-            return Err(Error::condition(InvalidUsingSyntax::new(text)));
+            return Err(Error::new(InvalidUsingSyntax::new(text)));
         }
     };
     // The lake's own and the local engines are named as they are; any other, as a named engine may be.

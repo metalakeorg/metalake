@@ -101,14 +101,14 @@ pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
         _ => {
             let field = term(&mut words)?;
             if !words.take("WITH") {
-                return Err(Error::condition(InvalidPartitionFieldSyntax::new(text).found(text)));
+                return Err(Error::new(InvalidPartitionFieldSyntax::new(text).found(text)));
             }
             Action::Replace(field, named(&mut words)?)
         }
     };
     words
         .end()
-        .map_err(|e| Error::condition(InvalidPartitionFieldSyntax::new(text).found(text).cause(Cause::of(e))))?;
+        .map_err(|e| Error::new(InvalidPartitionFieldSyntax::new(text).found(text).cause(Cause::of(e))))?;
     Ok(Some(PartitionVerb { table, action }))
 }
 
@@ -120,7 +120,9 @@ fn ident(words: &mut Words, what: &str) -> Result<Ident> {
             quote_style: w.quote_style,
             span: datafusion::sql::sqlparser::tokenizer::Span::empty(),
         }),
-        _ => Err(Error::usage(format!("{what}'s name is missing"))),
+        _ => Err(Error::new(
+            metalake_errors::InvalidPartitionFieldSyntax::new(what).expected(format!("{what}'s name")),
+        )),
     }
 }
 
@@ -147,7 +149,7 @@ fn named(words: &mut Words) -> Result<Term> {
 fn term(words: &mut Words) -> Result<Term> {
     let first = ident(words, "the partition field's column")?;
     if words.peek() == Some(Token::Period) {
-        return Err(Error::condition(
+        return Err(Error::new(
             InvalidPartitionFieldSyntax::new(first.to_string()).found(first.to_string()),
         ));
     }
@@ -160,8 +162,7 @@ fn term(words: &mut Words) -> Result<Term> {
     }
     words.next();
     let function = first.value.to_ascii_lowercase();
-    let usage =
-        || Error::condition(InvalidPartitionFieldSyntax::new(function.to_string()).function(function.to_string()));
+    let usage = || Error::new(InvalidPartitionFieldSyntax::new(function.to_string()).function(function.to_string()));
     let (mut column, mut width) = (None, None);
     loop {
         match words.peek() {
@@ -188,7 +189,7 @@ fn term(words: &mut Words) -> Result<Term> {
             _,
         ) => return Err(usage()),
         (other, _) => {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidPartitionTransform::new(function.to_string()).value(other),
             ));
         }

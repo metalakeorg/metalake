@@ -74,12 +74,20 @@ impl Runner {
             let image = env::var(ARROYO_IMAGE).unwrap_or_else(|_| DEFAULT_IMAGE.to_string());
             return Ok(Self::Docker { image });
         }
-        Err(Error::condition(PipelineRunnerNotFound::new("arroyo")))
+        Err(Error::new(PipelineRunnerNotFound::new("arroyo")))
     }
 
     pub fn start(&self, launch: &Launch<'_>) -> Result<Handle> {
-        fs::create_dir_all(launch.home)?;
-        fs::write(launch.home.join(QUERY), launch.query)?;
+        fs::create_dir_all(launch.home).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::PipelineRunnerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+        fs::write(launch.home.join(QUERY), launch.query).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::PipelineRunnerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         // Its variables as it must be given them, where it sees its home: there, as a process; at `/pipeline`, in a
         // container.
         let variables = |seen: &str| -> Result<Vec<(String, String)>> {
@@ -96,21 +104,29 @@ impl Runner {
         match self {
             Self::Process { binary } => {
                 if cfg!(windows) {
-                    return Err(Error::condition(UnsupportedPipelineRunnerPlatform::new("arroyo")));
+                    return Err(Error::new(UnsupportedPipelineRunnerPlatform::new("arroyo")));
                 }
-                let log = fs::File::create(launch.home.join(LOG))?;
+                let log = fs::File::create(launch.home.join(LOG)).map_err(|e| {
+                    metalake_errors_transport::report::Report::new(metalake_errors::PipelineRunnerStartFailed::new(
+                        metalake_errors::Cause::of(e),
+                    ))
+                })?;
                 let mut command = Command::new(binary);
                 command
                     .args(arguments(launch, &launch.home.join(QUERY).to_string_lossy()))
                     .envs(variables(&launch.home.to_string_lossy())?)
                     .stdin(Stdio::null())
-                    .stdout(log.try_clone()?)
+                    .stdout(log.try_clone().map_err(|e| {
+                        metalake_errors_transport::report::Report::new(metalake_errors::PipelineRunnerStartFailed::new(
+                            metalake_errors::Cause::of(e),
+                        ))
+                    })?)
                     .stderr(log);
                 // Its own group, so that a terminal's Ctrl-C does not stop it with the command that started it.
                 #[cfg(unix)]
                 std::os::unix::process::CommandExt::process_group(&mut command, 0);
                 let child = command.spawn().map_err(|e| {
-                    Error::condition(
+                    Error::new(
                         PipelineRunnerStartFailed::new(Cause::of(e))
                             .binary(binary.display().to_string())
                             .process(),
@@ -135,7 +151,7 @@ impl Runner {
                     (false, _) => None,
                     (true, Some(socket)) if cfg!(target_os = "linux") => Some(socket),
                     (true, _) => {
-                        return Err(Error::condition(UnsupportedPipelineOnLocalPostgres::new("arroyo")));
+                        return Err(Error::new(UnsupportedPipelineOnLocalPostgres::new("arroyo")));
                     }
                 };
                 let container = container(launch.name, launch.state);
@@ -177,7 +193,7 @@ impl Runner {
                 command.args(arguments(launch, "/pipeline/query.sql"));
                 let output = command
                     .output()
-                    .map_err(|e| Error::condition(PipelineRunnerStartFailed::new(Cause::of(e)).container_command()))?;
+                    .map_err(|e| Error::new(PipelineRunnerStartFailed::new(Cause::of(e)).container_command()))?;
                 check(&output, "Docker could not start Arroyo")?;
                 Ok(Handle {
                     kind: RunnerKind::Docker,
@@ -351,7 +367,7 @@ pub fn container(name: &str, state: &str) -> String {
 pub fn home(state: &str) -> Result<PathBuf> {
     let home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
-        .ok_or_else(|| Error::condition(HomeDirectoryNotFound::new("HOME").pipeline()))?;
+        .ok_or_else(|| Error::new(HomeDirectoryNotFound::new("HOME").pipeline()))?;
     Ok(PathBuf::from(home)
         .join(".metalake")
         .join("pipelines")
@@ -425,7 +441,7 @@ const ROOTS: &str = "root.crt";
 /// does not see, copied into its home, and named where the pipeline sees that home, `seen`.
 fn rooted(postgres: &str, home: &Path, seen: &str) -> Result<String> {
     let invalid = |e: metalake_pg::Error| {
-        Error::condition(MalformedConnectionStringTls::new(
+        Error::new(MalformedConnectionStringTls::new(
             "the catalog's connection string",
             Cause::of(e),
         ))
@@ -435,7 +451,7 @@ fn rooted(postgres: &str, home: &Path, seen: &str) -> Result<String> {
         return Ok(postgres.to_string());
     };
     fs::copy(file, home.join(ROOTS))
-        .map_err(|e| Error::condition(CertificateCopyFailed::new(file.display().to_string(), Cause::of(e))))?;
+        .map_err(|e| Error::new(CertificateCopyFailed::new(file.display().to_string(), Cause::of(e))))?;
     tls.roots = metalake_pg::tls::Roots::File(PathBuf::from(format!("{}/{ROOTS}", seen.trim_end_matches('/'))));
     Ok(tls.written(&rest))
 }
@@ -520,17 +536,17 @@ fn docker(args: &[&str]) -> Result<Output> {
     Command::new("docker")
         .args(args)
         .output()
-        .map_err(|e| Error::condition(PipelineRunnerCommandFailed::new(Cause::of(e))))
+        .map_err(|e| Error::new(PipelineRunnerCommandFailed::new(Cause::of(e))))
 }
 
 fn check(output: &Output, what: &str) -> Result<()> {
     if output.status.success() {
         return Ok(());
     }
-    Err(Error::failed(format!(
+    Err(Error::new(metalake_errors::PipelineRunnerCommandFailed::new(format!(
         "{what}: {}",
         String::from_utf8_lossy(&output.stderr).trim()
-    )))
+    ))))
 }
 
 #[cfg(test)]
@@ -594,7 +610,7 @@ mod tests {
             assert_eq!(rooted(kept, &home, "/pipeline").unwrap(), kept);
         }
         let missing = rooted("host=h sslrootcert=/nowhere/ca.pem", &home, "/pipeline").unwrap_err();
-        let r = missing.report.as_ref().expect("a condition");
+        let r = &missing;
         assert_eq!(r.condition().name(), "CERTIFICATE_COPY_FAILED");
         assert_eq!(r.param("path").as_deref(), Some("/nowhere/ca.pem"));
         fs::remove_dir_all(&dir).unwrap();

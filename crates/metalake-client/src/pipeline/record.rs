@@ -87,7 +87,7 @@ pub fn check_name(name: &str) -> Result<()> {
     if first && rest && name.len() <= 63 {
         return Ok(());
     }
-    Err(Error::condition(InvalidPipelineName::new(name)))
+    Err(Error::new(InvalidPipelineName::new(name)))
 }
 
 /// The pipelines of a lake, in its warehouse.
@@ -131,9 +131,9 @@ impl Records {
         match self.storage.store().put_opts(&path, payload(record)?, options).await {
             Ok(_) => Ok(()),
             Err(object_store::Error::AlreadyExists { .. }) => {
-                Err(Error::condition(PipelineAlreadyExists::new(record.name.to_string())))
+                Err(Error::new(PipelineAlreadyExists::new(record.name.to_string())))
             }
-            Err(e) => Err(Error::condition(PipelineRecordWriteFailed::new(
+            Err(e) => Err(Error::new(PipelineRecordWriteFailed::new(
                 record.name.to_string(),
                 Cause::of(e),
             ))),
@@ -142,23 +142,22 @@ impl Records {
 
     pub async fn put(&self, record: &Record) -> Result<()> {
         let bytes = serde_json::to_vec_pretty(record)
-            .map_err(|_| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
-        Ok(self.storage.put(&self.url(&record.name), bytes.into()).await?)
+            .map_err(|_| Error::new(InternalErrorPipeline::record_serialize_failed()))?;
+        self.storage.put(&self.url(&record.name), bytes.into()).await
     }
 
     /// Whether a pipeline has the name.
     pub async fn has(&self, name: &str) -> Result<bool> {
-        Ok(self.storage.exists(&self.url(name)).await?)
+        self.storage.exists(&self.url(name)).await
     }
 
     pub async fn get(&self, name: &str) -> Result<Record> {
         let url = self.url(name);
         if !self.storage.exists(&url).await? {
-            return Err(Error::condition(PipelineNotFound::new(name)));
+            return Err(Error::new(PipelineNotFound::new(name)));
         }
         let bytes = self.storage.get(&url).await?;
-        serde_json::from_slice(&bytes)
-            .map_err(|e| Error::condition(InternalErrorPipeline::malformed_record(Cause::of(e))))
+        serde_json::from_slice(&bytes).map_err(|e| Error::new(InternalErrorPipeline::malformed_record(Cause::of(e))))
     }
 
     /// Every pipeline, by name.
@@ -220,12 +219,12 @@ impl Records {
                 [_, host, _] | [host, _] if !host.is_empty() => host,
                 _ => "another caller",
             };
-            Error::conflict(
-                None,
-                format!("the pipeline {name} is being changed by {host}: try again once it is done"),
-            )
+            Error::new(metalake_errors::PipelineLockNotAvailable::new(
+                name,
+                format!("being changed by {host}: try again once it is done"),
+            ))
         };
-        let failed = |e: object_store::Error| Error::condition(PipelineLockNotAvailable::new(name, Cause::of(e)));
+        let failed = |e: object_store::Error| Error::new(PipelineLockNotAvailable::new(name, Cause::of(e)));
         let lock = Lock {
             store: store.clone(),
             path: path.clone(),
@@ -326,8 +325,8 @@ async fn release(store: std::sync::Arc<dyn ObjectStore>, path: object_store::pat
 }
 
 fn payload(record: &Record) -> Result<PutPayload> {
-    let bytes = serde_json::to_vec_pretty(record)
-        .map_err(|_| Error::condition(InternalErrorPipeline::record_serialize_failed()))?;
+    let bytes =
+        serde_json::to_vec_pretty(record).map_err(|_| Error::new(InternalErrorPipeline::record_serialize_failed()))?;
     Ok(PutPayload::from(bytes))
 }
 
@@ -351,7 +350,7 @@ mod tests {
         let records = Records::new(Storage::in_memory(), "memory:///wh");
         records.create(&record("totals")).await.unwrap();
         let again = records.create(&record("totals")).await.unwrap_err();
-        let r = again.report.as_ref().expect("a condition");
+        let r = &again;
         assert_eq!(r.condition().name(), "PIPELINE_ALREADY_EXISTS");
         assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
 
@@ -377,7 +376,7 @@ mod tests {
         let names: Vec<String> = records.list().await.unwrap().into_iter().map(|r| r.name).collect();
         assert_eq!(names, ["b"]);
         let missing = records.get("a").await.unwrap_err();
-        let r = missing.report.as_ref().expect("a condition");
+        let r = &missing;
         assert_eq!(r.condition().name(), "PIPELINE_NOT_FOUND");
         assert_eq!(r.param("pipeline").as_deref(), Some("a"));
     }
@@ -403,18 +402,21 @@ mod tests {
         let held = records
             .locked("t", async {
                 let other = records.locked("t", async { Ok(()) }).await.unwrap_err();
-                assert!(other.message.contains("being changed"), "{}", other.message);
+                assert!(other.is("PIPELINE_LOCK_NOT_AVAILABLE"), "{other}");
                 assert!(
-                    other.message.contains(&super::super::runner::host()),
-                    "says who: {}",
-                    other.message
+                    other.to_string().contains(&super::super::runner::host()),
+                    "says who: {other}"
                 );
                 Ok(1)
             })
             .await
             .unwrap();
         assert_eq!(held, 1);
-        let failed: Result<()> = records.locked("t", async { Err(Error::failed("x")) }).await;
+        let failed: Result<()> = records
+            .locked("t", async {
+                Err(Error::new(metalake_errors::PipelineRunnerCommandFailed::new("x")))
+            })
+            .await;
         assert!(failed.is_err());
         records
             .locked("t", async { Ok(()) })
@@ -444,7 +446,7 @@ mod tests {
                 records.delete("t").await?;
                 // Dropped, its name is free, but not to change while its dropper holds it.
                 let other = records.locked("t", async { Ok(()) }).await.unwrap_err();
-                assert!(other.message.contains("being changed"), "{}", other.message);
+                assert!(other.is("PIPELINE_LOCK_NOT_AVAILABLE"), "{other}");
                 Ok(())
             })
             .await

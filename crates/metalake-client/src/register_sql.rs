@@ -47,7 +47,7 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
         return schema_of(&mut words).map(|verb| Some(RegisterVerb::Schema(verb)));
     }
     if !words.take("TABLE") {
-        return Err(Error::condition(InvalidRegisterSyntax::new(text).unexpected_clause()));
+        return Err(Error::new(InvalidRegisterSyntax::new(text).unexpected_clause()));
     }
     let mut verb = RegisterRequest {
         table: words.dotted("the table")?,
@@ -56,10 +56,10 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
     let mut said: Vec<String> = Vec::new();
     while !words.at_end() {
         let Some(clause) = words.keyword() else {
-            return Err(Error::condition(InvalidRegisterSyntax::new(text).unexpected_clause()));
+            return Err(Error::new(InvalidRegisterSyntax::new(text).unexpected_clause()));
         };
         if said.contains(&clause) {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidRegisterSyntax::new(text).clause(clause).duplicate_clause(),
             ));
         }
@@ -70,7 +70,7 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
             "CHECK" => verb.check = true,
             "PARTITIONED" if words.take("BY") => verb.partition = columns(&mut words)?,
             _ => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     InvalidRegisterSyntax::new(text).clause(clause).unexpected_clause(),
                 ));
             }
@@ -90,12 +90,10 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
     let mut said: Vec<String> = Vec::new();
     while !words.at_end() {
         let Some(clause) = words.keyword() else {
-            return Err(Error::condition(
-                InvalidRegisterSyntax::new(words.text()).unexpected_clause(),
-            ));
+            return Err(Error::new(InvalidRegisterSyntax::new(words.text()).unexpected_clause()));
         };
         if said.contains(&clause) {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidRegisterSyntax::new(clause.to_string())
                     .clause(clause.to_string())
                     .duplicate_clause(),
@@ -106,7 +104,7 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
             "ADOPT" => verb.adopt = true,
             "CHECK" => verb.check = true,
             _ => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     InvalidRegisterSyntax::new(clause.to_string())
                         .clause(clause.to_string())
                         .unexpected_clause(),
@@ -117,7 +115,7 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
     }
     words.end()?;
     if verb.source.is_empty() {
-        return Err(Error::condition(
+        return Err(Error::new(
             InvalidRegisterSyntax::new(words.text().to_string()).missing_from(),
         ));
     }
@@ -127,7 +125,7 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
 /// `(column TYPE, …)`, each type as SQL names it, as the partition types `register` takes.
 fn columns(words: &mut Words) -> Result<Vec<(String, String)>> {
     let statement = words.text().to_owned();
-    let usage = || Error::condition(InvalidRegisterPartitionField::new(&statement).malformed());
+    let usage = || Error::new(InvalidRegisterPartitionField::new(&statement).malformed());
     if words.next() != Some(Token::LParen) {
         return Err(usage());
     }
@@ -159,7 +157,7 @@ pub async fn run(lake: &Lake, verb: RegisterVerb, on: &str) -> Result<Prepared> 
             verb.on = Some(on.to_string());
             let report = lake.register(&verb).await?;
             if !report.check && !report.refused.is_empty() {
-                return Err(Error::condition(
+                return Err(Error::new(
                     CannotRegisterRejectedFiles::new(
                         report.table.to_string(),
                         i64::try_from(report.refused.len()).unwrap_or(i64::MAX),
@@ -285,7 +283,11 @@ fn rows(rows: &[Row]) -> Result<Prepared> {
         strings(reports.iter().map(|r| r.adopted.clone()).collect()),
         strings(refused),
     ];
-    let batch = RecordBatch::try_new(schema.clone(), columns)?;
+    let batch = RecordBatch::try_new(schema.clone(), columns).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     Prepared::from_batches(schema, vec![batch])
 }
 

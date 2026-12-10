@@ -52,7 +52,7 @@ fn launcher() -> Result<Vec<OsString>> {
     let found = resolve(std::env::var_os(METALAKE_BIN), std::env::var_os("PATH"));
     found
         .map(|path| vec![path.into_os_string()])
-        .ok_or_else(|| Error::condition(BinaryNotFound::new("metalake").variable(METALAKE_BIN)))
+        .ok_or_else(|| Error::new(BinaryNotFound::new("metalake").variable(METALAKE_BIN)))
 }
 
 /// MetaLake's command line: the file `bin` names, else `metalake` in a directory of `path`.
@@ -132,14 +132,27 @@ impl Files {
     /// Its lock, taken: the first file a server leaves, so the directory is made here.
     fn locked(&self) -> Result<fs::File> {
         if let Some(dir) = self.lock.parent() {
-            fs::create_dir_all(dir)?;
+            fs::create_dir_all(dir).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         }
         let file = fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
-            .open(&self.lock)?;
-        file.lock()?;
+            .open(&self.lock)
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
+        file.lock().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         Ok(file)
     }
 
@@ -198,7 +211,7 @@ fn shut(runtime: &Runtime, path: &Path) -> Result<()> {
     while still() {
         if since.elapsed() > STOPPING {
             if answers(runtime.port) {
-                return Err(Error::condition(IcebergServerNotStopped::new(
+                return Err(Error::new(IcebergServerNotStopped::new(
                     runtime.url.to_string(),
                     runtime.url.to_string(),
                 )));
@@ -242,18 +255,38 @@ fn lake_token(path: &Path) -> Result<String> {
     }
     let token = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
     if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
+        fs::create_dir_all(dir).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
     }
     let partial = path.with_extension("partial");
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(&partial)?;
-    file.write_all(token.as_bytes())?;
-    file.sync_all()?;
+    let mut file = options.open(&partial).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
+    file.write_all(token.as_bytes()).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
+    file.sync_all().map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     drop(file);
-    fs::rename(&partial, path)?;
+    fs::rename(&partial, path).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     Ok(token)
 }
 
@@ -266,8 +299,12 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
     let command = launcher()?;
     let (program, prefix) = command
         .split_first()
-        .ok_or_else(|| Error::condition(InternalErrorClient::empty_launch_command()))?;
-    let log = fs::File::create(&files.log)?;
+        .ok_or_else(|| Error::new(InternalErrorClient::empty_launch_command()))?;
+    let log = fs::File::create(&files.log).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     let mut serve = Command::new(program);
     serve
         .args(prefix)
@@ -287,7 +324,11 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
         .env(START, &started)
         .current_dir(directory()?)
         .stdin(Stdio::null())
-        .stdout(log.try_clone()?)
+        .stdout(log.try_clone().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?)
         .stderr(log);
     // Its own group, so that a terminal's Ctrl-C, or its window closing, does not stop it with this process.
     #[cfg(unix)]
@@ -303,8 +344,10 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
         serve.spawn()
     };
     let mut child = spawned.map_err(|e| {
-        Error::condition(
-            IcebergServerStartFailed::new(-1, files.log.display().to_string(), Cause::of(e)).spawn_failed(),
+        Error::new(
+            IcebergServerStartFailed::new(Cause::of(e))
+                .log(files.log.display().to_string())
+                .spawn_failed(),
         )
     })?;
     let since = Instant::now();
@@ -321,20 +364,23 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
             });
             return Ok(runtime);
         }
-        if let Some(exit) = child.try_wait()? {
-            return Err(Error::condition(
-                IcebergServerStartFailed::new(
-                    i64::from(exit.code().unwrap_or(-1)),
-                    files.log.display().to_string(),
-                    format!("{}", files.tail()),
-                )
-                .exited(),
+        if let Some(exit) = child.try_wait().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })? {
+            return Err(Error::new(
+                IcebergServerStartFailed::new(files.tail().to_string())
+                    .exit_code(i64::from(exit.code().unwrap_or(-1)))
+                    .log(files.log.display().to_string())
+                    .exited(),
             ));
         }
         if since.elapsed() > STARTING {
             let _ = child.kill();
-            return Err(Error::condition(
-                IcebergServerStartFailed::new(-1, files.log.display().to_string(), format!("{}", files.tail()))
+            return Err(Error::new(
+                IcebergServerStartFailed::new(files.tail().to_string())
+                    .log(files.log.display().to_string())
                     .wait(STARTING)
                     .timeout(),
             ));
@@ -443,21 +489,42 @@ impl Runtime {
     /// Writes it whole or not at all, readable by this user alone.
     pub fn write(&self, path: &Path) -> Result<()> {
         if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
+            fs::create_dir_all(dir).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         }
         let partial = path.with_extension("partial");
         let mut options = fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&partial)?;
+        let mut file = options.open(&partial).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         file.write_all(
             &serde_json::to_vec_pretty(self)
-                .map_err(|_| Error::condition(InternalErrorClient::state_file_serialize_failed()))?,
-        )?;
-        file.sync_all()?;
+                .map_err(|_| Error::new(InternalErrorClient::state_file_serialize_failed()))?,
+        )
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+        file.sync_all().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         drop(file);
-        fs::rename(&partial, path)?;
+        fs::rename(&partial, path).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergServerStartFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         Ok(())
     }
 
@@ -479,7 +546,7 @@ pub fn remove_if_mine(path: &Path, pid: u32) {
 pub fn directory() -> Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or_else(|| Error::condition(HomeDirectoryNotFound::new("HOME")))?;
+        .ok_or_else(|| Error::new(HomeDirectoryNotFound::new("HOME")))?;
     Ok(PathBuf::from(home).join(".metalake").join("iceberg"))
 }
 

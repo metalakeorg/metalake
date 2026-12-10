@@ -158,7 +158,14 @@ impl Checked {
                     .collect::<StringArray>(),
             ),
         ];
-        Ok((schema.clone(), RecordBatch::try_new(schema, columns)?))
+        Ok((
+            schema.clone(),
+            RecordBatch::try_new(schema, columns).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?,
+        ))
     }
 }
 
@@ -194,7 +201,7 @@ impl EngineKind {
             "trino" => Ok(Self::Trino),
             "spark" => Ok(Self::Spark),
             "flink" => Ok(Self::Flink),
-            other => Err(Error::condition(
+            other => Err(Error::new(
                 InvalidEngineOptionValue::new(name).value(other).unsupported_value(),
             )),
         }
@@ -221,7 +228,7 @@ impl RuntimeMode {
         match name {
             "streaming" => Ok(Self::Streaming),
             "batch" => Ok(Self::Batch),
-            other => Err(Error::condition(
+            other => Err(Error::new(
                 InvalidEngineOptionValue::new(name).value(other).unsupported_value(),
             )),
         }
@@ -265,7 +272,7 @@ impl EngineConfig {
         match self.kind {
             EngineKind::Trino => {
                 let url = Url::parse(&self.url).map_err(|e| {
-                    Error::condition(
+                    Error::new(
                         InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
                             .url(&self.url)
                             .cause(Cause::of(e))
@@ -273,21 +280,21 @@ impl EngineConfig {
                     )
                 })?;
                 if !matches!(url.scheme(), "http" | "https") {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
                             .url(&self.url)
                             .unsupported_scheme(),
                     ));
                 }
                 if self.lake_url.is_some() {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnexpectedEngineOption::new("lake_url").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
             }
             EngineKind::Flink => {
                 let url = Url::parse(&self.url).map_err(|e| {
-                    Error::condition(
+                    Error::new(
                         InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
                             .url(&self.url)
                             .cause(Cause::of(e))
@@ -295,31 +302,31 @@ impl EngineConfig {
                     )
                 })?;
                 if !matches!(url.scheme(), "http" | "https") {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
                             .url(&self.url)
                             .unsupported_scheme(),
                     ));
                 }
                 if !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnexpectedEngineUrlPart::new("user, password or query")
                             .engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
                 if self.token_env.is_some() && url.scheme() != "https" && !local {
-                    return Err(Error::condition(CannotSendCredentialUnencrypted::new(
+                    return Err(Error::new(CannotSendCredentialUnencrypted::new(
                         format!("{:?}", self.kind).to_lowercase(),
                     )));
                 }
                 if self.password_env.is_some() || self.user.is_some() {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnexpectedEngineOption::new("user").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 if self.catalog.is_some() {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnexpectedEngineOption::new("catalog").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
@@ -328,46 +335,46 @@ impl EngineConfig {
             EngineKind::Spark => {
                 let endpoint = spark::Endpoint::parse(&self.url)?;
                 if self.token_env.is_some() && !endpoint.tls() && !endpoint.is_local() {
-                    return Err(Error::condition(CannotSendCredentialUnencrypted::new(
+                    return Err(Error::new(CannotSendCredentialUnencrypted::new(
                         format!("{:?}", self.kind).to_lowercase(),
                     )));
                 }
                 lake_url(self.lake_url.as_deref())?;
                 if self.password_env.is_some() {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnexpectedEngineOption::new("password").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 if self.catalog.is_some() {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnexpectedEngineOption::new("catalog").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
             }
         }
         if self.mode.is_some() && self.kind != EngineKind::Flink {
-            return Err(Error::condition(
+            return Err(Error::new(
                 UnexpectedEngineOption::new("mode").engine_type(format!("{:?}", self.kind).to_lowercase()),
             ));
         }
         if self.token_env.is_some() && self.password_env.is_some() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidEngineCredential::new(format!("{:?}", self.kind).to_lowercase()).ambiguous(),
             ));
         }
         if self.password_env.is_some() && self.user.is_none() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidEngineCredential::new(format!("{:?}", self.kind).to_lowercase()).missing_user(),
             ));
         }
         if self.kind == EngineKind::Trino && self.user.is_none() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidEngineCredential::new(format!("{:?}", self.kind).to_lowercase()).missing_user(),
             ));
         }
         for variable in [&self.token_env, &self.password_env].into_iter().flatten() {
             if variable.is_empty() || variable.contains('=') {
-                return Err(Error::condition(
+                return Err(Error::new(
                     InvalidEngineOptionValue::new(variable)
                         .variable(variable)
                         .invalid_variable_name(),
@@ -401,14 +408,14 @@ fn lake_url(lake_url: Option<&str>) -> Result<()> {
         return Ok(());
     };
     let parsed = Url::parse(lake_url).map_err(|e| {
-        Error::condition(
+        Error::new(
             InvalidEngineIcebergServerUrl::new(lake_url, lake_url)
                 .cause(Cause::of(e))
                 .malformed(),
         )
     })?;
     if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(Error::condition(
+        return Err(Error::new(
             InvalidEngineIcebergServerUrl::new(lake_url, lake_url).unsupported_scheme(),
         ));
     }
@@ -436,9 +443,9 @@ pub(crate) async fn run_using(
     }
     let engines = lake.engines()?;
     let Some(config) = engines.get(&using.engine) else {
-        return Err(Error::condition(
+        return Err(Error::new(
             EngineNotFound::new(using.engine.to_string())
-                .engines(engines.iter().map(|(name, _)| name.clone()))
+                .engines(engines.keys().cloned())
                 .using(),
         ));
     };
@@ -458,22 +465,14 @@ pub(crate) async fn run_using(
         // --ref`): MetaLake cannot move it, and on another ref than `main` it would answer for that one without a word.
         Remote::Trino(trino) => {
             if on != crate::MAIN {
-                return Err(Error::condition(EngineRefMismatch::new(
-                    on,
-                    &using.engine,
-                    on,
-                    crate::MAIN,
-                )));
+                return Err(Error::new(EngineRefMismatch::new(on, &using.engine, on, crate::MAIN)));
             }
             trino.sql(&using.sql).await?
         }
         // Spark is given the lake's catalogs on `on` by MetaLake itself.
         Remote::Spark(spark) => {
             if on.contains('@') {
-                return Err(Error::condition(UnsupportedEnginePoint::new(
-                    on,
-                    using.engine.to_string(),
-                )));
+                return Err(Error::new(UnsupportedEnginePoint::new(on, using.engine.to_string())));
             }
             let catalogs = spark_catalogs(lake, on, config).await?;
             spark.sql_on(on, &catalogs, &using.sql).await?
@@ -481,10 +480,7 @@ pub(crate) async fn run_using(
         // Flink is given the lake's catalogs on `on` by MetaLake itself, as Spark is.
         Remote::Flink(flink) => {
             if on.contains('@') {
-                return Err(Error::condition(UnsupportedEnginePoint::new(
-                    on,
-                    using.engine.to_string(),
-                )));
+                return Err(Error::new(UnsupportedEnginePoint::new(on, using.engine.to_string())));
             }
             let catalogs = flink_catalogs(lake, on, config).await?;
             flink.sql_on(on, &catalogs, &using.sql).await?
@@ -629,17 +625,17 @@ pub async fn sql_on_engine(lake: &crate::Lake, name: &str, text: &str) -> Result
 /// Refuses a name `USING` could not take bare: lowercase letters, digits and `_`, not first a digit.
 pub fn check_engine_name(name: &str) -> Result<()> {
     if LOCAL.contains(&name) {
-        return Err(Error::condition(InvalidEngineName::new(name).reserved()));
+        return Err(Error::new(InvalidEngineName::new(name).reserved()));
     }
     if name == using::OWN {
-        return Err(Error::condition(InvalidEngineName::new(name).reserved()));
+        return Err(Error::new(InvalidEngineName::new(name).reserved()));
     }
     let mut chars = name.chars();
     let first = chars.next().is_some_and(|c| c.is_ascii_lowercase() || c == '_');
     if first && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
         Ok(())
     } else {
-        Err(Error::condition(InvalidEngineName::new(name).malformed()))
+        Err(Error::new(InvalidEngineName::new(name).malformed()))
     }
 }
 
@@ -668,7 +664,14 @@ pub fn engine_rows(engines: &Engines) -> Result<(SchemaRef, RecordBatch)> {
         column(&|_, e| e.lake_url.clone()),
         column(&|_, e| e.mode.map(|m| m.name().to_string())),
     ];
-    Ok((schema.clone(), RecordBatch::try_new(schema, columns)?))
+    Ok((
+        schema.clone(),
+        RecordBatch::try_new(schema, columns).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?,
+    ))
 }
 
 #[cfg(test)]
@@ -744,7 +747,7 @@ token_env = \"SPARK_TOKEN\"
         assert_eq!(toml::to_string(&read).unwrap(), text);
         assert_eq!(EngineKind::parse("spark").unwrap(), EngineKind::Spark);
         let oracle = EngineKind::parse("oracle").unwrap_err();
-        let r = oracle.report.as_ref().expect("a condition");
+        let r = &oracle;
         assert_eq!(r.condition().name(), "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE");
         assert_eq!(r.param("value").as_deref(), Some("oracle"));
     }

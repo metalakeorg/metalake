@@ -130,7 +130,7 @@ impl Lake {
             .await?
             .into_iter()
             .find(|r| r.name == on)
-            .ok_or_else(|| Error::condition(RefNotFound::new(on).session()))?;
+            .ok_or_else(|| Error::new(RefNotFound::new(on).session()))?;
         let named = self.find_ref(on).await?;
         let mut schemas: BTreeMap<Vec<String>, Size> = named
             .namespaces()
@@ -165,7 +165,7 @@ impl Lake {
             .await?
             .into_iter()
             .find(|n| n.namespace == wanted)
-            .ok_or_else(|| Error::condition(SchemaNotFound::new(schema.join("."), on)))?;
+            .ok_or_else(|| Error::new(SchemaNotFound::new(schema.join("."), on)))?;
         let mut size = Size::default();
         let mut tables = Vec::new();
         for name in named.tables().await?.into_iter().filter(|t| t.namespace == wanted) {
@@ -236,7 +236,7 @@ impl Lake {
     ) -> Result<Vec<SnapshotEntry>> {
         let named = self.find_ref(on).await?;
         let table = named.table(&parts(schema), name).await?;
-        Ok(named.snapshots(&table, limit).await?)
+        named.snapshots(&table, limit).await
     }
 
     /// What a table holds, from the files the catalog lists for it.

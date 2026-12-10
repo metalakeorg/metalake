@@ -55,7 +55,7 @@ async fn refused(session: &Session, text: &str) -> Error {
 
 /// The condition an error carries: its name, and the value of one of its parameters.
 fn condition(error: &Error, param: &str) -> (String, Option<String>) {
-    let r = error.report.as_ref().expect("a condition");
+    let r = &error;
     (r.condition().name(), r.param(param))
 }
 
@@ -97,7 +97,7 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
         condition(&no_tag, "ref"),
         ("REF_NOT_FOUND.SESSION".to_string(), Some("dev".to_string()))
     );
-    assert_eq!(no_tag.report.as_ref().unwrap().param("kind").as_deref(), Some("tag"));
+    assert_eq!(no_tag.param("kind").as_deref(), Some("tag"));
 
     let shown = sql(&session, "show branches").await;
     assert!(shown.contains("| main ") && shown.contains("| dev "), "{shown}");
@@ -150,10 +150,7 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
         condition(&no_branch, "ref"),
         ("REF_NOT_FOUND.SESSION".to_string(), Some("dev".to_string()))
     );
-    assert_eq!(
-        no_branch.report.as_ref().unwrap().param("kind").as_deref(),
-        Some("branch")
-    );
+    assert_eq!(no_branch.param("kind").as_deref(), Some("branch"));
 }
 
 #[tokio::test]

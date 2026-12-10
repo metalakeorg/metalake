@@ -13,7 +13,7 @@ use datafusion::arrow::array::{AsArray, Int64Array, RecordBatch, StringArray};
 use datafusion::arrow::datatypes::Int64Type;
 use futures_util::TryStreamExt;
 use metalake::NewTable;
-use metalake_client::{Kind, Lake, Mode, Session, TablePath, Writer, WriterOptions, Wrote};
+use metalake_client::{Lake, Mode, Session, TablePath, Writer, WriterOptions, Wrote};
 
 fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
@@ -182,8 +182,8 @@ async fn writer_goes_on_after_its_key() {
     again.write(rows(&[(4, "again")]), Some(4)).await.unwrap();
     again.write(rows(&[(5, "again")]), Some(5)).await.unwrap();
     let refused = again.write(rows(&[(6, "late")]), Some(4)).await.unwrap_err();
-    assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
-    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Usage, "{refused}");
+    let r = &refused;
     assert_eq!(r.condition().name(), "STALE_IDEMPOTENCY_VERSION");
     assert_eq!(r.param("value").as_deref(), Some("4"));
     again.close().await.unwrap().expect("a commit");
@@ -200,8 +200,8 @@ async fn writer_versions_need_a_key() {
     let (lake, dir) = lake().await;
     let mut plain = lake.writer(&t(), WriterOptions::default()).await.unwrap();
     let refused = plain.write(rows(&[(1, "a")]), Some(1)).await.unwrap_err();
-    assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
-    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Usage, "{refused}");
+    let r = &refused;
     assert_eq!(r.condition().name(), "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION");
     assert!(matches!(
         plain.write(rows(&[(1, "a")]), None).await.unwrap(),
@@ -211,8 +211,8 @@ async fn writer_versions_need_a_key() {
 
     let mut keyed = lake.writer(&t(), keyed("k")).await.unwrap();
     let refused = keyed.write(rows(&[(2, "b")]), None).await.unwrap_err();
-    assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
-    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Usage, "{refused}");
+    let r = &refused;
     assert_eq!(r.condition().name(), "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION");
     let wrong = Writer::close(keyed).await.unwrap();
     assert!(wrong.is_none(), "nothing was taken");
@@ -242,8 +242,8 @@ async fn writer_upsert_keeps_last_of_key() {
         ..Default::default()
     };
     let refused = lake.writer(&t(), unknown).await.err().expect("refused");
-    assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
-    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Usage, "{refused}");
+    let r = &refused;
     assert_eq!(r.condition().name(), "COLUMN_NOT_FOUND");
     assert_eq!(r.param("column").as_deref(), Some("nope"));
     done(lake, dir).await;
@@ -260,7 +260,7 @@ async fn writer_second_producer_conflicts() {
     // The other took the key past where this one read it.
     two.write(rows(&[(2, "two")]), Some(3)).await.unwrap();
     let refused = two.flush().await.unwrap_err();
-    assert_eq!(refused.kind, Kind::Conflict, "{}", refused.message);
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Conflict, "{refused}");
     assert_eq!(table(&lake).await, pairs(&[(1, "one")]));
     done(lake, dir).await;
 }
@@ -327,7 +327,7 @@ async fn writer_stale_producer_ahead_conflicts() {
     // A version past the other's is no less another writer's key.
     two.write(rows(&[(2, "two")]), Some(6)).await.unwrap();
     let refused = two.flush().await.unwrap_err();
-    assert_eq!(refused.kind, Kind::Conflict, "{}", refused.message);
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Conflict, "{refused}");
     assert_eq!(table(&lake).await, pairs(&[(1, "one")]));
     assert_eq!(lake.key_version("main", "shared").await.unwrap(), Some(5));
     done(lake, dir).await;

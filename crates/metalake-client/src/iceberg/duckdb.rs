@@ -13,7 +13,7 @@ const TYPE: &str = "TYPE";
 
 pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
     if target.store == Store::Hdfs {
-        return Err(Error::condition(UnsupportedEngineStorage::new(
+        return Err(Error::new(UnsupportedEngineStorage::new(
             name,
             target.warehouse.to_string(),
         )));
@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn duckdb_refuses_hdfs() {
         let refused = profile(Engine::DuckDb, "lake", &target(Store::Hdfs, "hdfs://nameservice1/lake")).unwrap_err();
-        let r = refused.report.as_ref().expect("a condition");
+        let r = &refused;
         assert_eq!(r.condition().name(), "UNSUPPORTED_ENGINE_STORAGE");
         assert_eq!(r.param("warehouse").as_deref(), Some("hdfs://nameservice1/lake"));
     }

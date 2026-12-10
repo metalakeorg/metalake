@@ -113,12 +113,12 @@ impl Lake {
     ) -> Result<Pipeline> {
         check_name(name)?;
         if options.parallelism == 0 {
-            return Err(Error::condition(InvalidPipelineOption::new(name).invalid_value()));
+            return Err(Error::new(InvalidPipelineOption::new(name).invalid_value()));
         }
         let records = self.records()?;
         // Its name first: a taken one is the answer, whatever else the query says.
         if records.has(name).await? {
-            return Err(Error::condition(PipelineAlreadyExists::new(name)));
+            return Err(Error::new(PipelineAlreadyExists::new(name)));
         }
         let names = names_of(query, on)?;
         for path in names.reads.iter().chain(&names.writes) {
@@ -130,7 +130,7 @@ impl Lake {
             session.on_ref(on);
             for path in &names.writes {
                 if session.has_rows(&format!("select 1 from {}", path.quoted())).await? {
-                    return Err(Error::condition(PipelineTargetNotEmpty::new(name, path.to_string())));
+                    return Err(Error::new(PipelineTargetNotEmpty::new(name, path.to_string())));
                 }
             }
         }
@@ -385,7 +385,7 @@ fn here(handle: &Handle, name: &str) -> Result<()> {
     if handle.here() {
         return Ok(());
     }
-    Err(Error::condition(PipelineHostMismatch::new(
+    Err(Error::new(PipelineHostMismatch::new(
         name,
         handle.host.to_string(),
         "this machine",
@@ -399,5 +399,5 @@ async fn stopped(handle: Handle) -> Result<()> {
     }
     tokio::task::spawn_blocking(move || handle.stop())
         .await
-        .map_err(|e| Error::condition(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?
+        .map_err(|e| Error::new(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?
 }

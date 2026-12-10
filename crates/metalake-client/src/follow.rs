@@ -82,8 +82,8 @@ impl Follower {
         }
         let before = self.stream.position();
         let step = match self.stream.next().await {
-            Err(metalake::Error::Unsupported(why)) => {
-                self.stream = self.reopen(why).await?;
+            Err(e) if e.is("UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE") => {
+                self.stream = self.reopen(e.to_string()).await?;
                 self.stream.next().await?
             }
             taken => taken?,
@@ -144,21 +144,20 @@ impl Follower {
         let read = self.stream.table();
         let now = self.on.table_at(read, LATEST).await?;
         let Some(position) = self.stream.position() else {
-            return Err(metalake::Error::condition(
+            return Err(metalake::Error::new(
                 UnsupportedChangeFeedColumnChange::new(read.name()).problems(std::iter::once(why.clone())),
-            )
-            .into());
+            ));
         };
         let refused = not_additive(read.fields(), now.fields());
         if !refused.is_empty() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 UnsupportedChangeFeedColumnChange::new(read.name())
                     .position(position)
                     .problems(refused.iter().map(ToString::to_string))
                     .not_additive(),
             ));
         }
-        Ok(self.on.stream(&now, Start::After(position)).await?)
+        self.on.stream(&now, Start::After(position)).await
     }
 }
 
@@ -239,7 +238,7 @@ impl Lake {
     /// a second old: chained, `(a, b]` then `(b, c]` take each commit once (CHG-3).
     pub async fn changes(&self, path: &TablePath, after: i64, until: Option<i64>) -> Result<(SchemaRef, Changes)> {
         if until.is_some_and(|until| until < after) {
-            return Err(Error::condition(InvalidChangeFeedRange::new(
+            return Err(Error::new(InvalidChangeFeedRange::new(
                 path.to_string(),
                 after,
                 until.unwrap_or_default(),

@@ -178,7 +178,7 @@ impl Adapter {
         let missing: Vec<&String> = want.iter().filter(|n| !have.contains(n)).collect();
         let extra: Vec<&String> = have.iter().filter(|n| !want.contains(n)).collect();
         if !missing.is_empty() || !extra.is_empty() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 WriteColumnsMismatch::new(format!("{extra:?}"), format!("{missing:?}")).table(table.to_string()),
             ));
         }
@@ -186,7 +186,7 @@ impl Adapter {
         for field in table.fields() {
             let (at, column) = given.column_with_name(field.name()).expect("no column is missing");
             if !allowed(column.data_type(), field.data_type()) {
-                return Err(Error::condition(ColumnTypeMismatch::new(
+                return Err(Error::new(ColumnTypeMismatch::new(
                     field.name(),
                     column.data_type().to_string().to_string(),
                     field.data_type().to_string(),
@@ -214,11 +214,10 @@ impl Adapter {
             .map(|(field, at)| {
                 let column = batch.column(*at);
                 cast_with_options(column, field.data_type(), &strict)
-                    .map_err(|e| Error::condition(ArrowWriteFailed::new(Cause::of(e))))
+                    .map_err(|e| Error::new(ArrowWriteFailed::new(Cause::of(e))))
             })
             .collect::<Result<Vec<ArrayRef>>>()?;
-        RecordBatch::try_new(self.schema.clone(), columns)
-            .map_err(|e| Error::condition(ArrowWriteFailed::new(Cause::of(e))))
+        RecordBatch::try_new(self.schema.clone(), columns).map_err(|e| Error::new(ArrowWriteFailed::new(Cause::of(e))))
     }
 }
 
@@ -294,13 +293,13 @@ impl Lake {
         S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
     {
         if on.is_empty() {
-            return Err(Error::condition(MissingRowKey::new(path.to_string())));
+            return Err(Error::new(MissingRowKey::new(path.to_string())));
         }
         let (branch, table) = self.table(path).await?;
         branch.writable()?;
         let schema = table.schema().clone();
         if let Some(unknown) = on.iter().find(|k| schema.column_with_name(k).is_none()) {
-            return Err(Error::condition(
+            return Err(Error::new(
                 ColumnNotFound::new(unknown, schema.to_string()).path(path.to_string()),
             ));
         }
@@ -319,7 +318,7 @@ impl Lake {
                 .iter()
                 .any(|b| b.column_by_name(key).is_some_and(|c| c.null_count() > 0))
             {
-                return Err(Error::condition(
+                return Err(Error::new(
                     RowKeyViolation::new(
                         rows.iter()
                             .map(|b| i64::try_from(b.num_rows()).unwrap_or(i64::MAX))
@@ -339,9 +338,7 @@ impl Lake {
             keys.join(", ")
         );
         if session.has_rows(&repeated).await? {
-            return Err(Error::condition(
-                RowKeyViolation::new(0).key(on.iter().cloned()).duplicates(),
-            ));
+            return Err(Error::new(RowKeyViolation::new(0).key(on.iter().cloned()).duplicates()));
         }
         let text = merge_text(&path.quoted(), &source.name(), &schema, on);
         session.merge(&text, &path.on, details).await
@@ -358,7 +355,7 @@ impl Lake {
 
     /// The version a writer's idempotency key reached on a ref, if any (CMT-5): where that writer goes on from.
     pub async fn key_version(&self, on: &str, app_id: &str) -> Result<Option<i64>> {
-        Ok(self.find_ref(on).await?.key_version(app_id).await?)
+        self.find_ref(on).await?.key_version(app_id).await
     }
 }
 

@@ -44,7 +44,7 @@ impl Task {
         let tasks = ORDER.into_iter().chain([Task::Strays]);
         tasks.clone().find(|task| task.name() == name).ok_or_else(|| {
             let names: Vec<&str> = tasks.map(Task::name).collect();
-            Error::condition(InvalidMaintenanceTask::new(name, names.iter().map(ToString::to_string)))
+            Error::new(InvalidMaintenanceTask::new(name, names.iter().map(ToString::to_string)))
         })
     }
 
@@ -98,12 +98,12 @@ impl Lake {
         let scoped = request.on.is_some() || request.table.is_some();
         let strays = matches!(request.task, Some(Task::Strays));
         if scoped && !strays && !request.task.is_some_and(Task::by_table) {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidMaintenanceScope::new(request.table.clone().unwrap_or_default()).unsupported_task(),
             ));
         }
         if strays && request.table.is_none() {
-            return Err(Error::condition(
+            return Err(Error::new(
                 InvalidMaintenanceScope::new(request.table.clone().unwrap_or_default()).missing_table(),
             ));
         }
@@ -148,7 +148,7 @@ impl Lake {
                     }
                 }
                 let name = request.table.as_deref().unwrap_or_default();
-                return Err(Error::condition(
+                return Err(Error::new(
                     TableNotFound::new(name, request.on.clone().unwrap_or_default()).in_any_branch(),
                 ));
             }
@@ -168,7 +168,7 @@ impl Lake {
                     }
                 }
                 if let (false, Some(name)) = (found, &request.table) {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         TableNotFound::new(name, request.on.clone().unwrap_or_default()).in_any_branch(),
                     ));
                 }
@@ -195,7 +195,7 @@ impl Lake {
         if let Some(name) = &request.on {
             refs.retain(|r| r.name() == name);
             if refs.is_empty() {
-                return Err(Error::condition(RefNotFound::new(name)));
+                return Err(Error::new(RefNotFound::new(name)));
             }
         }
         Ok(refs)

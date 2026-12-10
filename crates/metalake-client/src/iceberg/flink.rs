@@ -38,7 +38,7 @@ pub(super) fn profile(name: &str, target: &Target) -> Result<Profile> {
         .iter()
         .map(|artifact| jars::path(&directory, artifact));
     let classpath = std::env::join_paths(paths)
-        .map_err(|e| Error::condition(InvalidArtifactPath::new(directory.display().to_string(), Cause::of(e))))?;
+        .map_err(|e| Error::new(InvalidArtifactPath::new(directory.display().to_string(), Cause::of(e))))?;
     profile
         .startup
         .insert(HADOOP_CLASSPATH.into(), classpath.to_string_lossy().into_owned());

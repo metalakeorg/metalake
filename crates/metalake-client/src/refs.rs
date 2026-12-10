@@ -62,14 +62,14 @@ impl Lake {
     /// The tables `on` sees at its head, each by its namespace and name.
     pub async fn tables(&self, on: &str) -> Result<Vec<TableName>> {
         let found = self.catalog.refs().await?.into_iter().find(|r| r.name() == on);
-        let named = found.ok_or_else(|| Error::condition(RefNotFound::new(on)))?;
-        Ok(named.tables().await?)
+        let named = found.ok_or_else(|| Error::new(RefNotFound::new(on)))?;
+        named.tables().await
     }
 
     /// The lake's marks as they move: the first now, then each that differs, as the catalog notifies a change or as
     /// it is read again `every` so long (ADR 0007: what the UI shows of the catalog is kept as it is).
     pub async fn watch(&self, every: Duration) -> Result<Watch> {
-        Ok(self.catalog.watch(every).await?)
+        self.catalog.watch(every).await
     }
 
     /// The lake's marks as they move, as [`Lake::watch`] says them, from one watch every follower of this lake in the
@@ -96,22 +96,22 @@ impl Lake {
             && let Some(found) = named(on)
         {
             // As the engine reads the point `AS OF` gives.
-            return Ok(metalake_datafusion::ref_at(found, at)?);
+            return metalake_datafusion::ref_at(found, at);
         }
-        Err(Error::condition(RefNotFound::new(name)))
+        Err(Error::new(RefNotFound::new(name)))
     }
 
     /// A new ref, from `main` unless it says otherwise.
     pub async fn create_ref(&self, kind: RefKind, name: &str, from: Option<&str>) -> Result<RefInfo> {
         // BR-4, before the protocol refuses it: a wrong use, with nothing tried.
-        check_ref_name(name).map_err(|_| Error::condition(InvalidRefName::new(name)))?;
+        check_ref_name(name).map_err(|_| Error::new(InvalidRefName::new(name)))?;
         let from = self.source(from.unwrap_or("main")).await?;
         match kind {
             RefKind::Branch => from.create_branch(name).await?,
             RefKind::Tag => from.create_tag(name).await?,
         };
         let created = self.refs(None).await?.into_iter().find(|r| r.name == name);
-        created.ok_or_else(|| Error::condition(InternalErrorLake::new_ref_not_found()))
+        created.ok_or_else(|| Error::new(InternalErrorLake::new_ref_not_found()))
     }
 
     /// Deletes a ref. Its name is never used again.
@@ -120,7 +120,7 @@ impl Lake {
             RefKind::Branch => self.catalog.branch(name).await?,
             RefKind::Tag => self.catalog.tag(name).await?,
         };
-        Ok(named.delete().await?)
+        named.delete().await
     }
 
     /// The ref and point a new one starts from: `main`, or `main@1234`. A ref's own name, `@` included before BR-4,
@@ -131,11 +131,11 @@ impl Lake {
         if let Some(on) = named(from) {
             return Ok(on.clone());
         }
-        let (name, at) = split_point(from).ok_or_else(|| Error::condition(RefNotFound::new(from).from(from)))?;
-        let on = named(name).ok_or_else(|| Error::condition(RefNotFound::new(name).from(from)))?;
+        let (name, at) = split_point(from).ok_or_else(|| Error::new(RefNotFound::new(from).from(from)))?;
+        let on = named(name).ok_or_else(|| Error::new(RefNotFound::new(name).from(from)))?;
         let seq = at
             .parse()
-            .map_err(|_| Error::condition(InvalidRefStart::new(from).point(at).from(from)))?;
+            .map_err(|_| Error::new(InvalidRefStart::new(from).point(at).from(from)))?;
         Ok(on.at(seq))
     }
 }
@@ -144,5 +144,5 @@ impl Lake {
 pub async fn table(on: &Ref, name: &str) -> Result<Table> {
     let path = crate::TablePath::parse_on(name, on.name())?;
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
-    Ok(on.table(&namespace, &path.name).await?)
+    on.table(&namespace, &path.name).await
 }

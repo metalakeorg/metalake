@@ -172,9 +172,7 @@ pub(super) fn arrow_of(columns: &[Column], rows: &[Row], with_kind: bool) -> Res
                             .transpose()
                     })
                     .collect::<std::result::Result<_, _>>()
-                    .map_err(|e| {
-                        Error::condition(InternalErrorEngine::malformed_response_with(|s| s.cause(Cause::of(e))))
-                    })?;
+                    .map_err(|e| Error::new(InternalErrorEngine::malformed_response_with(|s| s.cause(Cause::of(e)))))?;
                 Arc::new(BinaryArray::from_iter(decoded))
             }
             _ => {
@@ -195,7 +193,14 @@ pub(super) fn arrow_of(columns: &[Column], rows: &[Row], with_kind: bool) -> Res
     if rows.is_empty() || arrays.is_empty() {
         return Ok((schema, Vec::new()));
     }
-    Ok((schema.clone(), vec![RecordBatch::try_new(schema, arrays)?]))
+    Ok((
+        schema.clone(),
+        vec![RecordBatch::try_new(schema, arrays).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?],
+    ))
 }
 
 /// What a failed call says: the deepest `Caused by:` of the trace Flink sends, or its last error.
@@ -207,7 +212,7 @@ pub(super) fn cause(body: &str) -> String {
         .iter()
         .flat_map(|e| e.lines())
         .filter_map(|line| line.trim().strip_prefix("Caused by: "))
-        .last()
+        .next_back()
         .map(str::to_string);
     deepest
         .or_else(|| errors.last().cloned())

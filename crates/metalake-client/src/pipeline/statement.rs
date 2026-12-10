@@ -27,7 +27,7 @@ pub struct Names {
 /// the lake's tables, and never reads one it writes, since it would feed itself.
 pub fn names_of(query: &str, on: &str) -> Result<Names> {
     let statements = Parser::parse_sql(&GenericDialect {}, query)
-        .map_err(|e| Error::condition(MalformedPipelineStatement::new(query, Cause::of(e))))?;
+        .map_err(|e| Error::new(MalformedPipelineStatement::new(query, Cause::of(e))))?;
     let mut reads: Vec<TablePath> = Vec::new();
     let mut writes: Vec<TablePath> = Vec::new();
     let add = |into: &mut Vec<TablePath>, path: TablePath| {
@@ -39,11 +39,12 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
         match statement {
             Statement::Insert(insert) => {
                 let TableObject::TableName(name) = &insert.table else {
-                    return Err(Error::condition(
+                    return Err(Error::new(
                         UnsupportedPipelineStatement::new(query).missing_target_table(),
                     ));
                 };
-                let reference = object_name_to_table_reference(name.clone(), NORMALIZE)?;
+                let reference = object_name_to_table_reference(name.clone(), NORMALIZE)
+                    .map_err(metalake_errors_transport::codec::datafusion::report)?;
                 add(&mut writes, path_of(&reference, on));
                 if let Some(source) = &insert.source {
                     for read in relations(&Statement::Query(source.clone()), on)? {
@@ -52,12 +53,12 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
                 }
             }
             Statement::CreateTable(_) => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     UnsupportedPipelineStatement::new(statement.to_string()).table_declaration(),
                 ));
             }
             other => {
-                return Err(Error::condition(
+                return Err(Error::new(
                     UnsupportedPipelineStatement::new(statement.to_string())
                         .cause(
                             other
@@ -73,17 +74,18 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
         }
     }
     if writes.is_empty() {
-        return Err(Error::condition(UnsupportedPipelineStatement::new(query).not_insert()));
+        return Err(Error::new(UnsupportedPipelineStatement::new(query).not_insert()));
     }
     if let Some(both) = reads.iter().find(|read| writes.contains(read)) {
-        return Err(Error::condition(CannotWritePipelineSource::new(both.to_string())));
+        return Err(Error::new(CannotWritePipelineSource::new(both.to_string())));
     }
     Ok(Names { reads, writes })
 }
 
 /// The tables a statement reads, without the names of its CTEs.
 fn relations(statement: &Statement, on: &str) -> Result<Vec<TablePath>> {
-    let (relations, _ctes) = resolve_table_references(&DFStatement::Statement(Box::new(statement.clone())), NORMALIZE)?;
+    let (relations, _ctes) = resolve_table_references(&DFStatement::Statement(Box::new(statement.clone())), NORMALIZE)
+        .map_err(metalake_errors_transport::codec::datafusion::report)?;
     Ok(relations.iter().map(|r| path_of(r, on)).collect())
 }
 
@@ -156,7 +158,7 @@ mod tests {
             ),
         ] {
             let refused = names_of(query, "main").unwrap_err();
-            let r = refused.report.as_ref().expect("a condition");
+            let r = &refused;
             assert_eq!(r.condition().name(), condition, "{query}");
             if let Some((param, value)) = param {
                 assert_eq!(r.param(param).as_deref(), Some(value), "{query}");
