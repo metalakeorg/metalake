@@ -198,29 +198,29 @@ begin
                 lateral visible_cluster_key(r, x.t, latest) k)
   select p into problem from (
     -- STA-2: distinct statistics fields, NaN counts only for float and double.
-    select format('STA-2: file %s repeats a statistics field', a.fid) as p from a
+    select problem(format('STA-2: file %s repeats a statistics field', a.fid), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) as p from a
      where (select count(distinct i) from unnest((a.f).stat_field_ids) i) < cardinality((a.f).stat_field_ids)
     union all
-    select format('STA-2: file %s has a NaN count for field %s', a.fid, x.field) from a,
+    select problem(format('STA-2: file %s has a NaN count for field %s', a.fid, x.field), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text, 'field', (x.field)::text)) from a,
            unnest((a.f).stat_field_ids, (a.f).nan_count) x(field, n)
      where x.n is not null
        and coalesce((select base_type(y.type) from visible_fields(r, (a.f).table_id, latest) y
                       where y.field_id = x.field), '') not in ('float', 'double')
     -- STA-4: the file's spec, with the arity of its partition, and its sort order exist.
     union all
-    select format('STA-4: file %s has partition %s for spec %s', a.fid, (a.f).partition, (a.f).spec_id) from a
+    select problem(format('STA-4: file %s has partition %s for spec %s', a.fid, (a.f).partition, (a.f).spec_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) from a
      where not exists (select 1 from partition_spec p
                         where p.table_id = (a.f).table_id and p.spec_id = coalesce((a.f).spec_id, 0)
                           and jsonb_array_length(p.fields) = jsonb_array_length(coalesce((a.f).partition, '[]')))
     union all
-    select format('STA-4: file %s has sort order %s', a.fid, (a.f).sort_order_id) from a
+    select problem(format('STA-4: file %s has sort order %s', a.fid, (a.f).sort_order_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) from a
      where (a.f).sort_order_id <> 0
        and not exists (select 1 from sort_order o
                         where o.table_id = (a.f).table_id and o.sort_order_id = (a.f).sort_order_id)
     -- PAR-3: no partition value that the statistics of its source field contradict; a field without statistics in
     -- the file, or of transform void, is not checked.
     union all
-    select format('PAR-3: file %s has partition %s = %s, which its statistics contradict', a.fid, x.name, x.pv)
+    select problem(format('PAR-3: file %s has partition %s = %s, which its statistics contradict', a.fid, x.name, x.pv), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (a.fid)::text))
       from a
      cross join lateral (select p.fields from partition_spec p
                           where p.table_id = (a.f).table_id and p.spec_id = coalesce((a.f).spec_id, 0) limit 1) s
@@ -235,26 +235,26 @@ begin
                                  current_bound(x.t, (a.f).upper[x.i]), (a.f).null_count[x.i])
     -- STA-3: bounds for every field of the cluster key.
     union all
-    select format('STA-3: file %s has no statistics for cluster key field %s', a.fid, k) from a
+    select problem(format('STA-3: file %s has no statistics for cluster key field %s', a.fid, k), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text, 'field', (k)::text)) from a
       join ck on ck.t = (a.f).table_id, unnest(ck.field_ids) k
      where not k = any (coalesce((a.f).stat_field_ids, '{}'))
     -- INL-1: a path or inline bytes, of the declared size, under the table's limit.
     union all
-    select format('INL-1: file %s has no path and no inline content, or both', a.fid) from a
+    select problem(format('INL-1: file %s has no path and no inline content, or both', a.fid), 'INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE', jsonb_build_object('file', (a.fid)::text)) from a
      where ((a.f).path is null) <> ((a.f).content is not null)
     union all
-    select format('INL-1: inline file %s has file_size %s for %s bytes', a.fid, (a.f).file_size, length((a.f).content))
+    select problem(format('INL-1: inline file %s has file_size %s for %s bytes', a.fid, (a.f).file_size, length((a.f).content)), 'INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE', jsonb_build_object('file', (a.fid)::text))
       from a
      where (a.f).content is not null
        and ((a.f).file_size <> length((a.f).content)
             or length((a.f).content) > int_property(r, (a.f).table_id, latest, 'inline.max-bytes', 65536))
     -- STA-1: an inline file knows its footer_size.
     union all
-    select format('STA-1: inline file %s has no footer_size', a.fid) from a
+    select problem(format('STA-1: inline file %s has no footer_size', a.fid), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) from a
      where (a.f).content is not null and (a.f).footer_size = 0
     -- FTR-1: a stored footer is the footer, of footer_size bytes unless that is not known.
     union all
-    select format('FTR-1: the footer of file %s has %s bytes, not %s', a.fid, length((a.f).footer), (a.f).footer_size)
+    select problem(format('FTR-1: the footer of file %s has %s bytes, not %s', a.fid, length((a.f).footer), (a.f).footer_size), 'INTERNAL_ERROR_COMMIT.FOOTER_SIZE_MISMATCH', jsonb_build_object('seq', seq::text, 'footer', (length((a.f).footer))::text, 'file', (a.fid)::text))
       from a
      where (a.f).footer is not null and (a.f).footer_size > 0 and length((a.f).footer) <> (a.f).footer_size
     -- RET-7: no file whose intent expired.
@@ -275,12 +275,12 @@ begin
     -- the table that bear it (data_file_path), then whether the ref sees them (visible_file reads that file's rows
     -- only): the check grows with the files added, not with the table.
     union all
-    select format('CMT-9: %s is already file %s of the table', (a.f).path, d.file_id) from a
+    select problem(format('CMT-9: %s is already file %s of the table', (a.f).path, d.file_id), 'CONCURRENT_FILE_ADD', jsonb_build_object('file', ((a.f).path)::text)) from a
       join data_file d on d.path = (a.f).path and d.table_id = (a.f).table_id and d.file_id <> a.fid
      where file_visible(r, d.table_id, latest, d.file_id)
     -- OWN-2: a prefix of a store the table holds files on, with no query or fragment.
     union all
-    select format('OWN-2: %s is no prefix of a store the table holds files on', o.prefix) from owned_prefix o
+    select problem(format('OWN-2: %s is no prefix of a store the table holds files on', o.prefix), 'INTERNAL_ERROR_COMMIT.INVALID_OWNED_PREFIX', jsonb_build_object('prefix', (o.prefix)::text)) from owned_prefix o
      where o.adopted_seq = seq
        and (o.prefix ~ '[?#]' or authority(o.prefix) is null
             or not (exists (select 1 from tbl b where b.table_id = o.table_id
@@ -292,7 +292,7 @@ begin
 
   -- DV-2 and DV-4, on the vectors set now that apply: no more rows than the file has, no fewer than they replace.
   select p into problem from (
-    select format('DV-2: the vector of file %s deletes more rows than it has', v.file_id) as p
+    select problem(format('DV-2: the vector of file %s deletes more rows than it has', v.file_id), 'INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE', jsonb_build_object('file', (v.file_id)::text)) as p
       from unnest(vecs) v
      where (file_dv(r, v.table_id, latest, v.file_id)).begin_seq = seq
        and v.cardinality > (visible_file(r, v.table_id, latest, v.file_id)).record_count
@@ -567,7 +567,7 @@ begin
     problem := commit_problem(r, seq, adds, ids, vecs, defined);
   end if;
   if problem is not null then
-    perform refuse_invalid(split_part(problem, ':', 1), problem);
+    perform refuse_problem(false, problem);
   end if;
   -- NS-2, NS-3: the tables it created or renamed, and the namespaces it changed, once applied.
   if cardinality(created) > 0 or jsonb_array_length(spaces) > 0
@@ -577,11 +577,7 @@ begin
       (select coalesce(jsonb_agg(e -> 'namespace'), '[]') from jsonb_array_elements(spaces) e)) z
      order by z.state desc limit 1;
     if problem is not null then
-      if st = '40001' then
-        perform refuse_conflict(split_part(problem, ':', 1), problem);
-      else
-        perform refuse_invalid(split_part(problem, ':', 1), problem);
-      end if;
+      perform refuse_problem(st = '40001', problem);
     end if;
   end if;
 

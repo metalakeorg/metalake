@@ -237,12 +237,12 @@ begin
       hi := current_bound(typ, f.upper[idx]);
       if pv is null or pv = 'null' then
         if lo is not null or hi is not null then
-          return next format('PAR-3: file %s has partition value null for %s but holds values', f.file_id, pf ->> 'name');
+          return next problem(format('PAR-3: file %s has partition value null for %s but holds values', f.file_id, pf ->> 'name'), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (f.file_id)::text));
         end if;
         continue;
       end if;
       if f.null_count[idx] > 0 then
-        return next format('PAR-3: file %s holds nulls in partition %s = %s', f.file_id, pf ->> 'name', pv);
+        return next problem(format('PAR-3: file %s holds nulls in partition %s = %s', f.file_id, pf ->> 'name', pv), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (f.file_id)::text));
       end if;
       continue when lo is null or hi is null;
       tl := transform_value(typ, tr, decode_bound(typ, lo));
@@ -250,14 +250,14 @@ begin
       if tr like 'bucket[%' then
         if lo = hi and base_type(typ) not in ('string', 'binary')
            and compare_partition_values(typ, tr, tl, pv) <> 0 then
-          return next format('PAR-3: file %s has bucket %s, but its value falls in bucket %s', f.file_id, pv, tl);
+          return next problem(format('PAR-3: file %s has bucket %s, but its value falls in bucket %s', f.file_id, pv, tl), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (f.file_id)::text));
         end if;
       elsif base_type(typ) in ('string', 'binary') then
         if compare_partition_values(typ, tr, tl, pv) > 0 or compare_partition_values(typ, tr, pv, th) > 0 then
-          return next format('PAR-3: file %s has partition %s = %s outside its bounds', f.file_id, pf ->> 'name', pv);
+          return next problem(format('PAR-3: file %s has partition %s = %s outside its bounds', f.file_id, pf ->> 'name', pv), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (f.file_id)::text));
         end if;
       elsif compare_partition_values(typ, tr, tl, pv) <> 0 or compare_partition_values(typ, tr, th, pv) <> 0 then
-        return next format('PAR-3: file %s has partition %s = %s, but its bounds give %s and %s', f.file_id, pf ->> 'name', pv, tl, th);
+        return next problem(format('PAR-3: file %s has partition %s = %s, but its bounds give %s and %s', f.file_id, pf ->> 'name', pv, tl, th), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (f.file_id)::text));
       end if;
     end loop;
   end loop;

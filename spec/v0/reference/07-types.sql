@@ -161,7 +161,7 @@ create function table_errors(r int, t uuid, s bigint) returns setof text languag
 declare
   fs field[] := array(select f from visible_fields(r, t, s) f);
 begin
-  return query select format('TYP-1: field %s has type %s', f.field_id, f.type)
+  return query select problem(format('TYP-1: field %s has type %s', f.field_id, f.type), 'INVALID_FIELD_TYPE', jsonb_build_object('field', (f.field_id)::text, 'type', (f.type)::text))
     from unnest(fs) f where canonical_type(f.type) is distinct from f.type;
 
   return query select format('TYP-2: field %s has no visible struct, list or map parent', f.field_id)
@@ -200,7 +200,7 @@ begin
 
   return query select format('TBL-3: spec %s has more than one list of fields', x.spec_id)
     from partition_spec x where x.table_id = t group by x.spec_id having count(distinct x.fields) > 1;
-  return query select format('TBL-3: partition field %s is invalid', pf)
+  return query select problem(format('TBL-3: partition field %s is invalid', pf), 'INVALID_PARTITION_FIELD', jsonb_build_object('partition_field', (pf) ->> 'field_id'))
     from default_spec(r, t, s) p, jsonb_array_elements(p.fields) pf
    where jsonb_array_length(pf -> 'source_ids') <> 1
       or (pf ->> 'field_id')::int < 1000
@@ -208,7 +208,7 @@ begin
       or not transform_applies(pf ->> 'transform',
         (select f.type from unnest(fs) f where f.field_id = (pf -> 'source_ids' ->> 0)::int));
 
-  return query select format('TBL-4: sort order %s has more than one list of fields', x.sort_order_id)
+  return query select problem(format('TBL-4: sort order %s has more than one list of fields', x.sort_order_id), 'INVALID_SORT_ORDER', jsonb_build_object('sort_order', (x.sort_order_id)::text))
     from sort_order x where x.table_id = t group by x.sort_order_id having count(distinct x.fields) > 1;
   return query select format('TBL-4: sort field %s is invalid', sf)
     from default_sort_order(r, t, s) o, jsonb_array_elements(o.fields) sf
@@ -219,7 +219,7 @@ begin
       or not transform_applies(sf ->> 'transform',
         (select f.type from unnest(fs) f where f.field_id = (sf -> 'source_ids' ->> 0)::int));
 
-  return query select format('TBL-5: cluster key %s is invalid', k.field_ids)
+  return query select problem(format('TBL-5: cluster key %s is invalid', k.field_ids), 'INVALID_CLUSTER_KEY', jsonb_build_object('cluster_key', to_jsonb(k.field_ids)::text))
     from visible_cluster_key(r, t, s) k
    where cardinality(k.field_ids) not between 1 and 4
       or (select count(distinct i) from unnest(k.field_ids) i) < cardinality(k.field_ids)

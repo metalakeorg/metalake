@@ -20,6 +20,24 @@ begin
     detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
 end $$;
 
+-- A problem a check found (`problem`): its condition when it carries one, the rule its text starts with; the refusal is
+-- a conflict or invalid as its caller says.
+create function @schema@.refuse_problem(conflict boolean, p text) returns void language plpgsql as $$
+declare
+  what constant text := problem_text(p);
+  c constant jsonb := nullif(split_part(p, chr(30), 2), '')::jsonb;
+begin
+  if c is null and conflict then
+    perform refuse_conflict(split_part(what, ':', 1), what);
+  elsif c is null then
+    perform refuse_invalid(split_part(what, ':', 1), what);
+  elsif conflict then
+    perform refuse_conflict(split_part(what, ':', 1), what, c ->> 'condition', c -> 'params');
+  else
+    perform refuse_invalid(split_part(what, ':', 1), what, c ->> 'condition', c -> 'params');
+  end if;
+end $$;
+
 create function @schema@.refuse_invalid(rule text, what text, condition text, params jsonb) returns void
 language plpgsql as $$
 begin

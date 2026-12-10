@@ -407,7 +407,7 @@ begin
      order by z.path;
 
     -- CMT-9: the result is valid.
-    problems := (select string_agg(p, '; ') from (
+    problems := (select string_agg(problem_text(p), '; ') from (
       select table_errors(r, t, latest) as p
       union all select added_field_errors(r, t, latest, array(
         select (y ->> 'field_id')::int from jsonb_array_elements(coalesce(e -> 'fields', '[]')) y
@@ -458,7 +458,7 @@ begin
   end loop;
 
   -- NS-2 and NS-3: tables the commit created or renamed, and namespaces it changed, once everything is applied.
-  select z.state, z.problem into st, problems from namespace_errors(r, latest,
+  select z.state, problem_text(z.problem) into st, problems from namespace_errors(r, latest,
     array(select (y ->> 'table_id')::uuid from jsonb_array_elements(entries) y where y ? 'create' or y ? 'rename'),
     (select coalesce(jsonb_agg(y -> 'namespace'), '[]') from jsonb_array_elements(spaces) y)) z
    order by z.state desc limit 1;

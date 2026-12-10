@@ -434,7 +434,7 @@ begin
 
   -- MRG-3: each table is valid; CMT-1: its snapshot and head.
   foreach t in array selected loop
-    problems := (select string_agg(x, '; ') from (
+    problems := (select string_agg(problem_text(x), '; ') from (
       select table_errors(p, t, latest) as x where t = any (redefined)
       union all select dv_errors(p, t, latest, m) where t = any (revectored)) z);
     if problems is not null then
@@ -475,7 +475,7 @@ begin
    where x.namespace = y.namespace and x.key = y.key and x.ref_id in (p, b) and x.end_seq = open;
   insert into namespace_property (namespace, key, value, dropped, ref_id, begin_seq)
   select y.namespace, y.key, y.value, y.dropped, p, m from unnest(prop_rows) y;
-  select z.problem into problems
+  select problem_text(z.problem) into problems
     from namespace_errors(p, latest, array(select x from unnest(named) x where x = any (selected)), chosen) z limit 1;
   if problems is not null then
     perform refuse_conflict('NS-2', format('the merge breaks a namespace rule: %s', problems));
@@ -543,7 +543,7 @@ begin
            lateral (select coalesce(snapshot_at(p, t, latest),
                                     (select h.snapshot_id from head h where h.ref_id = b and h.table_id = t)) as id) ps;
     foreach t in array rest loop
-      problems := (select string_agg(x, '; ') from (
+      problems := (select string_agg(problem_text(x), '; ') from (
         select table_errors(b, t, latest) as x union all select dv_errors(b, t, latest, m)) z);
       if problems is not null then
         perform refuse_conflict('MRG-8', format('the rebase leaves table %s invalid on the branch: %s', t, problems));
@@ -557,7 +557,7 @@ begin
                 group by v.namespace, v.name having count(*) > 1) then
       perform refuse_conflict('MRG-8', 'the rebase gives two tables one name on the branch');
     end if;
-    select z.problem into problems from namespace_errors(b, latest,
+    select problem_text(z.problem) into problems from namespace_errors(b, latest,
       array(select x from unnest(named) x where x = any (rest)),
       (select coalesce(jsonb_agg(e), '[]') from jsonb_array_elements(spaces) e
         where not exists (select 1 from jsonb_array_elements(chosen) c where c = e))) z limit 1;
