@@ -994,7 +994,6 @@ mod tests {
     use datafusion_proto::physical_plan::DefaultPhysicalExtensionCodec;
 
     use super::*;
-    use datafusion::common::DataFusionError;
 
     #[test]
     fn points_shared_by_id() {
@@ -1018,8 +1017,13 @@ mod tests {
     fn decode_unknown_version_refused() {
         let mut buf = MAGIC.to_vec();
         buf.extend_from_slice(&[VERSION + 1, Kind::Table as u8]);
-        let refused = decode::<StatementBytes>(Kind::Table, &buf).unwrap();
-        assert!(matches!(refused, Err(DataFusionError::NotImplemented(_))));
+        let Err(refused) = decode::<StatementBytes>(Kind::Table, &buf).unwrap() else {
+            panic!("an unknown version is refused");
+        };
+        let r = Report::downcast(&refused).expect("a condition");
+        assert_eq!(r.condition().name(), "PLAN_VERSION_MISMATCH");
+        assert_eq!(r.param("value").as_deref(), Some((VERSION + 1).to_string().as_str()));
+        assert_eq!(r.param("expected").as_deref(), Some(VERSION.to_string().as_str()));
     }
 
     /// A scan whose rows say their file and position, for a statement that goes on to write.
@@ -1045,7 +1049,8 @@ mod tests {
         let config = positioned_scan();
         let scan = source::of(&config).expect("a MetaLake source");
         let refused = codec.encode_scan(&config, scan, &mut Vec::new()).unwrap_err();
-        assert!(matches!(refused, DataFusionError::NotImplemented(_)), "{refused}");
+        let r = Report::downcast(&refused).expect("a condition");
+        assert_eq!(r.condition().name(), "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS");
     }
 
     #[test]

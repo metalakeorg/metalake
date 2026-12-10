@@ -19,6 +19,7 @@ use common::{fresh_schema, url};
 use datafusion::prelude::SessionContext;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Storage, TableWriter, WriteOptions};
 use metalake_datafusion::MetaLake;
+use metalake_errors_transport::report::Report;
 use metalake_pg::records::FileAdd;
 use metalake_pg::{Pool, Protocol};
 
@@ -137,7 +138,9 @@ async fn sql_branches_tags_time_travel() -> Result<(), Box<dyn std::error::Error
         Ok(statement) => statement.collect().await.map(|_| ()),
         Err(e) => Err(e),
     };
-    assert!(refused.is_err_and(|e| e.to_string().contains("past")));
+    let refused = refused.expect_err("a write in the past");
+    let r = report(&refused).unwrap_or_else(|| panic!("{refused}"));
+    assert_eq!(r.condition().name(), "REF_READ_ONLY.PAST_POINT");
     MetaLake::on_ref(&context, "main@soon");
     assert!(context.sql("select * from db.t").await.is_err());
     MetaLake::on_ref(&context, "nothing@1");
@@ -216,4 +219,20 @@ async fn branch_inherited_read_one_ref_per_statement() -> Result<(), Box<dyn std
     assert_eq!(keys(&context, "db.a").await?, [1, 2, 4]);
     assert_eq!(keys_on(&context, "main", "db.a").await?, [1, 2, 3]);
     Ok(())
+}
+
+/// The condition an error carries, wherever DataFusion or the core wrapped it: `Report::downcast` alone does not see
+/// one the core's error holds, whose `source()` passes over it.
+fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report> {
+    let mut current = Some(error);
+    while let Some(e) = current {
+        if let Some(r) = e.downcast_ref::<Error>().and_then(Error::report) {
+            return Some(r);
+        }
+        if let Some(r) = e.downcast_ref::<Report>() {
+            return Some(r);
+        }
+        current = e.source();
+    }
+    None
 }

@@ -9,8 +9,9 @@ use arrow_array::types::{Int32Type, Int64Type, UInt64Type};
 use arrow_schema::{DataType, Field, Schema};
 use common::{fresh_schema, url};
 use datafusion::prelude::SessionContext;
-use metalake::{Catalog, CatalogConfig, NewTable, Ref, Storage};
+use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Storage};
 use metalake_datafusion::MetaLake;
+use metalake_errors_transport::report::Report;
 
 struct Lake {
     main: Ref,
@@ -154,7 +155,10 @@ async fn merge_into_noop_skips_commit() -> Result<(), Box<dyn std::error::Error>
         Ok(statement) => statement.collect().await.map(|_| ()),
         Err(e) => Err(e),
     };
-    assert!(refused.is_err_and(|e| e.to_string().contains("tag")));
+    let refused = refused.expect_err("a merge into a tag");
+    let r = report(&refused).unwrap_or_else(|| panic!("{refused}"));
+    assert_eq!(r.condition().name(), "REF_READ_ONLY.TAG");
+    assert_eq!(r.param("ref").as_deref(), Some("v1"));
     Ok(())
 }
 
@@ -237,4 +241,20 @@ async fn merge_into_conflicts_with_earlier_commit() -> Result<(), Box<dyn std::e
     second.collect().await?;
     assert_eq!(lake.rows("db.t").await?, [(2, 22), (7, 77)]);
     Ok(())
+}
+
+/// The condition an error carries, wherever DataFusion or the core wrapped it: `Report::downcast` alone does not see
+/// one the core's error holds, whose `source()` passes over it.
+fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report> {
+    let mut current = Some(error);
+    while let Some(e) = current {
+        if let Some(r) = e.downcast_ref::<Error>().and_then(Error::report) {
+            return Some(r);
+        }
+        if let Some(r) = e.downcast_ref::<Report>() {
+            return Some(r);
+        }
+        current = e.source();
+    }
+    None
 }

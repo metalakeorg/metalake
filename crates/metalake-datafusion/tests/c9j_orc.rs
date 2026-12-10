@@ -14,6 +14,7 @@ use datafusion::prelude::SessionContext;
 use datafusion::sql::parser::DFParser;
 use metalake::{Catalog, CatalogConfig, Storage};
 use metalake_datafusion::MetaLake;
+use metalake_errors_transport::report::Report;
 
 /// `marts.top_clientes` as Hive wrote it: the top 100 customers, `cliente_id, nombre, pedidos, importe, puesto`.
 const HIVE_ORC: &[u8] = include_bytes!("data/hive_top_clientes.orc");
@@ -88,23 +89,18 @@ async fn c9j_read_orc_into_a_table() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // A transactional table, and a partitioned directory, refused saying why.
-    let acid = lake
-        .run("select * from read_orc('/hive/pedidos')")
-        .await
-        .unwrap_err()
-        .to_string();
-    assert!(acid.contains("transactional"), "{acid}");
-    let parted = lake
-        .run("select * from read_orc('/hive/part')")
-        .await
-        .unwrap_err()
-        .to_string();
-    assert!(parted.contains("directories"), "{parted}");
-    let none = lake
-        .run("select * from read_orc('/nothing')")
-        .await
-        .unwrap_err()
-        .to_string();
-    assert!(none.contains("no file"), "{none}");
+    for (path, condition) in [
+        ("/hive/pedidos", "UNSUPPORTED_ORC_LAYOUT.HIVE_ACID"),
+        ("/hive/part", "UNSUPPORTED_ORC_LAYOUT.SUBDIRECTORIES"),
+        ("/nothing", "REGISTER_FILES_NOT_FOUND"),
+    ] {
+        let refused = lake
+            .run(&format!("select * from read_orc('{path}')"))
+            .await
+            .unwrap_err();
+        let r = Report::downcast(&refused).unwrap_or_else(|| panic!("{path}: {refused}"));
+        assert_eq!(r.condition().name(), condition, "{path}");
+        assert_eq!(r.param("path").as_deref(), Some(path), "{path}");
+    }
     Ok(())
 }
