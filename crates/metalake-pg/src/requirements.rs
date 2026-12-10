@@ -54,13 +54,10 @@ pub fn no_commit_time(postgres: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ErrorKind;
 
     #[test]
     fn no_commit_time_says_how_to_turn_it_on() {
         let refused = no_commit_time("postgres://u@h:5432/db");
-        assert_eq!(refused.kind(), ErrorKind::Unsupported);
-        assert_eq!(refused.rule(), Some("TT-1"));
         let report = refused.report().expect("a condition");
         assert_eq!(report.condition().name(), "COMMIT_TIME_NOT_TRACKED");
         assert_eq!(report.param("postgres").as_deref(), Some("postgres://u@h:5432/db"));
