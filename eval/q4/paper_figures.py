@@ -41,6 +41,8 @@ def main(analysis: Path, out: Path) -> None:
     ax.plot(gb, [stats[f"B/{lv}"]["pg_bytes"]["median"] / 1e6 for lv in levels], marker="o", label="PostgreSQL")
     ax.set(xscale="log", yscale="log", xlabel="Data scanned (GB)", ylabel="MB per query")
     gb_ticks(ax)
+    # Six decades in 1.35 inches pack the minor ticks into a solid band.
+    ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
     ax.legend(frameon=False, loc="center right")
     fig.tight_layout(pad=0.2)
     fig.savefig(out / "q4-bytes.pdf")
@@ -53,6 +55,8 @@ def main(analysis: Path, out: Path) -> None:
         ax.errorbar(gb, ys, yerr=err, marker=marker, capsize=1.5, elinewidth=0.5, label=label)
     ax.set(xscale="log", yscale="log", xlabel="Data scanned (GB)", ylabel="Query time (s)")
     gb_ticks(ax)
+    # The curves climb to the top right corner at 1 TB: headroom keeps the legend above them.
+    ax.set_ylim(top=4 * max(c["high"] for case in "AB" for c in (stats[f"{case}/{lv}"]["t_total_ms"] for lv in levels)) / 1e3)
     ax.legend(frameon=False, loc="upper left")
     fig.tight_layout(pad=0.2)
     fig.savefig(out / "q4-time.pdf")
