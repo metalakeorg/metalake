@@ -14,13 +14,13 @@ this crate carries it.
 | `esquema.toml` | the contract's schema, as a document; the validator's constants are kept equal to it by a test | by hand |
 | `src/report.rs`, `src/codec/` | the capsule and the codecs: generic logic that reads the generated tables | by hand, once (CT1) |
 | `src/generado.rs` | the tables, which `build.rs` writes into `$OUT_DIR` with `metalake-errors-gen transport` | generated |
-| `generated/` | `_conditions.py`, `conditions.ts`, `raise.sql` for every condition of the catalog | generated, committed, checked by `transport --check` |
+| `generated/` | `conditions.ts`, `raise.sql` for every condition of the catalog; `_conditions.py` is written into `metalake-py`'s package (`python/metalake/`), whose exceptions it is | generated, committed, checked by `transport --check` |
 | `vectores.json` | the contract's vectors, which each language's runner puts through its codec | generated |
 | `ejemplares/` | the canon: the generated files written by hand for a few conditions and boundaries; the generator must reproduce them byte for byte | by hand |
 | `sondas-esperadas.json` | what each of the legacy channel's probes must give once the migration is done: the migration's acceptance | by hand |
 
-`generated/` is not wired into `metalake-py`, the console or `sql/v0` yet: doing so changes what MetaLake does, and
-belongs to the migration.
+`generated/` is not wired into the console or `sql/v0` yet: doing so changes what MetaLake does, and belongs to the
+migration. `metalake-py` raises the exceptions of `_conditions.py`, through the python codec.
 
 ## Checks
 

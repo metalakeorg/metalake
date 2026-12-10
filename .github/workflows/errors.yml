@@ -10,12 +10,14 @@ on:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
       - crates/metalake-errors-transport/**
+      - crates/metalake-py/python/metalake/_conditions.py
       - .github/workflows/errors.yml
   pull_request:
     paths:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
       - crates/metalake-errors-transport/**
+      - crates/metalake-py/python/metalake/_conditions.py
       - .github/workflows/errors.yml
   workflow_dispatch:
 
@@ -55,7 +57,7 @@ jobs:
           cargo run -q -p metalake-errors-gen -- transport --check \
             --conditions crates/metalake-errors/conditions.toml --vocabulary crates/metalake-errors/vocabulary.toml \
             --concepts crates/metalake-errors/concepts.toml --transport $T/transport.toml --glossary $T/glossary.toml \
-            --python $T/generated/_conditions.py --ts $T/generated/conditions.ts --sql $T/generated/raise.sql \
+            --python crates/metalake-py/python/metalake/_conditions.py --ts $T/generated/conditions.ts --sql $T/generated/raise.sql \
             --vectors $T/vectores.json
       - name: Format
         run: cargo fmt -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport --check
