@@ -8,20 +8,10 @@ use std::sync::Arc;
 use arrow_array::cast::AsArray;
 use arrow_array::{Array, ArrayRef, RecordBatch, RecordBatchOptions, StructArray, UInt32Array};
 use arrow_schema::{DataType, Fields, Schema};
+use metalake_errors_transport::report::Report;
 
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum ChangelogError {
-    #[error("Arroyo gave a change '{0}', neither an insert, an update nor a delete")]
-    UnknownChange(String),
-    #[error("{0}")]
-    Internal(String),
-}
-
-impl From<arrow_schema::ArrowError> for ChangelogError {
-    fn from(e: arrow_schema::ArrowError) -> Self {
-        Self::Internal(e.to_string())
-    }
-}
+/// The capsule: what carries an error between layers.
+pub type ChangelogError = Report;
 
 /// Consecutive rows of one kind of change.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,7 +41,11 @@ pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
             Some("c" | "r") => kinds.push((true, row)),
             Some("d") => kinds.push((false, row)),
             Some("u") => kinds.extend([(false, row), (true, row)]),
-            other => return Err(ChangelogError::UnknownChange(other.unwrap_or("null").to_string())),
+            other => {
+                return Err(Report::new(metalake_errors::ArroyoChangeUnknown::new(
+                    other.unwrap_or("null"),
+                )));
+            }
         }
     }
     let (before, after) = (side(batch, "before")?, side(batch, "after")?);
@@ -80,10 +74,19 @@ fn rows(side: &StructArray, indices: &UInt32Array) -> Result<RecordBatch, Change
         .columns()
         .iter()
         .map(|c| arrow_select::take::take(c, indices, None))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
     let schema = Arc::new(Schema::new(side.fields().clone()));
     let options = RecordBatchOptions::new().with_row_count(Some(indices.len()));
-    Ok(RecordBatch::try_new_with_options(schema, columns, &options)?)
+    RecordBatch::try_new_with_options(schema, columns, &options).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })
 }
 
 fn column<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, ChangelogError> {
@@ -93,7 +96,7 @@ fn column<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, Change
 }
 
 fn internal(message: &str) -> ChangelogError {
-    ChangelogError::Internal(message.to_string())
+    Report::new(metalake_errors::PipelineEngineFailed::new(message))
 }
 
 #[cfg(test)]
@@ -173,7 +176,8 @@ mod tests {
     #[test]
     fn changelog_unknown_change_refused() {
         let e = runs(&envelope(&[("x", None, Some(1))])).unwrap_err();
-        assert_eq!(e, ChangelogError::UnknownChange("x".to_string()));
+        assert!(e.is("ARROYO_CHANGE_UNKNOWN"), "{e}");
+        assert_eq!(e.param("change").as_deref(), Some("x"));
     }
 
     #[test]

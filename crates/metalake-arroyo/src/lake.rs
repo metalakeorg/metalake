@@ -5,7 +5,6 @@ use arroyo_rpc::connector_err;
 use arroyo_rpc::errors::{DataflowError, ErrorDomain, RetryHint};
 use metalake::environment;
 use metalake::{Catalog, CatalogConfig, Ref, Storage, Table};
-use metalake_pg::ErrorKind;
 
 use crate::config::{MetaLakeProfile, MetaLakeTable};
 
@@ -66,42 +65,24 @@ pub fn postgres_of(profile: &MetaLakeProfile) -> anyhow::Result<String> {
     Ok(environment::with_password(&postgres, password.as_deref()))
 }
 
-/// A core error by what to do about it: try again for what may pass, stop for what the user has to change.
+/// A core error as Arroyo takes it: the transport's arroyo codec gives its domain and its retry, by its condition (R4),
+/// and its text, the message then the line with the capsule, which MetaLake reads back from Arroyo's log.
 pub fn core(table: &str, e: metalake::Error) -> DataflowError {
-    let (domain, retry) = classify(&e);
+    let said = metalake_errors_transport::codec::arroyo::encode(&e);
+    let domain = match said.domain {
+        "User" => ErrorDomain::User,
+        "Internal" => ErrorDomain::Internal,
+        _ => ErrorDomain::External,
+    };
+    let retry = match said.retry {
+        "NoRetry" => RetryHint::NoRetry,
+        _ => RetryHint::WithBackoff,
+    };
     DataflowError::ConnectorError {
         domain,
         retry,
-        error: format!("{table}: {e}"),
+        error: format!("{table}: {}", said.error),
         source: Some(e.into()),
-    }
-}
-
-fn classify(e: &metalake::Error) -> (ErrorDomain, RetryHint) {
-    use metalake::Error;
-    match e {
-        Error::Protocol(p) => match p.kind() {
-            ErrorKind::Conflict | ErrorKind::Serialization | ErrorKind::Unknown | ErrorKind::Postgres => {
-                (ErrorDomain::External, RetryHint::WithBackoff)
-            }
-            ErrorKind::Invalid | ErrorKind::Unsupported | ErrorKind::Permission => {
-                (ErrorDomain::User, RetryHint::NoRetry)
-            }
-            _ => (ErrorDomain::Internal, RetryHint::NoRetry),
-        },
-        Error::Storage(_) => (ErrorDomain::External, RetryHint::WithBackoff),
-        Error::NotFound(_) | Error::Invalid(_) | Error::Unsupported(_) | Error::Location(_) => {
-            (ErrorDomain::User, RetryHint::NoRetry)
-        }
-        // A condition by its kind: a wrong use is the user's, a conflict or a lost answer may pass, a failure is ours.
-        Error::Condition(report) => match report.condition().kind() {
-            metalake_errors::Kind::Usage => (ErrorDomain::User, RetryHint::NoRetry),
-            metalake_errors::Kind::Conflict | metalake_errors::Kind::Unknown => {
-                (ErrorDomain::External, RetryHint::WithBackoff)
-            }
-            metalake_errors::Kind::Failed => (ErrorDomain::Internal, RetryHint::NoRetry),
-        },
-        _ => (ErrorDomain::Internal, RetryHint::NoRetry),
     }
 }
 

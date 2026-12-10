@@ -3782,6 +3782,7 @@ version = "0.0.0"
 dependencies = [
  "metalake-errors",
  "metalake-errors-gen",
+ "parquet",
  "serde_json",
 ]
 

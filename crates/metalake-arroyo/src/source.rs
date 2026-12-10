@@ -27,7 +27,7 @@ use tracing::{debug, info, warn};
 
 use crate::config::{MetaLakeProfile, MetaLakeSource, MetaLakeTable, MetaLakeTableType, StartMode};
 use crate::envelope::{EnvelopeError, declared, envelope};
-use crate::lake::{Lake, core, internal, user};
+use crate::lake::{Lake, core, user};
 use crate::progress::{SourceProgress, unseen};
 use crate::schema::check_columns;
 
@@ -161,7 +161,7 @@ impl MetaLakeSourceFunc {
                         read += batch.num_rows() as u64;
                         if !rows.is_empty() {
                             let part = batch.slice(rows.start, rows.len());
-                            let out = envelope(&part, &ctx.out_schema).map_err(|e| envelope_error(&name, e))?;
+                            let out = envelope(&part, &ctx.out_schema, &name).map_err(|e| envelope_error(&name, e))?;
                             collector.collect(out).await?;
                             progress.emitted(rows.len() as u64);
                             idle = false;
@@ -219,9 +219,5 @@ async fn next_batch(
 }
 
 fn envelope_error(table: &str, e: EnvelopeError) -> DataflowError {
-    if e.is_data() {
-        user(table, e)
-    } else {
-        internal(table, e)
-    }
+    core(table, e)
 }

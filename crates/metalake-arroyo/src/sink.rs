@@ -80,7 +80,7 @@ impl MetaLakeSinkFunc {
     async fn insert(&mut self, rows: &RecordBatch) -> DataflowResult<()> {
         let name = self.table.qualified_name();
         let lake = self.lake.as_ref().expect("opened on start");
-        let conformed = conform(rows, lake.table.schema()).map_err(|e| conform_error(&name, e))?;
+        let conformed = conform(rows, lake.table.schema(), &name).map_err(|e| conform_error(&name, e))?;
         if self.writer.is_none() {
             let options = WriteOptions {
                 intent_ttl: self.sink.intent_ttl(),
@@ -224,15 +224,11 @@ fn cardinality(deletes: &Deletes) -> u64 {
 
 /// Whether a commit was refused because a vector it replaces changed (DV-4): the rows are found again.
 fn vector_changed(e: &metalake::Error) -> bool {
-    use metalake_pg::ErrorKind;
-    matches!(e, metalake::Error::Protocol(p) if p.kind() == ErrorKind::Conflict && p.rule() == Some("DV-4"))
+    e.condition().kind() == metalake_errors::Kind::Conflict && e.param("rule").as_deref() == Some("DV-4")
 }
 
 fn locate_error(table: &str, e: LocateError) -> DataflowError {
-    match e {
-        LocateError::Core(e) => core(table, e),
-        LocateError::Arrow(e) => internal(table, e),
-    }
+    core(table, e)
 }
 
 #[async_trait]
@@ -339,16 +335,9 @@ impl ArrowOperator for MetaLakeSinkFunc {
 }
 
 fn changelog_error(table: &str, e: ChangelogError) -> DataflowError {
-    match e {
-        ChangelogError::UnknownChange(_) => user(table, e),
-        ChangelogError::Internal(_) => internal(table, e),
-    }
+    core(table, e)
 }
 
 fn conform_error(table: &str, e: ConformError) -> DataflowError {
-    if e.is_data() {
-        user(table, e)
-    } else {
-        internal(table, e)
-    }
+    core(table, e)
 }

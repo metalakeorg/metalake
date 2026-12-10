@@ -53,7 +53,8 @@ impl FromOpts for MetaLakeProfile {
 /// `catalog.auth`, refused when it names none of the ways in, before a worker would find out.
 fn auth(named: Option<String>) -> Result<Option<String>, DataFusionError> {
     if let Some(name) = &named {
-        metalake::Auth::named(Some(name)).map_err(|e| plan_datafusion_err!("catalog.auth: {e}"))?;
+        // The capsule by hand: this transport is built without its datafusion codec, Arroyo's DataFusion not being the core's.
+        metalake::Auth::named(Some(name)).map_err(|e| DataFusionError::External(Box::new(e)))?;
     }
     Ok(named)
 }
@@ -377,12 +378,12 @@ mod tests {
         assert_eq!(unset.auth().unwrap(), metalake::Auth::Password);
         let gcp = profile(Some("gcp-iam")).unwrap();
         assert_eq!(gcp.auth().unwrap(), metalake::Auth::GcpIam);
-        assert!(
-            profile(Some("kerberos"))
-                .unwrap_err()
-                .to_string()
-                .contains("catalog.auth")
-        );
+        let refused = profile(Some("kerberos")).unwrap_err();
+        let DataFusionError::External(inner) = refused.find_root() else {
+            panic!("{refused}")
+        };
+        let r = inner.downcast_ref::<Report>().expect("a condition");
+        assert!(r.is("INVALID_CREDENTIAL_METHOD"), "{r}");
         // In the API's JSON, a profile without it is a password's, as before it was named.
         let json = serde_json::to_value(&unset).unwrap();
         assert!(json.get("auth").is_none());
