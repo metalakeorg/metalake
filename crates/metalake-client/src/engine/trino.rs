@@ -432,16 +432,21 @@ mod tests {
                 refused.contains("SYNTAX_ERROR: line 1:1: mismatched input"),
                 "{refused}"
             );
-            let nobody = trino.sql("nobody").await.unwrap_err().to_string();
-            assert!(nobody.contains("401"), "{nobody}");
+            let nobody = trino.sql("nobody").await.unwrap_err();
+            let r = nobody.report.as_ref().expect("a condition");
+            assert_eq!(r.condition().name(), "ENGINE_ACCESS_DENIED");
+            assert_eq!(r.param("status").as_deref(), Some("401"));
         }
 
         #[tokio::test]
         async fn a_secret_named_and_unset_is_said_before_anything_is_sent() {
             let mut config = config("http://127.0.0.1:1");
             config.token_env = Some("METALAKE_TEST_UNSET_TOKEN".into());
-            let said = Trino::new("trino_prod", &config).unwrap_err().to_string();
-            assert!(said.contains("$METALAKE_TEST_UNSET_TOKEN, which is not set"), "{said}");
+            let said = Trino::new("trino_prod", &config).unwrap_err();
+            let r = said.report.as_ref().expect("a condition");
+            assert_eq!(r.condition().name(), "ENGINE_CREDENTIAL_NOT_FOUND");
+            assert_eq!(r.param("engine").as_deref(), Some("trino_prod"));
+            assert_eq!(r.param("variable").as_deref(), Some("METALAKE_TEST_UNSET_TOKEN"));
         }
 
         #[tokio::test]

@@ -132,15 +132,35 @@ mod tests {
 
     #[test]
     fn refusals() {
-        for (query, says) in [
-            ("SELECT * FROM s", "INSERT INTO"),
-            ("INSERT INTO s SELECT * FROM s", "feed itself"),
-            ("INSERT INTO default.db.s SELECT * FROM db.s", "feed itself"),
-            ("CREATE TABLE x (a int)", "declares none"),
-            ("INSERT INTO", "does not parse"),
+        for (query, condition, param) in [
+            ("SELECT * FROM s", "UNSUPPORTED_PIPELINE_STATEMENT.NOT_INSERT", None),
+            (
+                "INSERT INTO s SELECT * FROM s",
+                "CANNOT_WRITE_PIPELINE_SOURCE",
+                Some(("table", "default.default.s")),
+            ),
+            (
+                "INSERT INTO default.db.s SELECT * FROM db.s",
+                "CANNOT_WRITE_PIPELINE_SOURCE",
+                Some(("table", "default.db.s")),
+            ),
+            (
+                "CREATE TABLE x (a int)",
+                "UNSUPPORTED_PIPELINE_STATEMENT.TABLE_DECLARATION",
+                None,
+            ),
+            (
+                "INSERT INTO",
+                "MALFORMED_PIPELINE_STATEMENT",
+                Some(("value", "INSERT INTO")),
+            ),
         ] {
             let refused = names_of(query, "main").unwrap_err();
-            assert!(refused.message.contains(says), "{query}: {}", refused.message);
+            let r = refused.report.as_ref().expect("a condition");
+            assert_eq!(r.condition().name(), condition, "{query}");
+            if let Some((param, value)) = param {
+                assert_eq!(r.param(param).as_deref(), Some(value), "{query}");
+            }
         }
     }
 }

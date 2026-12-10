@@ -97,7 +97,10 @@ async fn rest9_on_commit_missing_table_refuses_all() {
         .await
         .unwrap_err();
     assert_eq!(refused.kind, Kind::Failed);
-    assert!(refused.to_string().contains("db.nowhere"), "{refused}");
+    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "TABLE_NOT_FOUND.IN_TABLE_LIST");
+    assert_eq!(r.param("table").as_deref(), Some("db.nowhere"));
+    assert_eq!(r.param("ref").as_deref(), Some("main"));
     assert_eq!(
         main.history(1).await.unwrap()[0].commit_seq,
         before,

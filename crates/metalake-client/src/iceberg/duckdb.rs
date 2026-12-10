@@ -112,11 +112,9 @@ mod tests {
     #[test]
     fn duckdb_refuses_hdfs() {
         let refused = profile(Engine::DuckDb, "lake", &target(Store::Hdfs, "hdfs://nameservice1/lake")).unwrap_err();
-        let message = refused.to_string();
-        assert!(
-            message.contains("DuckDB reads no HDFS") && message.contains("hdfs://nameservice1/lake"),
-            "{message}"
-        );
+        let r = refused.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "UNSUPPORTED_ENGINE_STORAGE");
+        assert_eq!(r.param("warehouse").as_deref(), Some("hdfs://nameservice1/lake"));
     }
 
     #[test]

@@ -743,12 +743,10 @@ token_env = \"SPARK_TOKEN\"
         assert_eq!(read, spark());
         assert_eq!(toml::to_string(&read).unwrap(), text);
         assert_eq!(EngineKind::parse("spark").unwrap(), EngineKind::Spark);
-        assert!(
-            EngineKind::parse("oracle")
-                .unwrap_err()
-                .to_string()
-                .contains("trino, spark, flink")
-        );
+        let oracle = EngineKind::parse("oracle").unwrap_err();
+        let r = oracle.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE");
+        assert_eq!(r.param("value").as_deref(), Some("oracle"));
     }
 
     #[test]

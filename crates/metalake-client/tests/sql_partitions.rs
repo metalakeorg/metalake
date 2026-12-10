@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use datafusion::arrow::util::pretty::pretty_format_batches;
 use futures_util::TryStreamExt;
 use metalake::{Catalog, CatalogConfig, Scan};
-use metalake_client::{Lake, Session};
+use metalake_client::{Error, Lake, Session};
 use serde_json::json;
 
 fn url() -> String {
@@ -21,11 +21,11 @@ async fn sql(session: &Session, text: &str) -> String {
     pretty_format_batches(&batches).unwrap().to_string()
 }
 
-/// The message a text is refused with.
-async fn refused(session: &Session, text: &str) -> String {
+/// The error a text is refused with.
+async fn refused(session: &Session, text: &str) -> Error {
     match session.run(text).await {
         Ok(_) => panic!("{text}: not refused"),
-        Err(e) => e.message,
+        Err(e) => e,
     }
 }
 
@@ -99,11 +99,16 @@ async fn month_to_day_in_sql() {
 
     // Refused as Iceberg refuses them, and nothing changes.
     let redundant = refused(&session, "alter table demo.e add partition field hours(ts)").await;
-    assert!(redundant.contains("redundant"), "{redundant}");
+    let r = redundant.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "DUPLICATE_TIME_TRANSFORM");
+    assert_eq!(r.param("column").as_deref(), Some("ts"));
     let missing = refused(&session, "alter table demo.e drop partition field ts_month").await;
-    assert!(missing.contains("ts_month"), "{missing}");
+    let r = missing.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "PARTITION_FIELD_NOT_FOUND");
     let wrong = refused(&session, "alter table demo.e add partition field truncate(4, ts)").await;
-    assert!(wrong.contains("does not apply"), "{wrong}");
+    let r = wrong.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH");
+    assert_eq!(r.param("column").as_deref(), Some("ts"));
     let table = catalog
         .branch("main")
         .await
@@ -126,6 +131,7 @@ async fn month_to_day_in_sql() {
     assert!(
         !refused(&session, "alter table demo.e add partition (ts = 1)")
             .await
+            .message
             .contains("PARTITION FIELD")
     );
     lake.close();

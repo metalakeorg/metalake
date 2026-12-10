@@ -594,7 +594,9 @@ mod tests {
             assert_eq!(rooted(kept, &home, "/pipeline").unwrap(), kept);
         }
         let missing = rooted("host=h sslrootcert=/nowhere/ca.pem", &home, "/pipeline").unwrap_err();
-        assert!(missing.to_string().contains("sslrootcert"), "{missing}");
+        let r = missing.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "CERTIFICATE_COPY_FAILED");
+        assert_eq!(r.param("path").as_deref(), Some("/nowhere/ca.pem"));
         fs::remove_dir_all(&dir).unwrap();
     }
 

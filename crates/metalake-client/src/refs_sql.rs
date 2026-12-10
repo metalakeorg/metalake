@@ -414,19 +414,53 @@ mod tests {
 
     #[test]
     fn a_verb_written_wrongly_says_how_it_is_written() {
-        for (text, said) in [
-            ("drop branch dev", "FORCE"),
-            ("create branch if dev", "IF NOT EXISTS"),
-            ("alter branch dev retain", "RETAIN"),
-            ("alter branch dev retain 3 weeks", "RETAIN"),
-            ("alter lake grace", "GRACE"),
-            ("merge branch dev now", "MERGE BRANCH"),
-            ("show log dev limit many", "LIMIT"),
-            ("create branch", "name is missing"),
-            ("show branches please", "where the statement ends"),
+        for (text, condition, (param, value)) in [
+            ("drop branch dev", "REF_DROP_NOT_CONFIRMED.SQL", ("ref", "dev")),
+            (
+                "create branch if dev",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "CREATE BRANCH"),
+            ),
+            (
+                "alter branch dev retain",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "ALTER BRANCH RETAIN"),
+            ),
+            (
+                "alter branch dev retain 3 weeks",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "ALTER BRANCH RETAIN"),
+            ),
+            (
+                "alter lake grace",
+                "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER",
+                ("clause", "GRACE"),
+            ),
+            (
+                "merge branch dev now",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "merge branch dev now"),
+            ),
+            (
+                "show log dev limit many",
+                "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER",
+                ("clause", "LIMIT"),
+            ),
+            (
+                "create branch",
+                "INVALID_CLAUSE_SYNTAX.MISSING_NAME",
+                ("clause", "a ref"),
+            ),
+            (
+                "show branches please",
+                "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT",
+                ("value", "please"),
+            ),
         ] {
             let error = ref_verb_of(text).expect_err(text);
-            assert!(error.message.contains(said), "{text}: {}", error.message);
+            let r = error.report.as_ref().expect("a condition");
+            assert_eq!(r.condition().name(), condition, "{text}");
+            assert_eq!(r.param(param).as_deref(), Some(value), "{text}");
         }
     }
 

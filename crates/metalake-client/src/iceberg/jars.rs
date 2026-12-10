@@ -165,11 +165,12 @@ mod tests {
         let directory = temporary();
         let right = hex(&Sha512::digest(b"a jar"));
 
-        let wrong = fetch_one(&store, &directory, &artifact, &hex(&Sha512::digest(b"another")))
-            .await
-            .unwrap_err()
-            .to_string();
-        assert!(wrong.contains("is not the jar pinned"), "{wrong}");
+        let pinned = hex(&Sha512::digest(b"another"));
+        let wrong = fetch_one(&store, &directory, &artifact, &pinned).await.unwrap_err();
+        let r = wrong.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ARTIFACT_CHECKSUM_MISMATCH");
+        assert_eq!(r.param("value").as_deref(), Some(right.as_str()));
+        assert_eq!(r.param("expected").as_deref(), Some(pinned.as_str()));
         assert!(
             !path(&directory, &artifact).exists(),
             "nothing kept that was not checked"

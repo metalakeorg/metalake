@@ -730,12 +730,10 @@ mod tests {
         let e = Endpoint::parse("sc://spark.example:443/;use_ssl=true").unwrap();
         assert_eq!(e.uri(), "https://spark.example:443");
         assert!(Endpoint::parse("sc://spark.example/;use_ssl=yes").is_err());
-        assert!(
-            Endpoint::parse("sc://spark.example/;token=s")
-                .unwrap_err()
-                .to_string()
-                .contains("token_env")
-        );
+        let token = Endpoint::parse("sc://spark.example/;token=s").unwrap_err();
+        let r = token.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "UNEXPECTED_ENGINE_URL_PART");
+        assert_eq!(r.param("value").as_deref(), Some("token"));
         assert!(Endpoint::parse("sc://spark.example/;x-cluster=1").is_err());
         assert!(Endpoint::parse("grpc://spark.example").is_err());
         assert!(Endpoint::parse("sc:///").is_err());
@@ -756,8 +754,10 @@ mod tests {
             lake_url: None,
             mode: None,
         };
-        let error = Spark::new("s", &config).unwrap_err().to_string();
-        assert!(error.contains("$METALAKE_TEST_SPARK_TOKEN_UNSET"), "{error}");
+        let error = Spark::new("s", &config).unwrap_err();
+        let r = error.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_CREDENTIAL_NOT_FOUND");
+        assert_eq!(r.param("variable").as_deref(), Some("METALAKE_TEST_SPARK_TOKEN_UNSET"));
     }
 
     mod protocol {

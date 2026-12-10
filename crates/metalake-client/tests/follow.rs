@@ -181,6 +181,10 @@ async fn changes_between_commits() {
 
     let backwards = lake.changes(&t, two, Some(one)).await.err().expect("refused");
     assert_eq!(backwards.kind, Kind::Usage, "{}", backwards.message);
+    let r = backwards.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "INVALID_CHANGE_FEED_RANGE");
+    assert_eq!(r.param("after").as_deref(), Some(two.to_string().as_str()));
+    assert_eq!(r.param("until").as_deref(), Some(one.to_string().as_str()));
     lake.close();
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -421,8 +425,13 @@ async fn follow_stops_at_renamed_column() {
     settle().await;
 
     let stopped = follower.next().await.err().expect("refused");
-    assert!(stopped.message.contains("k renamed to key"), "{}", stopped.message);
-    assert!(stopped.message.contains(&format!("after {at}")), "{}", stopped.message);
+    let r = stopped.report.as_ref().expect("a condition");
+    assert_eq!(
+        r.condition().name(),
+        "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.NOT_ADDITIVE"
+    );
+    assert_eq!(r.param("position").as_deref(), Some(at.to_string().as_str()));
+    assert!(r.param("problems").unwrap().contains("k renamed to key"), "{r:?}");
     assert_eq!(follower.position(), Some(at), "where to follow again from");
     lake.close();
     let _ = std::fs::remove_dir_all(dir);

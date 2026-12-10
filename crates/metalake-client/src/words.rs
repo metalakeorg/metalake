@@ -185,10 +185,10 @@ mod tests {
         let mut words = Words::of("drop branch").unwrap();
         words.keyword();
         words.keyword();
-        assert_eq!(
-            words.name("a branch").unwrap_err().message,
-            "a branch's name is missing"
-        );
+        let missing = words.name("a branch").unwrap_err();
+        let r = missing.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_CLAUSE_SYNTAX.MISSING_NAME");
+        assert_eq!(r.param("clause").as_deref(), Some("a branch"));
     }
 
     #[test]

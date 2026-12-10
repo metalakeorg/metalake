@@ -521,8 +521,10 @@ mod tests {
         for engine in Engine::ALL {
             assert_eq!(engine.as_str().parse::<Engine>().unwrap(), engine);
         }
-        let error = "hive".parse::<Engine>().unwrap_err().to_string();
-        assert!(error.contains("pyiceberg, duckdb, spark, flink, trino"), "{error}");
+        let error = "hive".parse::<Engine>().unwrap_err();
+        let r = error.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_ENGINE_TYPE");
+        assert_eq!(r.param("engine_type").as_deref(), Some("hive"));
     }
 
     #[test]

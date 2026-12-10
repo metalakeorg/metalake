@@ -755,11 +755,10 @@ mod tests {
             auth: Some("gcp-iam".into()),
             ..own.clone()
         };
-        let refused = own_in_cloud.config(None).unwrap_err().to_string();
-        assert!(
-            refused.contains("a lake's own Postgres signs in by its own password"),
-            "{refused}"
-        );
+        let refused = own_in_cloud.config(None).unwrap_err();
+        let r = refused.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "CANNOT_USE_CLOUD_CREDENTIAL_ON_LOCAL_POSTGRES");
+        assert_eq!(r.param("credential").as_deref(), Some("gcp-iam"));
         assert_eq!(toml::to_string(&own).unwrap(), "local = \"./lake\"\n");
         assert!(is_postgres("postgresql://h/db") && is_postgres("host=h user=u"));
         assert!(!is_postgres("./lake") && !is_postgres(r"C:\lake"));
@@ -787,7 +786,9 @@ mod tests {
         let empty = dir.join("empty");
         fs::create_dir_all(&empty).unwrap();
         let refused = Location::named(empty.to_str(), None).unwrap_err();
-        assert!(refused.message.contains("neither"), "{refused}");
+        let r = refused.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "LAKE_NOT_FOUND.AT_PATH");
+        assert_eq!(r.param("lake").as_deref(), empty.to_str());
 
         fs::write(dir.join(FILE), "local = \"./lake\"\nschema = \"named\"\n").unwrap();
         let from_file = Location::named(dir.to_str(), None).unwrap();
@@ -870,7 +871,9 @@ postgres"
         );
 
         let taken = add_engine_in(&file, "trino_prod", &trino("https://other:8443"), false).unwrap_err();
-        assert!(taken.to_string().contains("--replace"), "{taken}");
+        let r = taken.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_ALREADY_EXISTS");
+        assert_eq!(r.param("engine").as_deref(), Some("trino_prod"));
         add_engine_in(&file, "trino_prod", &trino("https://other:8443"), true).unwrap();
         assert_eq!(
             Location::read(&file).unwrap().engines["trino_prod"].url,

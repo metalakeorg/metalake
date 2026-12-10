@@ -183,6 +183,9 @@ async fn writer_goes_on_after_its_key() {
     again.write(rows(&[(5, "again")]), Some(5)).await.unwrap();
     let refused = again.write(rows(&[(6, "late")]), Some(4)).await.unwrap_err();
     assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
+    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "STALE_IDEMPOTENCY_VERSION");
+    assert_eq!(r.param("value").as_deref(), Some("4"));
     again.close().await.unwrap().expect("a commit");
     assert_eq!(
         table(&lake).await,
@@ -198,6 +201,8 @@ async fn writer_versions_need_a_key() {
     let mut plain = lake.writer(&t(), WriterOptions::default()).await.unwrap();
     let refused = plain.write(rows(&[(1, "a")]), Some(1)).await.unwrap_err();
     assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
+    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION");
     assert!(matches!(
         plain.write(rows(&[(1, "a")]), None).await.unwrap(),
         Wrote::Buffered
@@ -207,6 +212,8 @@ async fn writer_versions_need_a_key() {
     let mut keyed = lake.writer(&t(), keyed("k")).await.unwrap();
     let refused = keyed.write(rows(&[(2, "b")]), None).await.unwrap_err();
     assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
+    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION");
     let wrong = Writer::close(keyed).await.unwrap();
     assert!(wrong.is_none(), "nothing was taken");
     done(lake, dir).await;
@@ -236,6 +243,9 @@ async fn writer_upsert_keeps_last_of_key() {
     };
     let refused = lake.writer(&t(), unknown).await.err().expect("refused");
     assert_eq!(refused.kind, Kind::Usage, "{}", refused.message);
+    let r = refused.report.as_ref().expect("a condition");
+    assert_eq!(r.condition().name(), "COLUMN_NOT_FOUND");
+    assert_eq!(r.param("column").as_deref(), Some("nope"));
     done(lake, dir).await;
 }
 

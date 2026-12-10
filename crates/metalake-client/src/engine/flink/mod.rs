@@ -518,7 +518,9 @@ mod tests {
             lake_url: None,
             mode: None,
         };
-        let error = Flink::new("f", &config).unwrap_err().to_string();
-        assert!(error.contains("$METALAKE_TEST_FLINK_TOKEN_UNSET"), "{error}");
+        let error = Flink::new("f", &config).unwrap_err();
+        let r = error.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_CREDENTIAL_NOT_FOUND");
+        assert_eq!(r.param("variable").as_deref(), Some("METALAKE_TEST_FLINK_TOKEN_UNSET"));
     }
 }

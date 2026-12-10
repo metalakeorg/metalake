@@ -129,21 +129,27 @@ mod tests {
             "The table or view `nope` cannot be found.",
             &[("errorClass", "TABLE_OR_VIEW_NOT_FOUND"), ("sqlState", "42P01")],
         );
+        let refused = said("sc://s", &status);
+        let r = refused.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+        assert_eq!(r.param("url").as_deref(), Some("sc://s"));
         assert_eq!(
-            said("sc://s", &status).to_string(),
-            "spark at sc://s: [TABLE_OR_VIEW_NOT_FOUND] The table or view `nope` cannot be found. (SQLSTATE 42P01)"
+            r.param("cause").as_deref(),
+            Some("[TABLE_OR_VIEW_NOT_FOUND] The table or view `nope` cannot be found. (SQLSTATE 42P01)")
         );
         let status = with_info(
             Code::Internal,
             "[TABLE_OR_VIEW_NOT_FOUND] The table or view `nope` cannot be found. SQLSTATE: 42P01",
             &[("errorClass", "TABLE_OR_VIEW_NOT_FOUND"), ("sqlState", "42P01")],
         );
-        assert!(!said("sc://s", &status).to_string().contains("(SQLSTATE"));
-        assert!(
-            said("sc://s", &Status::internal("plain"))
-                .to_string()
-                .ends_with(": plain")
-        );
+        let once = said("sc://s", &status);
+        let r = once.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+        assert!(!r.param("cause").unwrap().contains("(SQLSTATE"), "{r:?}");
+        let plain = said("sc://s", &Status::internal("plain"));
+        let r = plain.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+        assert_eq!(r.param("cause").as_deref(), Some("plain"));
     }
 
     #[test]
@@ -155,9 +161,10 @@ mod tests {
             "[INVALID_HANDLE.SESSION_CHANGED] restarted"
         )));
         assert!(!session_changed(&Status::internal("other")));
-        assert!(matches!(
-            said("sc://s", &Status::unauthenticated("no")).kind,
-            crate::Kind::Usage
-        ));
+        let denied = said("sc://s", &Status::unauthenticated("no"));
+        let r = denied.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "ENGINE_ACCESS_DENIED");
+        assert_eq!(r.param("engine").as_deref(), Some("spark"));
+        assert!(matches!(denied.kind, crate::Kind::Usage), "{:?}", denied.kind);
     }
 }

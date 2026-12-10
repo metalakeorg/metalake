@@ -351,7 +351,9 @@ mod tests {
         let records = Records::new(Storage::in_memory(), "memory:///wh");
         records.create(&record("totals")).await.unwrap();
         let again = records.create(&record("totals")).await.unwrap_err();
-        assert!(again.message.contains("exists"), "{}", again.message);
+        let r = again.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "PIPELINE_ALREADY_EXISTS");
+        assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
 
         let mut changed = records.get("totals").await.unwrap();
         changed.desired = Desired::Suspended;
@@ -374,7 +376,10 @@ mod tests {
         assert!(!records.storage.exists(&state).await.unwrap(), "its state goes with it");
         let names: Vec<String> = records.list().await.unwrap().into_iter().map(|r| r.name).collect();
         assert_eq!(names, ["b"]);
-        assert!(records.get("a").await.unwrap_err().message.contains("no pipeline"));
+        let missing = records.get("a").await.unwrap_err();
+        let r = missing.report.as_ref().expect("a condition");
+        assert_eq!(r.condition().name(), "PIPELINE_NOT_FOUND");
+        assert_eq!(r.param("pipeline").as_deref(), Some("a"));
     }
 
     #[tokio::test]

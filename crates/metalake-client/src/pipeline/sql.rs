@@ -350,23 +350,42 @@ mod tests {
 
     #[test]
     fn refusals() {
-        for (text, says) in [
-            ("create pipeline t insert into x select 1", "AS INSERT"),
+        for (text, condition, (param, value)) in [
             (
                 "create pipeline t with (speed = 2) as insert into x select 1",
-                "no option speed",
+                "INVALID_PIPELINE_OPTION.NOT_FOUND",
+                ("option", "speed"),
             ),
             (
                 "create pipeline t with (parallelism = two) as insert into x select 1",
-                "whole number",
+                "INVALID_PIPELINE_OPTION.INVALID_VALUE",
+                ("value", "two"),
             ),
             (
                 "create pipeline t with (empty_target = maybe) as insert into x select 1",
-                "true or false",
+                "INVALID_PIPELINE_OPTION.INVALID_VALUE",
+                ("value", "maybe"),
             ),
+            (
+                "drop pipeline",
+                "INVALID_CLAUSE_SYNTAX.MISSING_NAME",
+                ("clause", "a pipeline"),
+            ),
+            (
+                "show pipelines now",
+                "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT",
+                ("value", "now"),
+            ),
+        ] {
+            let refused = verb_of(text).unwrap_err();
+            let r = refused.report.as_ref().expect("a condition");
+            assert_eq!(r.condition().name(), condition, "{text}");
+            assert_eq!(r.param(param).as_deref(), Some(value), "{text}");
+        }
+        // Raised as a usage error, with no condition of the catalog yet.
+        for (text, says) in [
+            ("create pipeline t insert into x select 1", "AS INSERT"),
             ("alter pipeline t stop", "SUSPEND"),
-            ("drop pipeline", "name is missing"),
-            ("show pipelines now", "where the statement ends"),
         ] {
             let refused = verb_of(text).unwrap_err();
             assert!(refused.message.contains(says), "{text}: {}", refused.message);
