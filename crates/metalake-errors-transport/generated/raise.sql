@@ -1962,10 +1962,10 @@ begin
     )::text;
 end $$;
 
--- INVALID_CONNECTOR_COLUMNS: SQLSTATE 22023 · usage · never. Optional: table, cause. Subconditions, by `reason`:
--- MISSING_COLUMNS, UNEXPECTED_FORMAT, COLUMNS_MISMATCH.
+-- INVALID_CONNECTOR_COLUMNS: SQLSTATE 22023 · usage · never. Optional: column, table, cause. Subconditions, by
+-- `reason`: MISSING_COLUMNS, UNEXPECTED_FORMAT, COLUMNS_MISMATCH.
 create or replace function @schema@.raise_invalid_connector_columns(
-  "column" text,
+  "column" text default null,
   "table" text default null,
   cause text default null,
   reason text default null
@@ -1973,10 +1973,10 @@ create or replace function @schema@.raise_invalid_connector_columns(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'MISSING_COLUMNS' then 'invalid connector columns (missing columns): column <column>[, table <table>][: <cause>]'
-    when 'UNEXPECTED_FORMAT' then 'invalid connector columns (unexpected format): column <column>[, table <table>][: <cause>]'
-    when 'COLUMNS_MISMATCH' then 'invalid connector columns (columns mismatch): column <column>[, table <table>][: <cause>]'
-    else 'invalid connector columns: column <column>[, table <table>][: <cause>]'
+    when 'MISSING_COLUMNS' then 'invalid connector columns (missing columns)[, column <column>][, table <table>][: <cause>]'
+    when 'UNEXPECTED_FORMAT' then 'invalid connector columns (unexpected format)[, column <column>][, table <table>][: <cause>]'
+    when 'COLUMNS_MISMATCH' then 'invalid connector columns (columns mismatch)[, column <column>][, table <table>][: <cause>]'
+    else 'invalid connector columns[, column <column>][, table <table>][: <cause>]'
   end;
 begin
   if reason is not null and reason not in ('MISSING_COLUMNS', 'UNEXPECTED_FORMAT', 'COLUMNS_MISMATCH') then

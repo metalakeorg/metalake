@@ -2122,7 +2122,8 @@ fn every_constructor_builds_its_condition() {
             "invalid connection string x, y: z (invalid sslmode)",
         ),
         (
-            InvalidConnectorColumns::new("amount")
+            InvalidConnectorColumns::new()
+                .column("amount")
                 .table("test.default.orders")
                 .cause("connection reset: retried, gave up")
                 .into(),
@@ -2130,12 +2131,13 @@ fn every_constructor_builds_its_condition() {
             "invalid connector columns: column amount, table test.default.orders: connection reset: retried, gave up",
         ),
         (
-            InvalidConnectorColumns::new("amount").into(),
+            InvalidConnectorColumns::new().into(),
             "INVALID_CONNECTOR_COLUMNS",
-            "invalid connector columns: column amount",
+            "invalid connector columns",
         ),
         (
-            InvalidConnectorColumns::new("amount")
+            InvalidConnectorColumns::new()
+                .column("amount")
                 .table("test.default.orders")
                 .cause("connection reset: retried, gave up")
                 .missing_columns()
@@ -2144,12 +2146,13 @@ fn every_constructor_builds_its_condition() {
             "invalid connector columns (missing columns): column amount, table test.default.orders: connection reset: retried, gave up",
         ),
         (
-            InvalidConnectorColumns::new("amount").missing_columns().into(),
+            InvalidConnectorColumns::new().missing_columns().into(),
             "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS",
-            "invalid connector columns (missing columns): column amount",
+            "invalid connector columns (missing columns)",
         ),
         (
-            InvalidConnectorColumns::new("amount")
+            InvalidConnectorColumns::new()
+                .column("amount")
                 .table("test.default.orders")
                 .cause("connection reset: retried, gave up")
                 .unexpected_format()
@@ -2158,12 +2161,13 @@ fn every_constructor_builds_its_condition() {
             "invalid connector columns (unexpected format): column amount, table test.default.orders: connection reset: retried, gave up",
         ),
         (
-            InvalidConnectorColumns::new("amount").unexpected_format().into(),
+            InvalidConnectorColumns::new().unexpected_format().into(),
             "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT",
-            "invalid connector columns (unexpected format): column amount",
+            "invalid connector columns (unexpected format)",
         ),
         (
-            InvalidConnectorColumns::new("amount")
+            InvalidConnectorColumns::new()
+                .column("amount")
                 .table("test.default.orders")
                 .cause("connection reset: retried, gave up")
                 .columns_mismatch()
@@ -2172,9 +2176,9 @@ fn every_constructor_builds_its_condition() {
             "invalid connector columns (columns mismatch): column amount, table test.default.orders: connection reset: retried, gave up",
         ),
         (
-            InvalidConnectorColumns::new("amount").columns_mismatch().into(),
+            InvalidConnectorColumns::new().columns_mismatch().into(),
             "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH",
-            "invalid connector columns (columns mismatch): column amount",
+            "invalid connector columns (columns mismatch)",
         ),
         (
             InvalidConnectorOption::new("amount")

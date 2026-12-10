@@ -2155,11 +2155,7 @@ const CASES: &[Case] = &[
         ],
         "invalid connector columns: column amount, table test.default.orders: connection reset: retried, gave up",
     ),
-    (
-        "INVALID_CONNECTOR_COLUMNS",
-        &[("column", "amount")],
-        "invalid connector columns: column amount",
-    ),
+    ("INVALID_CONNECTOR_COLUMNS", &[], "invalid connector columns"),
     (
         "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS",
         &[
@@ -2171,8 +2167,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS",
-        &[("column", "amount")],
-        "invalid connector columns (missing columns): column amount",
+        &[],
+        "invalid connector columns (missing columns)",
     ),
     (
         "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT",
@@ -2185,8 +2181,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT",
-        &[("column", "amount")],
-        "invalid connector columns (unexpected format): column amount",
+        &[],
+        "invalid connector columns (unexpected format)",
     ),
     (
         "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH",
@@ -2199,8 +2195,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH",
-        &[("column", "amount")],
-        "invalid connector columns (columns mismatch): column amount",
+        &[],
+        "invalid connector columns (columns mismatch)",
     ),
     (
         "INVALID_CONNECTOR_OPTION",

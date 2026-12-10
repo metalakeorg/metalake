@@ -1237,7 +1237,7 @@ class InvalidConnectionString(MetaLakeError):
 
 
 class InvalidConnectorColumns(UsageError):
-    """INVALID_CONNECTOR_COLUMNS: invalid connector columns: column <column>[, table <table>][: <cause>]
+    """INVALID_CONNECTOR_COLUMNS: invalid connector columns[, column <column>][, table <table>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: MISSING_COLUMNS, UNEXPECTED_FORMAT, COLUMNS_MISMATCH.

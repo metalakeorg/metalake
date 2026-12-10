@@ -648,14 +648,14 @@ export interface InvalidConnectionString {
   params: { connection_string: string; part?: string; value?: string };
 }
 
-/** `INVALID_CONNECTOR_COLUMNS`: invalid connector columns: column <column>[, table <table>][: <cause>] */
+/** `INVALID_CONNECTOR_COLUMNS`: invalid connector columns[, column <column>][, table <table>][: <cause>] */
 export interface InvalidConnectorColumns {
   condition:
     | 'INVALID_CONNECTOR_COLUMNS'
     | 'INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS'
     | 'INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT'
     | 'INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH';
-  params: { column: string; table?: string; cause?: string };
+  params: { column?: string; table?: string; cause?: string };
 }
 
 /** `INVALID_CONNECTOR_OPTION`: invalid connector option <option>[, value <value>][: <cause>] */

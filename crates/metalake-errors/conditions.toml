@@ -1728,23 +1728,23 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid connector columns: column <column>[, table <table>][: <cause>]"
+message = "invalid connector columns[, column <column>][, table <table>][: <cause>]"
 params = [
-  { name = "column", type = "identifier" },
+  { name = "column", type = "identifier", optional = true },
   { name = "table", type = "qualified_name", optional = true },
   { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.INVALID_CONNECTOR_COLUMNS.sub.MISSING_COLUMNS]
-message = "invalid connector columns (missing columns): column <column>[, table <table>][: <cause>]"
+message = "invalid connector columns (missing columns)[, column <column>][, table <table>][: <cause>]"
 params = []
 
 [conditions.INVALID_CONNECTOR_COLUMNS.sub.UNEXPECTED_FORMAT]
-message = "invalid connector columns (unexpected format): column <column>[, table <table>][: <cause>]"
+message = "invalid connector columns (unexpected format)[, column <column>][, table <table>][: <cause>]"
 params = []
 
 [conditions.INVALID_CONNECTOR_COLUMNS.sub.COLUMNS_MISMATCH]
-message = "invalid connector columns (columns mismatch): column <column>[, table <table>][: <cause>]"
+message = "invalid connector columns (columns mismatch)[, column <column>][, table <table>][: <cause>]"
 params = []
 
 [conditions.INVALID_CONNECTOR_OPTION]
