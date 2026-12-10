@@ -10,6 +10,8 @@ use arroyo_rpc::{ConnectorOptions, FromOpts};
 use chrono::{DateTime, SecondsFormat, Utc};
 use datafusion::common::{plan_datafusion_err, plan_err};
 use datafusion::error::DataFusionError;
+use metalake_errors::{Cause, InvalidConnectorOption};
+use metalake_errors_transport::report::Report;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -99,7 +101,11 @@ impl FromOpts for MetaLakeTable {
             table_type: match opts.pull_str("type")?.as_str() {
                 "source" => MetaLakeTableType::Source(opts.pull_struct()?),
                 "sink" => MetaLakeTableType::Sink(opts.pull_struct()?),
-                _ => return plan_err!("type must be one of 'source' or 'sink'"),
+                _ => {
+                    return Err(datafusion::error::DataFusionError::External(Box::new(Report::new(
+                        InvalidConnectorOption::new("type").invalid_role(),
+                    ))));
+                }
             },
         })
     }
@@ -154,7 +160,14 @@ impl FromOpts for MetaLakeSource {
 fn parse_time(text: &str) -> anyhow::Result<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(text)
         .map(|t| t.with_timezone(&Utc))
-        .map_err(|e| anyhow::anyhow!("'{text}' is not an RFC 3339 time: {e}"))
+        .map_err(|e| {
+            anyhow::Error::new(Report::new(
+                InvalidConnectorOption::new("time")
+                    .value(text)
+                    .cause(Cause::of(e))
+                    .malformed_time(),
+            ))
+        })
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -205,11 +218,12 @@ impl MetaLakeSink {
 
     pub fn validate(&self) -> anyhow::Result<()> {
         if self.intent_ttl() < MIN_INTENT_TTL {
-            anyhow::bail!(
-                "'sink.intent_ttl' is {:?}, and must be at least {:?}: a file waits that long for its commit, which a                  restart may delay",
-                self.intent_ttl(),
-                MIN_INTENT_TTL
-            );
+            return Err(anyhow::Error::new(Report::new(
+                InvalidConnectorOption::new("sink.intent_ttl")
+                    .value(self.intent_ttl())
+                    .intent_ttl_out_of_range(),
+            ))
+            .into());
         }
         Ok(())
     }
