@@ -1167,12 +1167,8 @@ const CASES: &[Case] = &[
     ),
     (
         "ICEBERG_SERVER_START_FAILED",
-        &[
-            ("exit_code", "3"),
-            ("log", "s3://lake/t/f.parquet"),
-            ("cause", "connection reset: retried, gave up"),
-        ],
-        "iceberg server start failed: exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+        &[("cause", "connection reset: retried, gave up")],
+        "iceberg server start failed: connection reset: retried, gave up",
     ),
     (
         "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED",
@@ -1187,12 +1183,8 @@ const CASES: &[Case] = &[
     ),
     (
         "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED",
-        &[
-            ("exit_code", "3"),
-            ("log", "s3://lake/t/f.parquet"),
-            ("cause", "connection reset: retried, gave up"),
-        ],
-        "iceberg server start failed (spawn failed): exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+        &[("cause", "connection reset: retried, gave up")],
+        "iceberg server start failed (spawn failed): connection reset: retried, gave up",
     ),
     (
         "ICEBERG_SERVER_START_FAILED.EXITED",
@@ -1207,12 +1199,8 @@ const CASES: &[Case] = &[
     ),
     (
         "ICEBERG_SERVER_START_FAILED.EXITED",
-        &[
-            ("exit_code", "3"),
-            ("log", "s3://lake/t/f.parquet"),
-            ("cause", "connection reset: retried, gave up"),
-        ],
-        "iceberg server start failed (exited): exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+        &[("cause", "connection reset: retried, gave up")],
+        "iceberg server start failed (exited): connection reset: retried, gave up",
     ),
     (
         "ICEBERG_SERVER_START_FAILED.TIMEOUT",
@@ -1227,12 +1215,18 @@ const CASES: &[Case] = &[
     ),
     (
         "ICEBERG_SERVER_START_FAILED.TIMEOUT",
-        &[
-            ("exit_code", "3"),
-            ("log", "s3://lake/t/f.parquet"),
-            ("cause", "connection reset: retried, gave up"),
-        ],
-        "iceberg server start failed (timeout): exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+        &[("cause", "connection reset: retried, gave up")],
+        "iceberg server start failed (timeout): connection reset: retried, gave up",
+    ),
+    (
+        "IDEMPOTENCY_KEY_TAKEN",
+        &[("key", "[\"a\",\"b\"]"), ("table", "test.default.orders")],
+        "idempotency key a, b taken: table test.default.orders",
+    ),
+    (
+        "IDEMPOTENCY_KEY_TAKEN",
+        &[("key", "[\"a\",\"b\"]"), ("table", "test.default.orders")],
+        "idempotency key a, b taken: table test.default.orders",
     ),
     (
         "IDEMPOTENCY_VERSION_MISMATCH",
@@ -2821,8 +2815,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_LAKE_PATH",
-        &[("path", "s3://lake/t/f.parquet"), ("catalog", "amount")],
-        "invalid lake path s3://lake/t/f.parquet: catalog amount",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid lake path s3://lake/t/f.parquet",
     ),
     (
         "INVALID_MAINTENANCE_SCOPE",
@@ -3705,6 +3699,16 @@ const CASES: &[Case] = &[
         "MERGE_CARDINALITY_VIOLATION",
         &[("table", "test.default.orders")],
         "merge cardinality violation: table test.default.orders",
+    ),
+    (
+        "MERGE_CHECK_REFUSED",
+        &[("rule", "amount"), ("reason", "x, y: z")],
+        "merge check refused: rule amount, reason x, y: z",
+    ),
+    (
+        "MERGE_CHECK_REFUSED",
+        &[("rule", "amount"), ("reason", "x, y: z")],
+        "merge check refused: rule amount, reason x, y: z",
     ),
     (
         "MERGE_DELETION_VECTOR_CONFLICT",

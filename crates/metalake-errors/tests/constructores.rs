@@ -1116,7 +1116,9 @@ fn every_constructor_builds_its_condition() {
             "iceberg server ref update failed (no response): ref main, status 3, pipeline amount: connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
+                .exit_code(3)
+                .log("s3://lake/t/f.parquet")
                 .wait(std::time::Duration::from_secs(30))
                 .files(["a", "b"])
                 .into(),
@@ -1124,12 +1126,14 @@ fn every_constructor_builds_its_condition() {
             "iceberg server start failed: exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up").into(),
+            IcebergServerStartFailed::new("connection reset: retried, gave up").into(),
             "ICEBERG_SERVER_START_FAILED",
-            "iceberg server start failed: exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+            "iceberg server start failed: connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
+                .exit_code(3)
+                .log("s3://lake/t/f.parquet")
                 .wait(std::time::Duration::from_secs(30))
                 .files(["a", "b"])
                 .spawn_failed()
@@ -1138,14 +1142,16 @@ fn every_constructor_builds_its_condition() {
             "iceberg server start failed (spawn failed): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
                 .spawn_failed()
                 .into(),
             "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED",
-            "iceberg server start failed (spawn failed): exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+            "iceberg server start failed (spawn failed): connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
+                .exit_code(3)
+                .log("s3://lake/t/f.parquet")
                 .wait(std::time::Duration::from_secs(30))
                 .files(["a", "b"])
                 .exited()
@@ -1154,14 +1160,16 @@ fn every_constructor_builds_its_condition() {
             "iceberg server start failed (exited): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
                 .exited()
                 .into(),
             "ICEBERG_SERVER_START_FAILED.EXITED",
-            "iceberg server start failed (exited): exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+            "iceberg server start failed (exited): connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
+                .exit_code(3)
+                .log("s3://lake/t/f.parquet")
                 .wait(std::time::Duration::from_secs(30))
                 .files(["a", "b"])
                 .timeout()
@@ -1170,11 +1178,21 @@ fn every_constructor_builds_its_condition() {
             "iceberg server start failed (timeout): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
         ),
         (
-            IcebergServerStartFailed::new(3, "s3://lake/t/f.parquet", "connection reset: retried, gave up")
+            IcebergServerStartFailed::new("connection reset: retried, gave up")
                 .timeout()
                 .into(),
             "ICEBERG_SERVER_START_FAILED.TIMEOUT",
-            "iceberg server start failed (timeout): exit code 3, log s3://lake/t/f.parquet: connection reset: retried, gave up",
+            "iceberg server start failed (timeout): connection reset: retried, gave up",
+        ),
+        (
+            IdempotencyKeyTaken::new(["a", "b"], "test.default.orders").into(),
+            "IDEMPOTENCY_KEY_TAKEN",
+            "idempotency key a, b taken: table test.default.orders",
+        ),
+        (
+            IdempotencyKeyTaken::new(["a", "b"], "test.default.orders").into(),
+            "IDEMPOTENCY_KEY_TAKEN",
+            "idempotency key a, b taken: table test.default.orders",
         ),
         (
             IdempotencyVersionMismatch::new("x, y: z", "x, y: z").into(),
@@ -2777,14 +2795,14 @@ fn every_constructor_builds_its_condition() {
             "invalid lake file s3://lake/t/f.parquet (malformed engines)",
         ),
         (
-            InvalidLakePath::new("s3://lake/t/f.parquet", "amount").into(),
+            InvalidLakePath::new("s3://lake/t/f.parquet").catalog("amount").into(),
             "INVALID_LAKE_PATH",
             "invalid lake path s3://lake/t/f.parquet: catalog amount",
         ),
         (
-            InvalidLakePath::new("s3://lake/t/f.parquet", "amount").into(),
+            InvalidLakePath::new("s3://lake/t/f.parquet").into(),
             "INVALID_LAKE_PATH",
-            "invalid lake path s3://lake/t/f.parquet: catalog amount",
+            "invalid lake path s3://lake/t/f.parquet",
         ),
         (
             InvalidMaintenanceScope::new("test.default.orders").into(),
@@ -3701,6 +3719,16 @@ fn every_constructor_builds_its_condition() {
             MergeCardinalityViolation::new("test.default.orders").into(),
             "MERGE_CARDINALITY_VIOLATION",
             "merge cardinality violation: table test.default.orders",
+        ),
+        (
+            MergeCheckRefused::new("amount", "x, y: z").into(),
+            "MERGE_CHECK_REFUSED",
+            "merge check refused: rule amount, reason x, y: z",
+        ),
+        (
+            MergeCheckRefused::new("amount", "x, y: z").into(),
+            "MERGE_CHECK_REFUSED",
+            "merge check refused: rule amount, reason x, y: z",
         ),
         (
             MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")

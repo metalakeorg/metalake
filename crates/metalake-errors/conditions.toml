@@ -1104,26 +1104,39 @@ sqlstate = "08001"
 kind = "failed"
 retry = "never"
 http = 500
-message = "iceberg server start failed: exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+message = "iceberg server start failed[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>"
 params = [
-  { name = "exit_code", type = "number" },
-  { name = "log", type = "path" },
+  { name = "exit_code", type = "number", optional = true },
+  { name = "log", type = "path", optional = true },
   { name = "wait", type = "duration", optional = true },
   { name = "files", type = "list", optional = true },
   { name = "cause", type = "cause" },
 ]
 
 [conditions.ICEBERG_SERVER_START_FAILED.sub.SPAWN_FAILED]
-message = "iceberg server start failed (spawn failed): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+message = "iceberg server start failed (spawn failed)[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>"
 params = []
 
 [conditions.ICEBERG_SERVER_START_FAILED.sub.EXITED]
-message = "iceberg server start failed (exited): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+message = "iceberg server start failed (exited)[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>"
 params = []
 
 [conditions.ICEBERG_SERVER_START_FAILED.sub.TIMEOUT]
-message = "iceberg server start failed (timeout): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>"
+message = "iceberg server start failed (timeout)[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>"
 params = []
+
+[conditions.IDEMPOTENCY_KEY_TAKEN]
+class = "condition"
+area = "writes"
+sqlstate = "40001"
+kind = "conflict"
+retry = "never"
+http = 409
+message = "idempotency key <key> taken: table <table>"
+params = [
+  { name = "key", type = "list" },
+  { name = "table", type = "qualified_name" },
+]
 
 [conditions.IDEMPOTENCY_VERSION_MISMATCH]
 class = "condition"
@@ -2189,10 +2202,10 @@ sqlstate = "42602"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid lake path <path>: catalog <catalog>"
+message = "invalid lake path <path>[, catalog <catalog>]"
 params = [
   { name = "path", type = "path" },
-  { name = "catalog", type = "identifier" },
+  { name = "catalog", type = "identifier", optional = true },
 ]
 
 [conditions.INVALID_MAINTENANCE_SCOPE]
@@ -2912,6 +2925,19 @@ aligned = "spark:MERGE_CARDINALITY_VIOLATION"
 message = "merge cardinality violation: table <table>"
 params = [
   { name = "table", type = "qualified_name" },
+]
+
+[conditions.MERGE_CHECK_REFUSED]
+class = "condition"
+area = "refs"
+sqlstate = "40001"
+kind = "conflict"
+retry = "never"
+http = 409
+message = "merge check refused: rule <rule>, reason <reason>"
+params = [
+  { name = "rule", type = "identifier" },
+  { name = "reason", type = "value" },
 ]
 
 [conditions.MERGE_DELETION_VECTOR_CONFLICT]

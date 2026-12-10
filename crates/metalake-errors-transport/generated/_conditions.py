@@ -1011,7 +1011,7 @@ class IcebergServerRefUpdateFailed(MetaLakeError):
 
 
 class IcebergServerStartFailed(MetaLakeError):
-    """ICEBERG_SERVER_START_FAILED: iceberg server start failed: exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>
+    """ICEBERG_SERVER_START_FAILED: iceberg server start failed[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>
 
     SQLSTATE 08001 · failed · never retried · HTTP 500.
     Subconditions: SPAWN_FAILED, EXITED, TIMEOUT.
@@ -1021,6 +1021,19 @@ class IcebergServerStartFailed(MetaLakeError):
     sqlstate: ClassVar[str] = "08001"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
+    class_: ClassVar[str] = "condition"
+
+
+class IdempotencyKeyTaken(ConflictError):
+    """IDEMPOTENCY_KEY_TAKEN: idempotency key <key> taken: table <table>
+
+    SQLSTATE 40001 · conflict · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "IDEMPOTENCY_KEY_TAKEN"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
 
 
@@ -1598,7 +1611,7 @@ class InvalidLakeFile(MetaLakeError):
 
 
 class InvalidLakePath(UsageError):
-    """INVALID_LAKE_PATH: invalid lake path <path>: catalog <catalog>
+    """INVALID_LAKE_PATH: invalid lake path <path>[, catalog <catalog>]
 
     SQLSTATE 42602 · usage · never retried · HTTP 400.
     """
@@ -2207,6 +2220,19 @@ class MergeCardinalityViolation(ConflictError):
     name: ClassVar[str] = "MERGE_CARDINALITY_VIOLATION"
     sqlstate: ClassVar[str] = "40001"
     retry: ClassVar[str] = "transaction"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+
+
+class MergeCheckRefused(ConflictError):
+    """MERGE_CHECK_REFUSED: merge check refused: rule <rule>, reason <reason>
+
+    SQLSTATE 40001 · conflict · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "MERGE_CHECK_REFUSED"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
 
@@ -4002,6 +4028,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "ICEBERG_SERVER_NOT_STOPPED": IcebergServerNotStopped,
     "ICEBERG_SERVER_REF_UPDATE_FAILED": IcebergServerRefUpdateFailed,
     "ICEBERG_SERVER_START_FAILED": IcebergServerStartFailed,
+    "IDEMPOTENCY_KEY_TAKEN": IdempotencyKeyTaken,
     "IDEMPOTENCY_VERSION_MISMATCH": IdempotencyVersionMismatch,
     "INGEST_INPUT_READ_FAILED": IngestInputReadFailed,
     "INTERNAL_ERROR_CLIENT": InternalErrorClient,
@@ -4090,6 +4117,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "MALFORMED_POINT": MalformedPoint,
     "MALFORMED_UI_REQUEST": MalformedUiRequest,
     "MERGE_CARDINALITY_VIOLATION": MergeCardinalityViolation,
+    "MERGE_CHECK_REFUSED": MergeCheckRefused,
     "MERGE_DELETION_VECTOR_CONFLICT": MergeDeletionVectorConflict,
     "MERGE_FILE_CONFLICT": MergeFileConflict,
     "MERGE_NAMESPACE_CONFLICT": MergeNamespaceConflict,
@@ -4302,6 +4330,7 @@ __all__ = [
     "IcebergServerNotStopped",
     "IcebergServerRefUpdateFailed",
     "IcebergServerStartFailed",
+    "IdempotencyKeyTaken",
     "IdempotencyVersionMismatch",
     "IngestInputReadFailed",
     "InternalErrorClient",
@@ -4390,6 +4419,7 @@ __all__ = [
     "MalformedPoint",
     "MalformedUiRequest",
     "MergeCardinalityViolation",
+    "MergeCheckRefused",
     "MergeDeletionVectorConflict",
     "MergeFileConflict",
     "MergeNamespaceConflict",

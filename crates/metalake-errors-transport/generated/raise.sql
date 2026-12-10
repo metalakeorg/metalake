@@ -1371,12 +1371,12 @@ begin
     )::text;
 end $$;
 
--- ICEBERG_SERVER_START_FAILED: SQLSTATE 08001 · failed · never. Optional: wait, files. Subconditions, by `reason`:
--- SPAWN_FAILED, EXITED, TIMEOUT.
+-- ICEBERG_SERVER_START_FAILED: SQLSTATE 08001 · failed · never. Optional: exit_code, log, wait, files. Subconditions,
+-- by `reason`: SPAWN_FAILED, EXITED, TIMEOUT.
 create or replace function @schema@.raise_iceberg_server_start_failed(
-  exit_code bigint,
-  log text,
   cause text,
+  exit_code bigint default null,
+  log text default null,
   wait text default null,
   files text[] default null,
   reason text default null
@@ -1384,10 +1384,10 @@ create or replace function @schema@.raise_iceberg_server_start_failed(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'SPAWN_FAILED' then 'iceberg server start failed (spawn failed): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>'
-    when 'EXITED' then 'iceberg server start failed (exited): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>'
-    when 'TIMEOUT' then 'iceberg server start failed (timeout): exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>'
-    else 'iceberg server start failed: exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>'
+    when 'SPAWN_FAILED' then 'iceberg server start failed (spawn failed)[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>'
+    when 'EXITED' then 'iceberg server start failed (exited)[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>'
+    when 'TIMEOUT' then 'iceberg server start failed (timeout)[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>'
+    else 'iceberg server start failed[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>'
   end;
 begin
   if reason is not null and reason not in ('SPAWN_FAILED', 'EXITED', 'TIMEOUT') then
@@ -1403,6 +1403,21 @@ begin
       'params', jsonb_strip_nulls(jsonb_build_object(
         'exit_code', exit_code::text, 'log', log, 'wait', wait, 'files', to_jsonb(files)::text, 'cause', cause
       ))
+    )::text;
+end $$;
+
+-- IDEMPOTENCY_KEY_TAKEN: SQLSTATE 40001 · conflict · never.
+create or replace function @schema@.raise_idempotency_key_taken(key text[], "table" text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '40001',
+    message = @schema@.render('idempotency key <key> taken: table <table>', jsonb_build_object(
+      'key', array_to_string(key, ', '), 'table', "table"
+    )),
+    detail = jsonb_build_object(
+      'condition', 'IDEMPOTENCY_KEY_TAKEN',
+      'params', jsonb_strip_nulls(jsonb_build_object('key', to_jsonb(key)::text, 'table', "table"))
     )::text;
 end $$;
 
@@ -2526,13 +2541,16 @@ begin
     )::text;
 end $$;
 
--- INVALID_LAKE_PATH: SQLSTATE 42602 · usage · never.
-create or replace function @schema@.raise_invalid_lake_path(path text, catalog text) returns void
+-- INVALID_LAKE_PATH: SQLSTATE 42602 · usage · never. Optional: catalog.
+create or replace function @schema@.raise_invalid_lake_path(
+  path text,
+  catalog text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '42602',
-    message = @schema@.render('invalid lake path <path>: catalog <catalog>', jsonb_build_object(
+    message = @schema@.render('invalid lake path <path>[, catalog <catalog>]', jsonb_build_object(
       'path', path, 'catalog', catalog
     )),
     detail = jsonb_build_object(
@@ -3448,6 +3466,21 @@ begin
     detail = jsonb_build_object(
       'condition', 'MERGE_CARDINALITY_VIOLATION',
       'params', jsonb_strip_nulls(jsonb_build_object('table', "table"))
+    )::text;
+end $$;
+
+-- MERGE_CHECK_REFUSED: SQLSTATE 40001 · conflict · never.
+create or replace function @schema@.raise_merge_check_refused(rule text, reason text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '40001',
+    message = @schema@.render('merge check refused: rule <rule>, reason <reason>', jsonb_build_object(
+      'rule', rule, 'reason', reason
+    )),
+    detail = jsonb_build_object(
+      'condition', 'MERGE_CHECK_REFUSED',
+      'params', jsonb_strip_nulls(jsonb_build_object('rule', rule, 'reason', reason))
     )::text;
 end $$;
 

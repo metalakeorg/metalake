@@ -494,14 +494,20 @@ export interface IcebergServerRefUpdateFailed {
   params: { ref: string; status: string; pipeline: string; session?: string; cause: string };
 }
 
-/** `ICEBERG_SERVER_START_FAILED`: iceberg server start failed: exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause> */
+/** `ICEBERG_SERVER_START_FAILED`: iceberg server start failed[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause> */
 export interface IcebergServerStartFailed {
   condition:
     | 'ICEBERG_SERVER_START_FAILED'
     | 'ICEBERG_SERVER_START_FAILED.SPAWN_FAILED'
     | 'ICEBERG_SERVER_START_FAILED.EXITED'
     | 'ICEBERG_SERVER_START_FAILED.TIMEOUT';
-  params: { exit_code: string; log: string; wait?: string; files?: string; cause: string };
+  params: { exit_code?: string; log?: string; wait?: string; files?: string; cause: string };
+}
+
+/** `IDEMPOTENCY_KEY_TAKEN`: idempotency key <key> taken: table <table> */
+export interface IdempotencyKeyTaken {
+  condition: 'IDEMPOTENCY_KEY_TAKEN';
+  params: { key: string; table: string };
 }
 
 /** `IDEMPOTENCY_VERSION_MISMATCH`: idempotency version mismatch: value <value>, expected <expected> */
@@ -845,10 +851,10 @@ export interface InvalidLakeFile {
   params: { lake_file: string; file?: string };
 }
 
-/** `INVALID_LAKE_PATH`: invalid lake path <path>: catalog <catalog> */
+/** `INVALID_LAKE_PATH`: invalid lake path <path>[, catalog <catalog>] */
 export interface InvalidLakePath {
   condition: 'INVALID_LAKE_PATH';
-  params: { path: string; catalog: string };
+  params: { path: string; catalog?: string };
 }
 
 /** `INVALID_MAINTENANCE_SCOPE`: invalid maintenance scope: table <table> */
@@ -1163,6 +1169,12 @@ export interface MalformedUiRequest {
 export interface MergeCardinalityViolation {
   condition: 'MERGE_CARDINALITY_VIOLATION';
   params: { table: string };
+}
+
+/** `MERGE_CHECK_REFUSED`: merge check refused: rule <rule>, reason <reason> */
+export interface MergeCheckRefused {
+  condition: 'MERGE_CHECK_REFUSED';
+  params: { rule: string; reason: string };
 }
 
 /** `MERGE_DELETION_VECTOR_CONFLICT`: merge deletion vector <deletion_vector> conflict[, scope <scope>] */
@@ -2097,6 +2109,7 @@ export type Condition =
   | IcebergServerNotStopped
   | IcebergServerRefUpdateFailed
   | IcebergServerStartFailed
+  | IdempotencyKeyTaken
   | IdempotencyVersionMismatch
   | IngestInputReadFailed
   | InternalErrorClient
@@ -2185,6 +2198,7 @@ export type Condition =
   | MalformedPoint
   | MalformedUiRequest
   | MergeCardinalityViolation
+  | MergeCheckRefused
   | MergeDeletionVectorConflict
   | MergeFileConflict
   | MergeNamespaceConflict
@@ -2395,6 +2409,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'ICEBERG_SERVER_NOT_STOPPED',
   'ICEBERG_SERVER_REF_UPDATE_FAILED',
   'ICEBERG_SERVER_START_FAILED',
+  'IDEMPOTENCY_KEY_TAKEN',
   'IDEMPOTENCY_VERSION_MISMATCH',
   'INGEST_INPUT_READ_FAILED',
   'INTERNAL_ERROR_CLIENT',
@@ -2483,6 +2498,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'MALFORMED_POINT',
   'MALFORMED_UI_REQUEST',
   'MERGE_CARDINALITY_VIOLATION',
+  'MERGE_CHECK_REFUSED',
   'MERGE_DELETION_VECTOR_CONFLICT',
   'MERGE_FILE_CONFLICT',
   'MERGE_NAMESPACE_CONFLICT',
