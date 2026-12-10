@@ -3,7 +3,6 @@
 use std::io::{self, IsTerminal, Read};
 
 use metalake_client::{Error, Lake, Session};
-use metalake_errors::{Cause, MissingStatement, StatementFileReadFailed};
 
 use crate::args::Sql;
 use crate::out::Out;
@@ -13,7 +12,7 @@ pub async fn run(sql: &Sql, lake: &Lake, out: &Out) -> Result<(), Error> {
     // Parsed first, so that a text with a mistake runs none of it. A pipeline's verbs are among them, the client's.
     let steps = Session::steps(&text)?;
     if steps.is_empty() {
-        return Err(Error::condition(MissingStatement::new().empty_text()));
+        return Err(Error::usage("no statement to run"));
     }
     let session = Session::new(lake).await?;
     for step in steps {
@@ -28,12 +27,11 @@ fn text(sql: &Sql) -> Result<String, Error> {
         return Ok(text.clone());
     }
     if let Some(file) = &sql.file {
-        return std::fs::read_to_string(file)
-            .map_err(|e| Error::condition(StatementFileReadFailed::new(file.display(), Cause::of(e))));
+        return std::fs::read_to_string(file).map_err(|e| Error::failed(format!("{}: {e}", file.display())));
     }
     let mut stdin = io::stdin();
     if stdin.is_terminal() {
-        return Err(Error::condition(MissingStatement::new().no_source()));
+        return Err(Error::usage("give a statement, or --file, or pipe them in"));
     }
     let mut text = String::new();
     stdin.read_to_string(&mut text)?;

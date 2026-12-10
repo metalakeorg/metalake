@@ -2,7 +2,6 @@
 //! printed whatever happened; refused files make it fail, having committed nothing.
 
 use metalake_client::{Error, Lake, RegisterRequest, RegisterSchemaRequest};
-use metalake_errors::{CannotRegisterRejectedFiles, SchemaTablesNotRegistered};
 
 use crate::args::{Register, RegisterSchema};
 use crate::out::Out;
@@ -27,7 +26,9 @@ pub async fn run(args: &Register, lake: &Lake, out: &Out) -> Result<(), Error> {
     out.value(&report)?;
     match report.refused.len() {
         0 => Ok(()),
-        n => Err(Error::condition(CannotRegisterRejectedFiles::new(n).problems(report))),
+        n => Err(Error::usage(format!(
+            "{n} files refused, and nothing registered: see the report"
+        ))),
     }
 }
 
@@ -52,8 +53,8 @@ pub async fn schema(args: &RegisterSchema, lake: &Lake, out: &Out) -> Result<(),
         .iter()
         .filter(|t| t.error.is_some() || t.report.as_ref().is_some_and(|r| !r.refused.is_empty()))
         .count();
-    Err(Error::condition(SchemaTablesNotRegistered::new(
-        unregistered,
-        report.tables.len(),
+    Err(Error::usage(format!(
+        "{unregistered} of {} tables not registered: see the report",
+        report.tables.len()
     )))
 }

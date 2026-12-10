@@ -9,7 +9,6 @@ use crate::args::{IcebergConnect, IcebergServe, IcebergTables, IcebergVerb, Swit
 use crate::out::Out;
 use metalake_client::server::{self, Runtime, SHUTDOWN_TOKEN, VERSION};
 use metalake_client::{Error, Lake};
-use metalake_errors::MissingIcebergServerStopCredential;
 use metalake_iceberg::State;
 use tokio::net::TcpListener;
 
@@ -51,7 +50,7 @@ async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
     if let Some(path) = &args.runtime_file {
         let token = token
             .clone()
-            .ok_or_else(|| Error::condition(MissingIcebergServerStopCredential::new()))?;
+            .ok_or_else(|| Error::usage(format!("a runtime file needs a shutdown token in {SHUTDOWN_TOKEN}")))?;
         let runtime = Runtime {
             url: format!("http://{address}"),
             port: address.port(),

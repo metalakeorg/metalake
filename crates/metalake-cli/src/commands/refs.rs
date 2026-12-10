@@ -1,7 +1,6 @@
 //! `metalake branch`, `tag` and `refs`: the life of a ref, one operation of two kinds.
 
 use metalake_client::{Error, Lake, RefKind};
-use metalake_errors::RefDropNotConfirmed;
 use serde_json::json;
 
 use crate::args::RefVerb;
@@ -23,7 +22,9 @@ pub async fn run(verb: &RefVerb, kind: RefKind, lake: &Lake, out: &Out) -> Resul
         }
         RefVerb::Delete { name, yes } => {
             if !*yes {
-                return Err(Error::condition(RefDropNotConfirmed::new(name).kind(kind).cli()));
+                return Err(Error::usage(format!(
+                    "a ref's name is never used again: pass --yes to delete {name}"
+                )));
             }
             lake.delete_ref(kind, name).await?;
             out.records(&["deleted"], &[json!({"deleted": name})]).await

@@ -7,7 +7,6 @@ use std::net::Ipv4Addr;
 use std::sync::Arc;
 
 use metalake_client::{Error, Lake};
-use metalake_errors::{UiCredentialReadFailed, UiPortInUse};
 use metalake_ui::browser::{self, Redirect};
 use tokio::net::TcpListener;
 
@@ -17,7 +16,7 @@ use crate::args::Ui;
 pub async fn run(args: &Ui, lake: Lake) -> Result<(), Error> {
     let listener = listen(args.port, lake.ui_port()).await?;
     // `METALAKE_UI_TOKEN` gives it, for a test or Vite's dev server; else a new one, which only this URL carries.
-    let token = metalake_ui::Token::from_environment().map_err(|e| Error::condition(UiCredentialReadFailed::new()))?;
+    let token = metalake_ui::Token::from_environment().map_err(|e| Error::usage(e.to_string()))?;
     let url = metalake_ui::url(listener.local_addr()?, &token);
     if !metalake_ui::built() {
         eprintln!("this metalake was compiled without its UI's frontend: the page says how to build it");
@@ -43,7 +42,9 @@ pub async fn run(args: &Ui, lake: Lake) -> Result<(), Error> {
 async fn listen(asked: Option<u16>, preferred: u16) -> Result<TcpListener, Error> {
     if let Some(port) = asked {
         return match TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await {
-            Err(e) if e.kind() == ErrorKind::AddrInUse => Err(Error::condition(UiPortInUse::new(port))),
+            Err(e) if e.kind() == ErrorKind::AddrInUse => Err(Error::usage(format!(
+                "port {port} is taken: give another, or none for the lake's own"
+            ))),
             bound => Ok(bound?),
         };
     }

@@ -8,15 +8,18 @@ use crate::args::Retain;
 use crate::out::Out;
 use metalake_client::Error;
 use metalake_client::Lake;
-use metalake_errors::InvalidRetentionScope;
 
 pub async fn run(args: &Retain, lake: &Lake, out: &Out) -> Result<(), Error> {
     let criteria = args.max_age.is_some() || args.min_snapshots.is_some() || args.min_seq.is_some();
     if args.on.is_some() && !criteria {
-        return Err(Error::condition(InvalidRetentionScope::new().missing_criterion()));
+        return Err(Error::usage(
+            "a ref needs what to keep: --max-age, --min-snapshots or --min-seq",
+        ));
     }
     if args.on.is_none() && (criteria || args.grace.is_none()) {
-        return Err(Error::condition(InvalidRetentionScope::new().missing_ref()));
+        return Err(Error::usage(
+            "--max-age, --min-snapshots and --min-seq are of a ref; --grace alone is of the lake",
+        ));
     }
 
     if let Some(grace) = args.grace {

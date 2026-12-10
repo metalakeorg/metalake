@@ -13,7 +13,6 @@ use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::physical_plan::stream::RecordBatchStreamAdapter;
 use futures_util::{TryStreamExt, stream};
 use metalake_client::{Error, Lake, StartAt, TablePath};
-use metalake_errors::{Cause, CursorFileReadFailed, MalformedCursorFile, UnsupportedChangeFeedColumnChange};
 
 use crate::args::Follow;
 use crate::out::{Format, Out};
@@ -55,12 +54,9 @@ pub async fn run(args: &Follow, lake: &Lake, format: Option<Format>) -> Result<(
             });
             if *columns != schema {
                 let at = follower.position().map_or("its start".to_string(), |p| p.to_string());
-                return Err(Error::condition(
-                    UnsupportedChangeFeedColumnChange::new(schema)
-                        .seq(at)
-                        .path(path)
-                        .csv_output(),
-                ));
+                return Err(Error::failed(format!(
+                    "{path} changed its columns, which a CSV header cannot: follow it again after {at}, or in json"
+                )));
             }
             for batch in &batches {
                 writer.write(batch)?;
@@ -88,12 +84,9 @@ fn kept(file: &Path) -> Result<Option<i64>, Error> {
             .trim()
             .parse()
             .map(Some)
-            .map_err(|_| Error::condition(MalformedCursorFile::new(file.display()))),
+            .map_err(|_| Error::usage(format!("{}: a position is a commit sequence", file.display()))),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(Error::condition(CursorFileReadFailed::new(
-            file.display(),
-            Cause::of(e),
-        ))),
+        Err(e) => Err(Error::failed(format!("{}: {e}", file.display()))),
     }
 }
 
