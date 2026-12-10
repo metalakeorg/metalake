@@ -8,6 +8,7 @@
 //! No other crate of MetaLake talks to Postgres.
 
 mod calls;
+mod entrada;
 mod error;
 mod install;
 mod pool;
@@ -19,6 +20,7 @@ pub mod tls;
 mod version;
 
 pub use calls::{BATCH, Commit, CreateRef, INTERFACE, Merge, Protocol, Prune, Retention, Sweep};
+pub use entrada::postgres as from_postgres;
 pub use error::{Error, ErrorKind};
 pub use install::{Roles, init, migrate};
 pub use pool::{Credential, Listener, Password, Pool, PooledSession, Target};
