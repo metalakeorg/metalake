@@ -256,6 +256,11 @@ parameter = "key"
 type = "list"
 definition = "la clave de una fila: la de una tabla versionada (VIS-9) o la de un upsert"
 
+[concept.RULE]
+parameter = "rule"
+type = "identifier"
+definition = "una regla de la especificación que un rechazo del protocolo aplica (CMT-7, DV-4), como la dice el DETAIL"
+
 [concept.SCHEMA]
 parameter = "schema"
 type = "qualified_name"
@@ -285,6 +290,11 @@ definition = "el estado de una tabla tras un commit que la escribe (spec §9.1)"
 parameter = "sort_order"
 type = "number"
 definition = "el orden de clasificación de una tabla (TBL-4)"
+
+[concept.SQLSTATE]
+parameter = "postgres_sqlstate"
+type = "value"
+definition = "el SQLSTATE con el que el protocolo rechaza, el de la especificación (40001, 22023), como lo dice el cable"
 
 [concept.STATEMENT]
 parameter = "statement"

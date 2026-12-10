@@ -109,6 +109,8 @@ pub enum Concept {
     Row,
     /// `ROW_KEY`: La clave de una fila: la de una tabla versionada (VIS-9) o la de un upsert.
     RowKey,
+    /// `RULE`: Una regla de la especificación que un rechazo del protocolo aplica (CMT-7, DV-4), como la dice el DETAIL.
+    Rule,
     /// `SCHEMA`: El segundo nivel del nombre de una tabla, bajo un catálogo: agrupa tablas.
     Schema,
     /// `SELECTION`: Lo que una fusión nombra: tablas y namespaces (MRG-6); lo demás que cambió la rama es el resto (rest).
@@ -121,6 +123,8 @@ pub enum Concept {
     Snapshot,
     /// `SORT_ORDER`: El orden de clasificación de una tabla (TBL-4).
     SortOrder,
+    /// `SQLSTATE`: El SQLSTATE con el que el protocolo rechaza, el de la especificación (40001, 22023), como lo dice el cable.
+    Sqlstate,
     /// `STATEMENT`: Un enunciado de SQL, o un trozo de él (un verbo, una cláusula).
     Statement,
     /// `STATISTICS`: Las estadísticas que lleva un fichero: recuentos y límites por campo (STA).
@@ -151,7 +155,7 @@ pub enum Concept {
 
 impl Concept {
     /// Every concept, by name.
-    pub const ALL: [Concept; 70] = [
+    pub const ALL: [Concept; 72] = [
         Self::Artifact,
         Self::Binary,
         Self::Branch,
@@ -203,12 +207,14 @@ impl Concept {
         Self::Retention,
         Self::Row,
         Self::RowKey,
+        Self::Rule,
         Self::Schema,
         Self::Selection,
         Self::Sequence,
         Self::Session,
         Self::Snapshot,
         Self::SortOrder,
+        Self::Sqlstate,
         Self::Statement,
         Self::Statistics,
         Self::Storage,
@@ -279,12 +285,14 @@ impl Concept {
             Self::Retention => "RETENTION",
             Self::Row => "ROW",
             Self::RowKey => "ROW_KEY",
+            Self::Rule => "RULE",
             Self::Schema => "SCHEMA",
             Self::Selection => "SELECTION",
             Self::Sequence => "SEQUENCE",
             Self::Session => "SESSION",
             Self::Snapshot => "SNAPSHOT",
             Self::SortOrder => "SORT_ORDER",
+            Self::Sqlstate => "SQLSTATE",
             Self::Statement => "STATEMENT",
             Self::Statistics => "STATISTICS",
             Self::Storage => "STORAGE",

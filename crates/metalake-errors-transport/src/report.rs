@@ -122,6 +122,16 @@ impl Report {
         &self.0.condition
     }
 
+    /// The value of the first object frame of `concept`: what a layer said of the failure, as `RULE CMT-7` or
+    /// `SQLSTATE 40001`, which a boundary's codec adds beside the condition.
+    #[must_use]
+    pub fn object(&self, concept: Concept) -> Option<&str> {
+        self.frames().iter().find_map(|f| match f.kind() {
+            FrameKind::Object { concept: c, value } if *c == concept => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
     /// The frames, in the order they were attached.
     #[must_use]
     pub fn frames(&self) -> &[Frame] {

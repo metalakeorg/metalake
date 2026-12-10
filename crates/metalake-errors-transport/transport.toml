@@ -557,6 +557,9 @@ raw = "D"
 
 [boundary.postgres.decode]
 raw = "D"
+# What the wire says of a refusal beside its condition, as object frames: the specification's SQLSTATE (C), and the rule
+# the raw object of D carries with the condition.
+"frames.object" = "C"
 
 [[boundary.postgres.match]]
 slot = "C"
