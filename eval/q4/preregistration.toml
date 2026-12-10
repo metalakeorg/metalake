@@ -65,7 +65,7 @@ query_rule = "every column is read; no aggregate is answerable from file statist
 id = "A"
 name = "baseline"
 engine = "DataFusion 55.2.0, object_store 0.13.2, parquet 59.3.2 (the versions of metalake 0.9.0)"
-plan = "the generator's list of the 200 paths, given to the engine"
+plan = "the generator's list of the 1,000 paths, given to the engine"
 
 [[design.case]]
 id = "B"
