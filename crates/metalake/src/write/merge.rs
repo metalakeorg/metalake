@@ -119,7 +119,7 @@ impl Merge {
             match result {
                 Ok(merged) => return Ok(merged.map(|r| r.commit_seq)),
                 Err(e) if attempt < ATTEMPTS && repeatable(&e, false) => continue,
-                Err(e) if attempt < ATTEMPTS && e.param("rule").as_deref() == Some("MRG-5") => {
+                Err(e) if attempt < ATTEMPTS && e.rule() == Some("MRG-5") => {
                     call.vectors = self.unions(true).await?;
                     if call.vectors.is_empty() {
                         return Err(e);

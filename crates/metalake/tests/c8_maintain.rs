@@ -295,9 +295,7 @@ async fn cmt9_expired_puffin_intent_refused() -> Result<(), Box<dyn std::error::
         cardinality: 1,
         inline: None,
     };
-    let refused = |e: &metalake_pg::Error| {
-        e.param("postgres_sqlstate").as_deref() == Some("22023") && e.param("rule").as_deref() == Some("RET-7")
-    };
+    let refused = |e: &metalake_pg::Error| e.wire_sqlstate() == Some("22023") && e.rule() == Some("RET-7");
 
     let commit = Commit {
         ref_id: main.id(),
@@ -374,10 +372,7 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     .await?;
     tokio::time::sleep(Duration::from_millis(50)).await;
     let refused = main.transaction().append(late).commit().await;
-    assert!(
-        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("RET-7")),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("RET-7")), "{refused:?}");
     Ok(())
 }
 

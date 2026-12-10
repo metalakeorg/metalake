@@ -181,10 +181,7 @@ async fn merge_atomic() -> Result<(), Box<dyn std::error::Error>> {
         "{report:?}"
     );
     let refused = conflict.merge().commit().await;
-    assert!(
-        matches!(&refused, Err(e) if e.param("rule").as_deref().is_some()),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule().is_some()), "{refused:?}");
     assert_eq!(
         keys(&catalog, &main, "b", &storage).await?,
         (100..105).collect::<Vec<_>>()
@@ -223,10 +220,7 @@ async fn merge_selected_table_and_split() -> Result<(), Box<dyn std::error::Erro
     .concat();
     cross.transaction().append(both).commit().await?;
     let refused = cross.merge().tables(&[&a]).commit().await;
-    assert!(
-        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("MRG-7")),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("MRG-7")), "{refused:?}");
     cross.merge().tables(&[&a]).split().commit().await?;
     assert!(keys(&catalog, &main, "a", &storage).await?.contains(&20));
     assert!(!keys(&catalog, &main, "b", &storage).await?.contains(&30));
@@ -254,10 +248,7 @@ async fn merge_unions_puffin_vectors() -> Result<(), Box<dyn std::error::Error>>
         "{report:?}"
     );
     let refused = dev.merge().commit().await;
-    assert!(
-        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("MRG-5")),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("MRG-5")), "{refused:?}");
 
     // With it, the report says what the merge does, and writes nothing; the merge keeps both sides' deletes.
     let t = dev.table(&["db"], "t").await?;

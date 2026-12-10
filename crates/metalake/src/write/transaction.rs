@@ -422,8 +422,7 @@ impl Transaction {
 pub(crate) fn repeatable(e: &Error, idempotent: bool) -> bool {
     // Postgres's own serialization failure, not a refusal the protocol raised with its rule (CMT-7, DV-4): the same
     // call may be repeated. A lost connection only for a write that is idempotent.
-    (e.is("POSTGRES_SERIALIZATION_FAILED") && e.param("rule").is_none())
-        || (idempotent && e.is("POSTGRES_CONNECTION_LOST"))
+    (e.is("POSTGRES_SERIALIZATION_FAILED") && e.rule().is_none()) || (idempotent && e.is("POSTGRES_CONNECTION_LOST"))
 }
 
 #[cfg(test)]

@@ -215,7 +215,7 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     delete_first(&main, &read, &storage, files[0].file_id).await?;
     let refused = catalog.maintenance().compact(&read, &storage).await;
     assert!(
-        matches!(&refused, Err(e) if e.param("postgres_sqlstate").as_deref() == Some("22023") && e.param("rule").as_deref() == Some("CMT-11")),
+        matches!(&refused, Err(e) if e.wire_sqlstate() == Some("22023") && e.rule() == Some("CMT-11")),
         "{refused:?}"
     );
     let t = main.table(&["db"], "t").await?;
@@ -226,9 +226,6 @@ async fn stale_rewrite_conflicts() -> Result<(), Box<dyn std::error::Error>> {
     let mut deletes = Deletes::new();
     deletes.insert(files[1].file_id, 0);
     let refused = main.transaction().delete(&t, &storage, deletes).commit().await;
-    assert!(
-        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("CMT-7")),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("CMT-7")), "{refused:?}");
     Ok(())
 }

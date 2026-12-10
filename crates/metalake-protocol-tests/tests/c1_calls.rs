@@ -115,10 +115,7 @@ async fn commit_of_key_by_ref() -> Result<(), Error> {
     stale.app_id = Some("refused".into());
     stale.app_version = Some(1);
     let refused = p.commit(&on, &stale).await.unwrap_err();
-    assert!(
-        refused.param("rule").as_deref().is_some_and(|r| r.starts_with("CMT-")),
-        "{refused}"
-    );
+    assert!(refused.rule().is_some_and(|r| r.starts_with("CMT-")), "{refused}");
     assert_eq!(
         p.commit_of_key(&on, 1, "refused").await?,
         None,
@@ -173,9 +170,7 @@ async fn ftr1_add_footers_by_path() -> Result<(), Error> {
     inline.files[0].footer_size = 0;
     let refused = p.commit(&on, &inline).await;
     assert!(
-        refused
-            .as_ref()
-            .is_err_and(|e| e.param("rule").as_deref() == Some("STA-1")),
+        refused.as_ref().is_err_and(|e| e.rule() == Some("STA-1")),
         "{refused:?}"
     );
     Ok(())
@@ -545,19 +540,13 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     }];
     let conflict = p.commit(&on, &stale).await.unwrap_err();
     assert_eq!(
-        (
-            conflict.condition().kind(),
-            conflict.param("postgres_sqlstate").as_deref()
-        ),
+        (conflict.condition().kind(), conflict.wire_sqlstate()),
         (metalake_errors::Kind::Conflict, Some("40001")),
         "{conflict}"
     );
+    assert!(conflict.rule().is_some_and(|r| r.starts_with("CMT-")), "{conflict}");
     assert!(
-        conflict.param("rule").as_deref().is_some_and(|r| r.starts_with("CMT-")),
-        "{conflict}"
-    );
-    assert!(
-        conflict.param("rule").is_some(),
+        conflict.rule().is_some(),
         "a refusal of the protocol, never repeated by the core"
     );
 
@@ -571,11 +560,7 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     f.nan_count = vec![None; 2];
     let missing = twice;
     let invalid = p.commit(&on, &missing).await.unwrap_err();
-    assert_eq!(
-        invalid.param("postgres_sqlstate").as_deref(),
-        Some("22023"),
-        "{invalid}"
-    );
+    assert_eq!(invalid.wire_sqlstate(), Some("22023"), "{invalid}");
 
     on.batch_execute(&format!("drop schema {} cascade", quote_ident(&schema)))
         .await?;

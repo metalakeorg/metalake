@@ -267,7 +267,7 @@ async fn delete_retries_vector_union() -> Result<(), Box<dyn std::error::Error>>
         .commit()
         .await;
     assert!(
-        matches!(&refused, Err(e) if e.condition().kind() == metalake_errors::Kind::Conflict && e.param("rule").as_deref() == Some("DV-4")),
+        matches!(&refused, Err(e) if e.condition().kind() == metalake_errors::Kind::Conflict && e.rule() == Some("DV-4")),
         "{refused:?}"
     );
     assert_eq!(lake.rows("db.t").await?, [(3, 3), (4, 4)]);

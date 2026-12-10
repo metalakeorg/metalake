@@ -53,11 +53,9 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
         .await?;
         let refused = check_versions(&on, &schema).await;
         assert!(
-            refused.as_ref().is_err_and(|e| e
-                .param("postgres_sqlstate")
-                .as_deref()
-                .unwrap_or(e.condition().sqlstate())
-                == "0A000"),
+            refused
+                .as_ref()
+                .is_err_and(|e| e.wire_sqlstate().unwrap_or(e.condition().sqlstate()) == "0A000"),
             "{key} {value}: {refused:?}"
         );
         let refused = refused.unwrap_err();

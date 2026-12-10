@@ -126,6 +126,23 @@ impl Report {
     /// `SQLSTATE 40001`, which a boundary's codec adds beside the condition.
     #[must_use]
     pub fn object(&self, concept: Concept) -> Option<&str> {
+        self.object_of(concept)
+    }
+
+    /// The rule of the specification a refusal of the protocol applies, as the wire says it (its RULE frame).
+    #[must_use]
+    pub fn rule(&self) -> Option<&str> {
+        self.object_of(Concept::Rule)
+    }
+
+    /// The SQLSTATE a refusal came with on the wire, the specification's (its SQLSTATE frame), which a condition's own
+    /// SQLSTATE need not be.
+    #[must_use]
+    pub fn wire_sqlstate(&self) -> Option<&str> {
+        self.object_of(Concept::Sqlstate)
+    }
+
+    fn object_of(&self, concept: Concept) -> Option<&str> {
         self.frames().iter().find_map(|f| match f.kind() {
             FrameKind::Object { concept: c, value } if *c == concept => Some(value.as_str()),
             _ => None,

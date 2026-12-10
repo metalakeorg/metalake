@@ -435,10 +435,7 @@ async fn restore_after_intent_expired() -> Result<(), Box<dyn std::error::Error>
         .commit()
         .await;
     let refused = refused.expect_err("its intent expired");
-    assert!(
-        matches!(&refused, e if e.param("rule").as_deref() == Some("RET-7")),
-        "{refused}"
-    );
+    assert!(matches!(&refused, e if e.rule() == Some("RET-7")), "{refused}");
 
     main.restore_prepared("job", 1, &files, &storage, Duration::from_secs(3600))
         .await?;
@@ -466,11 +463,7 @@ async fn cmt10_restore_collected_file_refused() -> Result<(), Box<dyn std::error
         .restore_prepared("job", 1, &files, &storage, hour)
         .await
         .expect_err("its object went");
-    assert!(
-        Some(&gone).is_some_and(|r| r.condition().name().starts_with("POINT_EXPIRED"))
-            || Some(&gone).is_some_and(|r| r.condition().name().starts_with("TABLE_NOT_FOUND")),
-        "{gone}"
-    );
+    assert!(gone.is("EPOCH_FILE_NOT_FOUND"), "{gone}");
     Ok(())
 }
 

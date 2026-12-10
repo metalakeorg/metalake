@@ -164,10 +164,7 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
         .expect_unchanged(&events_table);
     let refused = stale.commit().await.unwrap_err();
     assert_eq!(refused.condition().kind(), metalake_errors::Kind::Conflict, "{refused}");
-    assert!(
-        refused.param("rule").as_deref().is_some_and(|r| r.starts_with("CMT-")),
-        "{refused}"
-    );
+    assert!(refused.rule().is_some_and(|r| r.starts_with("CMT-")), "{refused}");
 
     // A removal: the file is gone from the next read.
     let pool = Pool::new(&url(), 1)?;

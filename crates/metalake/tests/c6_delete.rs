@@ -260,10 +260,7 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
     let more = delete_where(&storage, Scan::new(&catalog, &read), |k| k % 4 == 0).await?;
     main.transaction().remove(&read, [planned[0].file_id]).commit().await?;
     let refused = main.transaction().delete(&read, &storage, more).commit().await;
-    assert!(
-        matches!(&refused, Err(e) if e.param("rule").as_deref() == Some("CMT-7")),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("CMT-7")), "{refused:?}");
     let orphans = Protocol::new(&schema).orphans(&pool.get().await?, Some(later)).await?;
     assert!(
         orphans.len() == 1 && orphans[0].ends_with("-deletes.puffin"),

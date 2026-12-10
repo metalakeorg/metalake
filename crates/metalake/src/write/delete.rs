@@ -202,5 +202,5 @@ async fn puffin(
 
 /// Whether a refused commit is one a delete's union fixes: its vector changed under it (DV-4).
 pub(crate) fn rebases(e: &metalake_pg::Error) -> bool {
-    e.param("rule").as_deref() == Some("DV-4") && e.condition().kind() == metalake_errors::Kind::Conflict
+    e.rule() == Some("DV-4") && e.condition().kind() == metalake_errors::Kind::Conflict
 }

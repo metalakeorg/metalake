@@ -56,10 +56,21 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
                 ("cause", message.to_owned()),
             ];
             // The protocol's rule (`CMT-7`, `DV-4`) when `D` is one: what code that decides by a refusal reads.
-            if let Some(rule) = detail.filter(|d| is_rule(d)) {
+            let rule = detail.filter(|d| is_rule(d));
+            if let Some(rule) = rule {
                 values.push(("rule", rule.to_owned()));
             }
-            build(target, &values)
+            // The same frames as a refusal of a condition: one way to read the wire, whichever it is.
+            Ok(match build(target, &values)? {
+                Inbound::Report(report) => {
+                    let report = report.attach(FrameKind::object(Concept::Sqlstate, sqlstate));
+                    Inbound::Report(match rule {
+                        Some(rule) => report.attach(FrameKind::object(Concept::Rule, rule)),
+                        None => report,
+                    })
+                }
+                gap @ Inbound::Gap { .. } => gap,
+            })
         }
         Failure::Closed(cause) => {
             let target = decide(&MATCH, |_| None).ok_or_else(|| unforeseen("postgres"))?;

@@ -209,9 +209,8 @@ pub async fn commit_protocol(client: &Client, schema: &str, commit: &Commit) -> 
         // The SQLSTATE on the wire, which the specification fixes: the frame a refusal of a condition carries, or
         // Postgres's own; the condition's otherwise.
         Err(e) => match e
-            .object(metalake_errors_transport::generado::concept::Concept::Sqlstate)
+            .wire_sqlstate()
             .map(str::to_owned)
-            .or_else(|| e.param("postgres_sqlstate"))
             .or_else(|| (!e.is("POSTGRES_CONNECTION_LOST")).then(|| e.condition().sqlstate().to_owned()))
         {
             Some(code) => Ok(Answer {
