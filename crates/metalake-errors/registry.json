@@ -124,6 +124,17 @@
    },
    "firma_provisional": true
   },
+  "ARROYO_CHANGE_UNKNOWN": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "change": "value!",
+    "seq": "commit_seq"
+   }
+  },
   "ARTIFACT_CHECKSUM_MISMATCH": {
    "tipo": "condicion",
    "claves": [
@@ -6820,6 +6831,16 @@
    ],
    "sqlstate": "55000",
    "estado": "activo"
+  },
+  "TIMESTAMP_OUT_OF_RANGE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22008",
+   "estado": "activo",
+   "firma": {
+    "seq": "commit_seq!"
+   }
   },
   "TIME_NOT_STABLE": {
    "tipo": "condicion",

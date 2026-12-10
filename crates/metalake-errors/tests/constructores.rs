@@ -95,6 +95,16 @@ fn every_constructor_builds_its_condition() {
             "arrow write failed: connection reset: retried, gave up",
         ),
         (
+            ArroyoChangeUnknown::new("x, y: z").seq(42).into(),
+            "ARROYO_CHANGE_UNKNOWN",
+            "arroyo change x, y: z unknown: seq 42",
+        ),
+        (
+            ArroyoChangeUnknown::new("x, y: z").into(),
+            "ARROYO_CHANGE_UNKNOWN",
+            "arroyo change x, y: z unknown",
+        ),
+        (
             ArtifactChecksumMismatch::new("https://engine.example:8443", "x, y: z", "x, y: z")
                 .url("https://engine.example:8443")
                 .into(),
@@ -5248,6 +5258,16 @@ fn every_constructor_builds_its_condition() {
                 .into(),
             "TABLE_SNAPSHOT_NOT_FOUND.BEFORE_CREATION",
             "table test.default.orders snapshot not found (before creation): ref main",
+        ),
+        (
+            TimestampOutOfRange::new(42).into(),
+            "TIMESTAMP_OUT_OF_RANGE",
+            "timestamp out of range: seq 42",
+        ),
+        (
+            TimestampOutOfRange::new(42).into(),
+            "TIMESTAMP_OUT_OF_RANGE",
+            "timestamp out of range: seq 42",
         ),
         (
             TimeNotStable::new("2026-12-08T10:00:00Z").r#ref("main").into(),

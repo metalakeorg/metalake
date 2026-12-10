@@ -87,6 +87,16 @@ const CASES: &[Case] = &[
         "arrow write failed: connection reset: retried, gave up",
     ),
     (
+        "ARROYO_CHANGE_UNKNOWN",
+        &[("change", "x, y: z"), ("seq", "42")],
+        "arroyo change x, y: z unknown: seq 42",
+    ),
+    (
+        "ARROYO_CHANGE_UNKNOWN",
+        &[("change", "x, y: z")],
+        "arroyo change x, y: z unknown",
+    ),
+    (
         "ARTIFACT_CHECKSUM_MISMATCH",
         &[
             ("artifact", "https://engine.example:8443"),
@@ -5258,6 +5268,16 @@ const CASES: &[Case] = &[
         "TABLE_SNAPSHOT_NOT_FOUND.BEFORE_CREATION",
         &[("table", "test.default.orders"), ("ref", "main")],
         "table test.default.orders snapshot not found (before creation): ref main",
+    ),
+    (
+        "TIMESTAMP_OUT_OF_RANGE",
+        &[("seq", "42")],
+        "timestamp out of range: seq 42",
+    ),
+    (
+        "TIMESTAMP_OUT_OF_RANGE",
+        &[("seq", "42")],
+        "timestamp out of range: seq 42",
     ),
     (
         "TIME_NOT_STABLE",

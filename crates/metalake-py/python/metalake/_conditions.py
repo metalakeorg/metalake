@@ -103,6 +103,19 @@ class ArrowWriteFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class ArroyoChangeUnknown(UsageError):
+    """ARROYO_CHANGE_UNKNOWN: arroyo change <change> unknown[, seq <seq>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "ARROYO_CHANGE_UNKNOWN"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class ArtifactChecksumMismatch(MetaLakeError):
     """ARTIFACT_CHECKSUM_MISMATCH: artifact <artifact> checksum mismatch: value <value>, expected <expected>[, url <url>]
 
@@ -3373,6 +3386,19 @@ class TableSnapshotNotFound(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class TimestampOutOfRange(UsageError):
+    """TIMESTAMP_OUT_OF_RANGE: timestamp out of range: seq <seq>
+
+    SQLSTATE 22008 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "TIMESTAMP_OUT_OF_RANGE"
+    sqlstate: ClassVar[str] = "22008"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class TimeNotStable(UsageError):
     """TIME_NOT_STABLE: time <time> not stable[, ref <ref>]
 
@@ -3971,6 +3997,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "ARROW_CAST_FAILED": ArrowCastFailed,
     "ARROW_READ_FAILED": ArrowReadFailed,
     "ARROW_WRITE_FAILED": ArrowWriteFailed,
+    "ARROYO_CHANGE_UNKNOWN": ArroyoChangeUnknown,
     "ARTIFACT_CHECKSUM_MISMATCH": ArtifactChecksumMismatch,
     "ARTIFACT_CLIENT_BUILD_FAILED": ArtifactClientBuildFailed,
     "ARTIFACT_DOWNLOAD_FAILED": ArtifactDownloadFailed,
@@ -4217,6 +4244,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "TABLE_NOT_FOUND": TableNotFound,
     "TABLE_SNAPSHOT_CONFLICT": TableSnapshotConflict,
     "TABLE_SNAPSHOT_NOT_FOUND": TableSnapshotNotFound,
+    "TIMESTAMP_OUT_OF_RANGE": TimestampOutOfRange,
     "TIME_NOT_STABLE": TimeNotStable,
     "UI_ACCESS_DENIED": UiAccessDenied,
     "UI_CREDENTIAL_READ_FAILED": UiCredentialReadFailed,
@@ -4273,6 +4301,7 @@ __all__ = [
     "ArrowCastFailed",
     "ArrowReadFailed",
     "ArrowWriteFailed",
+    "ArroyoChangeUnknown",
     "ArtifactChecksumMismatch",
     "ArtifactClientBuildFailed",
     "ArtifactDownloadFailed",
@@ -4521,6 +4550,7 @@ __all__ = [
     "TableSnapshotConflict",
     "TableSnapshotNotFound",
     "TimeNotStable",
+    "TimestampOutOfRange",
     "UiAccessDenied",
     "UiCredentialReadFailed",
     "UiLakeNotConfigured",

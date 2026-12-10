@@ -55,6 +55,12 @@ export interface ArrowWriteFailed {
   params: { field?: string; cause: string };
 }
 
+/** `ARROYO_CHANGE_UNKNOWN`: arroyo change <change> unknown[, seq <seq>] */
+export interface ArroyoChangeUnknown {
+  condition: 'ARROYO_CHANGE_UNKNOWN';
+  params: { change: string; seq?: string };
+}
+
 /** `ARTIFACT_CHECKSUM_MISMATCH`: artifact <artifact> checksum mismatch: value <value>, expected <expected>[, url <url>] */
 export interface ArtifactChecksumMismatch {
   condition: 'ARTIFACT_CHECKSUM_MISMATCH';
@@ -1750,6 +1756,12 @@ export interface TableSnapshotNotFound {
   params: { table: string; ref: string; point?: string; seq?: string; time?: string };
 }
 
+/** `TIMESTAMP_OUT_OF_RANGE`: timestamp out of range: seq <seq> */
+export interface TimestampOutOfRange {
+  condition: 'TIMESTAMP_OUT_OF_RANGE';
+  params: { seq: string };
+}
+
 /** `TIME_NOT_STABLE`: time <time> not stable[, ref <ref>] */
 export interface TimeNotStable {
   condition: 'TIME_NOT_STABLE';
@@ -2045,6 +2057,7 @@ export type Condition =
   | ArrowCastFailed
   | ArrowReadFailed
   | ArrowWriteFailed
+  | ArroyoChangeUnknown
   | ArtifactChecksumMismatch
   | ArtifactClientBuildFailed
   | ArtifactDownloadFailed
@@ -2291,6 +2304,7 @@ export type Condition =
   | TableNotFound
   | TableSnapshotConflict
   | TableSnapshotNotFound
+  | TimestampOutOfRange
   | TimeNotStable
   | UiAccessDenied
   | UiCredentialReadFailed
@@ -2346,6 +2360,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'ARROW_CAST_FAILED',
   'ARROW_READ_FAILED',
   'ARROW_WRITE_FAILED',
+  'ARROYO_CHANGE_UNKNOWN',
   'ARTIFACT_CHECKSUM_MISMATCH',
   'ARTIFACT_CLIENT_BUILD_FAILED',
   'ARTIFACT_DOWNLOAD_FAILED',
@@ -2592,6 +2607,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'TABLE_NOT_FOUND',
   'TABLE_SNAPSHOT_CONFLICT',
   'TABLE_SNAPSHOT_NOT_FOUND',
+  'TIMESTAMP_OUT_OF_RANGE',
   'TIME_NOT_STABLE',
   'UI_ACCESS_DENIED',
   'UI_CREDENTIAL_READ_FAILED',

@@ -104,6 +104,19 @@ params = [
   { name = "cause", type = "cause" },
 ]
 
+[conditions.ARROYO_CHANGE_UNKNOWN]
+class = "condition"
+area = "pipelines"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "arroyo change <change> unknown[, seq <seq>]"
+params = [
+  { name = "change", type = "value" },
+  { name = "seq", type = "commit_seq", optional = true },
+]
+
 [conditions.ARTIFACT_CHECKSUM_MISMATCH]
 class = "condition"
 area = "iceberg"
@@ -4251,6 +4264,18 @@ params = []
 [conditions.TABLE_SNAPSHOT_NOT_FOUND.sub.BEFORE_CREATION]
 message = "table <table> snapshot not found (before creation): ref <ref>[, point <point>][, seq <seq>][, time <time>]"
 params = []
+
+[conditions.TIMESTAMP_OUT_OF_RANGE]
+class = "condition"
+area = "pipelines"
+sqlstate = "22008"
+kind = "usage"
+retry = "never"
+http = 400
+message = "timestamp out of range: seq <seq>"
+params = [
+  { name = "seq", type = "commit_seq" },
+]
 
 [conditions.TIME_NOT_STABLE]
 class = "condition"

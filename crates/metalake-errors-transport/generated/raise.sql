@@ -112,6 +112,24 @@ begin
     )::text;
 end $$;
 
+-- ARROYO_CHANGE_UNKNOWN: SQLSTATE 22023 · usage · never. Optional: seq.
+create or replace function @schema@.raise_arroyo_change_unknown(
+  change text,
+  seq bigint default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('arroyo change <change> unknown[, seq <seq>]', jsonb_build_object(
+      'change', change, 'seq', seq::text
+    )),
+    detail = jsonb_build_object(
+      'condition', 'ARROYO_CHANGE_UNKNOWN',
+      'params', jsonb_strip_nulls(jsonb_build_object('change', change, 'seq', seq::text))
+    )::text;
+end $$;
+
 -- ARTIFACT_CHECKSUM_MISMATCH: SQLSTATE 58M04 · failed · never. Optional: url.
 create or replace function @schema@.raise_artifact_checksum_mismatch(
   artifact text,
@@ -5098,6 +5116,19 @@ begin
       'params', jsonb_strip_nulls(jsonb_build_object(
         'table', "table", 'ref', ref, 'point', point, 'seq', seq::text, 'time', "time"
       ))
+    )::text;
+end $$;
+
+-- TIMESTAMP_OUT_OF_RANGE: SQLSTATE 22008 · usage · never.
+create or replace function @schema@.raise_timestamp_out_of_range(seq bigint) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22008',
+    message = @schema@.render('timestamp out of range: seq <seq>', jsonb_build_object('seq', seq::text)),
+    detail = jsonb_build_object(
+      'condition', 'TIMESTAMP_OUT_OF_RANGE',
+      'params', jsonb_strip_nulls(jsonb_build_object('seq', seq::text))
     )::text;
 end $$;
 
