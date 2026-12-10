@@ -65,7 +65,7 @@ fn codec() -> Codec {
 }
 
 fn avro_failed(_error: apache_avro::Error) -> Error {
-    Error::condition(InternalErrorIcebergServer::malformed_manifest())
+    Error::new(InternalErrorIcebergServer::malformed_manifest())
 }
 
 fn some(value: Value) -> Value {
@@ -116,11 +116,9 @@ pub(crate) fn result_type<'a>(field: &Json, types: &'a HashMap<i32, String>) -> 
         let source = field["source_ids"][0].as_i64().unwrap_or(0) as i32;
         return match types.get(&source) {
             Some(ty) => Ok(ty),
-            None => Err(Error::condition(
-                InternalErrorIcebergServer::partition_source_not_found(format!(
-                    "partition field over unknown field {source}"
-                )),
-            )),
+            None => Err(Error::new(InternalErrorIcebergServer::partition_source_not_found(
+                format!("partition field over unknown field {source}"),
+            ))),
         };
     }
     Ok(if transform == "day" { "date" } else { "int" })
@@ -136,7 +134,7 @@ fn partition_schema(ty: &str) -> Result<Schema> {
         "string" => Schema::String,
         "date" => Schema::Date,
         other => {
-            return Err(Error::condition(
+            return Err(Error::new(
                 UnsupportedProjectedPartitionType::new(other, other).r#type(ty),
             ));
         }
@@ -193,7 +191,7 @@ fn partition(file: &ListedFile, context: &Context<'_>) -> Result<Value> {
             held => {
                 let ty = result_type(field, context.types)?;
                 let bad = || {
-                    Error::condition(InternalErrorIcebergServer::partition_value_type_mismatch(
+                    Error::new(InternalErrorIcebergServer::partition_value_type_mismatch(
                         file.file_id.to_string(),
                     ))
                 };
@@ -339,7 +337,7 @@ pub struct Inherited {
 
 impl Inherited {
     fn of(row: Value) -> Result<Self> {
-        let corrupt = |_name: &str| Error::condition(InternalErrorIcebergServer::malformed_manifest());
+        let corrupt = |_name: &str| Error::new(InternalErrorIcebergServer::malformed_manifest());
         let Value::Record(fields) = &row else {
             return Err(corrupt("record"));
         };
@@ -392,15 +390,15 @@ pub fn manifest_files(bytes: &[u8]) -> Result<Vec<String>> {
     let mut paths = Vec::new();
     for entry in Reader::new(bytes).map_err(avro_failed)? {
         let Value::Record(fields) = entry.map_err(avro_failed)? else {
-            return Err(Error::condition(InternalErrorIcebergServer::malformed_manifest()));
+            return Err(Error::new(InternalErrorIcebergServer::malformed_manifest()));
         };
         let file = fields.into_iter().find(|(name, _)| name == "data_file");
         let Some((_, Value::Record(file))) = file else {
-            return Err(Error::condition(InternalErrorIcebergServer::malformed_manifest()));
+            return Err(Error::new(InternalErrorIcebergServer::malformed_manifest()));
         };
         match file.into_iter().find(|(name, _)| name == "file_path") {
             Some((_, Value::String(path))) => paths.push(path),
-            _ => return Err(Error::condition(InternalErrorIcebergServer::malformed_manifest())),
+            _ => return Err(Error::new(InternalErrorIcebergServer::malformed_manifest())),
         }
     }
     Ok(paths)
@@ -436,7 +434,7 @@ pub fn rolled_manifest(parts: &[Bytes], context: &Context<'_>) -> Result<Vec<u8>
     for part in parts {
         for entry in Reader::new(&part[..]).map_err(avro_failed)? {
             let Value::Record(mut fields) = entry.map_err(avro_failed)? else {
-                return Err(Error::condition(InternalErrorIcebergServer::malformed_manifest()));
+                return Err(Error::new(InternalErrorIcebergServer::malformed_manifest()));
             };
             for (name, value) in &mut fields {
                 if name == "status" {

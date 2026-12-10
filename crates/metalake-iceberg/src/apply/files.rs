@@ -53,7 +53,9 @@ pub struct ProposedFiles {
 }
 
 fn invalid(message: impl Into<String>) -> Refused {
-    Refused::Invalid(message.into())
+    Refused::new(metalake_errors::IcebergRequestInvalid::new(Into::<String>::into(
+        message,
+    )))
 }
 
 fn unwrapped(value: &Value) -> &Value {
@@ -215,10 +217,10 @@ fn folded(entries: impl IntoIterator<Item = (i32, ManifestFile)>) -> ProposedFil
 /// An object a client said it wrote. One that is not there is the request's fault, and will not be there on a retry.
 async fn client_object(storage: &Storage, url: &str) -> Result<Bytes, ApplyError> {
     storage.get(url).await.map_err(|e| {
-        if e.is_missing_object() {
-            invalid(format!("{url} is not there")).into()
+        if e.is("STORAGE_OBJECT_NOT_FOUND") {
+            invalid(format!("{url} is not there"))
         } else {
-            e.into()
+            e
         }
     })
 }
@@ -233,7 +235,7 @@ pub async fn proposed(storage: &Storage, snapshots: &[ProposedSnapshot]) -> Resu
             let storage = storage.clone();
             async move {
                 let bytes = client_object(&storage, &path).await?;
-                Ok::<_, ApplyError>(entries(&bytes, spec_id)?)
+                entries(&bytes, spec_id)
             }
         });
         let read: Vec<_> = stream::iter(read).buffered(CONCURRENCY).try_collect().await?;
@@ -408,7 +410,10 @@ mod tests {
 
     fn refused<T: std::fmt::Debug>(answer: Result<T, Refused>, says: &str) {
         match answer {
-            Err(Refused::Invalid(message)) => assert!(message.contains(says), "{message}"),
+            Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
+                let message = e.param("reason").unwrap_or_default();
+                assert!(message.contains(says), "{message}")
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -534,10 +539,7 @@ mod tests {
         let snapshots = [snapshot(7, "memory:///t/l1"), snapshot(8, "memory:///t/l2")];
         let files = proposed(&storage, &snapshots).await.unwrap();
         let gone = proposed(&storage, &[snapshot(9, "memory:///t/none")]).await;
-        assert!(
-            matches!(gone, Err(ApplyError::Refused(Refused::Invalid(_)))),
-            "{gone:?}"
-        );
+        assert!(matches!(&gone, Err(e) if e.is("ICEBERG_REQUEST_INVALID")), "{gone:?}");
         let added: Vec<&str> = files.added.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(added, ["memory:///t/b"]);
         assert_eq!(files.removed, Vec::<String>::new());

@@ -309,7 +309,7 @@ async fn tt3_pyiceberg_as_of_time_matches_metalake() -> Result<(), Failure> {
         let time = std::time::UNIX_EPOCH + std::time::Duration::from_millis(at["at"].as_u64().unwrap());
         let then = match main.as_of(time).table(&["default", "db"], "plain").await {
             Ok(t) => Some((t.snapshot_id(), keys_of(&catalog, &storage, &t).await?)),
-            Err(metalake::Error::NotFound(_)) => None,
+            Err(e) if e.is("TABLE_NOT_FOUND") => None,
             Err(e) => return Err(e.into()),
         };
         let resolved = at["snapshot"]

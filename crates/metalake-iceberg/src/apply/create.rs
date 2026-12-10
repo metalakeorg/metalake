@@ -18,7 +18,9 @@ const NO_PARTITION_FIELD: i64 = 999;
 const FIRST_PARTITION_FIELD: i64 = 1000;
 
 fn invalid(message: impl Into<String>) -> Refused {
-    Refused::Invalid(message.into())
+    Refused::new(metalake_errors::IcebergRequestInvalid::new(Into::<String>::into(
+        message,
+    )))
 }
 
 fn number(value: &Value, what: &str) -> Result<i64, Refused> {
@@ -291,7 +293,7 @@ pub fn requested(state: &State, namespace: &[&str], request: CreateTableRequest)
         None => state.catalog().default_location(namespace, &request.name, table_id)?,
     };
     if state.storage()?.path(&location).is_err() {
-        return Err(invalid(format!("{location} is out of the warehouse's store")).into());
+        return Err(invalid(format!("{location} is out of the warehouse's store")));
     }
     let mut creation = Creation {
         table_id: table_id.to_string(),
@@ -330,7 +332,7 @@ pub async fn create(
     if marks {
         state.wake_materializer();
     }
-    Ok(main.table(namespace, name).await?)
+    main.table(namespace, name).await
 }
 
 #[cfg(test)]
@@ -353,7 +355,10 @@ mod tests {
 
     fn refused(answer: Result<impl std::fmt::Debug, Refused>, says: &str) {
         match answer {
-            Err(Refused::Invalid(message)) => assert!(message.contains(says), "{message}"),
+            Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
+                let message = e.param("reason").unwrap_or_default();
+                assert!(message.contains(says), "{message}")
+            }
             other => panic!("{other:?}"),
         }
     }

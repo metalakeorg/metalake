@@ -3,8 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use metalake::ErrorKind;
-use metalake::{Error, FileAdd, PartitionSource, PartitionTerm, Ref, Table, TableChange};
+use metalake::{FileAdd, PartitionSource, PartitionTerm, Ref, Table, TableChange};
 use serde_json::{Value as Json, json};
 use uuid::Uuid;
 
@@ -29,7 +28,12 @@ fn file_adds(table_id: Uuid, definition: &Json, files: &[ManifestFile]) -> Resul
     let types = field_types(definition);
     let add = |file: &ManifestFile| {
         let spec = definition["specs"][file.spec_id.to_string()].as_array();
-        let spec = spec.ok_or_else(|| Refused::Invalid(format!("no partition spec {}", file.spec_id)))?;
+        let spec = spec.ok_or_else(|| {
+            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
+                "no partition spec {}",
+                file.spec_id
+            )))
+        })?;
         files::file_add(table_id, file, spec, &types)
     };
     files.iter().map(add).collect()
@@ -105,8 +109,9 @@ struct Prepared {
 /// The table a change names, or the id a stage-create gave it.
 async fn resolve(on: &Ref, target: &Target) -> Result<(Uuid, Option<Table>), ApplyError> {
     if let Some(creation) = &target.change.creation {
-        let id = Uuid::parse_str(&creation.table_id)
-            .map_err(|_| Refused::Invalid(format!("{} is not a table uuid", creation.table_id)))?;
+        let id = Uuid::parse_str(&creation.table_id).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::IcebergRequestInvalid::new(e.to_string()))
+        })?;
         return Ok((id, None));
     }
     let table = on.table(&target.levels(), &target.name).await?;
@@ -188,10 +193,16 @@ async fn prepare(
                 true => Vec::new(),
                 false => on.files_at_paths(table, &paths, &ids).await?,
             };
-            let conflict = || Refused::Conflict("a file the commit removes is not visible on the ref".into());
+            let conflict = || {
+                Refused::new(metalake_errors::IcebergCommitConflict::new(Into::<String>::into(
+                    "a file the commit removes is not visible on the ref",
+                )))
+            };
             removed = resolved(&paths, &ids, &found).ok_or_else(conflict)?;
         } else if !proposed.removed.is_empty() {
-            return Err(Refused::Invalid("a commit that creates a table removes no files".into()).into());
+            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
+                Into::<String>::into("a commit that creates a table removes no files"),
+            )));
         }
         adds = file_adds(table_id, &described, &proposed.added)?;
     }
@@ -218,7 +229,9 @@ async fn prepare(
         };
         if !columns.is_empty() && terms.iter().any(added) {
             let message = "a partition field over a column the same commit adds: add the column, then evolve the spec";
-            return Err(Refused::Invalid(message.into()).into());
+            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
+                Into::<String>::into(message),
+            )));
         }
     }
     Ok(Prepared {
@@ -245,11 +258,15 @@ fn terms(fields: &[Json]) -> Result<Vec<PartitionTerm>, Refused> {
             .or_else(|| field["source_ids"][0].as_i64());
         let (Some(source), Some(transform), Some(name)) = (source, field["transform"].as_str(), field["name"].as_str())
         else {
-            return Err(Refused::Invalid(format!(
+            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
                 "a partition field names its source, transform and name: {field}"
-            )));
+            ))));
         };
-        let source = i32::try_from(source).map_err(|_| Refused::Invalid(format!("no field {source}")))?;
+        let source = i32::try_from(source).map_err(|_| {
+            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
+                "no field {source}"
+            )))
+        })?;
         Ok(PartitionTerm {
             source: PartitionSource::FieldId(source),
             transform: transform.to_string(),
@@ -266,14 +283,23 @@ fn evolved_spec(table: &Table, spec: &DefaultSpec) -> Result<Option<Vec<Partitio
     let catalog_fields = |id: i64| {
         let id = i32::try_from(id).ok();
         let fields = id.and_then(|id| table.specs().get(&id)).and_then(Json::as_array);
-        fields.ok_or_else(|| Refused::Invalid(format!("the table has no partition spec {}", id.unwrap_or(-1))))
+        fields.ok_or_else(|| {
+            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
+                "the table has no partition spec {}",
+                id.unwrap_or(-1)
+            )))
+        })
     };
     let wanted = match spec {
         DefaultSpec::Existing(id) if Some(*id) == table.spec_id().map(i64::from) => return Ok(None),
         DefaultSpec::Existing(id) => terms(catalog_fields(*id)?)?,
         DefaultSpec::Added(spec) => {
             let fields = spec["fields"].as_array();
-            terms(fields.ok_or_else(|| Refused::Invalid("add-spec names its fields".into()))?)?
+            terms(fields.ok_or_else(|| {
+                Refused::new(metalake_errors::IcebergRequestInvalid::new(Into::<String>::into(
+                    "add-spec names its fields",
+                )))
+            })?)?
         }
     };
     let current = terms(catalog_fields(table.spec_id().unwrap_or(0).into())?)?;
@@ -300,8 +326,10 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
     let on = match ref_name {
         "main" => served.clone(),
         other => state.named(other).await.map_err(|e| match e {
-            e if e.is("REF_NOT_FOUND") => ApplyError::from(Refused::Invalid(format!("no ref {other}"))),
-            other => other.into(),
+            e if e.is("REF_NOT_FOUND") => ApplyError::from(Refused::new(metalake_errors::IcebergRequestInvalid::new(
+                format!("no ref {other}"),
+            ))),
+            other => other,
         })?,
     };
     super::writable(&on)?;
@@ -317,7 +345,7 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
             match prepare(state, served, &on, target, id, table).await {
                 Ok(one) => prepared.push(one),
                 // The files may be gone because a first attempt of this commit took them, after the check above.
-                Err(ApplyError::Refused(Refused::Conflict(_))) if was_applied(&on, key.as_deref()).await? => {
+                Err(e) if e.is("ICEBERG_COMMIT_CONFLICT") && was_applied(&on, key.as_deref()).await? => {
                     return tables(&on, targets).await;
                 }
                 Err(failure) => return Err(failure),
@@ -338,7 +366,7 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
 }
 
 fn is_conflict(failure: &ApplyError) -> bool {
-    matches!(failure, ApplyError::Core(Error::Protocol(e)) if e.kind() == ErrorKind::Conflict)
+    failure.condition().kind() == metalake_errors::Kind::Conflict
 }
 
 /// Why a commit that creates a table conflicted, when another took its name first: as Iceberg's catalogs word the
@@ -350,7 +378,7 @@ async fn taken(on: &Ref, targets: &[Target]) -> Option<ApplyError> {
             let shown = target.namespace.get(1..).unwrap_or(&target.namespace);
             let name = format!("{}.{}", shown.join("."), target.name);
             let message = format!("Requirement failed: table already exists: {name}");
-            return Some(Refused::Conflict(message).into());
+            return Some(Refused::new(metalake_errors::IcebergCommitConflict::new(message)));
         }
     }
     None
@@ -413,16 +441,8 @@ async fn commit(on: &Ref, prepared: Vec<Prepared>, key: Option<String>) -> Resul
                 transaction = transaction.expect_unchanged(table);
             }
             // What the format does not allow of a schema or a spec is the client's to correct, as a 400 (REST-2).
-            transaction = transaction.alter(table, &changes).await.map_err(|e| match e {
-                Error::Invalid(message) | Error::NotFound(message) | Error::Unsupported(message) => {
-                    Refused::Invalid(message).into()
-                }
-                // A condition that is a wrong use is the client's to correct, as the variants above.
-                Error::Condition(report) if report.condition().kind() == metalake_errors::Kind::Usage => {
-                    Refused::Invalid(report.condition().message()).into()
-                }
-                other => ApplyError::from(other),
-            })?;
+            // A condition that is a wrong use answers 400 by its kind, through the boundary's codec.
+            transaction = transaction.alter(table, &changes).await?;
         }
         if let Some(expected) = one.expected {
             transaction = transaction.expect_snapshot(one.table_id, expected);

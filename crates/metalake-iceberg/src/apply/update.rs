@@ -93,9 +93,9 @@ impl Asserted {
         };
         match expected == actual {
             true => Ok(()),
-            false => Err(Refused::Conflict(format!(
+            false => Err(Refused::new(metalake_errors::IcebergCommitConflict::new(format!(
                 "Requirement failed: {what} changed: expected {expected} != {actual}"
-            ))),
+            )))),
         }
     }
 }
@@ -140,15 +140,19 @@ impl Change {
 /// Holds an asserted uuid to the table's id: another table under the name is a conflict, as the client's is gone.
 pub fn check_uuid(asserted: Option<&str>, table_id: &str) -> Result<(), Refused> {
     match asserted {
-        Some(uuid) if !uuid.eq_ignore_ascii_case(table_id) => Err(Refused::Conflict(format!(
-            "Requirement failed: UUID does not match: expected {uuid} != {table_id}"
-        ))),
+        Some(uuid) if !uuid.eq_ignore_ascii_case(table_id) => {
+            Err(Refused::new(metalake_errors::IcebergCommitConflict::new(format!(
+                "Requirement failed: UUID does not match: expected {uuid} != {table_id}"
+            ))))
+        }
         _ => Ok(()),
     }
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T, Refused> {
-    Err(Refused::Invalid(message.into()))
+    Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
+        Into::<String>::into(message),
+    )))
 }
 
 /// The requirements of a commit: whether it creates, its uuid, the ref it expects, with what it expects of it, and what
@@ -211,7 +215,9 @@ impl Definition {
         Ok(Creation {
             table_id,
             schema,
-            spec: self.spec.ok_or_else(|| Refused::Invalid(needs("add-spec")))?,
+            spec: self
+                .spec
+                .ok_or_else(|| Refused::new(metalake_errors::IcebergRequestInvalid::new(needs("add-spec"))))?,
             sort_order: self.sort_order,
             location,
         })
@@ -500,7 +506,10 @@ mod tests {
 
     fn refused(body: Value, says: &str) {
         match asked(body) {
-            Err(Refused::Invalid(message)) => assert!(message.contains(says), "{message}"),
+            Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
+                let message = e.param("reason").unwrap_or_default();
+                assert!(message.contains(says), "{message}")
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -572,11 +581,13 @@ mod tests {
         assert_eq!(change.snapshots[0].summary["operation"], "append");
         assert_eq!(change.app_id("u").as_deref(), Some("iceberg:u:77"));
         assert_eq!(change.check_table("00000000-0000-0000-0000-000000000001"), Ok(()));
+        let refused = change.check_table("00000000-0000-0000-0000-00000000000A").unwrap_err();
+        assert!(refused.is("ICEBERG_COMMIT_CONFLICT"), "{refused}");
         assert_eq!(
-            change.check_table("00000000-0000-0000-0000-00000000000A"),
-            Err(Refused::Conflict(
-                "Requirement failed: UUID does not match: expected 00000000-0000-0000-0000-000000000001 != 00000000-0000-0000-0000-00000000000A".into()
-            ))
+            refused.param("reason").as_deref(),
+            Some(
+                "Requirement failed: UUID does not match: expected 00000000-0000-0000-0000-000000000001 != 00000000-0000-0000-0000-00000000000A"
+            )
         );
     }
 
@@ -792,15 +803,15 @@ mod tests {
         ] {
             assert_eq!(held.check(&ids), Ok(()), "{held:?}");
         }
+        let refused = Asserted::CurrentSchemaId(2).check(&ids).unwrap_err();
+        assert!(refused.is("ICEBERG_COMMIT_CONFLICT"), "{refused}");
         assert_eq!(
-            Asserted::CurrentSchemaId(2).check(&ids),
-            Err(Refused::Conflict(
-                "Requirement failed: current schema id changed: expected 2 != 3".into()
-            ))
+            refused.param("reason").as_deref(),
+            Some("Requirement failed: current schema id changed: expected 2 != 3")
         );
         assert!(matches!(
             Asserted::DefaultSortOrderId(0).check(&ids),
-            Err(Refused::Conflict(_))
+            Err(e) if e.is("ICEBERG_COMMIT_CONFLICT")
         ));
     }
 

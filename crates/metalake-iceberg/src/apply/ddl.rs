@@ -29,7 +29,9 @@ pub fn property_changes(
     let mut changes: Map<String, Value> = updates.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
     for key in removals {
         if updates.contains_key(key) {
-            return Err(Refused::Invalid(format!("{key} is both set and removed")));
+            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
+                "{key} is both set and removed"
+            ))));
         }
         changes.insert(key.clone(), Value::Null);
     }

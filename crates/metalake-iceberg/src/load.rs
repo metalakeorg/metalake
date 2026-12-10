@@ -59,7 +59,7 @@ fn delete_path(location: &str, file: &ListedFile, sequence: i64) -> String {
 fn known<'a>(refs: &'a [Ref], name: &str) -> Result<&'a Ref> {
     refs.iter()
         .find(|r| r.name() == name)
-        .ok_or_else(|| Error::condition(RefNotFound::new(name).iceberg_server()))
+        .ok_or_else(|| Error::new(RefNotFound::new(name).iceberg_server()))
 }
 
 /// The rows of `table`, on the ref `served` a client is connected to, and only the snapshots served (REST-5).
@@ -135,7 +135,7 @@ async fn materialize<'f>(
     for file in files {
         if file.path.is_none() && new(file.begin_seq) {
             let held = || {
-                Error::condition(InternalErrorIcebergServer::missing_file_content(
+                Error::new(InternalErrorIcebergServer::missing_file_content(
                     file.file_id.to_string(),
                 ))
             };
@@ -309,7 +309,7 @@ async fn generate(
 
     let definition = &rows.definition;
     let unread = || {
-        Error::condition(InternalErrorIcebergServer::snapshot_definition_not_found(
+        Error::new(InternalErrorIcebergServer::snapshot_definition_not_found(
             snapshot.schema_seq,
         ))
     };
@@ -412,7 +412,7 @@ async fn added_at_once(
 /// its name carries its content.
 fn rendered(location: &str, served: &TableMetadata) -> Result<(String, Bytes)> {
     let body = serde_json::to_vec(served).map_err(|e| {
-        Error::condition(InternalErrorIcebergServer::table_metadata_serialize_failed(
+        Error::new(InternalErrorIcebergServer::table_metadata_serialize_failed(
             location,
             Cause::of(e),
         ))
@@ -796,7 +796,9 @@ mod tests {
                 let written = &written;
                 async move {
                     if written.borrow().len() == cut {
-                        return Err(Error::Corrupt("cut".into()));
+                        return Err(Error::new(metalake_errors::StorageWriteFailed::new(
+                            metalake_errors::Cause::from("cut"),
+                        )));
                     }
                     written.borrow_mut().push(path);
                     Ok(())

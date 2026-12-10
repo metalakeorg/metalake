@@ -13,7 +13,9 @@ use super::Refused;
 use super::create::schema_rows;
 
 fn refused<T>(message: impl Into<String>) -> Result<T, Refused> {
-    Err(Refused::Invalid(message.into()))
+    Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
+        Into::<String>::into(message),
+    )))
 }
 
 /// A field of the client's schema, as the catalog's rows hold it.
@@ -120,7 +122,11 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
     }
     let mut wanted = BTreeMap::new();
     for row in schema_rows(schema)? {
-        let (id, row) = Row::of(&row).ok_or_else(|| Refused::Invalid(format!("a malformed field: {row}")))?;
+        let (id, row) = Row::of(&row).ok_or_else(|| {
+            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
+                "a malformed field: {row}"
+            )))
+        })?;
         wanted.insert(id, row);
     }
     let have: BTreeMap<i32, &Field> = fields.iter().map(|f| (f.field_id, f)).collect();
@@ -401,7 +407,10 @@ mod tests {
         ];
         for (asked, says) in cases {
             match schema_changes(&fields, &schema(asked.clone())) {
-                Err(Refused::Invalid(message)) => assert!(message.contains(says), "{asked}: {message}"),
+                Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
+                    let message = e.param("reason").unwrap_or_default();
+                    assert!(message.contains(says), "{asked}: {message}")
+                }
                 other => panic!("{asked}: {other:?}"),
             }
         }
@@ -493,7 +502,10 @@ mod tests {
         ];
         for (fields, says) in cases {
             match schema_changes(&table(), &schema(fields.clone())) {
-                Err(Refused::Invalid(message)) => assert!(message.contains(says), "{fields}: {message}"),
+                Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
+                    let message = e.param("reason").unwrap_or_default();
+                    assert!(message.contains(says), "{fields}: {message}")
+                }
                 other => panic!("{fields}: {other:?}"),
             }
         }

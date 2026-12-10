@@ -5,10 +5,10 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use metalake::ErrorKind;
 use serde_json::json;
 
-use crate::apply::{ApplyError, Refused};
+use metalake_errors_transport::codec::iceberg_rest;
+use metalake_errors_transport::report::Report;
 
 /// What a request failed with: its code, the name of the exception a client raises, and what to tell the person.
 #[derive(Debug, PartialEq, Eq)]
@@ -128,58 +128,13 @@ impl Failure {
     }
 }
 
-/// The code and exception of what the protocol answered.
-fn of_protocol(kind: ErrorKind) -> (StatusCode, &'static str) {
-    match kind {
-        ErrorKind::Conflict | ErrorKind::Serialization => (StatusCode::CONFLICT, "CommitFailedException"),
-        ErrorKind::Invalid | ErrorKind::Unsupported => (StatusCode::BAD_REQUEST, "BadRequestException"),
-        ErrorKind::Permission => (StatusCode::FORBIDDEN, "ForbiddenException"),
-        ErrorKind::Unknown => (StatusCode::GATEWAY_TIMEOUT, "CommitStateUnknownException"),
-        _ => (StatusCode::INTERNAL_SERVER_ERROR, "ServerErrorException"),
-    }
-}
-
-impl From<metalake::Error> for Failure {
-    fn from(error: metalake::Error) -> Self {
-        use metalake::Error as E;
-        let (code, kind) = match &error {
-            E::Protocol(e) => of_protocol(e.kind()),
-            E::NotFound(_) => (StatusCode::NOT_FOUND, "NoSuchTableException"),
-            E::Invalid(_) | E::Unsupported(_) | E::Location(_) => (StatusCode::BAD_REQUEST, "BadRequestException"),
-            // A condition as its legacy variant answered (the bridge, until this face projects the report): what is not
-            // found as `NotFound` was, the rest by its kind.
-            E::Condition(report) => {
-                let c = report.condition();
-                match c.kind() {
-                    _ if c.spec().name.ends_with("_NOT_FOUND") => (StatusCode::NOT_FOUND, "NoSuchTableException"),
-                    metalake_errors::Kind::Usage => (StatusCode::BAD_REQUEST, "BadRequestException"),
-                    metalake_errors::Kind::Conflict => (StatusCode::CONFLICT, "CommitFailedException"),
-                    metalake_errors::Kind::Unknown => (StatusCode::GATEWAY_TIMEOUT, "CommitStateUnknownException"),
-                    metalake_errors::Kind::Failed => (StatusCode::INTERNAL_SERVER_ERROR, "ServerErrorException"),
-                }
-            }
-            _ => (StatusCode::INTERNAL_SERVER_ERROR, "ServerErrorException"),
-        };
-        Self::new(code, kind, error.to_string())
-    }
-}
-
-impl From<Refused> for Failure {
-    fn from(refused: Refused) -> Self {
-        match refused {
-            Refused::Invalid(message) => Self::new(StatusCode::BAD_REQUEST, "BadRequestException", message),
-            Refused::Conflict(message) => Self::new(StatusCode::CONFLICT, "CommitFailedException", message),
-            Refused::ReadOnly(message) => Self::new(StatusCode::FORBIDDEN, "ForbiddenException", message),
-        }
-    }
-}
-
-impl From<ApplyError> for Failure {
-    fn from(error: ApplyError) -> Self {
-        match error {
-            ApplyError::Refused(refused) => refused.into(),
-            ApplyError::Core(core) => core.into(),
-        }
+/// A condition as the Iceberg REST spec's ErrorModel: its code and exception by the codec of the boundary (its kind and
+/// HTTP status, `transport.toml`), its message the condition's.
+impl From<Report> for Failure {
+    fn from(report: Report) -> Self {
+        let (status, _) = iceberg_rest::project(&report);
+        let code = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        Self::new(code, iceberg_rest::exception(&report), report.condition().message())
     }
 }
 
@@ -195,27 +150,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rest2_protocol_error_status() {
-        for (kind, code) in [
-            (ErrorKind::Conflict, 409),
-            (ErrorKind::Serialization, 409),
-            (ErrorKind::Invalid, 400),
-            (ErrorKind::Unsupported, 400),
-            (ErrorKind::Permission, 403),
-            (ErrorKind::Unknown, 504),
-            (ErrorKind::Corrupt, 500),
-            (ErrorKind::Postgres, 500),
+    fn rest2_condition_status() {
+        use metalake_errors::{
+            Cause, IcebergCommitConflict, IcebergRefReadOnly, IcebergRequestInvalid, PostgresConnectionLost,
+            PostgresSerializationFailed,
+        };
+        for (report, code, kind) in [
+            (
+                Report::new(IcebergCommitConflict::new("moved")),
+                409,
+                "CommitFailedException",
+            ),
+            (
+                Report::new(PostgresSerializationFailed::new("40001", Cause::from("x"))),
+                409,
+                "CommitFailedException",
+            ),
+            (
+                Report::new(IcebergRequestInvalid::new("no")),
+                400,
+                "BadRequestException",
+            ),
+            (Report::new(IcebergRefReadOnly::new("v1")), 403, "ForbiddenException"),
+            (
+                Report::new(PostgresConnectionLost::new(Cause::from("x"))),
+                503,
+                "CommitStateUnknownException",
+            ),
         ] {
-            assert_eq!(of_protocol(kind).0.as_u16(), code, "{kind:?}");
+            let failure = Failure::from(report);
+            assert_eq!((failure.code.as_u16(), failure.kind), (code, kind), "{failure:?}");
         }
-    }
-
-    #[test]
-    fn rest2_refused_status_matches_protocol() {
-        let conflict = Failure::from(Refused::Conflict("moved".into()));
-        assert_eq!((conflict.code, conflict.kind), of_protocol(ErrorKind::Conflict));
-        let invalid = Failure::from(Refused::Invalid("no".into()));
-        assert_eq!((invalid.code, invalid.kind), of_protocol(ErrorKind::Invalid));
     }
 
     #[tokio::test]
