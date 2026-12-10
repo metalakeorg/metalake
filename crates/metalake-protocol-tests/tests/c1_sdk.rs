@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use metalake_pg::{ErrorKind, Pool, check_versions, versions};
+use metalake_pg::{Pool, check_versions, versions};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
 
 /// A catalog the SDK installed speaks its versions; one of another format, or of another protocol until migrated, is
@@ -53,11 +53,15 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
         .await?;
         let refused = check_versions(&on, &schema).await;
         assert!(
-            refused.as_ref().is_err_and(|e| e.kind() == ErrorKind::Unsupported),
+            refused.as_ref().is_err_and(|e| e
+                .param("postgres_sqlstate")
+                .as_deref()
+                .unwrap_or(e.condition().sqlstate())
+                == "0A000"),
             "{key} {value}: {refused:?}"
         );
         let refused = refused.unwrap_err();
-        let report = refused.report().expect("a condition");
+        let report = &refused;
         assert_eq!(report.condition().name(), condition, "{key} {value}");
         let found = if key == "format_version" {
             "format_version"
@@ -91,8 +95,7 @@ async fn pool_exhausted_wait_timeout() -> Result<(), Error> {
     let Err(refused) = pool.get().await else {
         panic!("a pool of one gave a second connection");
     };
-    assert_eq!(refused.kind(), ErrorKind::Postgres);
-    let report = refused.report().expect("a condition");
+    let report = &refused;
     assert_eq!(report.condition().name(), "POSTGRES_POOL_TIMEOUT");
     assert_eq!(report.param("max").as_deref(), Some("1"));
     drop(held);

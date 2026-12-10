@@ -97,8 +97,12 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         on.batch_execute(&format!("update {p}.meta set value = '{back}' where key = '{key}'"))
             .await?;
         if !refused.as_ref().is_err_and(|e| {
-            e.downcast_ref::<metalake_pg::Error>()
-                .is_some_and(|e| e.kind() == metalake_pg::ErrorKind::Unsupported)
+            e.downcast_ref::<metalake_pg::Error>().is_some_and(|e| {
+                e.param("postgres_sqlstate")
+                    .as_deref()
+                    .unwrap_or(e.condition().sqlstate())
+                    == "0A000"
+            })
         }) {
             return Err(format!("{key} {value}: {refused:?}").into());
         }

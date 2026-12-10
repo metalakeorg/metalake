@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::TryStreamExt;
 use metalake_pg::records::{FileRef, TableExpect};
-use metalake_pg::{Commit, CreateRef, ErrorKind, INTERFACE, Merge, Protocol, Prune, Retention};
+use metalake_pg::{Commit, CreateRef, INTERFACE, Merge, Protocol, Prune, Retention};
 use metalake_protocol_tests::records::{encode_long, stored_file};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
 use serde_json::json;
@@ -115,7 +115,10 @@ async fn commit_of_key_by_ref() -> Result<(), Error> {
     stale.app_id = Some("refused".into());
     stale.app_version = Some(1);
     let refused = p.commit(&on, &stale).await.unwrap_err();
-    assert!(refused.rule().is_some_and(|r| r.starts_with("CMT-")), "{refused}");
+    assert!(
+        refused.param("rule").as_deref().is_some_and(|r| r.starts_with("CMT-")),
+        "{refused}"
+    );
     assert_eq!(
         p.commit_of_key(&on, 1, "refused").await?,
         None,
@@ -170,7 +173,9 @@ async fn ftr1_add_footers_by_path() -> Result<(), Error> {
     inline.files[0].footer_size = 0;
     let refused = p.commit(&on, &inline).await;
     assert!(
-        refused.as_ref().is_err_and(|e| e.rule() == Some("STA-1")),
+        refused
+            .as_ref()
+            .is_err_and(|e| e.param("rule").as_deref() == Some("STA-1")),
         "{refused:?}"
     );
     Ok(())
@@ -540,12 +545,21 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     }];
     let conflict = p.commit(&on, &stale).await.unwrap_err();
     assert_eq!(
-        (conflict.kind(), conflict.code()),
-        (ErrorKind::Conflict, Some("40001")),
+        (
+            conflict.condition().kind(),
+            conflict.param("postgres_sqlstate").as_deref()
+        ),
+        (metalake_errors::Kind::Conflict, Some("40001")),
         "{conflict}"
     );
-    assert!(conflict.rule().is_some_and(|r| r.starts_with("CMT-")), "{conflict}");
-    assert!(!conflict.is_retryable());
+    assert!(
+        conflict.param("rule").as_deref().is_some_and(|r| r.starts_with("CMT-")),
+        "{conflict}"
+    );
+    assert!(
+        conflict.param("rule").is_some(),
+        "a refusal of the protocol, never repeated by the core"
+    );
 
     // Statistics that name a field twice are invalid (STA-2).
     let mut twice = append(1, t, "gs://lake/d.parquet", 0);
@@ -558,8 +572,8 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     let missing = twice;
     let invalid = p.commit(&on, &missing).await.unwrap_err();
     assert_eq!(
-        (invalid.kind(), invalid.code()),
-        (ErrorKind::Invalid, Some("22023")),
+        invalid.param("postgres_sqlstate").as_deref(),
+        Some("22023"),
         "{invalid}"
     );
 

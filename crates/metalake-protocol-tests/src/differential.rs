@@ -206,7 +206,10 @@ pub async fn commit_protocol(client: &Client, schema: &str, commit: &Commit) -> 
             outcome: Outcome::Committed(result.commit_seq),
             message: None,
         }),
-        Err(e) => match e.code() {
+        Err(e) => match e
+            .param("postgres_sqlstate")
+            .or_else(|| (!e.is("POSTGRES_CONNECTION_LOST")).then(|| e.condition().sqlstate().to_owned()))
+        {
             Some(code) => Ok(Answer {
                 outcome: Outcome::Refused(code.to_string()),
                 message: Some(e.to_string()),
