@@ -21,8 +21,6 @@ use arroyo_types::{CheckpointBarrier, TaskInfo};
 use async_trait::async_trait;
 use metalake::vectors::Deletes;
 use metalake::{FileAdd, RowLocation, TableWriter, WriteOptions};
-use metalake_errors::InternalErrorPipeline;
-use metalake_errors_transport::report::Report;
 use prost::Message;
 use tracing::{debug, info, warn};
 
@@ -58,12 +56,7 @@ pub struct MetaLakeSinkFunc {
 impl MetaLakeSinkFunc {
     pub fn new(profile: MetaLakeProfile, table: MetaLakeTable) -> anyhow::Result<Self> {
         let MetaLakeTableType::Sink(sink) = table.table_type.clone() else {
-            return Err(
-                anyhow::Error::new(Report::new(InternalErrorPipeline::connector_role_mismatch(
-                    table.qualified_name(),
-                )))
-                .into(),
-            );
+            anyhow::bail!("{} is not a sink", table.qualified_name());
         };
         sink.validate()?;
         Ok(Self {
