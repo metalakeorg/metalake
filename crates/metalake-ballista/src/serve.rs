@@ -143,7 +143,9 @@ impl ExecutorSettings {
 
 /// Runs a scheduler until its process ends.
 pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
-    let catalog = Catalog::connect(settings.catalog).await.map_err(external)?;
+    let catalog = Catalog::connect(settings.catalog)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let warehouse = catalog
         .warehouse()
         .ok_or_else(|| {
@@ -153,7 +155,9 @@ pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
         })?
         .to_string();
     let storage = storage(&warehouse)?;
-    let lake = MetaLake::new(catalog, storage).await.map_err(external)?;
+    let lake = MetaLake::new(catalog, storage)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let parts = scheduler::scheduler(lake)?;
     let mut config = SchedulerConfig::default()
         .with_hostname(settings.host)
@@ -173,7 +177,11 @@ pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
 /// Runs an executor until its process ends: a signal, or the scheduler asks it to stop.
 pub async fn run_executor(settings: ExecutorSettings) -> Result<()> {
     let catalog = match settings.catalog {
-        Some(config) => Some(Catalog::connect(config).await.map_err(external)?),
+        Some(config) => Some(
+            Catalog::connect(config)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?,
+        ),
         None => None,
     };
     let warehouse = match (&settings.warehouse, &catalog) {
@@ -216,7 +224,8 @@ fn catalog() -> Option<CatalogConfig> {
 
 /// The store of `warehouse`, with the environment's credentials.
 fn storage(warehouse: &str) -> Result<Storage> {
-    Storage::new(warehouse, storage_options(env::vars_os())).map_err(external)
+    Storage::new(warehouse, storage_options(env::vars_os()))
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 fn var(name: &str) -> Option<String> {
