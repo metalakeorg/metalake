@@ -4331,9 +4331,9 @@ params = [
 class = "boundary"
 area = "http"
 sqlstate = "58000"
-kind = "failed"
+kind = "usage"
 retry = "never"
-http = 500
+http = 400
 message = "ui query parse failed: <cause>"
 params = [
   { name = "cause", type = "cause" },
@@ -4343,9 +4343,9 @@ params = [
 class = "condition"
 area = "ui_api"
 sqlstate = "58P01"
-kind = "failed"
+kind = "usage"
 retry = "never"
-http = 500
+http = 404
 message = "ui route not found: path <path>"
 params = [
   { name = "path", type = "path" },

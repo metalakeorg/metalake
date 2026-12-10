@@ -3439,29 +3439,29 @@ class UiPortInUse(UsageError):
     class_: ClassVar[str] = "condition"
 
 
-class UiQueryParseFailed(MetaLakeError):
+class UiQueryParseFailed(UsageError):
     """UI_QUERY_PARSE_FAILED: ui query parse failed: <cause>
 
-    SQLSTATE 58000 · failed · never retried · HTTP 500 · boundary.
+    SQLSTATE 58000 · usage · never retried · HTTP 400 · boundary.
     """
 
     name: ClassVar[str] = "UI_QUERY_PARSE_FAILED"
     sqlstate: ClassVar[str] = "58000"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 500
+    http: ClassVar[int] = 400
     class_: ClassVar[str] = "boundary"
 
 
-class UiRouteNotFound(MetaLakeError):
+class UiRouteNotFound(UsageError):
     """UI_ROUTE_NOT_FOUND: ui route not found: path <path>
 
-    SQLSTATE 58P01 · failed · never retried · HTTP 500.
+    SQLSTATE 58P01 · usage · never retried · HTTP 404.
     """
 
     name: ClassVar[str] = "UI_ROUTE_NOT_FOUND"
     sqlstate: ClassVar[str] = "58P01"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 500
+    http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
 
 

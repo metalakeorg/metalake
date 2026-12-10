@@ -5184,7 +5184,7 @@ begin
     )::text;
 end $$;
 
--- UI_QUERY_PARSE_FAILED: SQLSTATE 58000 · failed · never.
+-- UI_QUERY_PARSE_FAILED: SQLSTATE 58000 · usage · never.
 create or replace function @schema@.raise_ui_query_parse_failed(cause text) returns void
 language plpgsql as $$
 begin
@@ -5197,7 +5197,7 @@ begin
     )::text;
 end $$;
 
--- UI_ROUTE_NOT_FOUND: SQLSTATE 58P01 · failed · never.
+-- UI_ROUTE_NOT_FOUND: SQLSTATE 58P01 · usage · never.
 create or replace function @schema@.raise_ui_route_not_found(path text) returns void
 language plpgsql as $$
 begin
