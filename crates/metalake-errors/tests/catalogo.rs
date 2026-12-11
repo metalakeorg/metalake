@@ -103,7 +103,7 @@ const EXPECTED: &[&str] = &[
     "EMPTY_MERGE_SELECTION|condition|refs|22023|usage|never|400|-|MRG-6|empty merge selection||",
     "ENGINE_ACCESS_DENIED|condition|engines|28000|failed|never|500|-||engine <engine> access denied: url <url>[, engine type <engine_type>][, status <status>][: <cause>]|engine:identifier:r,url:url:r,engine_type:identifier:o,status:number:o,cause:cause:o|",
     "ENGINE_ALREADY_EXISTS|condition|lake_connection|42710|usage|never|400|-||engine <engine> already exists|engine:identifier:r|",
-    "ENGINE_CHECK_FAILED|condition|cli|58M01|failed|never|500|-||engine <engine> check failed: <cause>|engine:identifier:r,cause:cause:r|",
+    "ENGINE_CHECK_FAILED|condition|cli|58M01|failed|never|500|-||engine <engine> check failed[, option <option>][: <cause>]|engine:identifier:r,option:identifier:o,cause:cause:o|LAKE_NOT_CHECKED=engine <engine> check failed (lake not checked)[, option <option>][: <cause>]=",
     "ENGINE_CREDENTIAL_NOT_FOUND|condition|engines|F0000|failed|never|500|-||engine <engine> credential not found: variable <variable>|engine:identifier:r,variable:identifier:r|",
     "ENGINE_LAKE_NOT_CONFIGURED|condition|engine_internals|F0000|failed|never|500|-||engine <engine> lake not configured|engine:identifier:r|",
     "ENGINE_NOT_FOUND|condition|lake_connection|42704|usage|never|404|-||engine <engine> not found[, engines <engines>]|engine:identifier:r,engines:list:o|USING=engine <engine> not found (using)[, engines <engines>]=",

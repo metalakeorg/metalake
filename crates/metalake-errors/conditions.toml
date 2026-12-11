@@ -839,11 +839,16 @@ sqlstate = "58M01"
 kind = "failed"
 retry = "never"
 http = 500
-message = "engine <engine> check failed: <cause>"
+message = "engine <engine> check failed[, option <option>][: <cause>]"
 params = [
   { name = "engine", type = "identifier" },
-  { name = "cause", type = "cause" },
+  { name = "option", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
+
+[conditions.ENGINE_CHECK_FAILED.sub.LAKE_NOT_CHECKED]
+message = "engine <engine> check failed (lake not checked)[, option <option>][: <cause>]"
+params = []
 
 [conditions.ENGINE_CREDENTIAL_NOT_FOUND]
 class = "condition"

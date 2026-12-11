@@ -759,9 +759,10 @@ class EngineAlreadyExists(UsageError):
 
 
 class EngineCheckFailed(MetaLakeError):
-    """ENGINE_CHECK_FAILED: engine <engine> check failed: <cause>
+    """ENGINE_CHECK_FAILED: engine <engine> check failed[, option <option>][: <cause>]
 
     SQLSTATE 58M01 · failed · never retried · HTTP 500.
+    Subconditions: LAKE_NOT_CHECKED.
     """
 
     name: ClassVar[str] = "ENGINE_CHECK_FAILED"

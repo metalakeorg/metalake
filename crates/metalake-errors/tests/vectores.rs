@@ -921,13 +921,31 @@ const CASES: &[Case] = &[
     ),
     (
         "ENGINE_CHECK_FAILED",
-        &[("engine", "amount"), ("cause", "connection reset: retried, gave up")],
-        "engine amount check failed: connection reset: retried, gave up",
+        &[
+            ("engine", "amount"),
+            ("option", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "engine amount check failed: option amount: connection reset: retried, gave up",
     ),
     (
         "ENGINE_CHECK_FAILED",
-        &[("engine", "amount"), ("cause", "connection reset: retried, gave up")],
-        "engine amount check failed: connection reset: retried, gave up",
+        &[("engine", "amount")],
+        "engine amount check failed",
+    ),
+    (
+        "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED",
+        &[
+            ("engine", "amount"),
+            ("option", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "engine amount check failed (lake not checked): option amount: connection reset: retried, gave up",
+    ),
+    (
+        "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED",
+        &[("engine", "amount")],
+        "engine amount check failed (lake not checked)",
     ),
     (
         "ENGINE_CREDENTIAL_NOT_FOUND",

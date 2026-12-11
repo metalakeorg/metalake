@@ -256,10 +256,9 @@ impl Spark {
     /// Whether Spark reaches the lake's Iceberg server, as its `lake_url` names it: a catalog of its own on a session
     /// of its own, `metalake_check`, asked for the lake's namespaces on `main`. With no `lake_url`, Spark is given the
     /// server this lake starts when a statement runs, which a check of the file alone cannot name.
-    pub async fn check_lake(&self) -> std::result::Result<String, String> {
+    pub async fn check_lake(&self) -> super::Link {
         let Some(lake_url) = &self.inner.lake_url else {
-            return Err("not asked: the engine names no lake_url, so Spark is given this lake's own server when a                         statement runs; `USING <engine> show namespaces in default` asks it"
-                .to_string());
+            return super::Link::NotAsked(super::NotAsked::NoLakeUrl);
         };
         let catalog = "metalake_check";
         let key = |k: &str| format!("spark.sql.catalog.{catalog}{k}");
@@ -284,11 +283,9 @@ impl Spark {
         match answered {
             Ok((_, batches)) => {
                 let namespaces: usize = batches.iter().map(RecordBatch::num_rows).sum();
-                Ok(format!(
-                    "reaches the lake at {lake_url}: {namespaces} namespaces in `default`"
-                ))
+                super::Link::Holds(vec![("url", lake_url.clone()), ("namespaces", namespaces.to_string())])
             }
-            Err(e) => Err(e.to_string()),
+            Err(e) => super::Link::Fails(e),
         }
     }
 
@@ -931,8 +928,11 @@ mod tests {
         async fn a_check_with_no_lake_url_says_why_it_did_not_ask() {
             let (spark, _) = spark().await;
             let checked = super::super::super::Remote::Spark(spark).check().await;
-            assert!(checked.engine.is_ok(), "{checked:?}");
-            assert!(checked.lake.unwrap_err().contains("lake_url"));
+            assert!(checked.engine.holds(), "{checked:?}");
+            assert!(
+                matches!(checked.lake, crate::Link::NotAsked(crate::NotAsked::NoLakeUrl)),
+                "{checked:?}"
+            );
         }
     }
 }

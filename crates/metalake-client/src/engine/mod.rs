@@ -75,62 +75,113 @@ impl Remote {
     pub async fn check(&self) -> Checked {
         if let Self::Flink(flink) = self {
             // Not a query: one, in streaming, is refused.
-            let engine = flink
-                .sql("SHOW CATALOGS")
-                .await
-                .map(|_| "answers, and lets this side in".to_string())
-                .map_err(|e| e.to_string());
+            let engine = Link::of(flink.sql("SHOW CATALOGS").await);
             let lake = match &engine {
-                Err(_) => Err("not asked: the engine is not reached".to_string()),
-                Ok(_) => flink_check_lake(flink).await,
+                Link::Holds(_) => flink_check_lake(flink).await,
+                _ => Link::NotAsked(NotAsked::EngineNotReached),
             };
             return Checked { engine, lake };
         }
         if let Self::Spark(spark) = self {
-            let engine = spark
-                .sql("select 1")
-                .await
-                .map(|_| "answers, and lets this side in".to_string())
-                .map_err(|e| e.to_string());
+            let engine = Link::of(spark.sql("select 1").await);
             let lake = match &engine {
-                Err(_) => Err("not asked: the engine is not reached".to_string()),
-                Ok(_) => spark.check_lake().await,
+                Link::Holds(_) => spark.check_lake().await,
+                _ => Link::NotAsked(NotAsked::EngineNotReached),
             };
             return Checked { engine, lake };
         }
-        let engine = self
-            .sql("select 1")
-            .await
-            .map(|_| "answers, and lets this side in".to_string());
+        let engine = Link::of(self.sql("select 1").await);
         let lake = match &engine {
-            Err(_) => Err("not asked: the engine is not reached".to_string()),
-            Ok(_) => match self.sql(&format!("show schemas from {}", self.catalog())).await {
+            Link::Holds(_) => match self.sql(&format!("show schemas from {}", self.catalog())).await {
                 Ok((_, batches)) => {
                     let schemas: usize = batches.iter().map(RecordBatch::num_rows).sum();
-                    Ok(format!("sees the lake as `{}`: {schemas} schemas", self.catalog()))
+                    Link::Holds(vec![
+                        ("catalog", self.catalog().to_string()),
+                        ("schemas", schemas.to_string()),
+                    ])
                 }
-                Err(e) => Err(e.to_string()),
+                Err(e) => Link::Fails(e),
             },
+            _ => Link::NotAsked(NotAsked::EngineNotReached),
         };
-        Checked {
-            engine: engine.map_err(|e| e.to_string()),
-            lake,
+        Checked { engine, lake }
+    }
+}
+
+/// What `check` found of one link.
+#[derive(Debug, Clone)]
+pub enum Link {
+    /// It holds: what was found, as values.
+    Holds(Vec<(&'static str, String)>),
+    /// It does not hold: its condition.
+    Fails(Error),
+    /// It was not asked.
+    NotAsked(NotAsked),
+}
+
+/// Why a link was not asked: a state, not a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotAsked {
+    /// The link before it does not hold.
+    EngineNotReached,
+    /// The engine names no `lake_url` to ask.
+    NoLakeUrl,
+}
+
+impl Link {
+    /// A link whose statement answered, or failed.
+    fn of<T>(answered: Result<T>) -> Self {
+        match answered {
+            Ok(_) => Self::Holds(Vec::new()),
+            Err(e) => Self::Fails(e),
+        }
+    }
+
+    /// Whether it holds.
+    pub fn holds(&self) -> bool {
+        matches!(self, Self::Holds(_))
+    }
+
+    /// The condition of a link that does not hold.
+    pub fn condition(&self) -> Option<String> {
+        match self {
+            Self::Fails(e) => Some(e.condition().name().to_string()),
+            _ => None,
+        }
+    }
+
+    /// What was found, dry: `holds[, <name> <value>]…`, a failure's message, or `not asked: <why>`.
+    pub fn said(&self) -> String {
+        match self {
+            Self::Holds(found) => {
+                let mut said = "holds".to_string();
+                for (name, value) in found {
+                    said.push_str(", ");
+                    said.push_str(name);
+                    said.push(' ');
+                    said.push_str(value);
+                }
+                said
+            }
+            Self::Fails(e) => e.to_string(),
+            Self::NotAsked(NotAsked::EngineNotReached) => "not asked: engine not reached".to_string(),
+            Self::NotAsked(NotAsked::NoLakeUrl) => "not asked: no lake_url".to_string(),
         }
     }
 }
 
-/// What `check` found of each link: what holds, or why not.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What `check` found of each link.
+#[derive(Debug, Clone)]
 pub struct Checked {
     /// This side → the engine.
-    pub engine: std::result::Result<String, String>,
+    pub engine: Link,
     /// The engine → the lake, through its Iceberg server.
-    pub lake: std::result::Result<String, String>,
+    pub lake: Link,
 }
 
 impl Checked {
     pub fn holds(&self) -> bool {
-        self.engine.is_ok() && self.lake.is_ok()
+        self.engine.holds() && self.lake.holds()
     }
 
     /// As rows: a link each, whether it holds, and what was found.
@@ -139,6 +190,7 @@ impl Checked {
             Field::new("link", DataType::Utf8, false),
             Field::new("holds", DataType::Boolean, false),
             Field::new("said", DataType::Utf8, false),
+            Field::new("condition", DataType::Utf8, true),
         ]));
         let links = [
             (format!("metalake -> {name}"), &self.engine),
@@ -146,17 +198,9 @@ impl Checked {
         ];
         let columns: Vec<ArrayRef> = vec![
             Arc::new(links.iter().map(|(l, _)| Some(l.clone())).collect::<StringArray>()),
-            Arc::new(links.iter().map(|(_, r)| Some(r.is_ok())).collect::<BooleanArray>()),
-            Arc::new(
-                links
-                    .iter()
-                    .map(|(_, r)| {
-                        Some(match r {
-                            Ok(s) | Err(s) => s.clone(),
-                        })
-                    })
-                    .collect::<StringArray>(),
-            ),
+            Arc::new(links.iter().map(|(_, l)| Some(l.holds())).collect::<BooleanArray>()),
+            Arc::new(links.iter().map(|(_, l)| Some(l.said())).collect::<StringArray>()),
+            Arc::new(links.iter().map(|(_, l)| l.condition()).collect::<StringArray>()),
         ];
         Ok((
             schema.clone(),
@@ -578,13 +622,9 @@ fn catalog_profiles(
 
 /// Whether Flink reaches the lake's Iceberg server, as its `lake_url` names it: a catalog of its own on a session of
 /// its own, `metalake_check`, asked for the lake's databases on `main`.
-async fn flink_check_lake(flink: &Flink) -> std::result::Result<String, String> {
+async fn flink_check_lake(flink: &Flink) -> Link {
     let Some(lake_url) = flink.lake_url() else {
-        return Err(
-            "not asked: the engine names no lake_url, so Flink is given this lake's own server when a \
-                    statement runs; `USING <engine> SHOW DATABASES IN `default`` asks it"
-                .to_string(),
-        );
+        return Link::NotAsked(NotAsked::NoLakeUrl);
     };
     let mut properties = BTreeMap::from([
         ("type".to_string(), "iceberg".to_string()),
@@ -608,11 +648,12 @@ async fn flink_check_lake(flink: &Flink) -> std::result::Result<String, String> 
     match answered {
         Ok((_, batches)) => {
             let databases: usize = batches.iter().map(RecordBatch::num_rows).sum();
-            Ok(format!(
-                "reaches the lake at {lake_url}: {databases} databases in `default`"
-            ))
+            Link::Holds(vec![
+                ("url", lake_url.to_string()),
+                ("databases", databases.to_string()),
+            ])
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => Link::Fails(e),
     }
 }
 

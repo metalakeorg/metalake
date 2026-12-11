@@ -368,10 +368,12 @@ export interface EngineAlreadyExists {
   params: { engine: string };
 }
 
-/** `ENGINE_CHECK_FAILED`: engine <engine> check failed: <cause> */
+/** `ENGINE_CHECK_FAILED`: engine <engine> check failed[, option <option>][: <cause>] */
 export interface EngineCheckFailed {
-  condition: 'ENGINE_CHECK_FAILED';
-  params: { engine: string; cause: string };
+  condition:
+    | 'ENGINE_CHECK_FAILED'
+    | 'ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED';
+  params: { engine: string; option?: string; cause?: string };
 }
 
 /** `ENGINE_CREDENTIAL_NOT_FOUND`: engine <engine> credential not found: variable <variable> */

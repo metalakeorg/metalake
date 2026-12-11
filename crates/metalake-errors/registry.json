@@ -1053,8 +1053,16 @@
    "estado": "activo",
    "firma": {
     "engine": "identifier!",
-    "cause": "cause!"
+    "option": "identifier",
+    "cause": "cause"
    }
+  },
+  "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M01",
+   "estado": "activo"
   },
   "ENGINE_CREDENTIAL_NOT_FOUND": {
    "tipo": "condicion",

@@ -472,13 +472,20 @@ mod tests {
 
             config.catalog = Some("elsewhere".into());
             let checked = crate::Remote::new("trino_prod", &config).unwrap().check().await;
-            assert!(checked.engine.is_ok());
-            assert!(checked.lake.unwrap_err().contains("CATALOG_NOT_FOUND"));
+            assert!(checked.engine.holds());
+            let crate::Link::Fails(refused) = &checked.lake else {
+                panic!("{checked:?}")
+            };
+            assert_eq!(refused.condition().name(), "ENGINE_STATEMENT_FAILED");
+            assert_eq!(refused.param("error_class").as_deref(), Some("CATALOG_NOT_FOUND"));
 
             config.url = "http://127.0.0.1:1".into();
             let checked = crate::Remote::new("trino_prod", &config).unwrap().check().await;
-            assert!(checked.engine.is_err());
-            assert!(checked.lake.clone().unwrap_err().contains("not asked"));
+            assert!(checked.engine.condition().is_some(), "{checked:?}");
+            assert!(matches!(
+                checked.lake,
+                crate::Link::NotAsked(crate::NotAsked::EngineNotReached)
+            ));
             let (_, rows) = checked.rows("trino_prod").unwrap();
             assert_eq!(rows.num_rows(), 2);
         }

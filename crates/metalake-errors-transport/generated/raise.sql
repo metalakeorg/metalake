@@ -1004,18 +1004,30 @@ begin
     )::text;
 end $$;
 
--- ENGINE_CHECK_FAILED: SQLSTATE 58M01 · failed · never.
-create or replace function @schema@.raise_engine_check_failed(engine text, cause text) returns void
+-- ENGINE_CHECK_FAILED: SQLSTATE 58M01 · failed · never. Optional: option, cause. Subconditions, by `reason`:
+-- LAKE_NOT_CHECKED.
+create or replace function @schema@.raise_engine_check_failed(
+  engine text,
+  option text default null,
+  cause text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'LAKE_NOT_CHECKED' then 'engine <engine> check failed (lake not checked)[, option <option>][: <cause>]'
+    else 'engine <engine> check failed[, option <option>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('LAKE_NOT_CHECKED') then
+    raise exception 'ENGINE_CHECK_FAILED has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '58M01',
-    message = @schema@.render('engine <engine> check failed: <cause>', jsonb_build_object(
-      'engine', engine, 'cause', cause
-    )),
+    message = @schema@.render(template, jsonb_build_object('engine', engine, 'option', option, 'cause', cause)),
     detail = jsonb_build_object(
-      'condition', 'ENGINE_CHECK_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('engine', engine, 'cause', cause))
+      'condition', case when reason is null then 'ENGINE_CHECK_FAILED' else 'ENGINE_CHECK_FAILED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('engine', engine, 'option', option, 'cause', cause))
     )::text;
 end $$;
 

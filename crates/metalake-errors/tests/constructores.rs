@@ -924,14 +924,31 @@ fn every_constructor_builds_its_condition() {
             "engine amount already exists",
         ),
         (
-            EngineCheckFailed::new("amount", "connection reset: retried, gave up").into(),
+            EngineCheckFailed::new("amount")
+                .option("amount")
+                .cause("connection reset: retried, gave up")
+                .into(),
             "ENGINE_CHECK_FAILED",
-            "engine amount check failed: connection reset: retried, gave up",
+            "engine amount check failed: option amount: connection reset: retried, gave up",
         ),
         (
-            EngineCheckFailed::new("amount", "connection reset: retried, gave up").into(),
+            EngineCheckFailed::new("amount").into(),
             "ENGINE_CHECK_FAILED",
-            "engine amount check failed: connection reset: retried, gave up",
+            "engine amount check failed",
+        ),
+        (
+            EngineCheckFailed::new("amount")
+                .option("amount")
+                .cause("connection reset: retried, gave up")
+                .lake_not_checked()
+                .into(),
+            "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED",
+            "engine amount check failed (lake not checked): option amount: connection reset: retried, gave up",
+        ),
+        (
+            EngineCheckFailed::new("amount").lake_not_checked().into(),
+            "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED",
+            "engine amount check failed (lake not checked)",
         ),
         (
             EngineCredentialNotFound::new("amount", "amount").into(),
