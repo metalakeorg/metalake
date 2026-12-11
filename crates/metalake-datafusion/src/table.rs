@@ -74,7 +74,7 @@ impl MetaTable {
             .get_or_try_init(|| self.catalog.latest(&statement.refs));
         let seq = points.await?.seq(&self.table).ok_or_else(|| {
             let name = self.table.name();
-            metalake::Error::new(TableNotFound::new(name, self.on.name()).at_statement_start())
+            metalake::Error::new(TableNotFound::new(name).r#ref(self.on.name()).at_statement_start())
         })?;
         match seq == self.table.seq() {
             true => Ok(self.table.clone()),

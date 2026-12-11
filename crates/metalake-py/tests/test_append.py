@@ -113,7 +113,7 @@ def test_columns_by_name(lake, table):
 
 def test_missing_or_extra_column_raises(lake, table, directory):
     before = parquet(directory)
-    with pytest.raises(metalake.UsageError, match="missing"):
+    with pytest.raises(metalake.UsageError, match="write columns mismatch"):
         lake.table(table).append(pl.DataFrame({"k": [1]}))
     with pytest.raises(metalake.UsageError, match="extra"):
         lake.table(table).append(pl.DataFrame({"k": [1], "s": ["a"], "z": [1]}))

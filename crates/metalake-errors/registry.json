@@ -4188,7 +4188,7 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "table": "qualified_name!"
+    "table": "qualified_name"
    }
   },
   "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE": {
@@ -5300,7 +5300,7 @@
    "sqlstate": "55000",
    "estado": "activo",
    "firma": {
-    "lake": "path!"
+    "lake": "path"
    }
   },
   "LOCAL_POSTGRES_SETUP_FAILED": {
@@ -7335,7 +7335,7 @@
    "estado": "activo",
    "firma": {
     "table": "qualified_name!",
-    "ref": "ref_name!",
+    "ref": "ref_name",
     "namespace": "qualified_name",
     "pipeline": "identifier",
     "seq": "commit_seq",

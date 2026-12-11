@@ -48,7 +48,8 @@ fn builders_render_the_message_and_name_the_condition() {
             "field f type conflict: type int, from long",
         ),
         (
-            TableNotFound::new("t", "main")
+            TableNotFound::new("t")
+                .r#ref("main")
                 .tables(["a", "b"])
                 .in_table_list()
                 .into(),
@@ -142,7 +143,7 @@ fn a_cause_is_the_source() {
         e.source().is_none(),
         "a cause given as text has no error object behind it"
     );
-    let e: Error = TableNotFound::new("t", "main").into();
+    let e: Error = TableNotFound::new("t").r#ref("main").into();
     assert!(e.source().is_none());
 }
 

@@ -99,7 +99,7 @@ def leave():
 )
 def test_inherited_lake_raises(lake, use):
     said = in_children(use, ())[0]
-    assert "another process" in said and "connect again" in said
+    assert "lake process mismatch" in said, said
 
 
 @needs_fork

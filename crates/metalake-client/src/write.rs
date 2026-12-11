@@ -179,7 +179,8 @@ impl Adapter {
         let extra: Vec<&String> = have.iter().filter(|n| !want.contains(n)).collect();
         if !missing.is_empty() || !extra.is_empty() {
             return Err(Error::new(
-                WriteColumnsMismatch::new(format!("{extra:?}"), format!("{missing:?}")).table(table.to_string()),
+                // The columns given that the table lacks, and those it has that were not given.
+                WriteColumnsMismatch::new(format!("{extra:?}"), format!("{missing:?}")),
             ));
         }
         let mut columns = Vec::with_capacity(want.len());

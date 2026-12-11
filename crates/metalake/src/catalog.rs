@@ -409,7 +409,7 @@ impl Ref {
         let found = p
             .describe(&self.catalog.session().await?, self.id, table.id(), at)
             .await?;
-        found.ok_or_else(|| Error::new(TableNotFound::new(table.name(), &self.name)))
+        found.ok_or_else(|| Error::new(TableNotFound::new(table.name()).r#ref(&self.name)))
     }
 
     /// The files commit `at` added to `table` on this ref, with no vectors. Its cost is what it returns, not the table.
@@ -582,12 +582,7 @@ impl Ref {
     /// A table by its name, as this ref sees it at its read point. At the latest or at a sequence, it is found by its
     /// name alone, so that its cost does not grow with the ref's other tables; as of a time, among those the ref saw.
     pub async fn table(&self, namespace: &[&str], name: &str) -> Result<Table> {
-        let missing = || {
-            Error::new(TableNotFound::new(
-                format!("{}.{name}", namespace.join(".")),
-                &self.name,
-            ))
-        };
+        let missing = || Error::new(TableNotFound::new(format!("{}.{name}", namespace.join("."))).r#ref(&self.name));
         let p = self.catalog.protocol();
         // One session at a time: a read that held one while it asked for another would wait on the pool, and as many
         // reads at once as the pool has connections would each hold one and wait for ever.
@@ -625,7 +620,7 @@ impl Ref {
     /// then the table of that name, which is the one a read by name opens. Not found if this ref does not see it, or
     /// if its name came to be another table's meanwhile.
     pub async fn table_with_id(&self, id: Uuid) -> Result<Table> {
-        let missing = || Error::new(TableNotFound::new(id.to_string(), &self.name));
+        let missing = || Error::new(TableNotFound::new(id.to_string()).r#ref(&self.name));
         let p = self.catalog.protocol();
         let definition = p
             .describe(&self.catalog.session().await?, self.id, id, None)
@@ -653,7 +648,8 @@ impl Ref {
             .await?
             .ok_or_else(|| {
                 Error::new(
-                    TableNotFound::new(table.name(), self.name.to_string())
+                    TableNotFound::new(table.name())
+                        .r#ref(self.name.to_string())
                         .seq(seq)
                         .at_sequence(),
                 )

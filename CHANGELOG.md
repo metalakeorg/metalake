@@ -12,6 +12,7 @@ Released on 2026-12-11.
 - **Error messages changed.** Read `e.condition` and `e.params` (Python) or `condition` and `params` (`--format json`), not the text
 - **Python: one exception class per condition** (`except TableNotFound`). `UsageError`, `ConflictError`, `UnknownOutcomeError`, `rule`, `code`, `retryable` and `done` are kept
 - **CLI: refused arguments are `INVALID_CLI_ARGUMENTS`.** Exit 2; a problem object with `--format json`
+- **CLI: the exit code follows the condition's kind.** A wrong use, such as a ref not found, exits 2, not 1
 - **`engine check`: new column `condition`; `said` is dry.** Exit code unchanged
 - **psql: a protocol refusal's MESSAGE is its condition's template**, after `metalake conflict:` / `metalake invalid:`
 - **Warnings: one shape**, `<source>: <event>[, <name> <value>]…[: <cause>]`

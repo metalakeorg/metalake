@@ -52,7 +52,7 @@ def test_create_branch_from_ref_or_sequence(lake, on_ref):
 
 
 def test_create_branch_from_time_raises(lake):
-    with pytest.raises(metalake.UsageError, match="sequence"):
+    with pytest.raises(metalake.UsageError, match=r"invalid ref main@2026-11-05 start"):
         lake.branch("at_time", start="main@2026-11-05")
 
 
@@ -100,7 +100,7 @@ def test_delete_ref_kind_mismatch_raises(lake):
 def test_create_branch_invalid_name_or_start(lake):
     with pytest.raises(metalake.MetaLakeError):
         lake.branch("main")
-    with pytest.raises(metalake.MetaLakeError, match="no ref nobody"):
+    with pytest.raises(metalake.MetaLakeError, match="ref nobody not found"):
         lake.branch("orphan", start="nobody")
 
 
@@ -123,7 +123,7 @@ def test_on_ref_names_without_ref(lake):
     assert lake.log()[0].seq > lake.log("main")[0].seq
     # `table_changes` names its table on the session's ref too: the engine does not follow a branch's changes yet, and
     # says so of `worked`, the session's, rather than reading `main`'s.
-    with pytest.raises(metalake.MetaLakeError, match="following worked"):
+    with pytest.raises(metalake.MetaLakeError, match="unsupported change feed on child branch: ref worked"):
         lake.sql("select k from table_changes('t', 0)")
     lake.on("main")
     assert keys(lake, "t") == main
@@ -141,6 +141,6 @@ def test_on_tag_reads_as_tagged(lake):
 
 
 def test_on_missing_ref_refused(lake):
-    with pytest.raises(metalake.UsageError, match="no ref nowhere"):
+    with pytest.raises(metalake.UsageError, match="ref nowhere not found"):
         lake.on("nowhere")
     assert lake.ref == "main"

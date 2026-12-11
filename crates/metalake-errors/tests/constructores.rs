@@ -3942,42 +3942,40 @@ fn every_constructor_builds_its_condition() {
             "invalid lake path s3://lake/t/f.parquet",
         ),
         (
-            InvalidMaintenanceScope::new("test.default.orders").into(),
+            InvalidMaintenanceScope::new().table("test.default.orders").into(),
             "INVALID_MAINTENANCE_SCOPE",
             "invalid maintenance scope: table test.default.orders",
         ),
         (
-            InvalidMaintenanceScope::new("test.default.orders").into(),
+            InvalidMaintenanceScope::new().into(),
             "INVALID_MAINTENANCE_SCOPE",
-            "invalid maintenance scope: table test.default.orders",
+            "invalid maintenance scope",
         ),
         (
-            InvalidMaintenanceScope::new("test.default.orders")
+            InvalidMaintenanceScope::new()
+                .table("test.default.orders")
                 .unsupported_task()
                 .into(),
             "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK",
             "invalid maintenance scope (unsupported task): table test.default.orders",
         ),
         (
-            InvalidMaintenanceScope::new("test.default.orders")
-                .unsupported_task()
-                .into(),
+            InvalidMaintenanceScope::new().unsupported_task().into(),
             "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK",
-            "invalid maintenance scope (unsupported task): table test.default.orders",
+            "invalid maintenance scope (unsupported task)",
         ),
         (
-            InvalidMaintenanceScope::new("test.default.orders")
+            InvalidMaintenanceScope::new()
+                .table("test.default.orders")
                 .missing_table()
                 .into(),
             "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE",
             "invalid maintenance scope (missing table): table test.default.orders",
         ),
         (
-            InvalidMaintenanceScope::new("test.default.orders")
-                .missing_table()
-                .into(),
+            InvalidMaintenanceScope::new().missing_table().into(),
             "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE",
-            "invalid maintenance scope (missing table): table test.default.orders",
+            "invalid maintenance scope (missing table)",
         ),
         (
             InvalidMaintenanceTask::new("amount", ["a", "b"]).into(),
@@ -5026,14 +5024,14 @@ fn every_constructor_builds_its_condition() {
             "local engine amount process failed: connection reset: retried, gave up",
         ),
         (
-            LocalPostgresNotFound::new("s3://lake/t/f.parquet").into(),
+            LocalPostgresNotFound::new().lake("s3://lake/t/f.parquet").into(),
             "LOCAL_POSTGRES_NOT_FOUND",
             "local postgres not found: lake s3://lake/t/f.parquet",
         ),
         (
-            LocalPostgresNotFound::new("s3://lake/t/f.parquet").into(),
+            LocalPostgresNotFound::new().into(),
             "LOCAL_POSTGRES_NOT_FOUND",
-            "local postgres not found: lake s3://lake/t/f.parquet",
+            "local postgres not found",
         ),
         (
             LocalPostgresSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
@@ -6883,7 +6881,8 @@ fn every_constructor_builds_its_condition() {
             "table test.default.orders already exists: ref main, operation amount",
         ),
         (
-            TableNotFound::new("test.default.orders", "main")
+            TableNotFound::new("test.default.orders")
+                .r#ref("main")
                 .namespace("test.default.orders")
                 .pipeline("amount")
                 .seq(42)
@@ -6893,12 +6892,13 @@ fn every_constructor_builds_its_condition() {
             "table test.default.orders not found: ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
         ),
         (
-            TableNotFound::new("test.default.orders", "main").into(),
+            TableNotFound::new("test.default.orders").into(),
             "TABLE_NOT_FOUND",
-            "table test.default.orders not found: ref main",
+            "table test.default.orders not found",
         ),
         (
-            TableNotFound::new("test.default.orders", "main")
+            TableNotFound::new("test.default.orders")
+                .r#ref("main")
                 .namespace("test.default.orders")
                 .pipeline("amount")
                 .seq(42)
@@ -6909,12 +6909,13 @@ fn every_constructor_builds_its_condition() {
             "table test.default.orders not found (at sequence): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
         ),
         (
-            TableNotFound::new("test.default.orders", "main").at_sequence().into(),
+            TableNotFound::new("test.default.orders").at_sequence().into(),
             "TABLE_NOT_FOUND.AT_SEQUENCE",
-            "table test.default.orders not found (at sequence): ref main",
+            "table test.default.orders not found (at sequence)",
         ),
         (
-            TableNotFound::new("test.default.orders", "main")
+            TableNotFound::new("test.default.orders")
+                .r#ref("main")
                 .namespace("test.default.orders")
                 .pipeline("amount")
                 .seq(42)
@@ -6925,12 +6926,13 @@ fn every_constructor_builds_its_condition() {
             "table test.default.orders not found (in any branch): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
         ),
         (
-            TableNotFound::new("test.default.orders", "main").in_any_branch().into(),
+            TableNotFound::new("test.default.orders").in_any_branch().into(),
             "TABLE_NOT_FOUND.IN_ANY_BRANCH",
-            "table test.default.orders not found (in any branch): ref main",
+            "table test.default.orders not found (in any branch)",
         ),
         (
-            TableNotFound::new("test.default.orders", "main")
+            TableNotFound::new("test.default.orders")
+                .r#ref("main")
                 .namespace("test.default.orders")
                 .pipeline("amount")
                 .seq(42)
@@ -6941,14 +6943,13 @@ fn every_constructor_builds_its_condition() {
             "table test.default.orders not found (at statement start): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
         ),
         (
-            TableNotFound::new("test.default.orders", "main")
-                .at_statement_start()
-                .into(),
+            TableNotFound::new("test.default.orders").at_statement_start().into(),
             "TABLE_NOT_FOUND.AT_STATEMENT_START",
-            "table test.default.orders not found (at statement start): ref main",
+            "table test.default.orders not found (at statement start)",
         ),
         (
-            TableNotFound::new("test.default.orders", "main")
+            TableNotFound::new("test.default.orders")
+                .r#ref("main")
                 .namespace("test.default.orders")
                 .pipeline("amount")
                 .seq(42)
@@ -6959,9 +6960,9 @@ fn every_constructor_builds_its_condition() {
             "table test.default.orders not found (in table list): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
         ),
         (
-            TableNotFound::new("test.default.orders", "main").in_table_list().into(),
+            TableNotFound::new("test.default.orders").in_table_list().into(),
             "TABLE_NOT_FOUND.IN_TABLE_LIST",
-            "table test.default.orders not found (in table list): ref main",
+            "table test.default.orders not found (in table list)",
         ),
         (
             TableSnapshotConflict::new("test.default.orders").into(),

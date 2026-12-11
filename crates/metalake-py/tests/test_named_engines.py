@@ -41,7 +41,7 @@ def test_named_listed_found_and_forgotten(lake, directory):
     assert [e.name for e in lake.engines()] == ["trino_prod"]
     assert lake.engine("trino_prod").url == "https://trino.example:8443"
 
-    with pytest.raises(metalake.UsageError, match="--replace"):
+    with pytest.raises(metalake.UsageError, match="engine trino_prod already exists"):
         lake.add_engine("trino_prod", url="https://other:8443", user="ana")
     assert lake.add_engine("trino_prod", url="https://other:8443", user="ana", replace=True).url == "https://other:8443"
 
@@ -54,10 +54,10 @@ def test_named_listed_found_and_forgotten(lake, directory):
 @pytest.mark.parametrize(
     ("name", "kwargs", "says"),
     [
-        ("Trino-Prod", {"url": "https://t:8443", "user": "ana"}, "lowercase"),
-        ("t", {"url": "ftp://t", "user": "ana"}, "http or https"),
-        ("t", {"url": "https://t:8443"}, "name the user"),
-        ("t", {"url": "https://t:8443", "user": "ana", "type": "oracle"}, "the types are"),
+        ("Trino-Prod", {"url": "https://t:8443", "user": "ana"}, r"name \(malformed\)"),
+        ("t", {"url": "ftp://t", "user": "ana"}, r"url \(unsupported scheme\)"),
+        ("t", {"url": "https://t:8443"}, r"credential \(missing user\)"),
+        ("t", {"url": "https://t:8443", "user": "ana", "type": "oracle"}, r"option value \(unsupported value\)"),
     ],
 )
 def test_refused_before_it_is_written(lake, name, kwargs, says):

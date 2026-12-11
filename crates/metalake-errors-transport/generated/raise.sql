@@ -344,7 +344,7 @@ begin
     )::text;
 end $$;
 
--- CANNOT_MERGE_PARTIAL_COMMIT: SQLSTATE 55000 · usage · never. Optional: seq.
+-- CANNOT_MERGE_PARTIAL_COMMIT: SQLSTATE 55000 · conflict · never. Optional: seq.
 create or replace function @schema@.raise_cannot_merge_partial_commit(
   commit bigint,
   seq bigint default null
@@ -2790,18 +2790,18 @@ begin
     )::text;
 end $$;
 
--- INVALID_MAINTENANCE_SCOPE: SQLSTATE 22023 · usage · never. Subconditions, by `reason`: UNSUPPORTED_TASK,
--- MISSING_TABLE.
+-- INVALID_MAINTENANCE_SCOPE: SQLSTATE 22023 · usage · never. Optional: table. Subconditions, by `reason`:
+-- UNSUPPORTED_TASK, MISSING_TABLE.
 create or replace function @schema@.raise_invalid_maintenance_scope(
-  "table" text,
+  "table" text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'UNSUPPORTED_TASK' then 'invalid maintenance scope (unsupported task): table <table>'
-    when 'MISSING_TABLE' then 'invalid maintenance scope (missing table): table <table>'
-    else 'invalid maintenance scope: table <table>'
+    when 'UNSUPPORTED_TASK' then 'invalid maintenance scope (unsupported task)[, table <table>]'
+    when 'MISSING_TABLE' then 'invalid maintenance scope (missing table)[, table <table>]'
+    else 'invalid maintenance scope[, table <table>]'
   end;
 begin
   if reason is not null and reason not in ('UNSUPPORTED_TASK', 'MISSING_TABLE') then
@@ -3648,13 +3648,15 @@ begin
     )::text;
 end $$;
 
--- LOCAL_POSTGRES_NOT_FOUND: SQLSTATE 55000 · usage · never.
-create or replace function @schema@.raise_local_postgres_not_found(lake text) returns void
+-- LOCAL_POSTGRES_NOT_FOUND: SQLSTATE 55000 · usage · never. Optional: lake.
+create or replace function @schema@.raise_local_postgres_not_found(
+  lake text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '55000',
-    message = @schema@.render('local postgres not found: lake <lake>', jsonb_build_object('lake', lake)),
+    message = @schema@.render('local postgres not found[, lake <lake>]', jsonb_build_object('lake', lake)),
     detail = jsonb_build_object(
       'condition', 'LOCAL_POSTGRES_NOT_FOUND',
       'params', jsonb_strip_nulls(jsonb_build_object('lake', lake))
@@ -5433,11 +5435,11 @@ begin
     )::text;
 end $$;
 
--- TABLE_NOT_FOUND: SQLSTATE 42P01 · usage · never. Optional: namespace, pipeline, seq, tables. Subconditions, by
+-- TABLE_NOT_FOUND: SQLSTATE 42P01 · usage · never. Optional: ref, namespace, pipeline, seq, tables. Subconditions, by
 -- `reason`: AT_SEQUENCE, IN_ANY_BRANCH, AT_STATEMENT_START, IN_TABLE_LIST.
 create or replace function @schema@.raise_table_not_found(
   "table" text,
-  ref text,
+  ref text default null,
   namespace text default null,
   pipeline text default null,
   seq bigint default null,
@@ -5447,11 +5449,11 @@ create or replace function @schema@.raise_table_not_found(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'AT_SEQUENCE' then 'table <table> not found (at sequence): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    when 'IN_ANY_BRANCH' then 'table <table> not found (in any branch): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    when 'AT_STATEMENT_START' then 'table <table> not found (at statement start): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    when 'IN_TABLE_LIST' then 'table <table> not found (in table list): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    else 'table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'AT_SEQUENCE' then 'table <table> not found (at sequence)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'IN_ANY_BRANCH' then 'table <table> not found (in any branch)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'AT_STATEMENT_START' then 'table <table> not found (at statement start)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'IN_TABLE_LIST' then 'table <table> not found (in table list)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    else 'table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
   end;
 begin
   if reason is not null and reason not in ('AT_SEQUENCE', 'IN_ANY_BRANCH', 'AT_STATEMENT_START', 'IN_TABLE_LIST') then

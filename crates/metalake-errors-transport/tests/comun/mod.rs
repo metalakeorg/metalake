@@ -27,7 +27,8 @@ pub fn sequence_out_of_range() -> Report {
 
 /// A table that does not exist, with an optional parameter and a subcondition, an operation and a span.
 pub fn table_not_found() -> Report {
-    let condition = TableNotFound::new("demo.missing", "main")
+    let condition = TableNotFound::new("demo.missing")
+        .r#ref("main")
         .namespace("demo")
         .at_statement_start();
     Report::decoded(

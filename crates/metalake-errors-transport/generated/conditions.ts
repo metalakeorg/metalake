@@ -932,13 +932,13 @@ export interface InvalidLakePath {
   params: { path: string; catalog?: string };
 }
 
-/** `INVALID_MAINTENANCE_SCOPE`: invalid maintenance scope: table <table> */
+/** `INVALID_MAINTENANCE_SCOPE`: invalid maintenance scope[, table <table>] */
 export interface InvalidMaintenanceScope {
   condition:
     | 'INVALID_MAINTENANCE_SCOPE'
     | 'INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK'
     | 'INVALID_MAINTENANCE_SCOPE.MISSING_TABLE';
-  params: { table: string };
+  params: { table?: string };
 }
 
 /** `INVALID_MAINTENANCE_TASK`: invalid maintenance task <task>: known <known> */
@@ -1221,10 +1221,10 @@ export interface LocalEngineProcessFailed {
   params: { engine: string; cause: string };
 }
 
-/** `LOCAL_POSTGRES_NOT_FOUND`: local postgres not found: lake <lake> */
+/** `LOCAL_POSTGRES_NOT_FOUND`: local postgres not found[, lake <lake>] */
 export interface LocalPostgresNotFound {
   condition: 'LOCAL_POSTGRES_NOT_FOUND';
-  params: { lake: string };
+  params: { lake?: string };
 }
 
 /** `LOCAL_POSTGRES_SETUP_FAILED`: local postgres setup failed[, lake <lake>]: <cause> */
@@ -1852,7 +1852,7 @@ export interface TableAlreadyExists {
   params: { table: string; ref: string; operation: string };
 }
 
-/** `TABLE_NOT_FOUND`: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
+/** `TABLE_NOT_FOUND`: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
 export interface TableNotFound {
   condition:
     | 'TABLE_NOT_FOUND'
@@ -1860,7 +1860,7 @@ export interface TableNotFound {
     | 'TABLE_NOT_FOUND.IN_ANY_BRANCH'
     | 'TABLE_NOT_FOUND.AT_STATEMENT_START'
     | 'TABLE_NOT_FOUND.IN_TABLE_LIST';
-  params: { table: string; ref: string; namespace?: string; pipeline?: string; seq?: string; tables?: string };
+  params: { table: string; ref?: string; namespace?: string; pipeline?: string; seq?: string; tables?: string };
 }
 
 /** `TABLE_SNAPSHOT_CONFLICT`: table <table> snapshot conflict */

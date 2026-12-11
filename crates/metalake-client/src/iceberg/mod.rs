@@ -113,7 +113,9 @@ impl Iceberg<'_> {
         }
         if !missing.is_empty() {
             return Err(Error::new(
-                TableNotFound::new((missing.join(", ")).to_string(), on.name()).in_table_list(),
+                TableNotFound::new((missing.join(", ")).to_string())
+                    .r#ref(on.name())
+                    .in_table_list(),
             ));
         }
         let mut changed = Vec::new();

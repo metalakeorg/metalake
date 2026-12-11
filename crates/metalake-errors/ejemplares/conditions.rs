@@ -3235,7 +3235,7 @@ impl From<TableAlreadyExists> for Error {
 
 // ── TABLE_NOT_FOUND ──────────────────────────────────────────────────────────────────────────────────────────
 
-/// `TABLE_NOT_FOUND`: `table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]`
+/// `TABLE_NOT_FOUND`: `table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]`
 ///
 /// SQLSTATE `42P01` · usage · never retried · HTTP 404 · area `catalogs`.
 #[derive(Debug, Clone, PartialEq)]
@@ -3243,8 +3243,8 @@ impl From<TableAlreadyExists> for Error {
 pub struct TableNotFound {
     /// `table`: `qualified_name`.
     pub table: QualifiedName,
-    /// `ref`: `ref_name`.
-    pub r#ref: RefName,
+    /// `ref`: `ref_name` (optional).
+    pub r#ref: Option<RefName>,
     /// `namespace`: `qualified_name` (optional).
     pub namespace: Option<QualifiedName>,
     /// `pipeline`: `identifier` (optional).
@@ -3298,8 +3298,8 @@ impl TableNotFound {
         message: &[
             Lit("table "),
             Mark(0),
-            Lit(" not found: ref "),
-            Mark(1),
+            Lit(" not found"),
+            Opt(&[Lit(", ref "), Mark(1)]),
             Opt(&[Lit(", namespace "), Mark(2)]),
             Opt(&[Lit(", pipeline "), Mark(3)]),
             Opt(&[Lit(", seq "), Mark(4)]),
@@ -3314,7 +3314,7 @@ impl TableNotFound {
             ParamSpec {
                 name: "ref",
                 ty: "ref_name",
-                optional: false,
+                optional: true,
             },
             ParamSpec {
                 name: "namespace",
@@ -3343,8 +3343,8 @@ impl TableNotFound {
                 message: &[
                     Lit("table "),
                     Mark(0),
-                    Lit(" not found (at sequence): ref "),
-                    Mark(1),
+                    Lit(" not found (at sequence)"),
+                    Opt(&[Lit(", ref "), Mark(1)]),
                     Opt(&[Lit(", namespace "), Mark(2)]),
                     Opt(&[Lit(", pipeline "), Mark(3)]),
                     Opt(&[Lit(", seq "), Mark(4)]),
@@ -3357,8 +3357,8 @@ impl TableNotFound {
                 message: &[
                     Lit("table "),
                     Mark(0),
-                    Lit(" not found (in any branch): ref "),
-                    Mark(1),
+                    Lit(" not found (in any branch)"),
+                    Opt(&[Lit(", ref "), Mark(1)]),
                     Opt(&[Lit(", namespace "), Mark(2)]),
                     Opt(&[Lit(", pipeline "), Mark(3)]),
                     Opt(&[Lit(", seq "), Mark(4)]),
@@ -3371,8 +3371,8 @@ impl TableNotFound {
                 message: &[
                     Lit("table "),
                     Mark(0),
-                    Lit(" not found (at statement start): ref "),
-                    Mark(1),
+                    Lit(" not found (at statement start)"),
+                    Opt(&[Lit(", ref "), Mark(1)]),
                     Opt(&[Lit(", namespace "), Mark(2)]),
                     Opt(&[Lit(", pipeline "), Mark(3)]),
                     Opt(&[Lit(", seq "), Mark(4)]),
@@ -3385,8 +3385,8 @@ impl TableNotFound {
                 message: &[
                     Lit("table "),
                     Mark(0),
-                    Lit(" not found (in table list): ref "),
-                    Mark(1),
+                    Lit(" not found (in table list)"),
+                    Opt(&[Lit(", ref "), Mark(1)]),
                     Opt(&[Lit(", namespace "), Mark(2)]),
                     Opt(&[Lit(", pipeline "), Mark(3)]),
                     Opt(&[Lit(", seq "), Mark(4)]),
@@ -3400,10 +3400,10 @@ impl TableNotFound {
     /// Builds `TABLE_NOT_FOUND` with its required parameters.
     #[must_use]
     #[track_caller]
-    pub fn new(table: impl Into<QualifiedName>, r#ref: impl Into<RefName>) -> Self {
+    pub fn new(table: impl Into<QualifiedName>) -> Self {
         Self {
             table: table.into(),
-            r#ref: r#ref.into(),
+            r#ref: None,
             namespace: None,
             pipeline: None,
             seq: None,
@@ -3411,6 +3411,13 @@ impl TableNotFound {
             sub: None,
             site: Site::here(),
         }
+    }
+
+    /// Sets `ref`.
+    #[must_use]
+    pub fn r#ref(mut self, r#ref: impl Into<RefName>) -> Self {
+        self.r#ref = Some(r#ref.into());
+        self
     }
 
     /// Sets `namespace`.
@@ -3487,7 +3494,7 @@ impl TableNotFound {
         };
         Ok(Self {
             table: p.need("table")?,
-            r#ref: p.need("ref")?,
+            r#ref: p.take("ref")?,
             namespace: p.take("namespace")?,
             pipeline: p.take("pipeline")?,
             seq: p.take("seq")?,
@@ -3508,7 +3515,7 @@ impl Condition for TableNotFound {
     fn values(&self) -> Vec<Option<String>> {
         vec![
             Some(self.table.encode()),
-            Some(self.r#ref.encode()),
+            self.r#ref.as_ref().map(ParamValue::encode),
             self.namespace.as_ref().map(ParamValue::encode),
             self.pipeline.as_ref().map(ParamValue::encode),
             self.seq.as_ref().map(ParamValue::encode),

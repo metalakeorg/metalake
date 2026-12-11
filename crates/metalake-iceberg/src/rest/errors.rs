@@ -85,7 +85,7 @@ impl Failure {
     }
 
     pub(crate) fn no_table(name: &str, on: &str) -> Self {
-        Self::of(TableNotFound::new(name, on))
+        Self::of(TableNotFound::new(name).r#ref(on))
     }
 
     pub(crate) fn namespace_exists(name: &str) -> Self {

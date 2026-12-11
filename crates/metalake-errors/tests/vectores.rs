@@ -3786,11 +3786,7 @@ const CASES: &[Case] = &[
         &[("table", "test.default.orders")],
         "invalid maintenance scope: table test.default.orders",
     ),
-    (
-        "INVALID_MAINTENANCE_SCOPE",
-        &[("table", "test.default.orders")],
-        "invalid maintenance scope: table test.default.orders",
-    ),
+    ("INVALID_MAINTENANCE_SCOPE", &[], "invalid maintenance scope"),
     (
         "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK",
         &[("table", "test.default.orders")],
@@ -3798,8 +3794,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK",
-        &[("table", "test.default.orders")],
-        "invalid maintenance scope (unsupported task): table test.default.orders",
+        &[],
+        "invalid maintenance scope (unsupported task)",
     ),
     (
         "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE",
@@ -3808,8 +3804,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE",
-        &[("table", "test.default.orders")],
-        "invalid maintenance scope (missing table): table test.default.orders",
+        &[],
+        "invalid maintenance scope (missing table)",
     ),
     (
         "INVALID_MAINTENANCE_TASK",
@@ -4762,11 +4758,7 @@ const CASES: &[Case] = &[
         &[("lake", "s3://lake/t/f.parquet")],
         "local postgres not found: lake s3://lake/t/f.parquet",
     ),
-    (
-        "LOCAL_POSTGRES_NOT_FOUND",
-        &[("lake", "s3://lake/t/f.parquet")],
-        "local postgres not found: lake s3://lake/t/f.parquet",
-    ),
+    ("LOCAL_POSTGRES_NOT_FOUND", &[], "local postgres not found"),
     (
         "LOCAL_POSTGRES_SETUP_FAILED",
         &[
@@ -6516,8 +6508,8 @@ const CASES: &[Case] = &[
     ),
     (
         "TABLE_NOT_FOUND",
-        &[("table", "test.default.orders"), ("ref", "main")],
-        "table test.default.orders not found: ref main",
+        &[("table", "test.default.orders")],
+        "table test.default.orders not found",
     ),
     (
         "TABLE_NOT_FOUND.AT_SEQUENCE",
@@ -6533,8 +6525,8 @@ const CASES: &[Case] = &[
     ),
     (
         "TABLE_NOT_FOUND.AT_SEQUENCE",
-        &[("table", "test.default.orders"), ("ref", "main")],
-        "table test.default.orders not found (at sequence): ref main",
+        &[("table", "test.default.orders")],
+        "table test.default.orders not found (at sequence)",
     ),
     (
         "TABLE_NOT_FOUND.IN_ANY_BRANCH",
@@ -6550,8 +6542,8 @@ const CASES: &[Case] = &[
     ),
     (
         "TABLE_NOT_FOUND.IN_ANY_BRANCH",
-        &[("table", "test.default.orders"), ("ref", "main")],
-        "table test.default.orders not found (in any branch): ref main",
+        &[("table", "test.default.orders")],
+        "table test.default.orders not found (in any branch)",
     ),
     (
         "TABLE_NOT_FOUND.AT_STATEMENT_START",
@@ -6567,8 +6559,8 @@ const CASES: &[Case] = &[
     ),
     (
         "TABLE_NOT_FOUND.AT_STATEMENT_START",
-        &[("table", "test.default.orders"), ("ref", "main")],
-        "table test.default.orders not found (at statement start): ref main",
+        &[("table", "test.default.orders")],
+        "table test.default.orders not found (at statement start)",
     ),
     (
         "TABLE_NOT_FOUND.IN_TABLE_LIST",
@@ -6584,8 +6576,8 @@ const CASES: &[Case] = &[
     ),
     (
         "TABLE_NOT_FOUND.IN_TABLE_LIST",
-        &[("table", "test.default.orders"), ("ref", "main")],
-        "table test.default.orders not found (in table list): ref main",
+        &[("table", "test.default.orders")],
+        "table test.default.orders not found (in table list)",
     ),
     (
         "TABLE_SNAPSHOT_CONFLICT",

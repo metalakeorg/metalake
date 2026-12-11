@@ -28,9 +28,9 @@ QUERY = "INSERT INTO shop.totals SELECT customer, sum(amount) FROM shop.orders G
 @pytest.mark.parametrize(
     ("name", "query", "says"),
     [
-        ("Totals", QUERY, "not a pipeline's name"),
-        ("totals", "SELECT * FROM shop.orders", "INSERT INTO"),
-        ("totals", "INSERT INTO shop.orders SELECT * FROM shop.orders", "feed itself"),
+        ("Totals", QUERY, "invalid pipeline Totals name"),
+        ("totals", "SELECT * FROM shop.orders", r"\(not insert\)"),
+        ("totals", "INSERT INTO shop.orders SELECT * FROM shop.orders", "cannot write pipeline source"),
         ("totals", "INSERT INTO shop.missing SELECT * FROM shop.orders", "missing"),
     ],
 )
@@ -41,9 +41,9 @@ def test_refused_before_it_runs(lake, name, query, says):
 
 def test_a_written_table_needs_emptying(lake):
     lake.sql("insert into shop.totals values ('ana', 1)")
-    with pytest.raises(metalake.UsageError, match="empty_target"):
+    with pytest.raises(metalake.UsageError, match="pipeline target not empty"):
         lake.create_pipeline("totals", QUERY)
-    with pytest.raises(metalake.UsageError, match="empty_target"):
+    with pytest.raises(metalake.UsageError, match="pipeline target not empty"):
         lake.sql(f"create pipeline totals as {QUERY}")
     with pytest.raises(metalake.UsageError, match="parallelism"):
         lake.create_pipeline("totals", QUERY, parallelism=0)
@@ -51,7 +51,7 @@ def test_a_written_table_needs_emptying(lake):
 
 def test_none_yet(lake):
     assert lake.pipelines() == []
-    with pytest.raises(metalake.UsageError, match="no pipeline"):
+    with pytest.raises(metalake.UsageError, match="pipeline totals not found"):
         lake.pipeline("totals")
     shown = lake.sql("show pipelines")
     # A pipeline's tables say no ref: its `ref` does (I7).
@@ -61,5 +61,5 @@ def test_none_yet(lake):
     # A batch takes a pipeline's verbs among other statements, in order, and answers the last.
     assert lake.sql("select 1; show pipelines").columns[:2] == ["name", "state"]
     assert lake.sql("show pipelines; select 1 as one").columns == ["one"]
-    with pytest.raises(metalake.UsageError, match="no pipeline"):
+    with pytest.raises(metalake.UsageError, match="pipeline totals not found"):
         lake.sql("alter pipeline totals suspend")

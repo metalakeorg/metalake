@@ -154,7 +154,7 @@ def test_iterator_single_thread_result_shared(lake):
     thread = threading.Thread(target=first, daemon=True)
     thread.start()
     time.sleep(0.3)
-    with pytest.raises(metalake.MetaLakeError, match="another thread"):
+    with pytest.raises(metalake.MetaLakeError, match="concurrent result read"):
         next(reading)
     second = iter(lake.sql("select k from t"))
     assert next(second).num_rows == 3

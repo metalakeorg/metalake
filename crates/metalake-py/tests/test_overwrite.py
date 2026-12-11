@@ -71,7 +71,7 @@ def test_branch_isolation(lake, table, directory, on_ref):
 
 
 def test_missing_column_raises(lake, table, directory):
-    with pytest.raises(metalake.UsageError, match="missing"):
+    with pytest.raises(metalake.UsageError, match="write columns mismatch"):
         lake.table(table).overwrite(pl.DataFrame({"z": [1]}))
     assert rows(lake, table) == [(1,), (2,)]
 

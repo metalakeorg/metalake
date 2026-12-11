@@ -98,14 +98,15 @@ impl Lake {
         let scoped = request.on.is_some() || request.table.is_some();
         let strays = matches!(request.task, Some(Task::Strays));
         if scoped && !strays && !request.task.is_some_and(Task::by_table) {
-            return Err(Error::new(
-                InvalidMaintenanceScope::new(request.table.clone().unwrap_or_default()).unsupported_task(),
-            ));
+            let scope = InvalidMaintenanceScope::new();
+            let scope = match &request.table {
+                Some(table) => scope.table(table.as_str()),
+                None => scope,
+            };
+            return Err(Error::new(scope.unsupported_task()));
         }
         if strays && request.table.is_none() {
-            return Err(Error::new(
-                InvalidMaintenanceScope::new(request.table.clone().unwrap_or_default()).missing_table(),
-            ));
+            return Err(Error::new(InvalidMaintenanceScope::new().missing_table()));
         }
         let tasks = request.task.as_ref().map_or(&ORDER[..], std::slice::from_ref);
 
@@ -148,9 +149,10 @@ impl Lake {
                     }
                 }
                 let name = request.table.as_deref().unwrap_or_default();
-                return Err(Error::new(
-                    TableNotFound::new(name, request.on.clone().unwrap_or_default()).in_any_branch(),
-                ));
+                return Err(Error::new(in_any_branch(
+                    TableNotFound::new(name),
+                    request.on.as_deref(),
+                )));
             }
             Task::Flush | Task::Compact | Task::Footers => {
                 let storage = self.storage()?;
@@ -168,9 +170,10 @@ impl Lake {
                     }
                 }
                 if let (false, Some(name)) = (found, &request.table) {
-                    return Err(Error::new(
-                        TableNotFound::new(name, request.on.clone().unwrap_or_default()).in_any_branch(),
-                    ));
+                    return Err(Error::new(in_any_branch(
+                        TableNotFound::new(name.as_str()),
+                        request.on.as_deref(),
+                    )));
                 }
             }
         }
@@ -220,4 +223,13 @@ async fn tables(request: &MaintainRequest, on: &Ref) -> Result<Vec<Table>> {
         tables.push(on.table(&namespace, &table.name).await?);
     }
     Ok(tables)
+}
+
+/// A table no branch has: on the ref asked for, when one was.
+fn in_any_branch(missing: TableNotFound, on: Option<&str>) -> TableNotFound {
+    match on {
+        Some(on) => missing.r#ref(on),
+        None => missing,
+    }
+    .in_any_branch()
 }

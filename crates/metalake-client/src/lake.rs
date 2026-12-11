@@ -130,12 +130,11 @@ impl Location {
 
     fn cluster(&self) -> Result<Cluster> {
         let local = self.local.as_ref().ok_or_else(|| {
-            Error::new(LocalPostgresNotFound::new(
-                self.directory
-                    .as_deref()
-                    .map(|d| d.display().to_string())
-                    .unwrap_or_default(),
-            ))
+            let missing = LocalPostgresNotFound::new();
+            Error::new(match self.directory.as_deref() {
+                Some(directory) => missing.lake(directory.display().to_string()),
+                None => missing,
+            })
         })?;
         Cluster::open(local, Binaries::find()?)
     }

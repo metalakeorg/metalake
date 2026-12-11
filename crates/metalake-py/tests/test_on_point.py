@@ -119,7 +119,7 @@ def test_a_ref_named_with_at_is_refused(lake):
 
 
 def test_a_point_that_is_none_changes_nothing(lake):
-    with pytest.raises(metalake.UsageError, match="neither a sequence nor a time"):
+    with pytest.raises(metalake.UsageError, match=r"malformed point \(ref point\): value soon"):
         lake.on("main@soon")
     with pytest.raises(metalake.UsageError, match="no ref nothing@1"):
         lake.on("nothing@1")
@@ -130,6 +130,6 @@ def test_the_engines_lake_iceberg_connected_take_no_point(lake):
     pytest.importorskip("duckdb")
     mark = lake.log("main", limit=1)[0].seq
     lake.iceberg.duckdb()
-    with pytest.raises(metalake.UsageError, match="follow a ref"):
+    with pytest.raises(metalake.UsageError, match="cannot move to point with engines"):
         lake.on(f"main@{mark}")
     assert lake.ref == "main"

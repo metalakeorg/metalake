@@ -204,7 +204,7 @@ class TableAlreadyExists(UsageError):
 
 
 class TableNotFound(UsageError):
-    """TABLE_NOT_FOUND: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
+    """TABLE_NOT_FOUND: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
 
     SQLSTATE 42P01 · usage · never retried · HTTP 404.
     Subconditions: AT_SEQUENCE, IN_ANY_BRANCH, AT_STATEMENT_START, IN_TABLE_LIST.

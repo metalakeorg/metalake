@@ -123,7 +123,7 @@ export interface TableAlreadyExists {
   params: { table: string; ref: string; operation: string };
 }
 
-/** `TABLE_NOT_FOUND`: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
+/** `TABLE_NOT_FOUND`: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
 export interface TableNotFound {
   condition:
     | 'TABLE_NOT_FOUND'
@@ -131,7 +131,7 @@ export interface TableNotFound {
     | 'TABLE_NOT_FOUND.IN_ANY_BRANCH'
     | 'TABLE_NOT_FOUND.AT_STATEMENT_START'
     | 'TABLE_NOT_FOUND.IN_TABLE_LIST';
-  params: { table: string; ref: string; namespace?: string; pipeline?: string; seq?: string; tables?: string };
+  params: { table: string; ref?: string; namespace?: string; pipeline?: string; seq?: string; tables?: string };
 }
 
 /** `TABLE_SNAPSHOT_CONFLICT`: table <table> snapshot conflict */

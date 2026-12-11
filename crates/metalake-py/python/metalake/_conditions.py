@@ -264,10 +264,10 @@ class CannotDropSessionRef(UsageError):
     class_: ClassVar[str] = "condition"
 
 
-class CannotMergePartialCommit(UsageError):
+class CannotMergePartialCommit(ConflictError):
     """CANNOT_MERGE_PARTIAL_COMMIT: cannot merge partial commit <commit>[, seq <seq>]
 
-    SQLSTATE 55000 · usage · never retried · HTTP 409.
+    SQLSTATE 55000 · conflict · never retried · HTTP 409.
     """
 
     name: ClassVar[str] = "CANNOT_MERGE_PARTIAL_COMMIT"
@@ -1701,7 +1701,7 @@ class InvalidLakePath(UsageError):
 
 
 class InvalidMaintenanceScope(UsageError):
-    """INVALID_MAINTENANCE_SCOPE: invalid maintenance scope: table <table>
+    """INVALID_MAINTENANCE_SCOPE: invalid maintenance scope[, table <table>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: UNSUPPORTED_TASK, MISSING_TABLE.
@@ -2219,7 +2219,7 @@ class LocalEngineProcessFailed(MetaLakeError):
 
 
 class LocalPostgresNotFound(UsageError):
-    """LOCAL_POSTGRES_NOT_FOUND: local postgres not found: lake <lake>
+    """LOCAL_POSTGRES_NOT_FOUND: local postgres not found[, lake <lake>]
 
     SQLSTATE 55000 · usage · never retried · HTTP 409.
     """
@@ -3467,7 +3467,7 @@ class TableAlreadyExists(UsageError):
 
 
 class TableNotFound(UsageError):
-    """TABLE_NOT_FOUND: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
+    """TABLE_NOT_FOUND: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
 
     SQLSTATE 42P01 · usage · never retried · HTTP 404.
     Subconditions: AT_SEQUENCE, IN_ANY_BRANCH, AT_STATEMENT_START, IN_TABLE_LIST.

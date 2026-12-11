@@ -21,7 +21,7 @@ def test_context_manager(directory):
     with metalake.connect(directory) as lake:
         assert isinstance(lake, metalake.Lake)
         assert lake.status().schema == "metalake"
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         lake.status()
 
 
@@ -29,7 +29,7 @@ def test_context_manager_propagates_exception(directory):
     with pytest.raises(ZeroDivisionError):
         with metalake.connect(directory) as lake:
             1 / 0
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         lake.refs()
 
 
@@ -39,15 +39,15 @@ def test_closed_lake_invalidates_handles(directory):
     result = lake.sql("select k from t")
     reading = iter(lake.sql("select k from t"))
     lake.close()
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         table.append(pl.DataFrame({"k": [2]}))
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         table.columns
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         result.to_polars()
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         iter(result)
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         next(reading)
 
 
@@ -60,7 +60,7 @@ def test_close_is_idempotent(directory):
 def test_closed_lake_context_manager_raises(directory):
     lake = metalake.connect(directory)
     lake.close()
-    with pytest.raises(metalake.UsageError, match="closed Lake"):
+    with pytest.raises(metalake.UsageError, match="not open"):
         with lake:
             pass
 

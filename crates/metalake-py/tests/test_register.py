@@ -49,7 +49,7 @@ def test_register_in_sql_then_again_in_python(directory):
 
 def test_register_needs_a_table(directory):
     lake = metalake.connect(directory / "lake")
-    with pytest.raises(ValueError, match="needs the table"):
+    with pytest.raises(ValueError, match="missing register table"):
         lake.register("/x")
 
 

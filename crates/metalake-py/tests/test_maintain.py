@@ -40,7 +40,7 @@ def test_task_order(lake):
 
 
 def test_strays_requires_table(lake):
-    with pytest.raises(metalake.UsageError, match="name the table"):
+    with pytest.raises(metalake.UsageError, match=r"invalid maintenance scope \(missing table\)"):
         lake.maintain("strays")
     done = lake.maintain("strays", table="default.default.small")
     assert [(d.task, d.table, d.result) for d in done] == [("strays", "default.default.small", 0)]
@@ -70,19 +70,19 @@ def test_compact_table_on_some_branches(lake):
     assert {d.on for d in lake.maintain("compact", table="default.default.later")} == {"main"}
     with pytest.raises(metalake.MetaLakeError, match="later"):
         lake.maintain("compact", table="default.default.later", on="before_it")
-    with pytest.raises(metalake.MetaLakeError, match="no branch has the table default.default.nowhere"):
+    with pytest.raises(metalake.MetaLakeError, match=r"table default\.default\.nowhere not found \(in any branch\)"):
         lake.maintain("compact", table="default.default.nowhere")
 
 
 def test_filter_limited_to_rewrites(lake):
-    with pytest.raises(metalake.UsageError, match="flush, compact, footers and strays"):
+    with pytest.raises(metalake.UsageError, match=r"invalid maintenance scope \(unsupported task\)"):
         lake.maintain("expire", table="default.default.small")
-    with pytest.raises(metalake.UsageError, match="flush, compact, footers and strays"):
+    with pytest.raises(metalake.UsageError, match=r"invalid maintenance scope \(unsupported task\)"):
         lake.maintain(on="main")
 
 
 def test_missing_branch_raises(lake):
-    with pytest.raises(metalake.MetaLakeError, match="no branch nobody"):
+    with pytest.raises(metalake.MetaLakeError, match="ref nobody not found"):
         lake.maintain("compact", on="nobody")
 
 

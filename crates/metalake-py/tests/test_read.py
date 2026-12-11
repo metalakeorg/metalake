@@ -140,7 +140,7 @@ def test_second_thread_on_iterator_raises(lake):
     worker.start()
     started.wait()
     time.sleep(0.3)
-    with pytest.raises(metalake.MetaLakeError, match="another thread"):
+    with pytest.raises(metalake.MetaLakeError, match="concurrent result read"):
         next(result)
     del result
     worker.join(timeout=0.5)

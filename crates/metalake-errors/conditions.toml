@@ -304,7 +304,7 @@ params = [
 class = "condition"
 area = "refs"
 sqlstate = "55000"
-kind = "usage"
+kind = "conflict"
 retry = "never"
 http = 409
 rules = ["MRG-7"]
@@ -2486,17 +2486,17 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid maintenance scope: table <table>"
+message = "invalid maintenance scope[, table <table>]"
 params = [
-  { name = "table", type = "qualified_name" },
+  { name = "table", type = "qualified_name", optional = true },
 ]
 
 [conditions.INVALID_MAINTENANCE_SCOPE.sub.UNSUPPORTED_TASK]
-message = "invalid maintenance scope (unsupported task): table <table>"
+message = "invalid maintenance scope (unsupported task)[, table <table>]"
 params = []
 
 [conditions.INVALID_MAINTENANCE_SCOPE.sub.MISSING_TABLE]
-message = "invalid maintenance scope (missing table): table <table>"
+message = "invalid maintenance scope (missing table)[, table <table>]"
 params = []
 
 [conditions.INVALID_MAINTENANCE_TASK]
@@ -3173,9 +3173,9 @@ sqlstate = "55000"
 kind = "usage"
 retry = "never"
 http = 409
-message = "local postgres not found: lake <lake>"
+message = "local postgres not found[, lake <lake>]"
 params = [
-  { name = "lake", type = "path" },
+  { name = "lake", type = "path", optional = true },
 ]
 
 [conditions.LOCAL_POSTGRES_SETUP_FAILED]
@@ -4640,10 +4640,10 @@ sqlstate = "42P01"
 kind = "usage"
 retry = "never"
 http = 404
-message = "table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+message = "table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
 params = [
   { name = "table", type = "qualified_name" },
-  { name = "ref", type = "ref_name" },
+  { name = "ref", type = "ref_name", optional = true },
   { name = "namespace", type = "qualified_name", optional = true },
   { name = "pipeline", type = "identifier", optional = true },
   { name = "seq", type = "commit_seq", optional = true },
@@ -4651,19 +4651,19 @@ params = [
 ]
 
 [conditions.TABLE_NOT_FOUND.sub.AT_SEQUENCE]
-message = "table <table> not found (at sequence): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+message = "table <table> not found (at sequence)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
 params = []
 
 [conditions.TABLE_NOT_FOUND.sub.IN_ANY_BRANCH]
-message = "table <table> not found (in any branch): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+message = "table <table> not found (in any branch)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
 params = []
 
 [conditions.TABLE_NOT_FOUND.sub.AT_STATEMENT_START]
-message = "table <table> not found (at statement start): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+message = "table <table> not found (at statement start)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
 params = []
 
 [conditions.TABLE_NOT_FOUND.sub.IN_TABLE_LIST]
-message = "table <table> not found (in table list): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
+message = "table <table> not found (in table list)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]"
 params = []
 
 [conditions.TABLE_SNAPSHOT_CONFLICT]
