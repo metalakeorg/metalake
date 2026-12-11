@@ -56,7 +56,7 @@ impl Drop for Pump {
 }
 
 impl Pump {
-    fn start(prepared: Arc<Prepared>, ahead: Ahead) -> Self {
+    fn start(prepared: Arc<Prepared>, ahead: Ahead) -> Result<Self, metalake_client::Error> {
         let (sender, batches) = channel();
         let room = Arc::new(Semaphore::new(match ahead {
             Ahead::Some => AHEAD,
@@ -88,14 +88,14 @@ impl Pump {
                 };
                 permit.forget();
             }
-        });
-        Self {
+        })?;
+        Ok(Self {
             batches,
             room,
             task,
             ahead,
             asked: false,
-        }
+        })
     }
 
     /// The next batch, none at the end, or an error if this wait ran out.
@@ -219,7 +219,7 @@ impl QueryResult {
     fn reader<'py>(&self, py: Python<'py>, stopped: &Slot) -> PyResult<Bound<'py, PyRecordBatchReader>> {
         self.owner.check(py, "Result")?;
         let reader = Reader {
-            pump: Pump::start(self.prepared.clone(), self.ahead),
+            pump: Pump::start(self.prepared.clone(), self.ahead).map_err(|e| to_python(py, e))?,
             schema: self.prepared.schema(),
             stopped: stopped.clone(),
         };
@@ -331,7 +331,9 @@ impl QueryResult {
         self.owner.check(py, "Result")?;
         Ok(Batches {
             owner: self.owner.clone(),
-            pump: Mutex::new(Some(Pump::start(self.prepared.clone(), self.ahead))),
+            pump: Mutex::new(Some(
+                Pump::start(self.prepared.clone(), self.ahead).map_err(|e| to_python(py, e))?,
+            )),
         })
     }
 }

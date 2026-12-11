@@ -33,8 +33,9 @@ pub fn raised(
         name: condition,
         params: params.into_iter().collect(),
     };
+    // A name the catalog does not have is UNKNOWN_CONDITION, as the Postgres codec answers one.
     let decoded = metalake_errors::Error::decode(&raw)
-        .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{}: {e:?}", raw.name)))?;
+        .unwrap_or_else(|_| metalake_errors_transport::codec::entrada::unknown(&raw));
     let exception = metalake_errors_transport::codec::python::project(py, &Report::new(decoded))?;
     Ok(exception.value(py).clone().unbind())
 }
