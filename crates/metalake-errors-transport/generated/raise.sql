@@ -2184,6 +2184,24 @@ begin
     )::text;
 end $$;
 
+-- INVALID_CLI_ARGUMENTS: SQLSTATE 22023 · usage · never. Optional: argument, cause.
+create or replace function @schema@.raise_invalid_cli_arguments(
+  argument text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('invalid cli arguments[, argument <argument>][: <cause>]', jsonb_build_object(
+      'argument', argument, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_CLI_ARGUMENTS',
+      'params', jsonb_strip_nulls(jsonb_build_object('argument', argument, 'cause', cause))
+    )::text;
+end $$;
+
 -- INVALID_CLUSTER_KEY: SQLSTATE 42P16 · usage · never.
 create or replace function @schema@.raise_invalid_cluster_key(cluster_key text[]) returns void
 language plpgsql as $$

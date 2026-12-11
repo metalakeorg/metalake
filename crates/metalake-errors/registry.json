@@ -3378,6 +3378,17 @@
    "sqlstate": "42601",
    "estado": "activo"
   },
+  "INVALID_CLI_ARGUMENTS": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "argument": "identifier",
+    "cause": "cause"
+   }
+  },
   "INVALID_CLUSTER_KEY": {
    "tipo": "condicion",
    "claves": [

@@ -2997,6 +2997,12 @@ const CASES: &[Case] = &[
         "invalid clause syntax (trailing text): statement select 1",
     ),
     (
+        "INVALID_CLI_ARGUMENTS",
+        &[("argument", "amount"), ("cause", "connection reset: retried, gave up")],
+        "invalid cli arguments: argument amount: connection reset: retried, gave up",
+    ),
+    ("INVALID_CLI_ARGUMENTS", &[], "invalid cli arguments"),
+    (
         "INVALID_CLUSTER_KEY",
         &[("cluster_key", "[\"a\",\"b\"]")],
         "invalid cluster key a, b",

@@ -1994,6 +1994,19 @@ params = []
 message = "invalid clause syntax (trailing text): statement <statement>[, clause <clause>][, found <found>][, count <count>][, value <value>][: <cause>]"
 params = []
 
+[conditions.INVALID_CLI_ARGUMENTS]
+class = "condition"
+area = "cli"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid cli arguments[, argument <argument>][: <cause>]"
+params = [
+  { name = "argument", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.INVALID_CLUSTER_KEY]
 class = "condition"
 area = "protocol"

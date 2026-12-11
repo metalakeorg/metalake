@@ -734,6 +734,12 @@ export interface InvalidClauseSyntax {
   params: { statement: string; clause?: string; found?: string; count?: string; value?: string; cause?: string };
 }
 
+/** `INVALID_CLI_ARGUMENTS`: invalid cli arguments[, argument <argument>][: <cause>] */
+export interface InvalidCliArguments {
+  condition: 'INVALID_CLI_ARGUMENTS';
+  params: { argument?: string; cause?: string };
+}
+
 /** `INVALID_CLUSTER_KEY`: invalid cluster key <cluster_key> */
 export interface InvalidClusterKey {
   condition: 'INVALID_CLUSTER_KEY';
@@ -2266,6 +2272,7 @@ export type Condition =
   | InvalidChangeFeedRange
   | InvalidChangeFeedStart
   | InvalidClauseSyntax
+  | InvalidCliArguments
   | InvalidClusterKey
   | InvalidColumnDefault
   | InvalidCommitSummary
@@ -2574,6 +2581,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_CHANGE_FEED_RANGE',
   'INVALID_CHANGE_FEED_START',
   'INVALID_CLAUSE_SYNTAX',
+  'INVALID_CLI_ARGUMENTS',
   'INVALID_CLUSTER_KEY',
   'INVALID_COLUMN_DEFAULT',
   'INVALID_COMMIT_SUMMARY',

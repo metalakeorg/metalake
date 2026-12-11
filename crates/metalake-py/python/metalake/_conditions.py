@@ -1358,6 +1358,19 @@ class InvalidClauseSyntax(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidCliArguments(UsageError):
+    """INVALID_CLI_ARGUMENTS: invalid cli arguments[, argument <argument>][: <cause>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_CLI_ARGUMENTS"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidClusterKey(UsageError):
     """INVALID_CLUSTER_KEY: invalid cluster key <cluster_key>
 
@@ -4214,6 +4227,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_CHANGE_FEED_RANGE": InvalidChangeFeedRange,
     "INVALID_CHANGE_FEED_START": InvalidChangeFeedStart,
     "INVALID_CLAUSE_SYNTAX": InvalidClauseSyntax,
+    "INVALID_CLI_ARGUMENTS": InvalidCliArguments,
     "INVALID_CLUSTER_KEY": InvalidClusterKey,
     "INVALID_COLUMN_DEFAULT": InvalidColumnDefault,
     "INVALID_COMMIT_SUMMARY": InvalidCommitSummary,
@@ -4524,6 +4538,7 @@ __all__ = [
     "InvalidChangeFeedRange",
     "InvalidChangeFeedStart",
     "InvalidClauseSyntax",
+    "InvalidCliArguments",
     "InvalidClusterKey",
     "InvalidColumnDefault",
     "InvalidCommitSummary",

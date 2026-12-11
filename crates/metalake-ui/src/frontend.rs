@@ -120,7 +120,7 @@ fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) 
     let relative = path.trim_start_matches('/');
     // Never a path out of `web/dist/`, though only the files embedded can be named.
     if relative.split('/').any(|segment| segment == ".." || segment == ".") {
-        return not_found();
+        return not_found(path);
     }
     let last = relative.rsplit('/').next().unwrap_or_default();
     if !last.contains('.') {
@@ -134,7 +134,7 @@ fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) 
         .iter()
         .any(|coding| coding.name().is_some() && relative.ends_with(coding.suffix()))
     {
-        return not_found();
+        return not_found(path);
     }
     let cache = if relative.starts_with(HASHED) {
         Cache::Forever
@@ -143,7 +143,7 @@ fn respond(files: &dyn Files, method: &Method, path: &str, headers: &HeaderMap) 
     };
     match files.get(relative) {
         Some(file) => found(files, relative, file, cache, headers),
-        None => not_found(),
+        None => not_found(path),
     }
 }
 
@@ -280,8 +280,15 @@ fn media_type(file: &File) -> String {
     }
 }
 
-fn not_found() -> Response {
-    answer(StatusCode::NOT_FOUND, TEXT, b"not found", Cache::Never)
+/// A file that is not there: UI_ROUTE_NOT_FOUND, in the shape of the client's errors, as under `/api`.
+fn not_found(path: &str) -> Response {
+    let report = metalake_errors_transport::report::Report::new(metalake_errors::UiRouteNotFound::new(path));
+    answer(
+        StatusCode::NOT_FOUND,
+        "application/problem+json",
+        metalake_errors_transport::codec::problem::wire(&report).as_bytes(),
+        Cache::Never,
+    )
 }
 
 fn answer(status: StatusCode, media_type: &str, body: &[u8], cache: Cache) -> Response {

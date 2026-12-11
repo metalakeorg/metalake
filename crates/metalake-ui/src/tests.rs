@@ -151,6 +151,9 @@ async fn missing_file_not_found() {
     let answer = get("/assets/gone-9z9z.js").await;
     assert_eq!(answer.status, StatusCode::NOT_FOUND);
     assert_eq!(answer.header(header::CACHE_CONTROL), Some("no-store"));
+    assert_eq!(answer.header(header::CONTENT_TYPE), Some("application/problem+json"));
+    let body: serde_json::Value = serde_json::from_slice(&answer.body).unwrap();
+    assert_eq!(body["condition"], "UI_ROUTE_NOT_FOUND");
 }
 
 #[tokio::test]

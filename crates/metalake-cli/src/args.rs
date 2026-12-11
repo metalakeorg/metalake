@@ -288,12 +288,12 @@ pub enum Input {
 }
 
 /// A duration of whole units (`1s`, `5m`), or of milliseconds (`500ms`).
-fn interval(text: &str) -> Result<Duration, String> {
+fn interval(text: &str) -> metalake_client::Result<Duration> {
     match text.strip_suffix("ms") {
         Some(millis) => millis
             .parse()
             .map(Duration::from_millis)
-            .map_err(|_| format!("{text}: a number of milliseconds, as 500ms")),
+            .map_err(|_| metalake_client::Error::new(metalake_errors::MalformedDuration::new(text))),
         None => duration(text),
     }
 }
@@ -421,9 +421,9 @@ pub struct Retain {
     pub grace: Option<Duration>,
 }
 
-fn duration(text: &str) -> Result<Duration, String> {
-    // clap takes text: the client's condition, as it displays.
-    metalake_client::duration(text).map_err(|e| e.to_string())
+/// The client's duration: its condition, MALFORMED_DURATION, kept as clap's error's source.
+fn duration(text: &str) -> metalake_client::Result<Duration> {
+    metalake_client::duration(text)
 }
 
 #[derive(Debug, Args)]

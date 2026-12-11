@@ -3036,6 +3036,19 @@ fn every_constructor_builds_its_condition() {
             "invalid clause syntax (trailing text): statement select 1",
         ),
         (
+            InvalidCliArguments::new()
+                .argument("amount")
+                .cause("connection reset: retried, gave up")
+                .into(),
+            "INVALID_CLI_ARGUMENTS",
+            "invalid cli arguments: argument amount: connection reset: retried, gave up",
+        ),
+        (
+            InvalidCliArguments::new().into(),
+            "INVALID_CLI_ARGUMENTS",
+            "invalid cli arguments",
+        ),
+        (
             InvalidClusterKey::new(["a", "b"]).into(),
             "INVALID_CLUSTER_KEY",
             "invalid cluster key a, b",
