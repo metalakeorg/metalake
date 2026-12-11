@@ -16,7 +16,11 @@ end $$;
 create function @schema@.refuse_conflict(rule text, what text, condition text, params jsonb) returns void
 language plpgsql as $$
 begin
-  raise exception 'metalake conflict: %', what using errcode = '40001',
+  -- The specification's prefix, then the condition's dry template (04-messages.sql); `what` for one the catalog lacks.
+  raise exception 'metalake conflict: %',
+    case when @schema@.condition_template(condition) is null then what
+         else @schema@.render(@schema@.condition_template(condition), jsonb_strip_nulls(params)) end
+    using errcode = '40001',
     detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
 end $$;
 
@@ -41,7 +45,11 @@ end $$;
 create function @schema@.refuse_invalid(rule text, what text, condition text, params jsonb) returns void
 language plpgsql as $$
 begin
-  raise exception 'metalake invalid: %', what using errcode = '22023',
+  -- The specification's prefix, then the condition's dry template (04-messages.sql); `what` for one the catalog lacks.
+  raise exception 'metalake invalid: %',
+    case when @schema@.condition_template(condition) is null then what
+         else @schema@.render(@schema@.condition_template(condition), jsonb_strip_nulls(params)) end
+    using errcode = '22023',
     detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
 end $$;
 
