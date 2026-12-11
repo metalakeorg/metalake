@@ -103,7 +103,12 @@ async fn connect(args: &IcebergConnect, lake: &Lake, out: &Out) -> Result<(), Er
                 .profile_at(args.engine.into(), &args.name, uri, &args.on, &args.catalog)
                 .await?;
             if profile.target.token.is_none() {
-                eprintln!("no METALAKE_ICEBERG_TOKEN here: the engine reads the lake, and does not write it");
+                metalake_errors_transport::warning::warn(
+                    "metalake iceberg",
+                    "read only",
+                    &[("variable", "METALAKE_ICEBERG_TOKEN".to_string())],
+                    None,
+                );
             }
             profile
         }

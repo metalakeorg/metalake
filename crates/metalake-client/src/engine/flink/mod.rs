@@ -133,10 +133,11 @@ impl Flink {
             Err(Failed::Error(e)) => Err(e),
             Err(Failed::SessionGone) => {
                 self.forget(on);
-                eprintln!(
-                    "metalake: flink at {} had closed this session's, idle; it is opened again, and what SET had \
-                     set on it is not",
-                    self.inner.url
+                metalake_errors_transport::warning::warn(
+                    "metalake",
+                    "flink session reopened",
+                    &[("url", self.inner.url.to_string())],
+                    None,
                 );
                 match self.attempt(on, catalogs, text).await {
                     Ok(rows) => Ok(rows),

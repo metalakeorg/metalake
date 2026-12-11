@@ -46,7 +46,8 @@ impl Footers {
             while let Some(Message::Keep(job)) = jobs.recv().await {
                 let (table, files) = (job.table_id, job.files.len());
                 if let Err(e) = keep(job).await {
-                    eprintln!("metalake-iceberg: the footers of {files} files of table {table} are left: {e}");
+                    let left = [("table", table.to_string()), ("files", files.to_string())];
+                    metalake_errors_transport::warning::warn("metalake-iceberg", "footers left", &left, Some(&e));
                 }
             }
         });
@@ -65,11 +66,11 @@ impl Footers {
         match self.queue.try_send(Message::Keep(job)) {
             Ok(()) => true,
             Err(TrySendError::Full(Message::Keep(job)) | TrySendError::Closed(Message::Keep(job))) => {
-                eprintln!(
-                    "metalake-iceberg: {} files of table {} are left to maintenance, as the queue of footers is full",
-                    job.files.len(),
-                    job.table_id
-                );
+                let left = [
+                    ("table", job.table_id.to_string()),
+                    ("files", job.files.len().to_string()),
+                ];
+                metalake_errors_transport::warning::warn("metalake-iceberg", "footers queue full", &left, None);
                 false
             }
             Err(_) => false,
@@ -89,7 +90,7 @@ impl Footers {
         })
         .await;
         if drained.is_err() {
-            eprintln!("metalake-iceberg: stopped with footers still queued, left to maintenance");
+            metalake_errors_transport::warning::warn("metalake-iceberg", "footers left at stop", &[], None);
         }
     }
 }

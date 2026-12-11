@@ -27,7 +27,7 @@ pub async fn run(args: &Ui, lake: Lake) -> Result<(), Error> {
         &token,
     );
     if !metalake_ui::built() {
-        eprintln!("this metalake was compiled without its UI's frontend: the page says how to build it");
+        metalake_errors_transport::warning::warn("metalake ui", "frontend not built", &[], None);
     }
     // What was asked for, on stdout: a script, or a test, reads the URL from this line.
     println!("{url}");
@@ -86,7 +86,12 @@ fn opened(url: &str) -> Option<Redirect> {
     match redirect.and_then(|redirect| browser::open(&redirect).map(|()| redirect).map_err(|e| e.to_string())) {
         Ok(redirect) => Some(redirect),
         Err(e) => {
-            eprintln!("could not open a browser ({e}): open {url}");
+            metalake_errors_transport::warning::warn(
+                "metalake ui",
+                "browser not opened",
+                &[("url", url.to_string())],
+                Some(&e),
+            );
             None
         }
     }

@@ -127,8 +127,11 @@ impl State {
                 prune(&storage, &location, &kept, grace).await
             };
             if let Err(e) = pruned.await {
-                eprintln!(
-                    "metalake-iceberg: pruning the projection of table {id} failed, and waits for a later load: {e}"
+                metalake_errors_transport::warning::warn(
+                    "metalake-iceberg",
+                    "pruning failed",
+                    &[("table", id.to_string())],
+                    Some(&e),
                 );
             }
         });
