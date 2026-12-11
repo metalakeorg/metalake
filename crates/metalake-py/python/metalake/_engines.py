@@ -13,9 +13,13 @@ from typing import Any
 from ._metalake import _raised
 
 
+# What a note says to do: one of these actions, then the command or the setting, and nothing else.
+NOTE_ACTIONS = ("install", "upgrade", "configure", "set")
+
+
 def _condition(name, params, note=None):
     """The exception of a condition of the catalog, built by the extension, which renders its message as every other
-    failure's; what to do about it, which the catalog does not hold yet, is its note (PEP 678)."""
+    failure's; what to do about it, which the catalog does not hold yet, is its note (PEP 678), as `action: what`."""
     # each parameter in its wire form: a list as its JSON array, anything else as its text
     wire = {
         key: json.dumps(list(value)) if isinstance(value, (list, tuple)) else str(value)
@@ -23,6 +27,7 @@ def _condition(name, params, note=None):
     }
     exception = _raised(name, wire)
     if note:
+        assert note.split(": ", 1)[0] in NOTE_ACTIONS, note
         exception.add_note(note)
     return exception
 
@@ -40,7 +45,7 @@ def _engine(module, method, extra):
         raise _condition(
             "PYTHON_LIBRARY_NOT_INSTALLED.MISSING",
             {"library": module, "operation": f"iceberg.{method}", "extra": extra},
-            f"pip install 'metalake[{extra}]'",
+            f"install: pip install 'metalake[{extra}]'",
         ) from missing
 
 
@@ -88,8 +93,8 @@ def _iceberg_in(session, profile):
     try:
         jvm.org.apache.spark.util.Utils.classForName("org.apache.iceberg.spark.SparkCatalog", True, False)
     except Exception:
-        start = "".join(f"\n    .config({key!r}, {value!r})" for key, value in profile.startup.items())
-        raise _condition("ENGINE_LAKE_NOT_CONFIGURED", {"engine": "spark"}, f"start the session with:{start}") from None
+        start = ", ".join(f"{key}={value}" for key, value in profile.startup.items())
+        raise _condition("ENGINE_LAKE_NOT_CONFIGURED", {"engine": "spark"}, f"configure: {start}") from None
     if SPARK_EXTENSIONS not in (session.conf.get("spark.sql.extensions", "") or ""):
         warnings.warn(
             f"MERGE INTO and Iceberg's procedures need spark.sql.extensions={SPARK_EXTENSIONS} as the session starts",
@@ -149,8 +154,7 @@ def _classpath_in(profile):
             raise _condition(
                 "ENGINE_LAKE_NOT_CONFIGURED",
                 {"engine": "flink"},
-                f"this Flink started without the lake's jars ({name}); start it with "
-                f"{HADOOP_CLASSPATH}={profile.startup[HADOOP_CLASSPATH]}",
+                f"set: {HADOOP_CLASSPATH}={profile.startup[HADOOP_CLASSPATH]}",
             ) from None
 
 
@@ -162,7 +166,7 @@ def _same_version(engine, installed, profile, runtime):
         raise _condition(
             "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
             {"library": engine, "expected": built, "value": installed},
-            f"the lake's Iceberg runtime is for {engine} {built}",
+            f"install: {engine} {built}",
         )
 
 
@@ -201,7 +205,7 @@ def _arrow_of(relation):
     raise _condition(
         "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
         {"library": "duckdb", "extra": "duckdb"},
-        'this DuckDB answers no Arrow: pip install -U "metalake[duckdb]"',
+        'upgrade: pip install -U "metalake[duckdb]"',
     )
 
 
@@ -216,5 +220,5 @@ def _using(module):
         raise _condition(
             "PYTHON_LIBRARY_NOT_INSTALLED.MISSING",
             {"library": module, "operation": "USING duckdb", "extra": "duckdb"},
-            f'{sys.executable} -m pip install "metalake[duckdb]"',
+            f'install: {sys.executable} -m pip install "metalake[duckdb]"',
         ) from missing
