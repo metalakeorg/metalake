@@ -3,6 +3,38 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.11.0
+
+Released on 2026-12-11.
+
+Every failure is now a condition of one catalog: its name (`TABLE_NOT_FOUND`, `ENGINE_UNAVAILABLE.BUSY`), its
+parameters, its SQLSTATE, its kind and whether trying again may work, the same in Python, on the command line, in the
+UI, over the Iceberg REST server and on Postgres's wire. Its message is one dry text rendered from the condition, no
+longer a sentence written at each place ([#105](https://github.com/metalakeorg/metalake/pull/105), [#106](https://github.com/metalakeorg/metalake/pull/106)).
+
+### Upgrading from 0.10.3
+
+- **Match on the condition, not on the message.** Messages are now the catalog's templates, as `table default.db.t
+  not found: ref main`; code that searched an error's text should read `e.condition` and `e.params` in Python, or
+  `condition` and `params` in `--format json`
+- **In Python, catch a condition or a kind.** `metalake.errors` has a class per condition (`except TableNotFound`)
+  beside `UsageError`, `ConflictError` and `UnknownOutcomeError`; `rule`, `code`, `retryable` and `done` are kept
+- **Arguments `metalake` refuses are `INVALID_CLI_ARGUMENTS`.** They still end with 2, and with `--format json` they
+  are a problem object on stderr like every other failure
+- **`metalake engine check` rows gain a `condition` column**, and `said` is dry: `holds, catalog lake, schemas 3`,
+  the failure's message, or `not asked: no lake_url`. The exit code is unchanged
+- **A refusal of the protocol says its condition to psql too.** After the specification's `metalake conflict:` or
+  `metalake invalid:`, the MESSAGE is the condition's template; DETAIL carries the condition, its parameters and the
+  rule, as before
+- **Warnings on stderr have one shape**, `<source>: <event>[, <name> <value>]…[: <cause>]`
+
+### Fixes
+
+- **Fix `CREATE DATABASE` crashing the session.** It is refused as `UNSUPPORTED_CREATE_CATALOG`: a catalog is made
+  with its first schema, as `create schema ventas.eu` does
+- **Fix a failure being reported as text, losing what it was.** `REGISTER`'s rejected files, an engine check's links,
+  a Notebook that does not start and the UI's events keep their condition and its parameters
+
 ## 0.10.3
 
 Released on 2026-12-08.
