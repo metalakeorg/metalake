@@ -114,15 +114,19 @@ def test_missing_library_install_hint(lake, monkeypatch, method, missing, extra)
     if missing != "pandas":
         pytest.importorskip("pandas" if method == "to_pandas" else missing)
     monkeypatch.setitem(sys.modules, missing, None)
-    with pytest.raises(ImportError, match=rf"pip install metalake\[{extra}\]"):
+    with pytest.raises(metalake.errors.lookup("PYTHON_LIBRARY_NOT_INSTALLED")) as raised:
         getattr(lake.sql("select 1"), method)()
+    assert raised.value.condition == "PYTHON_LIBRARY_NOT_INSTALLED.MISSING"
+    assert (raised.value.params["library"], raised.value.params["extra"]) == (missing, extra)
 
 
 def test_unsupported_polars_raises(lake, monkeypatch):
     pl = pytest.importorskip("polars")
     monkeypatch.setattr(pl, "__version__", "1.21.0")
-    with pytest.raises(ImportError, match="1.22"):
+    with pytest.raises(metalake.errors.lookup("PYTHON_LIBRARY_NOT_INSTALLED")) as raised:
         lake.sql("select 1").to_polars()
+    assert raised.value.condition == "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD"
+    assert raised.value.params["expected"] == "1.22"
 
 
 def test_import_is_lazy():

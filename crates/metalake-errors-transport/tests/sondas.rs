@@ -1,6 +1,8 @@
 //! The legacy probes (`../sondas.json`), at the transport: each case's input as it reaches its boundary, through the
 //! new codec. `sondas-esperadas.json` says what each must give; 13 of the 15 ended as `failed` with the legacy channel.
 
+#![cfg(feature = "datafusion")]
+
 use datafusion_common::{Column, DataFusionError, SchemaError};
 use metalake_errors::{Cause, Error, Raw};
 use metalake_errors_transport::codec::entrada::Inbound;
@@ -77,10 +79,9 @@ fn cases() -> Vec<(u64, Report)> {
     got.push((6, report(datafusion::decode(through))));
     got.push((
         8,
-        Report::new(metalake_errors::ArrowCastFailed::new(
-            "amount",
-            Cause::from("Cannot cast string 'x' to Int64"),
-        )),
+        Report::new(
+            metalake_errors::ArrowCastFailed::new("amount").cause(Cause::foreign("Cannot cast string 'x' to Int64")),
+        ),
     ));
     // the protocol: the ErrorResponse a raise_<condition> gives
     let drop = d("CANNOT_DROP_REF", &[("ref", "main")]);
@@ -118,7 +119,7 @@ fn cases() -> Vec<(u64, Report)> {
     // a foreign library: the driver cannot connect
     got.push((
         13,
-        Report::new(metalake_errors::PostgresConnectFailed::new(Cause::from(
+        Report::new(metalake_errors::PostgresConnectFailed::new(Cause::foreign(
             "error connecting to server",
         ))),
     ));
@@ -156,11 +157,16 @@ fn the_legacy_probes_arrive_as_their_condition() {
         .count();
     assert_eq!(got.len(), proven, "every case the transport can prove is proven");
 
-    // the legacy gap stays a gap, not a guess: a SQLSTATE of Postgres's own, without a Raw
+    // a SQLSTATE of Postgres's own, without a Raw, is its reserve condition with the SQLSTATE: not a guess at which
+    // of ours it is
     let unique = postgres::decode(postgres::Failure::Response {
         sqlstate: "23505",
         message: "duplicate key",
         detail: None,
     });
-    assert!(matches!(unique, Ok(Inbound::Gap { gap: "H4", .. })));
+    let Ok(Inbound::Report(unique)) = unique else {
+        panic!("{unique:?}")
+    };
+    assert_eq!(unique.condition().name(), "POSTGRES_ERROR");
+    assert_eq!(unique.param("postgres_sqlstate").as_deref(), Some("23505"));
 }

@@ -11,6 +11,48 @@ begin
   raise exception 'metalake invalid: %', what using errcode = '22023', detail = rule;
 end $$;
 
+-- A refusal as its condition of the catalog: the SQLSTATE and the message the specification gives it, and in DETAIL
+-- the condition, its parameters (each its text) and the rule, which the client reads as the condition.
+create function @schema@.refuse_conflict(rule text, what text, condition text, params jsonb) returns void
+language plpgsql as $$
+begin
+  -- The specification's prefix, then the condition's dry template (04-messages.sql); `what` for one the catalog lacks.
+  raise exception 'metalake conflict: %',
+    case when @schema@.condition_template(condition) is null then what
+         else @schema@.render(@schema@.condition_template(condition), jsonb_strip_nulls(params)) end
+    using errcode = '40001',
+    detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
+end $$;
+
+-- A problem a check found (`problem`): its condition when it carries one, the rule its text starts with; the refusal is
+-- a conflict or invalid as its caller says.
+create function @schema@.refuse_problem(conflict boolean, p text) returns void language plpgsql as $$
+declare
+  what constant text := problem_text(p);
+  c constant jsonb := nullif(split_part(p, chr(30), 2), '')::jsonb;
+begin
+  if c is null and conflict then
+    perform refuse_conflict(split_part(what, ':', 1), what);
+  elsif c is null then
+    perform refuse_invalid(split_part(what, ':', 1), what);
+  elsif conflict then
+    perform refuse_conflict(split_part(what, ':', 1), what, c ->> 'condition', c -> 'params');
+  else
+    perform refuse_invalid(split_part(what, ':', 1), what, c ->> 'condition', c -> 'params');
+  end if;
+end $$;
+
+create function @schema@.refuse_invalid(rule text, what text, condition text, params jsonb) returns void
+language plpgsql as $$
+begin
+  -- The specification's prefix, then the condition's dry template (04-messages.sql); `what` for one the catalog lacks.
+  raise exception 'metalake invalid: %',
+    case when @schema@.condition_template(condition) is null then what
+         else @schema@.render(@schema@.condition_template(condition), jsonb_strip_nulls(params)) end
+    using errcode = '22023',
+    detail = jsonb_build_object('condition', condition, 'params', jsonb_strip_nulls(params), 'rule', rule)::text;
+end $$;
+
 -- TBL-1 for one table: whether t exists at (r, s), from its name's visible version alone.
 create function @schema@.table_visible(r int, t uuid, s bigint) returns boolean language sql stable as $$
   select coalesce((select not x.dropped
@@ -55,4 +97,11 @@ begin
   else
     perform pg_advisory_xact_lock_shared(hashtext('@schema@ namespaces'), hashtext(r || ' ' || array_to_string(ns, '.')));
   end if;
+end $$;
+
+-- File fid of table t as an error names it: its path, or its id when it has none (an inline file) or is unknown.
+create function @schema@.file_label(t uuid, fid bigint) returns text language plpgsql stable as $$
+begin
+  return coalesce((select f.path from data_file f where f.table_id = t and f.file_id = fid and f.path is not null
+                    order by f.begin_seq desc limit 1), fid::text);
 end $$;

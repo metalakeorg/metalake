@@ -17,12 +17,19 @@ use crate::wire::commit::CreateTableRequest;
 const NO_PARTITION_FIELD: i64 = 999;
 const FIRST_PARTITION_FIELD: i64 = 1000;
 
-fn invalid(message: impl Into<String>) -> Refused {
-    Refused::Invalid(message.into())
+fn invalid(condition: impl Into<metalake_errors::Error>) -> Refused {
+    Refused::new(condition)
 }
 
 fn number(value: &Value, what: &str) -> Result<i64, Refused> {
-    value.as_i64().ok_or_else(|| invalid(format!("a schema has no {what}")))
+    value.as_i64().ok_or_else(|| {
+        invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("schema")
+                .field(what)
+                .missing_part(),
+        )
+    })
 }
 
 /// One field and its descendants, as rows, which is what a list's element and a map's key and value are too.
@@ -39,7 +46,12 @@ fn push_field(
         _ => "",
     };
     if kind.is_empty() {
-        return Err(invalid(format!("field {name} has no type")));
+        return Err(invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("type")
+                .field(name)
+                .missing_part(),
+        ));
     }
     rows.push(
         json!({"field_id": id, "new": true, "parent_field_id": parent, "position": position, "name": name,
@@ -70,9 +82,21 @@ fn push_field(
 }
 
 fn push_fields(rows: &mut Vec<Value>, parent: Option<i64>, fields: &Value) -> Result<(), Refused> {
-    let fields = fields.as_array().ok_or_else(|| invalid("a struct has no fields"))?;
+    let fields = fields.as_array().ok_or_else(|| {
+        invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("fields")
+                .missing_part(),
+        )
+    })?;
     for (at, field) in fields.iter().enumerate() {
-        let name = field["name"].as_str().ok_or_else(|| invalid("a field has no name"))?;
+        let name = field["name"].as_str().ok_or_else(|| {
+            invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("name")
+                    .missing_part(),
+            )
+        })?;
         let required = field["required"].as_bool().unwrap_or(false);
         let id = number(&field["id"], "id")?;
         push_field(rows, parent, at + 1, (id, name, required), &field["type"])?;
@@ -138,7 +162,14 @@ fn assign_fresh_ids(creation: &mut Creation) -> Result<(), Refused> {
     renumber_struct(&mut creation.schema, &mut next, &mut new_ids);
     let source = |field: &Value| {
         let old = field["source-id"].as_i64().unwrap_or(-1);
-        let unknown = || invalid(format!("no field {old} to partition or sort by"));
+        let unknown = || {
+            invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("field")
+                    .field(old.to_string())
+                    .not_found(),
+            )
+        };
         new_ids.get(&old).copied().ok_or_else(unknown)
     };
     if let Some(fields) = creation.spec["fields"].as_array_mut() {
@@ -161,14 +192,23 @@ pub fn field_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
         .as_array()
         .is_some_and(|ids| !ids.is_empty());
     if identified {
-        return Err(invalid("identifier fields are not served"));
+        return Err(invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .feature("identifier-fields")
+                .unsupported(),
+        ));
     }
     let rows = schema_rows(schema)?;
     if rows
         .iter()
         .any(|row| row.get("initial_default").is_some() || row.get("write_default").is_some())
     {
-        return Err(invalid("default values are not served: tables are format 2"));
+        return Err(invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .feature("default-values")
+                .format_version("2")
+                .unsupported(),
+        ));
     }
     Ok(rows)
 }
@@ -182,7 +222,12 @@ pub fn schema_rows(schema: &Value) -> Result<Vec<Value>, Refused> {
 
 fn partition_fields(spec: &Value) -> Result<Vec<Value>, Refused> {
     if spec["spec-id"].as_i64().unwrap_or(0) != 0 {
-        return Err(invalid("a new table's partition spec is spec 0"));
+        return Err(invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .feature("initial-partition-spec")
+                .partition_spec(0)
+                .unsupported(),
+        ));
     }
     let fields = spec["fields"].as_array().map_or(&[][..], Vec::as_slice);
     Ok(fields
@@ -216,7 +261,12 @@ pub(super) fn properties(given: &BTreeMap<String, Option<String>>) -> Result<Map
         };
         if key == "format-version" {
             if value != "2" {
-                return Err(invalid("tables are served in format 2"));
+                return Err(invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .feature("format-version")
+                        .format_version("2")
+                        .unsupported(),
+                ));
             }
             continue;
         }
@@ -291,7 +341,10 @@ pub fn requested(state: &State, namespace: &[&str], request: CreateTableRequest)
         None => state.catalog().default_location(namespace, &request.name, table_id)?,
     };
     if state.storage()?.path(&location).is_err() {
-        return Err(invalid(format!("{location} is out of the warehouse's store")).into());
+        return Err(invalid(metalake_errors::WarehousePathMismatch::new(
+            location.to_string(),
+            state.catalog().warehouse().unwrap_or_default(),
+        )));
     }
     let mut creation = Creation {
         table_id: table_id.to_string(),
@@ -330,7 +383,7 @@ pub async fn create(
     if marks {
         state.wake_materializer();
     }
-    Ok(main.table(namespace, name).await?)
+    main.table(namespace, name).await
 }
 
 #[cfg(test)]
@@ -353,7 +406,10 @@ mod tests {
 
     fn refused(answer: Result<impl std::fmt::Debug, Refused>, says: &str) {
         match answer {
-            Err(Refused::Invalid(message)) => assert!(message.contains(says), "{message}"),
+            Err(e) => {
+                let message = e.condition().message();
+                assert!(message.contains(says), "{message}")
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -401,7 +457,7 @@ mod tests {
     fn partition_over_unknown_field_refused() {
         let spec =
             json!({"spec-id": 0, "fields": [{"source-id": 99, "field-id": 1000, "name": "x", "transform": "day"}]});
-        refused(assign_fresh_ids(&mut creation(nested(), spec, None)), "no field 99");
+        refused(assign_fresh_ids(&mut creation(nested(), spec, None)), "field 99");
     }
 
     #[test]
@@ -424,7 +480,7 @@ mod tests {
     fn field_defaults_refused() {
         let with_default = json!({"fields": [{"id": 1, "name": "k", "required": false, "type": "int",
                                               "write-default": 3}]});
-        refused(field_rows(&with_default), "format 2");
+        refused(field_rows(&with_default), "format version 2");
     }
 
     #[test]
@@ -472,7 +528,10 @@ mod tests {
         let spec = json!({"spec-id": 0, "fields": []});
         let new = creation(nested(), spec, None);
         let given = |key: &str, value: &str| BTreeMap::from([(key.to_string(), Some(value.to_string()))]);
-        refused(definition(&[], "t", &new, &given("format-version", "3")), "format 2");
+        refused(
+            definition(&[], "t", &new, &given("format-version", "3")),
+            "format version 2",
+        );
         refused(
             definition(&[], "t", &new, &given("write.merge.mode", "merge-on-read")),
             "write.merge.mode",

@@ -1,6 +1,8 @@
 //! The vectors of the other forms: iceberg-rest, cli, arroyo, postgres, a foreign service, a child process, the
 //! DataFusion tunnel, and a library at its point.
 
+#![cfg(feature = "datafusion")]
+
 mod comun;
 
 use std::error::Error as _;
@@ -9,7 +11,9 @@ use std::sync::Arc;
 use datafusion_common::{Column, DataFusionError, SchemaError};
 use metalake_errors::{Cause, EngineUnavailable, PostgresConnectFailed, TableSnapshotConflict};
 use metalake_errors_transport::codec::entrada::Inbound;
-use metalake_errors_transport::codec::{Undecoded, arroyo, cli, datafusion, iceberg_rest, postgres, proceso, servicio};
+use metalake_errors_transport::codec::{
+    Undecoded, arroyo, cli, datafusion, iceberg_rest, postgres, proceso, servicio, spark,
+};
 use metalake_errors_transport::report::Report;
 
 fn report(inbound: Inbound) -> Report {
@@ -100,19 +104,18 @@ fn arroyo_across_the_process_and_back_from_the_log() {
 
 #[test]
 fn arroyo_without_a_capsule_is_its_own_error() {
-    match arroyo::decode("2026-12-09T10:00:00Z ERROR the controller lost the worker") {
-        Ok(Inbound::Gap { gap, fields }) => {
-            assert_eq!(gap, "H9");
-            assert_eq!(fields[0].1, "2026-12-09T10:00:00Z ERROR the controller lost the worker");
-        }
-        other => panic!("{other:?}"),
-    }
+    let r = report(arroyo::decode("2026-12-09T10:00:00Z ERROR the controller lost the worker").expect("decodes"));
+    assert_eq!(r.condition().name(), "PIPELINE_ENGINE_FAILED");
+    assert_eq!(
+        r.param("cause").as_deref(),
+        Some("2026-12-09T10:00:00Z ERROR the controller lost the worker")
+    );
 }
 
 #[test]
 fn arroyo_leaves_out_whole_what_does_not_fit() {
     let long = "x".repeat(9000);
-    let report = Report::new(metalake_errors::StorageListFailed::new(Cause::from(long.as_str())));
+    let report = Report::new(metalake_errors::StorageListFailed::new(Cause::foreign(long.as_str())));
     let line = arroyo::line(&report);
     assert!(line.len() < 9000 && line.contains(r#""omitted":["detail","params","frames","causes"]"#));
     assert!(matches!(arroyo::decode(&line), Err(Undecoded::Malformed(_))));
@@ -137,22 +140,37 @@ fn postgres_raw_in_detail_comes_back_whole() {
 }
 
 #[test]
-fn postgres_own_errors_wait_in_their_gaps() {
+fn postgres_own_errors_are_their_reserve_conditions() {
     let inbound = postgres::decode(postgres::Failure::Response {
         sqlstate: "23505",
         message: "duplicate key value violates unique constraint \"ref_name_key\"",
         detail: Some("Key (name)=(dev) already exists."),
     })
     .expect("decodes");
-    match inbound {
-        Inbound::Gap { gap, fields } => {
-            assert_eq!(gap, "H4");
-            assert_eq!(fields[0], ("sqlstate".to_owned(), "23505".to_owned()));
-        }
-        Inbound::Report(r) => panic!("{r:?}"),
-    }
-    let closed = postgres::decode(postgres::Failure::Closed(Cause::from("connection closed"))).expect("decodes");
-    assert!(matches!(closed, Inbound::Gap { gap: "H5", .. }));
+    let r = report(inbound);
+    assert_eq!(r.condition().name(), "POSTGRES_ERROR");
+    assert_eq!(r.param("postgres_sqlstate").as_deref(), Some("23505"));
+    let serialization = postgres::decode(postgres::Failure::Response {
+        sqlstate: "40001",
+        message: "could not serialize access due to concurrent update",
+        detail: None,
+    })
+    .expect("decodes");
+    let r = report(serialization);
+    assert_eq!(r.condition().name(), "POSTGRES_SERIALIZATION_FAILED");
+    let refused = report(
+        postgres::decode(postgres::Failure::Response {
+            sqlstate: "40001",
+            message: "metalake conflict: the file was removed",
+            detail: Some("CMT-7"),
+        })
+        .expect("decodes"),
+    );
+    assert_eq!(refused.param("rule").as_deref(), Some("CMT-7"));
+    assert_eq!(r.condition().kind(), metalake_errors::Kind::Conflict);
+    let closed =
+        report(postgres::decode(postgres::Failure::Closed(Cause::foreign("connection closed"))).expect("decodes"));
+    assert_eq!(closed.condition().name(), "POSTGRES_CONNECTION_LOST");
 }
 
 /// Connecting is the driver failing, not an answer of Postgres: the library form (`lib:tokio_postgres`, G5). The
@@ -172,7 +190,9 @@ fn postgres_unknown_raw_is_kept() {
         message: "x",
         detail: Some(r#"{"condition": "CANNOT_DROP_EVERYTHING", "params": {}}"#),
     });
-    assert!(matches!(decoded, Err(Undecoded::Unknown(raw)) if raw.name == "CANNOT_DROP_EVERYTHING"));
+    let r = report(decoded.expect("decodes"));
+    assert_eq!(r.condition().name(), "UNKNOWN_CONDITION");
+    assert_eq!(r.param("condition_name").as_deref(), Some("CANNOT_DROP_EVERYTHING"));
 }
 
 // ── a foreign service ───────────────────────────────────────────────────────────────────────────────────────────
@@ -201,7 +221,7 @@ fn a_foreign_service_by_status() {
     );
     assert_eq!(
         failed.to_string(),
-        "engine statement failed: engine trino, url http://trino:8080/v1/statement, status 200: SYNTAX_ERROR: line 1:1: mismatched input"
+        "engine statement failed: engine trino, url http://trino:8080/v1/statement, status 200, class SYNTAX_ERROR: line 1:1: mismatched input"
     );
 }
 
@@ -276,7 +296,8 @@ fn datafusions_own_errors() {
     // Without a relation, COLUMN_NOT_FOUND lacks its table: the codec says so, it does not guess (CT10).
     assert!(matches!(datafusion::decode(field(None)), Err(Undecoded::Malformed(_))));
     let other = DataFusionError::Plan("no plan".into());
-    assert!(matches!(datafusion::decode(other), Ok(Inbound::Gap { gap: "H3", .. })));
+    let r = report(datafusion::decode(other).expect("decodes"));
+    assert_eq!(r.condition().name(), "DATAFUSION_ERROR");
 }
 
 // ── a library, at its point ─────────────────────────────────────────────────────────────────────────────────────
@@ -290,4 +311,99 @@ fn a_library_enters_once_as_its_condition_with_the_error_as_cause() {
         .and_then(|e| e.downcast_ref::<std::io::Error>())
         .expect("the io::Error");
     assert_eq!(io.kind(), std::io::ErrorKind::NotFound);
+}
+
+// ── the engines and the cloud: Spark Connect, Flink, an engine run here, a credential endpoint ─────────────────
+
+fn spark_failure<'a>(code: i32, class: Option<&'a str>, state: Option<&'a str>) -> spark::Failure<'a> {
+    spark::Failure {
+        engine: "spark",
+        url: "sc://spark:15002",
+        code,
+        message: "[TABLE_OR_VIEW_NOT_FOUND] The table `nope` cannot be found.",
+        error_class: class,
+        sql_state: state,
+    }
+}
+
+#[test]
+fn spark_connect_by_code_and_class() {
+    let down = report(spark::decode(&spark_failure(14, None, None)).expect("decodes"));
+    assert_eq!(down.condition().name(), "ENGINE_UNAVAILABLE");
+    let denied = report(spark::decode(&spark_failure(16, None, None)).expect("decodes"));
+    assert_eq!(denied.condition().name(), "ENGINE_ACCESS_DENIED");
+    let gone = report(spark::decode(&spark_failure(2, Some("INVALID_HANDLE.SESSION_CHANGED"), None)).expect("decodes"));
+    assert_eq!(gone.condition().name(), "ENGINE_SESSION_EXPIRED");
+    let failed =
+        report(spark::decode(&spark_failure(2, Some("TABLE_OR_VIEW_NOT_FOUND"), Some("42P01"))).expect("decodes"));
+    assert_eq!(failed.condition().name(), "ENGINE_STATEMENT_FAILED");
+    assert_eq!(failed.param("error_class").as_deref(), Some("TABLE_OR_VIEW_NOT_FOUND"));
+    assert_eq!(failed.param("engine_sqlstate").as_deref(), Some("42P01"));
+    assert_eq!(failed.param("engine").as_deref(), Some("spark"));
+}
+
+fn http<'a>(engine: &'a str, status: Option<u16>, body: &'a str) -> servicio::Answer<'a> {
+    servicio::Answer {
+        engine,
+        url: "http://host:8083/v1/sessions",
+        status,
+        body,
+    }
+}
+
+#[test]
+fn flink_by_status() {
+    let down = report(servicio::flink(&http("flink", None, "connection refused")).expect("decodes"));
+    assert_eq!(down.condition().name(), "ENGINE_UNAVAILABLE");
+    let failed = report(servicio::flink(&http("flink", Some(500), "ValidationException: no table")).expect("decodes"));
+    assert_eq!(failed.condition().name(), "ENGINE_STATEMENT_FAILED");
+    assert_eq!(failed.param("status").as_deref(), Some("500"));
+}
+
+#[test]
+fn a_cloud_credential_endpoint() {
+    let r = report(servicio::cloud(&http("aws", Some(403), "AccessDenied")).expect("decodes"));
+    assert_eq!(r.condition().name(), "CLOUD_CREDENTIAL_FAILED");
+    assert_eq!(r.param("status").as_deref(), Some("403"));
+    assert_eq!(r.param("cause").as_deref(), Some("AccessDenied"));
+}
+
+#[test]
+fn an_engine_run_here() {
+    let r = report(
+        proceso::engine(
+            &proceso::Run::Failed {
+                code: Some(1),
+                stderr: "Catalog Error: Table nope does not exist
+",
+            },
+            "duckdb",
+        )
+        .expect("decodes"),
+    );
+    assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+    assert_eq!(r.param("engine").as_deref(), Some("duckdb"));
+    assert_eq!(
+        r.param("cause").as_deref(),
+        Some("Catalog Error: Table nope does not exist")
+    );
+}
+
+// ── the parquet tunnel ──────────────────────────────────────────────────────────────────────────────────────────
+
+#[cfg(feature = "parquet")]
+#[test]
+fn parquet_tunnels_a_report_and_names_its_own_errors() {
+    use metalake_errors_transport::codec::parquet;
+    let report = Report::new(EngineUnavailable::new("e", "http://e").cause(Cause::foreign("down")));
+    let back = parquet::decode(parquet::tunnel(report.clone()), parquet::Side::Read("f.parquet"));
+    assert_eq!(back.condition().name(), "ENGINE_UNAVAILABLE");
+    assert_eq!(back.instance(), report.instance());
+    let own = ::parquet::errors::ParquetError::General("bad page".into());
+    let read = parquet::decode(own, parquet::Side::Read("f.parquet"));
+    assert_eq!(read.condition().name(), "PARQUET_READ_FAILED");
+    assert_eq!(read.param("value").as_deref(), Some("f.parquet"));
+    let own = ::parquet::errors::ParquetError::General("disk full".into());
+    let written = parquet::decode(own, parquet::Side::Write(None));
+    assert_eq!(written.condition().name(), "PARQUET_WRITE_FAILED");
 }

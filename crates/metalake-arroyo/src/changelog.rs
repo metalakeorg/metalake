@@ -8,20 +8,10 @@ use std::sync::Arc;
 use arrow_array::cast::AsArray;
 use arrow_array::{Array, ArrayRef, RecordBatch, RecordBatchOptions, StructArray, UInt32Array};
 use arrow_schema::{DataType, Fields, Schema};
+use metalake_errors_transport::report::Report;
 
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum ChangelogError {
-    #[error("Arroyo gave a change '{0}', neither an insert, an update nor a delete")]
-    UnknownChange(String),
-    #[error("{0}")]
-    Internal(String),
-}
-
-impl From<arrow_schema::ArrowError> for ChangelogError {
-    fn from(e: arrow_schema::ArrowError) -> Self {
-        Self::Internal(e.to_string())
-    }
-}
+/// The capsule: what carries an error between layers.
+pub type ChangelogError = Report;
 
 /// Consecutive rows of one kind of change.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,16 +24,28 @@ pub enum Run {
 pub fn declared(schema: &Schema) -> Result<Fields, ChangelogError> {
     match schema.field_with_name("after").map(|f| f.data_type()) {
         Ok(DataType::Struct(fields)) => Ok(fields.clone()),
-        _ => Err(internal("the sink's input is not an updating table's")),
+        _ => Err(internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column("after")
+                .r#type("struct")
+                .unexpected_schema(),
+        )),
     }
 }
 
 /// `batch`, in Debezium's envelope, as runs in its order: an insert is its `after`, a delete its `before`, and an
 /// update a delete of the one then an insert of the other.
 pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
-    let op = column(batch, "op")?
-        .as_string_opt::<i32>()
-        .ok_or_else(|| internal("op is not Utf8"))?;
+    let op = column(batch, "op")?.as_string_opt::<i32>().ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column("op")
+                .r#type("Utf8")
+                .unexpected_schema(),
+        )
+    })?;
     let mut kinds: Vec<(bool, u32)> = Vec::with_capacity(op.len());
     for (row, change) in op.iter().enumerate() {
         let row = row as u32;
@@ -51,7 +53,11 @@ pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
             Some("c" | "r") => kinds.push((true, row)),
             Some("d") => kinds.push((false, row)),
             Some("u") => kinds.extend([(false, row), (true, row)]),
-            other => return Err(ChangelogError::UnknownChange(other.unwrap_or("null").to_string())),
+            other => {
+                return Err(Report::new(metalake_errors::ArroyoChangeUnknown::new(
+                    other.unwrap_or("null"),
+                )));
+            }
         }
     }
     let (before, after) = (side(batch, "before")?, side(batch, "after")?);
@@ -68,9 +74,15 @@ pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
 }
 
 fn side<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a StructArray, ChangelogError> {
-    column(batch, name)?
-        .as_struct_opt()
-        .ok_or_else(|| internal("before and after are not structs"))
+    column(batch, name)?.as_struct_opt().ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column(name)
+                .r#type("struct")
+                .unexpected_schema(),
+        )
+    })
 }
 
 /// The rows of `side`, a struct of the declared columns, at `indices`.
@@ -80,20 +92,34 @@ fn rows(side: &StructArray, indices: &UInt32Array) -> Result<RecordBatch, Change
         .columns()
         .iter()
         .map(|c| arrow_select::take::take(c, indices, None))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
     let schema = Arc::new(Schema::new(side.fields().clone()));
     let options = RecordBatchOptions::new().with_row_count(Some(indices.len()));
-    Ok(RecordBatch::try_new_with_options(schema, columns, &options)?)
+    RecordBatch::try_new_with_options(schema, columns, &options).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })
 }
 
 fn column<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, ChangelogError> {
-    batch
-        .column_by_name(name)
-        .ok_or_else(|| internal(&format!("the sink's input has no {name}")))
+    batch.column_by_name(name).ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column(name)
+                .missing_column(),
+        )
+    })
 }
 
-fn internal(message: &str) -> ChangelogError {
-    ChangelogError::Internal(message.to_string())
+fn internal(condition: metalake_errors::PipelineEngineFailed) -> ChangelogError {
+    Report::new(condition)
 }
 
 #[cfg(test)]
@@ -173,7 +199,8 @@ mod tests {
     #[test]
     fn changelog_unknown_change_refused() {
         let e = runs(&envelope(&[("x", None, Some(1))])).unwrap_err();
-        assert_eq!(e, ChangelogError::UnknownChange("x".to_string()));
+        assert!(e.is("ARROYO_CHANGE_UNKNOWN"), "{e}");
+        assert_eq!(e.param("change").as_deref(), Some("x"));
     }
 
     #[test]

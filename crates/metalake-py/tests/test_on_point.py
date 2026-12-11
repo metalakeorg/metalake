@@ -111,17 +111,17 @@ def test_a_ref_named_with_at_is_refused(lake):
     """`@` separates a ref from a point (BR-4): a branch named `main@N` would take a session that reads `main` at N."""
     mark = lake.log("main", limit=1)[0].seq
     for create in (lake.branch, lake.tag):
-        with pytest.raises(metalake.UsageError, match="is not a valid ref name"):
+        with pytest.raises(metalake.errors.lookup("INVALID_REF_NAME")):
             create(f"main@{mark}")
-    with pytest.raises(metalake.UsageError, match="is not a valid ref name"):
+    with pytest.raises(metalake.errors.lookup("INVALID_REF_NAME")):
         lake.sql('create branch "team@prod"')
     assert not [r for r in lake.refs() if "@" in r.name]
 
 
 def test_a_point_that_is_none_changes_nothing(lake):
-    with pytest.raises(metalake.UsageError, match="neither a sequence nor a time"):
+    with pytest.raises(metalake.UsageError, match=r"malformed point \(ref point\): value soon"):
         lake.on("main@soon")
-    with pytest.raises(metalake.UsageError, match="no ref nothing@1"):
+    with pytest.raises(metalake.UsageError, match="ref nothing@1 not found"):
         lake.on("nothing@1")
     assert lake.ref == "main"
 
@@ -130,6 +130,6 @@ def test_the_engines_lake_iceberg_connected_take_no_point(lake):
     pytest.importorskip("duckdb")
     mark = lake.log("main", limit=1)[0].seq
     lake.iceberg.duckdb()
-    with pytest.raises(metalake.UsageError, match="follow a ref"):
+    with pytest.raises(metalake.UsageError, match="cannot move to point with engines"):
         lake.on(f"main@{mark}")
     assert lake.ref == "main"

@@ -10,6 +10,7 @@ use arroyo_rpc::api_types::connections::ConnectionType;
 use common::{Lake, url};
 use metalake::NewTable;
 use metalake_arroyo::resolve::{Environment, resolve};
+use metalake_errors_transport::report::Report;
 
 const QUERY: &str = "INSERT INTO shop.totals SELECT k, count(*) FROM shop.orders GROUP BY k";
 
@@ -121,5 +122,7 @@ async fn resolve_read_and_written_refused() {
     )
     .await
     .unwrap_err();
-    assert!(refused.to_string().contains("both read and written"), "{refused}");
+    let r = refused.downcast_ref::<Report>().expect("a condition");
+    assert_eq!(r.condition().name(), "CANNOT_WRITE_PIPELINE_SOURCE");
+    assert_eq!(r.param("table").as_deref(), Some("default.shop.orders"));
 }

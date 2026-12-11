@@ -17,7 +17,7 @@ use parquet::file::metadata::ParquetMetaDataReader;
 
 mod common;
 
-use common::{Counting, fresh_schema, url};
+use common::{Counting, fresh_schema, refused_as, url};
 
 /// Rows `keys`: `d` is NaN every 10th row and null every 7th, `s` varied enough not to compress away.
 fn batch(keys: Range<i64>) -> RecordBatch {
@@ -229,10 +229,10 @@ async fn scan_round_trip_without_footer() -> Result<(), Box<dyn std::error::Erro
             assert_eq!(s.value(row), want_s.value(k.value(row) as usize));
         }
     }
-    assert!(matches!(
-        Scan::new(&catalog, &t).columns(["nope"]),
-        Err(Error::NotFound(_))
-    ));
+    assert_eq!(
+        refused_as(Scan::new(&catalog, &t).columns(["nope"])).as_deref(),
+        Some("COLUMN_NOT_FOUND")
+    );
 
     // No column at all: batches of rows and nothing else, as `count(*)` reads them.
     let none = Scan::new(&catalog, &t).columns(Vec::<&str>::new())?;
@@ -284,14 +284,14 @@ async fn scan_range_pruning() -> Result<(), Box<dyn std::error::Error>> {
     assert!(planned.is_empty() && batches.is_empty());
 
     // A value that is not the column's, and a column that is not the table's.
-    assert!(matches!(
-        Scan::new(&catalog, &t).filter("k", Some(Scalar::String("a")), None),
-        Err(Error::Schema(_))
-    ));
-    assert!(matches!(
-        Scan::new(&catalog, &t).filter("nope", None, None),
-        Err(Error::NotFound(_))
-    ));
+    assert_eq!(
+        refused_as(Scan::new(&catalog, &t).filter("k", Some(Scalar::String("a")), None)).as_deref(),
+        Some("FILTER_VALUE_TYPE_MISMATCH")
+    );
+    assert_eq!(
+        refused_as(Scan::new(&catalog, &t).filter("nope", None, None)).as_deref(),
+        Some("COLUMN_NOT_FOUND")
+    );
 
     // A file whose d is all null: no bounds, in its footer or the catalog, so a range on d reads it whole, with
     // the first file's one row group that may hold d in [0, 1]; the second file's d is far beyond it.

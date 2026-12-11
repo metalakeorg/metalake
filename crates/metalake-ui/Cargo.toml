@@ -21,6 +21,8 @@ default = ["lake"]
 lake = ["dep:metalake-client", "dep:datafusion"]
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true }
 metalake-client = { path = "../metalake-client", optional = true }
 # Over a lake, a statement's rows are written as Arrow IPC, with the Arrow DataFusion answers them in.
 datafusion = { version = "55.2", default-features = false, optional = true }

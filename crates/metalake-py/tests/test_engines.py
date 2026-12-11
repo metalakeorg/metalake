@@ -28,7 +28,7 @@ def test_profile(lake):
     profile = lake.iceberg.profile("duckdb", name="prod")
     assert (profile.engine, profile.name) == ("duckdb", "prod")
     assert profile.uri == lake.iceberg.uri
-    assert profile.statements[-1].startswith("ATTACH '' AS prod")
+    assert profile.statements[-1].startswith("ATTACH '' AS \"prod\"")
     assert f"ENDPOINT '{profile.uri}'" in str(profile)
     # The lake's token, which DuckDB bears in place of no authorization (REST-11).
     assert "AUTHORIZATION_TYPE" not in str(profile)
@@ -118,8 +118,9 @@ def test_spark_without_iceberg_refused(directory, lake):
         lake = metalake.connect({str(directory / "lake")!r})
         try:
             lake.iceberg.spark(session)
-        except metalake.UsageError as refused:
-            assert "spark.jars.packages" in str(refused), refused
+        except metalake.errors.lookup("ENGINE_LAKE_NOT_CONFIGURED") as refused:
+            assert refused.params == {{"engine": "spark"}}, refused
+            assert "spark.jars.packages" in "".join(refused.__notes__), refused.__notes__
             print("refused")
         finally:
             session.stop()
@@ -173,8 +174,9 @@ def test_flink_without_jars_refused(directory, lake):
         lake = metalake.connect({str(directory / "lake")!r})
         try:
             lake.iceberg.flink(environment)
-        except metalake.UsageError as refused:
-            assert "HADOOP_CLASSPATH=" in str(refused), refused
+        except metalake.errors.lookup("ENGINE_LAKE_NOT_CONFIGURED") as refused:
+            assert refused.params == {{"engine": "flink"}}, refused
+            assert "HADOOP_CLASSPATH=" in "".join(refused.__notes__), refused.__notes__
             print("refused")
         """
     )

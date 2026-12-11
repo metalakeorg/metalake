@@ -18,6 +18,7 @@ use datafusion::arrow::array::{ArrayRef, Int64Array, RecordBatch, StringArray, T
 use datafusion::arrow::datatypes::{DataType, Field, Schema, SchemaRef, TimeUnit};
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer};
+use metalake_errors::InvalidPipelineOption;
 
 use super::{Pipeline, PipelineOptions, PipelineState};
 use crate::words::Words;
@@ -80,7 +81,11 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
                 pipeline_options(&mut words, &mut options)?;
             }
             if words.keyword().as_deref() != Some("AS") {
-                return Err(Error::usage("CREATE PIPELINE name [WITH (…)] AS INSERT INTO …"));
+                return Err(Error::new(
+                    metalake_errors::InvalidStatementSyntax::new(text)
+                        .expected("CREATE PIPELINE name [WITH (…)] AS INSERT INTO …")
+                        .pipeline_verb(),
+                ));
             }
             let query = words.rest();
             Verb::Create { name, query, options }
@@ -92,7 +97,13 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
             match words.keyword().as_deref() {
                 Some("SUSPEND") => Verb::Suspend(name),
                 Some("RESUME") => Verb::Resume(name),
-                _ => return Err(Error::usage("ALTER PIPELINE name SUSPEND, or RESUME")),
+                _ => {
+                    return Err(Error::new(
+                        metalake_errors::InvalidStatementSyntax::new(text)
+                            .expected("ALTER PIPELINE name SUSPEND, or RESUME")
+                            .pipeline_verb(),
+                    ));
+                }
             }
         }
         (Some("DROP"), Some("PIPELINE")) => {
@@ -100,7 +111,11 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
             if if_exists {
                 words.keyword();
                 if words.keyword().as_deref() != Some("EXISTS") {
-                    return Err(Error::usage("DROP PIPELINE [IF EXISTS] name"));
+                    return Err(Error::new(
+                        metalake_errors::InvalidStatementSyntax::new(text)
+                            .expected("DROP PIPELINE [IF EXISTS] name")
+                            .pipeline_verb(),
+                    ));
                 }
             }
             Verb::Drop {
@@ -119,45 +134,82 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
 /// A pipeline's options, `(name = value, …)`.
 fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<()> {
     if words.next() != Some(Token::LParen) {
-        return Err(Error::usage("WITH (parallelism = 2, empty_target = true)"));
+        return Err(Error::new(
+            metalake_errors::InvalidStatementSyntax::new(words.text())
+                .expected("WITH (parallelism = 2, empty_target = true)")
+                .pipeline_options(),
+        ));
     }
     loop {
-        let key = words
-            .keyword()
-            .ok_or_else(|| Error::usage("an option is `name = value`"))?;
+        let key = words.keyword().ok_or_else(|| {
+            Error::new(
+                metalake_errors::InvalidStatementSyntax::new(words.text())
+                    .expected("name = value")
+                    .pipeline_options(),
+            )
+        })?;
         if words.next() != Some(Token::Eq) {
-            return Err(Error::usage(format!("{} = value", key.to_ascii_lowercase())));
+            return Err(Error::new(
+                metalake_errors::InvalidStatementSyntax::new(words.text())
+                    .expected(format!("{} = value", key.to_ascii_lowercase()))
+                    .pipeline_options(),
+            ));
         }
         let value = match words.next() {
             Some(Token::Number(n, _)) => n,
             Some(Token::Word(w)) => w.value.to_ascii_lowercase(),
             Some(Token::SingleQuotedString(s)) => s.to_ascii_lowercase(),
-            _ => return Err(Error::usage(format!("{} has no value", key.to_ascii_lowercase()))),
+            _ => {
+                return Err(Error::new(
+                    metalake_errors::InvalidStatementSyntax::new(words.text())
+                        .key([key.to_ascii_lowercase()])
+                        .missing_option_value(),
+                ));
+            }
         };
         match key.as_str() {
             "PARALLELISM" => {
-                options.parallelism = value
-                    .parse()
-                    .map_err(|_| Error::usage(format!("parallelism is a whole number, not {value}")))?;
+                options.parallelism = value.parse().map_err(|_| {
+                    Error::new(
+                        InvalidPipelineOption::new(words.text())
+                            .option("parallelism")
+                            .value(value)
+                            .invalid_value(),
+                    )
+                })?;
             }
             "EMPTY_TARGET" => {
                 options.empty_target = match value.as_str() {
                     "true" => true,
                     "false" => false,
-                    _ => return Err(Error::usage(format!("empty_target is true or false, not {value}"))),
+                    _ => {
+                        return Err(Error::new(
+                            InvalidPipelineOption::new(words.text())
+                                .option("empty_target")
+                                .value(value)
+                                .invalid_value(),
+                        ));
+                    }
                 };
             }
             other => {
-                return Err(Error::usage(format!(
-                    "a pipeline has no option {}: parallelism, empty_target",
-                    other.to_ascii_lowercase()
-                )));
+                return Err(Error::new(
+                    InvalidPipelineOption::new(words.text().to_string())
+                        .option(other.to_ascii_lowercase().to_string())
+                        .not_found(),
+                ));
             }
         }
         match words.next() {
             Some(Token::Comma) => continue,
             Some(Token::RParen) => return Ok(()),
-            _ => return Err(Error::usage("options are separated by `,` and closed by `)`")),
+            _ => {
+                return Err(Error::new(
+                    metalake_errors::InvalidStatementSyntax::new(words.text())
+                        .expected(", or )")
+                        .pipeline_options(),
+                ));
+            }
         }
     }
 }
@@ -173,7 +225,7 @@ pub async fn run(lake: &Lake, verb: Verb, on: &str) -> Result<Prepared> {
         Verb::Resume(name) => vec![lake.resume_pipeline(&name).await?],
         Verb::Drop { name, if_exists } => {
             match lake.drop_pipeline(&name).await {
-                Err(e) if if_exists && e.message.contains("no pipeline") => {}
+                Err(e) if if_exists && e.is("PIPELINE_NOT_FOUND") => {}
                 done => done?,
             }
             vec![]
@@ -251,7 +303,14 @@ pub fn rows(pipelines: &[Pipeline]) -> Result<(SchemaRef, RecordBatch)> {
         joined(&|p| p.query.clone()),
         Arc::new(pipelines.iter().map(|p| p.state.log()).collect::<StringArray>()),
     ];
-    Ok((schema.clone(), RecordBatch::try_new(schema, columns)?))
+    Ok((
+        schema.clone(),
+        RecordBatch::try_new(schema, columns).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?,
+    ))
 }
 
 #[cfg(test)]
@@ -336,26 +395,52 @@ mod tests {
 
     #[test]
     fn refusals() {
-        for (text, says) in [
-            ("create pipeline t insert into x select 1", "AS INSERT"),
+        for (text, condition, (param, value)) in [
             (
                 "create pipeline t with (speed = 2) as insert into x select 1",
-                "no option speed",
+                "INVALID_PIPELINE_OPTION.NOT_FOUND",
+                ("option", "speed"),
             ),
             (
                 "create pipeline t with (parallelism = two) as insert into x select 1",
-                "whole number",
+                "INVALID_PIPELINE_OPTION.INVALID_VALUE",
+                ("value", "two"),
             ),
             (
                 "create pipeline t with (empty_target = maybe) as insert into x select 1",
-                "true or false",
+                "INVALID_PIPELINE_OPTION.INVALID_VALUE",
+                ("value", "maybe"),
             ),
-            ("alter pipeline t stop", "SUSPEND"),
-            ("drop pipeline", "name is missing"),
-            ("show pipelines now", "where the statement ends"),
+            (
+                "drop pipeline",
+                "INVALID_CLAUSE_SYNTAX.MISSING_NAME",
+                ("clause", "a pipeline"),
+            ),
+            (
+                "show pipelines now",
+                "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT",
+                ("value", "now"),
+            ),
         ] {
             let refused = verb_of(text).unwrap_err();
-            assert!(refused.message.contains(says), "{text}: {}", refused.message);
+            let r = &refused;
+            assert_eq!(r.condition().name(), condition, "{text}");
+            assert_eq!(r.param(param).as_deref(), Some(value), "{text}");
+        }
+        // The statement's form, with the form expected.
+        for (text, says) in [
+            ("create pipeline t insert into x select 1", "AS INSERT"),
+            ("alter pipeline t stop", "SUSPEND"),
+        ] {
+            let refused = verb_of(text).unwrap_err();
+            assert!(
+                refused.is("INVALID_STATEMENT_SYNTAX.PIPELINE_VERB"),
+                "{text}: {refused}"
+            );
+            assert!(
+                refused.param("expected").is_some_and(|e| e.contains(says)),
+                "{text}: {refused}"
+            );
         }
     }
 }

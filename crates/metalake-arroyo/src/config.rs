@@ -8,8 +8,9 @@ use std::time::Duration;
 use arroyo_rpc::var_str::VarStr;
 use arroyo_rpc::{ConnectorOptions, FromOpts};
 use chrono::{DateTime, SecondsFormat, Utc};
-use datafusion::common::{plan_datafusion_err, plan_err};
 use datafusion::error::DataFusionError;
+use metalake_errors::{Cause, InvalidConnectorOption, InvalidNamespace};
+use metalake_errors_transport::report::Report;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -51,7 +52,8 @@ impl FromOpts for MetaLakeProfile {
 /// `catalog.auth`, refused when it names none of the ways in, before a worker would find out.
 fn auth(named: Option<String>) -> Result<Option<String>, DataFusionError> {
     if let Some(name) = &named {
-        metalake::Auth::named(Some(name)).map_err(|e| plan_datafusion_err!("catalog.auth: {e}"))?;
+        // The capsule by hand: this transport is built without its datafusion codec, Arroyo's DataFusion not being the core's.
+        metalake::Auth::named(Some(name)).map_err(|e| DataFusionError::External(Box::new(e)))?;
     }
     Ok(named)
 }
@@ -94,12 +96,16 @@ impl FromOpts for MetaLakeTable {
         let namespace = opts.pull_str("namespace")?;
         Ok(Self {
             branch: opts.pull_opt_str("branch")?.unwrap_or_else(main_branch),
-            namespace: parse_namespace(&namespace).map_err(|e| plan_datafusion_err!("invalid 'namespace': {e}"))?,
+            namespace: parse_namespace(&namespace).map_err(|e| DataFusionError::External(Box::new(e)))?,
             table: opts.pull_str("table")?,
             table_type: match opts.pull_str("type")?.as_str() {
                 "source" => MetaLakeTableType::Source(opts.pull_struct()?),
                 "sink" => MetaLakeTableType::Sink(opts.pull_struct()?),
-                _ => return plan_err!("type must be one of 'source' or 'sink'"),
+                _ => {
+                    return Err(datafusion::error::DataFusionError::External(Box::new(Report::new(
+                        InvalidConnectorOption::new("type").invalid_role(),
+                    ))));
+                }
             },
         })
     }
@@ -154,7 +160,14 @@ impl FromOpts for MetaLakeSource {
 fn parse_time(text: &str) -> anyhow::Result<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(text)
         .map(|t| t.with_timezone(&Utc))
-        .map_err(|e| anyhow::anyhow!("'{text}' is not an RFC 3339 time: {e}"))
+        .map_err(|e| {
+            anyhow::Error::new(Report::new(
+                InvalidConnectorOption::new("time")
+                    .value(text)
+                    .cause(Cause::of(e))
+                    .malformed_time(),
+            ))
+        })
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -168,13 +181,18 @@ pub enum StartMode {
 }
 
 impl FromStr for StartMode {
-    type Err = String;
+    type Err = Report;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "snapshot" => Ok(Self::Snapshot),
             "latest" => Ok(Self::Latest),
-            _ => Err(format!("'{s}' is not one of 'snapshot' or 'latest'")),
+            _ => Err(Report::new(
+                InvalidConnectorOption::new("source.start")
+                    .value(s)
+                    .expected("snapshot, latest")
+                    .unsupported_value(),
+            )),
         }
     }
 }
@@ -205,11 +223,11 @@ impl MetaLakeSink {
 
     pub fn validate(&self) -> anyhow::Result<()> {
         if self.intent_ttl() < MIN_INTENT_TTL {
-            anyhow::bail!(
-                "'sink.intent_ttl' is {:?}, and must be at least {:?}: a file waits that long for its commit, which a                  restart may delay",
-                self.intent_ttl(),
-                MIN_INTENT_TTL
-            );
+            return Err(anyhow::Error::new(Report::new(
+                InvalidConnectorOption::new("sink.intent_ttl")
+                    .value(format!("{:?}", self.intent_ttl()))
+                    .intent_ttl_out_of_range(),
+            )));
         }
         Ok(())
     }
@@ -226,7 +244,8 @@ impl FromOpts for MetaLakeSink {
 
 /// A namespace as SQL writes it: levels separated by dots, a level in double quotes when it holds a dot or a quote, and
 /// a quote in it doubled. A level is any non-empty string (NS-1), so the quotes are what tells `"a.b"` from `a.b`.
-pub fn parse_namespace(text: &str) -> Result<Vec<String>, String> {
+pub fn parse_namespace(text: &str) -> Result<Vec<String>, Report> {
+    let malformed = |namespace: InvalidNamespace| Report::new(namespace);
     let mut levels = Vec::new();
     let mut chars = text.chars().peekable();
     loop {
@@ -241,24 +260,24 @@ pub fn parse_namespace(text: &str) -> Result<Vec<String>, String> {
                     }
                     Some('"') => break,
                     Some(c) => level.push(c),
-                    None => return Err(format!("{text}: a quote is not closed")),
+                    None => return Err(malformed(InvalidNamespace::new(text).unclosed_quote())),
                 }
             }
             if !matches!(chars.peek(), None | Some('.')) {
-                return Err(format!("{text}: a quoted level is followed by more than a dot"));
+                return Err(malformed(InvalidNamespace::new(text).text_after_quote()));
             }
         } else {
             while let Some(&c) = chars.peek() {
                 match c {
                     '.' => break,
-                    '"' => return Err(format!("{text}: a quote inside a level that isn't quoted")),
+                    '"' => return Err(malformed(InvalidNamespace::new(text).quote_in_level())),
                     _ => level.push(c),
                 }
                 chars.next();
             }
         }
         if level.is_empty() {
-            return Err(format!("{text}: a level is empty"));
+            return Err(malformed(InvalidNamespace::new(text).empty_part()));
         }
         levels.push(level);
         if chars.next().is_none() {
@@ -364,12 +383,12 @@ mod tests {
         assert_eq!(unset.auth().unwrap(), metalake::Auth::Password);
         let gcp = profile(Some("gcp-iam")).unwrap();
         assert_eq!(gcp.auth().unwrap(), metalake::Auth::GcpIam);
-        assert!(
-            profile(Some("kerberos"))
-                .unwrap_err()
-                .to_string()
-                .contains("catalog.auth")
-        );
+        let refused = profile(Some("kerberos")).unwrap_err();
+        let DataFusionError::External(inner) = refused.find_root() else {
+            panic!("{refused}")
+        };
+        let r = inner.downcast_ref::<Report>().expect("a condition");
+        assert!(r.is("INVALID_CREDENTIAL_METHOD"), "{r}");
         // In the API's JSON, a profile without it is a password's, as before it was named.
         let json = serde_json::to_value(&unset).unwrap();
         assert!(json.get("auth").is_none());
@@ -418,7 +437,10 @@ mod tests {
             intent_ttl_seconds: Some(60),
             ..Default::default()
         };
-        assert!(short.validate().unwrap_err().to_string().contains("at least"));
+        let refused = short.validate().unwrap_err();
+        let r = refused.downcast_ref::<Report>().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE");
+        assert_eq!(r.param("option").as_deref(), Some("sink.intent_ttl"));
     }
 
     #[test]

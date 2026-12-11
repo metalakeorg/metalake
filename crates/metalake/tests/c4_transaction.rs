@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use arrow_schema::{DataType, Field, Fields, Schema, TimeUnit};
 use futures_util::TryStreamExt;
-use metalake::{Catalog, CatalogConfig, Error, NewTable, Outcome, Table};
+use metalake::{Catalog, CatalogConfig, NewTable, Outcome, Table};
 use metalake_pg::records::FileAdd;
-use metalake_pg::{ErrorKind, Pool, Protocol};
+use metalake_pg::{Pool, Protocol};
 use serde_json::json;
 
 fn url() -> String {
@@ -163,13 +163,8 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
         .append([file(&events_table, "c", 0, 1)])
         .expect_unchanged(&events_table);
     let refused = stale.commit().await.unwrap_err();
-    match &refused {
-        Error::Protocol(e) => {
-            assert_eq!(e.kind(), ErrorKind::Conflict, "{e}");
-            assert!(e.rule().is_some_and(|r| r.starts_with("CMT-")), "{e}");
-        }
-        other => panic!("{other}"),
-    }
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Conflict, "{refused}");
+    assert!(refused.rule().is_some_and(|r| r.starts_with("CMT-")), "{refused}");
 
     // A removal: the file is gone from the next read.
     let pool = Pool::new(&url(), 1)?;
@@ -203,7 +198,11 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
         partitioning: vec![],
         properties: vec![],
     });
-    assert!(matches!(no_column, Err(Error::Schema(_))));
+    let refused = no_column.expect_err("no column nope");
+    let report = &refused;
+    assert_eq!(report.condition().name(), "COLUMN_NOT_FOUND");
+    assert_eq!(report.param("column").as_deref(), Some("nope"));
+    assert_eq!(report.param("usage").as_deref(), Some("cluster key"));
     Ok(())
 }
 
@@ -272,6 +271,10 @@ async fn catalog_warehouse_default() -> Result<(), Box<dyn std::error::Error>> {
         partitioning: vec![],
         properties: vec![],
     });
-    assert!(matches!(no_location, Err(Error::Location(_))));
+    let refused = no_location.expect_err("no location");
+    assert_eq!(
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
+        Some("MISSING_TABLE_LOCATION")
+    );
     Ok(())
 }

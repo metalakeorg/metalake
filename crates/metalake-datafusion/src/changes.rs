@@ -26,6 +26,8 @@ use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::parser::Parser;
 use futures_util::StreamExt;
 use metalake::{Storage, TableChanges, TablePath};
+use metalake_errors::{Cause, InternalErrorPlan, InvalidChangeFeedArguments, InvalidChangeFeedRange};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 /// The name a statement calls it by.
 pub(crate) const FUNCTION: &str = "table_changes";
@@ -134,7 +136,7 @@ impl ExecutionPlan for ChangesExec {
     fn execute(&self, _: usize, _: Arc<TaskContext>) -> Result<SendableRecordBatchStream, DataFusionError> {
         let projection = self.projection.clone();
         let rows = self.changes.read(&self.storage).map(move |batch| {
-            let batch = batch.map_err(|e| DataFusionError::External(Box::new(e)))?;
+            let batch = batch.map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             match &projection {
                 Some(columns) => Ok(batch.project(columns)?),
                 None => Ok(batch),
@@ -192,7 +194,7 @@ pub(crate) fn replace(
             Parser::new(&GenericDialect {})
                 .try_with_sql(name)
                 .and_then(|mut p| p.parse_object_name(false))
-                .map_err(|e| DataFusionError::Internal(format!("{name}: {e}")))
+                .map_err(|e| tunnel(Report::new(InternalErrorPlan::malformed_generated_name(Cause::of(e)))))
         })
         .collect::<Result<Vec<ObjectName>, _>>()?;
     // A call with no alias is qualified by the function's name, `table_changes.k`, when it is the only one in its
@@ -291,34 +293,43 @@ fn call_of(factor: &TableFactor, on: &str) -> Result<Option<Call>, DataFusionErr
     if !is_call(name, FUNCTION) {
         return Ok(None);
     }
-    let usage = |why: &str| DataFusionError::Plan(format!("{FUNCTION}(table, after [, until]): {why}"));
+    let feed = || InvalidChangeFeedArguments::new(factor.to_string()).function(FUNCTION);
+    let usage = |condition: InvalidChangeFeedArguments| tunnel(Report::new(condition));
     let values: Vec<&Value> = args
         .args
         .iter()
         .map(|arg| match arg {
             FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::Value(v))) => Ok(&v.value),
-            _ => Err(usage(
-                "its arguments are a table's name and commit sequences, as literals",
-            )),
+            _ => Err(usage(feed().not_literals())),
         })
         .collect::<Result<_, _>>()?;
     let sequence = |value: &Value, what: &str| match value {
         Value::Number(n, _) => n
             .parse::<i64>()
-            .map_err(|_| usage(&format!("{what} is a commit sequence, not {n}"))),
-        other => Err(usage(&format!("{what} is a commit sequence, not {other}"))),
+            .map_err(|_| usage(feed().argument(what).value(n.as_str()).not_a_sequence())),
+        other => Err(usage(feed().argument(what).value(other.to_string()).not_a_sequence())),
     };
     let (table, after, until) = match values.as_slice() {
         [table, after] => (*table, sequence(after, "after")?, None),
         [table, after, until] => (*table, sequence(after, "after")?, Some(sequence(until, "until")?)),
-        _ => return Err(usage("it takes two or three arguments")),
+        _ => {
+            return Err(usage(
+                feed()
+                    .count(i64::try_from(values.len()).unwrap_or(i64::MAX))
+                    .argument_count(),
+            ));
+        }
     };
     let Value::SingleQuotedString(table) = table else {
-        return Err(usage("the table is named as a string, as 'db.t'"));
+        return Err(usage(feed().table_not_string()));
     };
-    let path = TablePath::parse_on(table, on).map_err(|e| usage(&e.to_string()))?;
-    if until.is_some_and(|until| until < after) {
-        return Err(usage("the end comes before the start"));
+    let path = TablePath::parse_on(table, on).map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    if let Some(until) = until.filter(|until| *until < after) {
+        return Err(tunnel(Report::new(InvalidChangeFeedRange::new(
+            table.as_str(),
+            after,
+            until,
+        ))));
     }
     Ok(Some(Call { path, after, until }))
 }

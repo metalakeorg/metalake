@@ -1,6 +1,5 @@
 //! The conditions of the catalog, one block each, generated from `conditions.toml` by `metalake-errors-gen` in
-//! `build.rs`. The generator's target is `ejemplares/conditions.rs`, written by hand; the rules each block
-//! follows are in `CANON.md`.
+//! `build.rs`. The generator's target is `ejemplares/conditions.rs`, written by hand: what each block follows.
 
 #![allow(clippy::too_many_lines)]
 

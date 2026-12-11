@@ -289,17 +289,6 @@ export interface components {
             /** Format: int64 */
             seq: number;
         };
-        /** @description A failure, as the command line's `--format json` says it. */
-        Fault: {
-            /** @description Postgres's SQLSTATE. */
-            code?: string | null;
-            kind: components["schemas"]["Kind"];
-            message: string;
-            /** @description Whether the same request may succeed if made again. */
-            retryable: boolean;
-            /** @description The specification's rule a refused write broke. */
-            rule?: string | null;
-        };
         /** @description Where a table's Iceberg metadata stands, for a table set to write it on commit. */
         IcebergState: {
             /**
@@ -322,11 +311,6 @@ export interface components {
              */
             written?: number | null;
         };
-        /**
-         * @description What a failure means to whoever called, as the command line's exit codes and Python's exceptions say it.
-         * @enum {string}
-         */
-        Kind: "usage" | "failed" | "conflict" | "unknown";
         /** @description The lake's state, as far as telling that it changed needs: when either moves, what is shown of it is read again. */
         Mark: {
             /**
@@ -363,6 +347,36 @@ export interface components {
             python: boolean;
             /** @description Whether the UI's JupyterLab runs now. */
             running: boolean;
+        };
+        /**
+         * @description A failure as the API answers it: its condition's problem object (RFC 9457), which the transport's `ui-api`
+         *     codec writes. Described here for the spec alone: the body is the codec's.
+         */
+        Problem: {
+            /** @description What caused it, as problems. */
+            causes: Record<string, never>[];
+            class: string;
+            /** @description The condition's name: `NAME` or `NAME.REASON`. */
+            condition: string;
+            /** @description The condition's message. */
+            detail: string;
+            /** @description What it went through, innermost first. */
+            frames: Record<string, never>[];
+            /** @description This failure's own identifier. */
+            instance: string;
+            /** @description `usage`, `conflict`, `failed` or `unknown`. */
+            kind: string;
+            /** @description Its parameters, by name, in their wire form. */
+            params: {
+                [key: string]: string;
+            };
+            /** @description Whether the same request may be made again: `never`, `call` or `backoff`. */
+            retry: string;
+            /** @description Where it was raised. */
+            site: string;
+            sqlstate: string;
+            /** @description `urn:metalake:condition:` and the condition's name. */
+            type: string;
         };
         /** @description A branch or a tag. */
         Ref: {
@@ -459,7 +473,7 @@ export interface components {
             arrow?: string | null;
             /** @description The engine that runs it, when not the lake's own (`USING`): `duckdb`, or one the lake's file names. */
             engine?: string | null;
-            fault?: components["schemas"]["Fault"] | null;
+            fault?: components["schemas"]["Problem"] | null;
             /** @description Its place in the text, from 0. */
             index: number;
             /**
@@ -584,7 +598,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be watched */
@@ -593,7 +607,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -622,7 +636,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -651,7 +665,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description From another origin than the UI's own */
@@ -660,7 +674,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description JupyterLab did not start, with why */
@@ -669,7 +683,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -698,7 +712,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -707,7 +721,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -733,22 +747,22 @@ export interface operations {
                     "application/json": components["schemas"]["RefDetails"];
                 };
             };
-            /** @description No such ref */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fault"];
-                };
-            };
             /** @description Without the run's token */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such ref */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -757,7 +771,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -786,13 +800,13 @@ export interface operations {
                     "application/json": components["schemas"]["Commit"][];
                 };
             };
-            /** @description No such ref, or a limit out of bounds */
+            /** @description A limit out of bounds */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Without the run's token */
@@ -801,7 +815,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such ref */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -810,7 +833,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -838,22 +861,22 @@ export interface operations {
                     "application/json": components["schemas"]["SchemaDetails"];
                 };
             };
-            /** @description No such ref or schema */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fault"];
-                };
-            };
             /** @description Without the run's token */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such ref or schema */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -862,7 +885,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -888,22 +911,22 @@ export interface operations {
                     "application/json": components["schemas"]["Table"][];
                 };
             };
-            /** @description No such ref */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fault"];
-                };
-            };
             /** @description Without the run's token */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such ref */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -912,7 +935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -942,22 +965,22 @@ export interface operations {
                     "application/json": components["schemas"]["TableDetails"];
                 };
             };
-            /** @description No such ref or table */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fault"];
-                };
-            };
             /** @description Without the run's token */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such ref or table */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -966,7 +989,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -999,13 +1022,13 @@ export interface operations {
                     "application/json": components["schemas"]["Snapshot"][];
                 };
             };
-            /** @description No such ref or table, or a limit out of bounds */
+            /** @description A limit out of bounds */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Without the run's token */
@@ -1014,7 +1037,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such ref or table */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -1023,7 +1055,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1060,7 +1092,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Without the run's token */
@@ -1069,7 +1101,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description From another origin than the UI's own */
@@ -1078,7 +1110,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description A write that conflicts with another; nothing changed */
@@ -1087,7 +1119,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The statement failed */
@@ -1096,7 +1128,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1129,7 +1161,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Without the run's token */
@@ -1138,7 +1170,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description From another origin than the UI's own */
@@ -1147,7 +1179,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1176,7 +1208,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The lake could not be read */
@@ -1185,16 +1217,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description The connection to its Postgres was lost */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1223,7 +1255,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Fault"];
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

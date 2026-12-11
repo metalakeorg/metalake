@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use metalake_errors::{Cause, CertificateNotFound, InvalidConnectionString, PostgresTlsSetupFailed};
 use rustls::client::WebPkiServerVerifier;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -16,7 +17,7 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, Result};
 
 /// How much of the server is checked: libpq's `sslmode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -34,7 +35,8 @@ pub enum SslMode {
 }
 
 impl SslMode {
-    fn parse(value: &str) -> Result<Self> {
+    /// The mode `value` names; `shown` is the connection string it came in, as an error shows it.
+    fn parse(value: &str, shown: &str) -> Result<Self> {
         Ok(match value {
             "disable" => Self::Disable,
             "prefer" => Self::Prefer,
@@ -43,8 +45,10 @@ impl SslMode {
             "verify-full" => Self::VerifyFull,
             other => {
                 return Err(Error::new(
-                    ErrorKind::Postgres,
-                    format!("sslmode `{other}` is none of disable, prefer, require, verify-ca and verify-full"),
+                    InvalidConnectionString::new(shown)
+                        .part("sslmode")
+                        .value(other)
+                        .invalid_sslmode(),
                 ));
             }
         })
@@ -93,14 +97,15 @@ pub struct Tls {
 /// A connection string split into what the driver reads and its TLS. The string is libpq's `key=value` pairs or a URL,
 /// in which the two keys are query parameters.
 pub fn split(postgres: &str) -> Result<(String, Tls)> {
+    let shown = redacted(postgres);
     let (rest, mut mode, roots) = if is_url(postgres) {
-        split_url(postgres)?
+        split_url(postgres, &shown)?
     } else {
-        split_pairs(postgres)?
+        split_pairs(postgres, &shown)?
     };
     let named = mode.is_some();
     let mode = match mode.take() {
-        Some(value) => SslMode::parse(&value)?,
+        Some(value) => SslMode::parse(&value, &shown)?,
         None => SslMode::Prefer,
     };
     let roots = match roots.as_deref() {
@@ -153,7 +158,7 @@ impl Tls {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let builder = ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
-            .map_err(|e| Error::new(ErrorKind::Postgres, format!("TLS: {e}")))?;
+            .map_err(|e| Error::new(PostgresTlsSetupFailed::new(Cause::of(e))))?;
         let config = match self.mode {
             SslMode::Disable | SslMode::Prefer | SslMode::Require => builder
                 .dangerous()
@@ -162,7 +167,7 @@ impl Tls {
             SslMode::VerifyCa => {
                 let chain = WebPkiServerVerifier::builder_with_provider(Arc::new(self.roots()?), provider)
                     .build()
-                    .map_err(|e| Error::new(ErrorKind::Postgres, format!("TLS: {e}")))?;
+                    .map_err(|e| Error::new(PostgresTlsSetupFailed::new(Cause::of(e))))?;
                 builder
                     .dangerous()
                     .with_custom_certificate_verifier(Arc::new(ChainOnly(chain)))
@@ -180,15 +185,16 @@ impl Tls {
                 let found = rustls_native_certs::load_native_certs();
                 store.add_parsable_certificates(found.certs);
                 if store.is_empty() {
-                    return Err(Error::new(
-                        ErrorKind::Postgres,
-                        "TLS: the system has no root certificates to check the server by: name a file as sslrootcert",
-                    ));
+                    return Err(Error::new(CertificateNotFound::new("system").system_roots()));
                 }
             }
             Roots::File(path) => {
                 let unreadable = |e: &dyn std::fmt::Display| {
-                    Error::new(ErrorKind::Postgres, format!("TLS: sslrootcert {}: {e}", path.display()))
+                    Error::new(
+                        CertificateNotFound::new(path.display().to_string())
+                            .cause(metalake_errors::Cause::foreign(e.to_string()))
+                            .root_file(),
+                    )
                 };
                 for cert in CertificateDer::pem_file_iter(path).map_err(|e| unreadable(&e))? {
                     store
@@ -196,7 +202,9 @@ impl Tls {
                         .map_err(|e| unreadable(&e))?;
                 }
                 if store.is_empty() {
-                    return Err(unreadable(&"it holds no certificate"));
+                    return Err(Error::new(
+                        CertificateNotFound::new(path.display().to_string()).no_certificate(),
+                    ));
                 }
             }
         }
@@ -209,10 +217,93 @@ fn is_url(postgres: &str) -> bool {
     postgres.starts_with("postgres://") || postgres.starts_with("postgresql://")
 }
 
+/// The connection string as an error may show it: without its password, wherever it is written (a URL's user info,
+/// a `password` query parameter, a `password` pair). Of pairs that do not read, only those read before are kept, so
+/// that what is past them, a password perhaps, is never shown.
+pub(crate) fn redacted(postgres: &str) -> String {
+    if is_url(postgres) {
+        redacted_url(postgres)
+    } else {
+        redacted_pairs(postgres)
+    }
+}
+
+fn redacted_url(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+    let (authority, tail) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
+    let authority = match authority.rsplit_once('@') {
+        Some((user, host)) => format!("{}@{host}", user.split_once(':').map_or(user, |(name, _)| name)),
+        None => authority.to_string(),
+    };
+    let tail = match tail.split_once('?') {
+        Some((path, query)) => {
+            let password = |pair: &&str| {
+                pair.split_once('=')
+                    .map_or(*pair, |(key, _)| key)
+                    .eq_ignore_ascii_case("password")
+            };
+            let kept: Vec<&str> = query.split('&').filter(|pair| !password(pair)).collect();
+            if kept.is_empty() {
+                path.to_string()
+            } else {
+                format!("{path}?{}", kept.join("&"))
+            }
+        }
+        None => tail.to_string(),
+    };
+    format!("{scheme}://{authority}{tail}")
+}
+
+fn redacted_pairs(pairs: &str) -> String {
+    let mut kept = Vec::new();
+    let mut rest = pairs.trim_start();
+    while let Some((key, after)) = rest.split_once('=') {
+        let key = key.trim();
+        if key.is_empty() || key.contains(char::is_whitespace) {
+            break;
+        }
+        let after = after.trim_start();
+        let Some(len) = value_len(after) else { break };
+        let (value, next) = after.split_at(len);
+        if !key.eq_ignore_ascii_case("password") {
+            kept.push(format!("{key}={value}"));
+        }
+        rest = next.trim_start();
+    }
+    kept.join(" ")
+}
+
+/// The length of the value that starts `text`, as [`parse_pairs`] reads it, or `None` if it does not end.
+fn value_len(text: &str) -> Option<usize> {
+    let mut chars = text.char_indices();
+    if text.starts_with('\'') {
+        chars.next();
+        while let Some((i, c)) = chars.next() {
+            match c {
+                '\'' => return Some(i + 1),
+                '\\' => {
+                    chars.next()?;
+                }
+                _ => {}
+            }
+        }
+        return None;
+    }
+    while let Some((i, c)) = chars.next() {
+        if c.is_whitespace() {
+            return Some(i);
+        }
+        if c == '\\' {
+            chars.next()?;
+        }
+    }
+    Some(text.len())
+}
+
 type Parts = (String, Option<String>, Option<String>);
 
 /// A URL without `sslmode` and `sslrootcert`, and their values.
-fn split_url(url: &str) -> Result<Parts> {
+fn split_url(url: &str, shown: &str) -> Result<Parts> {
     let Some((base, query)) = url.split_once('?') else {
         return Ok((url.to_string(), None, None));
     };
@@ -220,8 +311,8 @@ fn split_url(url: &str) -> Result<Parts> {
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
         match key {
-            "sslmode" => mode = Some(decode(value)?),
-            "sslrootcert" => roots = Some(decode(value)?),
+            "sslmode" => mode = Some(decode(value, shown)?),
+            "sslrootcert" => roots = Some(decode(value, shown)?),
             _ => kept.push(pair),
         }
     }
@@ -251,7 +342,7 @@ fn quote(value: &str) -> String {
 }
 
 /// Percent-decoding of a URL's query value.
-fn decode(value: &str) -> Result<String> {
+fn decode(value: &str, shown: &str) -> Result<String> {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -259,12 +350,8 @@ fn decode(value: &str) -> Result<String> {
         match bytes[i] {
             b'%' => {
                 let hex = value.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
-                let byte = hex.ok_or_else(|| {
-                    Error::new(
-                        ErrorKind::Postgres,
-                        format!("the connection URL's `{value}` is not percent-encoded"),
-                    )
-                })?;
+                let byte =
+                    hex.ok_or_else(|| Error::new(InvalidConnectionString::new(shown).value(value).malformed()))?;
                 out.push(byte);
                 i += 3;
             }
@@ -278,14 +365,14 @@ fn decode(value: &str) -> Result<String> {
             }
         }
     }
-    String::from_utf8(out).map_err(|_| Error::new(ErrorKind::Postgres, "the connection URL is not UTF-8"))
+    String::from_utf8(out).map_err(|_| Error::new(InvalidConnectionString::new(shown).value(value).malformed()))
 }
 
 /// libpq's `key=value` pairs without `sslmode` and `sslrootcert`, and their values. Each kept value is written again
 /// quoted, which the driver reads as libpq does.
-fn split_pairs(pairs: &str) -> Result<Parts> {
+fn split_pairs(pairs: &str, shown: &str) -> Result<Parts> {
     let (mut mode, mut roots, mut kept) = (None, None, Vec::new());
-    for (key, value) in parse_pairs(pairs)? {
+    for (key, value) in parse_pairs(pairs, shown)? {
         match key.as_str() {
             "sslmode" => mode = Some(value),
             "sslrootcert" => roots = Some(value),
@@ -297,13 +384,8 @@ fn split_pairs(pairs: &str) -> Result<Parts> {
 
 /// libpq's `key = value` pairs: a value is quoted with `'`, in which `\` escapes the next character, or runs to the
 /// next whitespace.
-fn parse_pairs(text: &str) -> Result<Vec<(String, String)>> {
-    let malformed = || {
-        Error::new(
-            ErrorKind::Postgres,
-            "the connection string is not libpq's `key=value` pairs",
-        )
-    };
+fn parse_pairs(text: &str, shown: &str) -> Result<Vec<(String, String)>> {
+    let malformed = || Error::new(InvalidConnectionString::new(shown).malformed());
     let mut chars = text.chars().peekable();
     let mut pairs = Vec::new();
     loop {
@@ -503,11 +585,17 @@ mod tests {
 
     #[test]
     fn pairs_keys_taken_out() {
-        let (rest, found) =
+        let refused =
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it''s'")
-                .unwrap_err_or_ok();
+                .unwrap_err();
         // A quote is escaped by a backslash, not doubled: the last pair above is malformed.
-        assert!(found.is_none() && rest.contains("not libpq"), "{rest}");
+        let report = &refused;
+        assert_eq!(report.condition().name(), "INVALID_CONNECTION_STRING.MALFORMED");
+        // The string the error shows has no password, not even one it could not read.
+        let shown = report.param("connection_string").unwrap_or_default();
+        for said in [shown, refused.to_string()] {
+            assert!(!said.contains("password") && !said.contains("it''s"), "{said}");
+        }
 
         let (rest, found) =
             split("host=h  port = 5432 sslmode=verify-ca sslrootcert='C:\\\\certs\\\\a b.pem' password='it\\'s'")
@@ -538,7 +626,10 @@ mod tests {
             assert_eq!((found.mode, found.mode.driver()), (mode, driver));
         }
         let error = split("host=h sslmode=allow").unwrap_err();
-        assert!(error.to_string().contains("sslmode `allow`"), "{error}");
+        let report = &error;
+        assert_eq!(report.condition().name(), "INVALID_CONNECTION_STRING.INVALID_SSLMODE");
+        assert_eq!(report.param("part").as_deref(), Some("sslmode"));
+        assert_eq!(report.param("value").as_deref(), Some("allow"));
     }
 
     #[test]
@@ -549,12 +640,12 @@ mod tests {
                 .expect("no roots are read");
         }
         let missing = tls(SslMode::VerifyFull, true, Roots::File("/nowhere/ca.pem".into())).connector();
-        assert!(
-            missing
-                .err()
-                .unwrap()
-                .to_string()
-                .contains("sslrootcert /nowhere/ca.pem")
+        let missing = missing.err().unwrap();
+        let report = &missing;
+        assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.ROOT_FILE");
+        assert_eq!(
+            report.param("certificate"),
+            Some(std::path::Path::new("/nowhere/ca.pem").display().to_string())
         );
         let dir = std::env::temp_dir().join(format!("metalake-tls-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -564,20 +655,22 @@ mod tests {
             .connector()
             .err()
             .unwrap();
-        assert!(error.to_string().contains("holds no certificate"), "{error}");
+        let report = &error;
+        assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE");
+        assert_eq!(report.param("cause"), None);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    trait UnwrapErrOrOk {
-        fn unwrap_err_or_ok(self) -> (String, Option<Tls>);
-    }
-
-    impl UnwrapErrOrOk for Result<(String, Tls)> {
-        fn unwrap_err_or_ok(self) -> (String, Option<Tls>) {
-            match self {
-                Ok((rest, tls)) => (rest, Some(tls)),
-                Err(e) => (e.to_string(), None),
-            }
-        }
+    #[test]
+    fn a_shown_connection_string_has_no_password() {
+        assert_eq!(
+            redacted("postgres://u:secret@h:5432/db?sslmode=require&password=x&application_name=a"),
+            "postgres://u@h:5432/db?sslmode=require&application_name=a"
+        );
+        assert_eq!(redacted("postgresql://u@h/db"), "postgresql://u@h/db");
+        assert_eq!(redacted(r"host=h password='it\'s' user = u"), "host=h user=u");
+        assert_eq!(redacted("host=h PASSWORD=x"), "host=h");
+        assert_eq!(redacted("host=h password"), "host=h");
+        assert_eq!(redacted("host=h password='never closed user=u"), "host=h");
     }
 }

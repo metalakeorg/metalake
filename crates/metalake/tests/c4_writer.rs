@@ -13,6 +13,11 @@ use futures_util::TryStreamExt;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Storage, Table, TableWriter, WriteOptions};
 use metalake_pg::{Pool, Protocol};
 
+/// The full name of the condition an error was raised as, if it was raised as one.
+fn condition(e: &Error) -> Option<String> {
+    Some(&e).map(|r| r.condition().name())
+}
+
 fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake bash sql/test.sh")
 }
@@ -185,7 +190,12 @@ async fn writer_schema_mismatch_refused() -> Result<(), Box<dyn std::error::Erro
     let good = batch(0, 3);
 
     let reordered = good.project(&[1, 0, 2, 3])?;
-    assert!(matches!(writer.write(&reordered).await, Err(Error::Schema(m)) if m.contains("columns")));
+    let refused = writer.write(&reordered).await.unwrap_err();
+    assert_eq!(
+        condition(&refused).as_deref(),
+        Some("WRITE_COLUMNS_MISMATCH"),
+        "{refused}"
+    );
 
     let nullable = Schema::new(
         good.schema()
@@ -203,7 +213,10 @@ async fn writer_schema_mismatch_refused() -> Result<(), Box<dyn std::error::Erro
     let mut columns = good.columns().to_vec();
     columns[0] = Arc::new(Int64Array::from(vec![Some(1), None, Some(3)]));
     let with_null = RecordBatch::try_new(Arc::new(nullable), columns)?;
-    assert!(matches!(writer.write(&with_null).await, Err(Error::Schema(m)) if m.contains("required")));
+    let refused = writer.write(&with_null).await.unwrap_err();
+    let report = &refused;
+    assert_eq!(report.condition().name(), "NOT_NULL_VIOLATION");
+    assert_eq!(report.param("column").as_deref(), Some("k"));
 
     let wrong = Schema::new(
         good.schema()
@@ -221,7 +234,10 @@ async fn writer_schema_mismatch_refused() -> Result<(), Box<dyn std::error::Erro
     let mut columns = good.columns().to_vec();
     columns[0] = Arc::new(arrow_array::Int32Array::from(vec![1, 2, 3]));
     let wrong = RecordBatch::try_new(Arc::new(wrong), columns)?;
-    assert!(matches!(writer.write(&wrong).await, Err(Error::Schema(m)) if m.starts_with("k: ")));
+    let refused = writer.write(&wrong).await.unwrap_err();
+    let report = &refused;
+    assert_eq!(report.condition().name(), "COLUMN_TYPE_MISMATCH");
+    assert_eq!(report.param("column").as_deref(), Some("k"));
 
     writer.write(&good).await?;
     assert_eq!(writer.finish().await?.len(), 1);

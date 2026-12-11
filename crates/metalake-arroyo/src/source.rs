@@ -10,22 +10,24 @@ use arrow_schema::Schema;
 use arroyo_operator::SourceFinishType;
 use arroyo_operator::context::{SourceCollector, SourceContext};
 use arroyo_operator::operator::SourceOperator;
+use arroyo_rpc::ControlMessage;
 use arroyo_rpc::df::ArroyoSchema;
 use arroyo_rpc::errors::{DataflowError, DataflowResult};
 use arroyo_rpc::grpc::rpc::{StopMode, TableConfig};
-use arroyo_rpc::{ControlMessage, connector_err};
 use arroyo_types::{SignalMessage, Watermark};
 use async_trait::async_trait;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use metalake::Start;
+use metalake_errors::InternalErrorPipeline;
+use metalake_errors_transport::report::Report;
 use tokio::select;
 use tokio::time::MissedTickBehavior;
 use tracing::{debug, info, warn};
 
 use crate::config::{MetaLakeProfile, MetaLakeSource, MetaLakeTable, MetaLakeTableType, StartMode};
 use crate::envelope::{EnvelopeError, declared, envelope};
-use crate::lake::{Lake, core, internal, user};
+use crate::lake::{Lake, core, option};
 use crate::progress::{SourceProgress, unseen};
 use crate::schema::check_columns;
 
@@ -43,7 +45,9 @@ pub struct MetaLakeSourceFunc {
 impl MetaLakeSourceFunc {
     pub fn new(profile: MetaLakeProfile, table: MetaLakeTable) -> anyhow::Result<Self> {
         let MetaLakeTableType::Source(source) = table.table_type.clone() else {
-            anyhow::bail!("{} is not a source", table.qualified_name());
+            return Err(anyhow::Error::new(Report::new(
+                InternalErrorPipeline::connector_role_mismatch(table.qualified_name()),
+            )));
         };
         Ok(Self { profile, table, source })
     }
@@ -53,7 +57,7 @@ impl MetaLakeSourceFunc {
         let name = self.table.qualified_name();
         let lake = Lake::open(&self.profile, &self.table).await?;
         let declared = declared(out).map_err(|e| envelope_error(&name, e))?;
-        check_columns(&Schema::new(declared), lake.table.schema()).map_err(|e| user(&name, e))?;
+        check_columns(&Schema::new(declared), lake.table.schema()).map_err(|e| core(&name, e))?;
         Ok(lake)
     }
 
@@ -64,16 +68,24 @@ impl MetaLakeSourceFunc {
         let stored = ctx.table_manager.get_global_keyed_state::<u32, Vec<u8>>(STATE).await?;
         let all = stored.get_all();
         if !all.is_empty() && all.len() != parallelism {
-            return Err(connector_err!(
-                User,
-                NoRetry,
-                "{name}: restoring a MetaLake source at {parallelism} subtasks from {} isn't supported yet",
-                all.len()
+            return Err(core(
+                &name,
+                metalake::Error::new(metalake_errors::UnsupportedPipelineParallelismChange::new(
+                    name.as_str(),
+                    parallelism.to_string(),
+                    all.len().to_string(),
+                )),
             ));
         }
         match all.get(&index) {
-            Some(bytes) => SourceProgress::from_bytes(bytes)
-                .map_err(|e| connector_err!(Internal, NoRetry, "{name}: the progress of subtask {index} is {e}")),
+            Some(bytes) => SourceProgress::from_bytes(bytes).map_err(|e| {
+                core(
+                    &name,
+                    e.attach(metalake_errors_transport::report::FrameKind::operation(format!(
+                        "the progress of subtask {index}"
+                    ))),
+                )
+            }),
             None => Ok(SourceProgress::default()),
         }
     }
@@ -94,9 +106,13 @@ impl MetaLakeSourceFunc {
         let mut stream = match progress.cursor() {
             Some(cursor) => branch.stream(&table, Start::Cursor(cursor.clone())).await,
             None => {
-                let from = self.source.from_time().map_err(|e| user(&name, e))?;
-                let from =
-                    from.ok_or_else(|| connector_err!(Internal, NoRetry, "{name}: planned with no start time"))?;
+                let from = self.source.from_time().map_err(|e| option(&name, "from", e))?;
+                let from = from.ok_or_else(|| {
+                    core(
+                        &name,
+                        metalake::Error::new(metalake_errors::PipelineEngineFailed::new().no_start_time()),
+                    )
+                })?;
                 let start = match self.source.start {
                     StartMode::Snapshot => Start::Snapshot,
                     StartMode::Latest => Start::Latest,
@@ -157,7 +173,7 @@ impl MetaLakeSourceFunc {
                         read += batch.num_rows() as u64;
                         if !rows.is_empty() {
                             let part = batch.slice(rows.start, rows.len());
-                            let out = envelope(&part, &ctx.out_schema).map_err(|e| envelope_error(&name, e))?;
+                            let out = envelope(&part, &ctx.out_schema, &name).map_err(|e| envelope_error(&name, e))?;
                             collector.collect(out).await?;
                             progress.emitted(rows.len() as u64);
                             idle = false;
@@ -215,9 +231,5 @@ async fn next_batch(
 }
 
 fn envelope_error(table: &str, e: EnvelopeError) -> DataflowError {
-    if e.is_data() {
-        user(table, e)
-    } else {
-        internal(table, e)
-    }
+    core(table, e)
 }

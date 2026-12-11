@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use datafusion::arrow::util::pretty::pretty_format_batches;
 use futures_util::TryStreamExt;
-use metalake_client::{Lake, Session};
+use metalake_client::{Error, Lake, Session};
 
 fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
@@ -45,12 +45,18 @@ async fn sql(session: &Session, text: &str) -> String {
     pretty_format_batches(&batches).unwrap().to_string()
 }
 
-/// The message a text is refused with.
-async fn refused(session: &Session, text: &str) -> String {
+/// The error a text is refused with.
+async fn refused(session: &Session, text: &str) -> Error {
     match session.run(text).await {
         Ok(_) => panic!("{text}: not refused"),
-        Err(e) => e.message,
+        Err(e) => e,
     }
+}
+
+/// The condition an error carries: its name, and the value of one of its parameters.
+fn condition(error: &Error, param: &str) -> (String, Option<String>) {
+    let r = &error;
+    (r.condition().name(), r.param(param))
 }
 
 #[tokio::test]
@@ -71,10 +77,8 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
             .contains("| dev "),
         "IF NOT EXISTS answers it"
     );
-    assert!(
-        !refused(&session, "create branch dev").await.is_empty(),
-        "a name taken is refused"
-    );
+    // A name taken is refused.
+    refused(&session, "create branch dev").await;
 
     // USE moves the session: a name that says no ref is the ref's, as `lake.on` makes it.
     let used = sql(
@@ -88,7 +92,12 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
         sql(&on_main, "select count(*) as n from demo.t").await.contains("| 2 "),
         "main untouched"
     );
-    assert!(refused(&session, "use tag dev").await.contains("no tag dev"));
+    let no_tag = refused(&session, "use tag dev").await;
+    assert_eq!(
+        condition(&no_tag, "ref"),
+        ("REF_NOT_FOUND.SESSION".to_string(), Some("dev".to_string()))
+    );
+    assert_eq!(no_tag.param("kind").as_deref(), Some("tag"));
 
     let shown = sql(&session, "show branches").await;
     assert!(shown.contains("| main ") && shown.contains("| dev "), "{shown}");
@@ -119,12 +128,14 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
     assert!(kept.contains("2592000") && kept.contains("| 3 "), "{kept}");
     assert!(sql(&session, "alter lake grace 7 days").await.contains("604800"));
 
-    assert!(
-        refused(&session, "drop branch dev force")
-            .await
-            .contains("the ref this session is on")
+    assert_eq!(
+        condition(&refused(&session, "drop branch dev force").await, "ref"),
+        ("CANNOT_DROP_SESSION_REF".to_string(), Some("dev".to_string()))
     );
-    assert!(refused(&session, "drop branch dev").await.contains("FORCE"));
+    assert_eq!(
+        condition(&refused(&session, "drop branch dev").await, "ref"),
+        ("REF_DROP_NOT_CONFIRMED.SQL".to_string(), Some("dev".to_string()))
+    );
     sql(&session, "use branch main").await;
     assert!(sql(&session, "drop branch dev force").await.contains("| dev "));
     assert!(!sql(&session, "show branches").await.contains("| dev "), "gone");
@@ -134,7 +145,12 @@ async fn i5_a_branch_lives_its_whole_life_in_sql() {
             .contains("deleted"),
         "nothing, and no error"
     );
-    assert!(refused(&session, "use branch dev").await.contains("no branch dev"));
+    let no_branch = refused(&session, "use branch dev").await;
+    assert_eq!(
+        condition(&no_branch, "ref"),
+        ("REF_NOT_FOUND.SESSION".to_string(), Some("dev".to_string()))
+    );
+    assert_eq!(no_branch.param("kind").as_deref(), Some("branch"));
 }
 
 #[tokio::test]

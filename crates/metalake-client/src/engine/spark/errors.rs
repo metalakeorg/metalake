@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use metalake_errors::{EngineAccessDenied, EngineStatementFailed, EngineUnavailable};
 use prost::Message;
 use tonic::{Code, Status};
 
@@ -82,11 +83,21 @@ pub(super) fn said(url: &str, status: &Status) -> Error {
         }
     }
     match status.code() {
-        Code::Unauthenticated | Code::PermissionDenied => {
-            Error::usage(format!("spark at {url} does not let this side in: {message}"))
-        }
-        Code::Unavailable => Error::failed(format!("spark at {url} is not reached: {message}")),
-        _ => Error::failed(format!("spark at {url}: {message}")),
+        Code::Unauthenticated | Code::PermissionDenied => Error::new(
+            EngineAccessDenied::new("spark", url)
+                .status(i64::from(status.code() as i32))
+                .cause(metalake_errors::Cause::foreign(message.to_string())),
+        ),
+        Code::Unavailable => Error::new(
+            EngineUnavailable::new("spark", url)
+                .cause(metalake_errors::Cause::foreign(message.to_string()))
+                .connection_failed(),
+        ),
+        _ => Error::new(
+            EngineStatementFailed::new(metalake_errors::Cause::foreign(message.to_string()))
+                .url(url)
+                .status(i64::from(status.code() as i32)),
+        ),
     }
 }
 
@@ -118,21 +129,27 @@ mod tests {
             "The table or view `nope` cannot be found.",
             &[("errorClass", "TABLE_OR_VIEW_NOT_FOUND"), ("sqlState", "42P01")],
         );
+        let refused = said("sc://s", &status);
+        let r = &refused;
+        assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+        assert_eq!(r.param("url").as_deref(), Some("sc://s"));
         assert_eq!(
-            said("sc://s", &status).to_string(),
-            "spark at sc://s: [TABLE_OR_VIEW_NOT_FOUND] The table or view `nope` cannot be found. (SQLSTATE 42P01)"
+            r.param("cause").as_deref(),
+            Some("[TABLE_OR_VIEW_NOT_FOUND] The table or view `nope` cannot be found. (SQLSTATE 42P01)")
         );
         let status = with_info(
             Code::Internal,
             "[TABLE_OR_VIEW_NOT_FOUND] The table or view `nope` cannot be found. SQLSTATE: 42P01",
             &[("errorClass", "TABLE_OR_VIEW_NOT_FOUND"), ("sqlState", "42P01")],
         );
-        assert!(!said("sc://s", &status).to_string().contains("(SQLSTATE"));
-        assert!(
-            said("sc://s", &Status::internal("plain"))
-                .to_string()
-                .ends_with(": plain")
-        );
+        let once = said("sc://s", &status);
+        let r = &once;
+        assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+        assert!(!r.param("cause").unwrap().contains("(SQLSTATE"), "{r:?}");
+        let plain = said("sc://s", &Status::internal("plain"));
+        let r = &plain;
+        assert_eq!(r.condition().name(), "ENGINE_STATEMENT_FAILED");
+        assert_eq!(r.param("cause").as_deref(), Some("plain"));
     }
 
     #[test]
@@ -144,9 +161,10 @@ mod tests {
             "[INVALID_HANDLE.SESSION_CHANGED] restarted"
         )));
         assert!(!session_changed(&Status::internal("other")));
-        assert!(matches!(
-            said("sc://s", &Status::unauthenticated("no")).kind,
-            crate::Kind::Usage
-        ));
+        let denied = said("sc://s", &Status::unauthenticated("no"));
+        let r = &denied;
+        assert_eq!(r.condition().name(), "ENGINE_ACCESS_DENIED");
+        assert_eq!(r.param("engine").as_deref(), Some("spark"));
+        assert_eq!(denied.condition().kind(), metalake_errors::Kind::Failed);
     }
 }

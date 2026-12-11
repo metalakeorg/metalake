@@ -17,9 +17,9 @@ use datafusion::sql::sqlparser::ast::{
     AlterColumnOperation, AlterTable, AlterTableOperation, ColumnOption, DataType, Expr, Ident, RenameTableNameKind,
 };
 use futures_util::TryStreamExt;
-use metalake::{
-    Catalog, Error, NewTable, Ref, Storage, TableChange, TablePath, TableWriter, Transaction, WriteOptions,
-};
+use metalake::{Catalog, NewTable, Ref, Storage, TableChange, TablePath, TableWriter, Transaction, WriteOptions};
+use metalake_errors::{CannotSetColumnNotNull, InvalidColumnDefault, UnsupportedTableClause};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -38,11 +38,12 @@ pub(crate) struct Writing<'a> {
 /// catalog `ventas` too, if it is not there (I7). With `if not exists`, a namespace `on` has is passed over: no commit,
 /// as `create table if not exists` passes over a table.
 pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists: bool) -> DataFusionResult<()> {
-    on.writable().map_err(external)?;
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let there: Vec<Vec<String>> = on
         .namespaces()
         .await
-        .map_err(external)?
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
         .into_iter()
         .map(|row| row.namespace)
         .collect();
@@ -58,7 +59,11 @@ pub(crate) async fn create_schema(on: &Ref, namespace: &[String], if_not_exists:
         let levels: Vec<&str> = levels.iter().map(String::as_str).collect();
         transaction = transaction.create_namespace(&levels);
     }
-    transaction.commit().await.map(|_| ()).map_err(external)
+    transaction
+        .commit()
+        .await
+        .map(|_| ())
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// Creates the table a statement declares, in `namespace` of `on`: by its columns, or by a query's, with its rows. One
@@ -78,13 +83,14 @@ pub(crate) async fn create_table(
         _ => None,
     };
     if let Some(what) = refusal {
-        return Err(refused(what));
+        return Err(tunnel(Report::new(UnsupportedTableClause::new(name).clause(what))));
     }
-    on.writable().map_err(external)?;
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     if create.if_not_exists {
         match on.table(namespace, name).await {
             Ok(_) => return Ok(()),
-            Err(Error::NotFound(_)) => {}
+            Err(e) if e.is("TABLE_NOT_FOUND") => {}
             Err(e) => return Err(external(e)),
         }
     }
@@ -100,13 +106,15 @@ pub(crate) async fn create_table(
             partitioning: vec![],
             properties: vec![],
         })
-        .map_err(external)?;
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let selects = !matches!(create.input.as_ref(), LogicalPlan::EmptyRelation(e) if !e.produce_one_row);
     let tx = match selects {
         true => filled(tx, id, create, &writing).await?,
         false => tx,
     };
-    details::commit(tx, &writing.context.task_ctx()).await.map_err(external)
+    details::commit(tx, &writing.context.task_ctx())
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// The rows of a `create table … as select`, written as the first files of the table the transaction creates.
@@ -116,7 +124,9 @@ async fn filled(
     create: &CreateMemoryTable,
     writing: &Writing<'_>,
 ) -> DataFusionResult<Transaction> {
-    let table = tx.created(id).map_err(external)?;
+    let table = tx
+        .created(id)
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let plan = writing.context.state().create_physical_plan(&create.input).await?;
     let mut rows = execute_stream(plan, writing.context.task_ctx())?;
     let mut writer = TableWriter::new(
@@ -125,11 +135,19 @@ async fn filled(
         writing.storage.clone(),
         WriteOptions::default(),
     )
-    .map_err(external)?;
+    .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     while let Some(batch) = rows.try_next().await? {
-        writer.write(&batch).await.map_err(external)?;
+        writer
+            .write(&batch)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     }
-    Ok(tx.append(writer.finish().await.map_err(external)?))
+    Ok(tx.append(
+        writer
+            .finish()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?,
+    ))
 }
 
 /// Changes the table an `alter table` names, at `path`, in one commit: columns added (last), dropped, renamed, widened or
@@ -142,12 +160,16 @@ pub(crate) async fn alter_table(
     context: &SessionContext,
 ) -> DataFusionResult<()> {
     if alter.only || alter.location.is_some() || alter.on_cluster.is_some() || alter.table_type.is_some() {
-        return Err(refused("alter table: only a table's columns and its name change"));
+        return Err(tunnel(Report::new(UnsupportedTableClause::new(format!(
+            "{}.{}",
+            path.namespace.join("."),
+            path.name
+        )))));
     }
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
     let table = match on.table(&namespace, &path.name).await {
         Ok(table) => table,
-        Err(Error::NotFound(_)) if alter.if_exists => return Ok(()),
+        Err(e) if e.is("TABLE_NOT_FOUND") && alter.if_exists => return Ok(()),
         Err(e) => return Err(external(e)),
     };
     let normalize = context.state().config().options().sql_parser.enable_ident_normalization;
@@ -171,7 +193,11 @@ pub(crate) async fn alter_table(
                 ..
             } => {
                 if column_position.is_some() {
-                    return Err(refused("a column at a position: a new column goes last"));
+                    return Err(tunnel(Report::new(UnsupportedTableClause::new(format!(
+                        "{}.{}",
+                        path.namespace.join("."),
+                        path.name
+                    )))));
                 }
                 let column = name(&column_def.name);
                 if *if_not_exists && has(&column) {
@@ -184,9 +210,15 @@ pub(crate) async fn alter_table(
                         ColumnOption::NotNull => required = true,
                         ColumnOption::Null => required = false,
                         ColumnOption::Default(expr) => {
-                            default = Some(default_of(context, expr, &column_def.data_type).await?)
+                            default =
+                                Some(default_of(context, &column_def.name.value, expr, &column_def.data_type).await?)
                         }
-                        other => return Err(refused(&format!("a column's {other}"))),
+                        other => {
+                            return Err(tunnel(Report::new(
+                                UnsupportedTableClause::new(format!("{}.{}", path.namespace.join("."), path.name))
+                                    .clause(other.to_string()),
+                            )));
+                        }
                     }
                 }
                 changes.push(TableChange::AddColumn {
@@ -227,9 +259,14 @@ pub(crate) async fn alter_table(
                         ty: arrow_type(context, data_type).await?,
                     }),
                     AlterColumnOperation::SetNotNull => {
-                        return Err(refused("set not null: rows written before may hold nulls"));
+                        return Err(tunnel(Report::new(CannotSetColumnNotNull::new(&column))));
                     }
-                    other => return Err(refused(&format!("alter column {other}"))),
+                    other => {
+                        return Err(tunnel(Report::new(
+                            UnsupportedTableClause::new(format!("{}.{}", path.namespace.join("."), path.name))
+                                .clause(other.to_string()),
+                        )));
+                    }
                 }
             }
             AlterTableOperation::RenameTable { table_name } => {
@@ -251,15 +288,27 @@ pub(crate) async fn alter_table(
                     name: renamed.1,
                 });
             }
-            other => return Err(refused(&format!("alter table … {other}"))),
+            other => {
+                return Err(tunnel(Report::new(
+                    UnsupportedTableClause::new(format!("{}.{}", path.namespace.join("."), path.name))
+                        .clause(other.to_string()),
+                )));
+            }
         }
     }
     if changes.is_empty() {
         return Ok(());
     }
-    on.writable().map_err(external)?;
-    let tx = on.transaction().alter(&table, &changes).await.map_err(external)?;
-    details::commit(tx, &context.task_ctx()).await.map_err(external)
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    let tx = on
+        .transaction()
+        .alter(&table, &changes)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    details::commit(tx, &context.task_ctx())
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// Evolves the partitioning of the table at `path`, in one commit: a new default spec, which the files written before do
@@ -271,13 +320,23 @@ pub(crate) async fn alter_partitioning(
     context: &SessionContext,
 ) -> DataFusionResult<()> {
     let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
-    let table = on.table(&namespace, &path.name).await.map_err(external)?;
-    on.writable().map_err(external)?;
-    let tx = on.transaction().alter(&table, changes).await.map_err(external)?;
+    let table = on
+        .table(&namespace, &path.name)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    on.writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    let tx = on
+        .transaction()
+        .alter(&table, changes)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     if tx.is_empty() {
         return Ok(());
     }
-    details::commit(tx, &context.task_ctx()).await.map_err(external)
+    details::commit(tx, &context.task_ctx())
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 
 /// The Arrow type a SQL type is, as this session's `create table` takes it.
@@ -289,8 +348,8 @@ async fn arrow_type(context: &SessionContext, ty: &DataType) -> DataFusionResult
     Ok(plan.schema().field(0).data_type().clone())
 }
 
-/// A column's default, a constant of its type, in Iceberg's single-value JSON (TYP-5).
-async fn default_of(context: &SessionContext, expr: &Expr, ty: &DataType) -> DataFusionResult<Value> {
+/// The default of `column`, a constant of its type, in Iceberg's single-value JSON (TYP-5).
+async fn default_of(context: &SessionContext, column: &str, expr: &Expr, ty: &DataType) -> DataFusionResult<Value> {
     let rows = context
         .sql(&format!("select cast({expr} as {ty}) as v"))
         .await?
@@ -301,7 +360,9 @@ async fn default_of(context: &SessionContext, expr: &Expr, ty: &DataType) -> Dat
         .map(|b| b.column(0).clone())
         .filter(|c| c.len() == 1 && c.is_valid(0));
     let Some(value) = value else {
-        return Err(refused("a default that is not one value: a default is a constant"));
+        return Err(tunnel(Report::new(
+            InvalidColumnDefault::new(column).r#type(ty.to_string()).not_constant(),
+        )));
     };
     Ok(match value.data_type() {
         ArrowType::Boolean => json!(value.as_boolean().value(0)),
@@ -315,10 +376,12 @@ async fn default_of(context: &SessionContext, expr: &Expr, ty: &DataType) -> Dat
         ArrowType::Utf8 | ArrowType::Date32 | ArrowType::Decimal128(..) => {
             json!(cast(&value, &ArrowType::Utf8)?.as_string::<i32>().value(0))
         }
-        other => return Err(refused(&format!("a default of type {other}"))),
+        other => {
+            return Err(tunnel(Report::new(
+                InvalidColumnDefault::new(column)
+                    .r#type(other.to_string().to_string())
+                    .unsupported_type(),
+            )));
+        }
     })
-}
-
-fn refused(what: &str) -> datafusion::error::DataFusionError {
-    external(Error::Unsupported(what.to_string()))
 }

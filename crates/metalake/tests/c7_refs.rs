@@ -12,11 +12,11 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema};
-use common::{fresh_schema, url};
+use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Scan, Storage, Table, TableWriter, WriteOptions};
 use metalake_pg::records::FileAdd;
-use metalake_pg::{Commit, ErrorKind, Pool, Protocol};
+use metalake_pg::{Commit, Pool, Protocol};
 use serde_json::json;
 
 fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
@@ -141,7 +141,10 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         keys(&catalog, &then.table(&["db"], "a").await?, &storage).await?,
         (0..10).collect::<Vec<_>>()
     );
-    assert!(matches!(then.table(&["db"], "b").await, Err(Error::NotFound(_))));
+    assert_eq!(
+        refused_as(then.table(&["db"], "b").await).as_deref(),
+        Some("TABLE_NOT_FOUND")
+    );
     let then = main.as_of(t2);
     assert_eq!(names(&then).await?, ["b", "c"]);
     let (b2, c2) = (then.table(&["db"], "b").await?, then.table(&["db"], "c").await?);
@@ -149,14 +152,18 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(keys(&catalog, &c2, &storage).await?, (100..105).collect::<Vec<_>>());
     assert_eq!(p.as_of_time(&session, main.id(), a_id, t2).await?, Some(b2.seq()));
     assert_eq!(names(&main.as_of(t3)).await?, ["b"]);
-    assert!(matches!(then.read_point().await, Err(Error::Invalid(_))));
+    assert_eq!(
+        refused_as(then.read_point().await).as_deref(),
+        Some("AMBIGUOUS_TIME_POINT")
+    );
     // Now is less than a second ago (TT-3).
     let refused = main
         .as_of(SystemTime::now() + std::time::Duration::from_secs(60))
         .tables()
         .await;
     assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.kind() == ErrorKind::Invalid),
+        matches!(&refused, Err(e) if e.is("TIME_NOT_STABLE")
+            && e.wire_sqlstate() == Some("22023")),
         "{refused:?}"
     );
 
@@ -170,14 +177,14 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
         .append(files(&catalog, &tagged, &storage, 50..51).await?)
         .commit()
         .await;
-    assert!(matches!(refused, Err(Error::Invalid(m)) if m.contains("tag")));
+    assert_eq!(refused_as(refused).as_deref(), Some("REF_READ_ONLY.TAG"));
     // Nor does a read in the past, nor can a time be a ref's start.
     let refused = main.at(first).transaction().append(vec![]).commit().await;
-    assert!(matches!(refused, Err(Error::Invalid(m)) if m.contains("past")));
-    assert!(matches!(
-        main.as_of(t1).create_branch("x").await,
-        Err(Error::Invalid(_))
-    ));
+    assert_eq!(refused_as(refused).as_deref(), Some("REF_READ_ONLY.PAST_POINT"));
+    assert_eq!(
+        refused_as(main.as_of(t1).create_branch("x").await).as_deref(),
+        Some("INVALID_REF_START")
+    );
 
     // A branch from the past: it starts with a as it was, and writes it there only.
     let old = main.at(first).create_branch("old").await?;
@@ -221,7 +228,10 @@ async fn time_travel_by_time_tag_branch() -> Result<(), Box<dyn std::error::Erro
     refs.sort();
     assert_eq!(refs, ["main", "old", "v1"]);
     old.delete().await?;
-    assert!(matches!(catalog.branch("old").await, Err(Error::NotFound(_))));
+    let refused = catalog.branch("old").await.unwrap_err();
+    let report = &refused;
+    assert_eq!(report.condition().name(), "REF_NOT_FOUND");
+    assert_eq!(report.param("ref").as_deref(), Some("old"));
     Ok(())
 }
 

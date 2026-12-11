@@ -29,7 +29,8 @@ $$;
 create function encode_double(v float8) returns bytea language plpgsql immutable as $$
 begin
   if v = 'NaN' then
-    raise exception 'metalake: NaN is never a bound' using errcode = '22023';
+    raise exception 'metalake: NaN is never a bound' using errcode = '22023',
+      detail = jsonb_build_object('condition', 'INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE', 'params', '{}'::jsonb)::text;
   end if;
   return order_double(v);
 end $$;
@@ -41,7 +42,8 @@ declare
   b bytea := '';
 begin
   if u <> trunc(u) then
-    raise exception 'metalake: % has more than % decimal places', v, scale using errcode = '22023';
+    raise exception 'metalake: % has more than % decimal places', v, scale using errcode = '22023',
+      detail = jsonb_build_object('condition', 'INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE', 'params', jsonb_build_object('value', v::text))::text;
   end if;
   u := u + 2::numeric ^ 127;
   for i in 1..16 loop
@@ -60,7 +62,8 @@ declare
   secs numeric;
 begin
   if length(frac) > digits then
-    raise exception 'metalake: % has more than % fractional digits', v, digits using errcode = '22023';
+    raise exception 'metalake: % has more than % fractional digits', v, digits using errcode = '22023',
+      detail = jsonb_build_object('condition', 'INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE', 'params', jsonb_build_object('value', v::text))::text;
   end if;
   secs := case kind
     when 'time' then extract(epoch from whole::time)
@@ -182,19 +185,19 @@ create function file_errors(r int, t uuid, s bigint, added bigint default null) 
 language plpgsql stable as $$
 declare fs field[] := array(select f from visible_fields(r, t, s) f);
 begin
-  return query select format('STA-2: file %s repeats a statistics field', v.file_id)
+  return query select problem(format('STA-2: file %s repeats a statistics field', v.file_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (v.file_id)::text))
     from checked_files(r, t, s, added) v
    where (select count(distinct i) from unnest(v.stat_field_ids) i) < cardinality(v.stat_field_ids);
-  return query select format('STA-2: file %s has a NaN count for field %s', v.file_id, x.f)
+  return query select problem(format('STA-2: file %s has a NaN count for field %s', v.file_id, x.f), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (v.file_id)::text, 'field', (x.f)::text))
     from checked_files(r, t, s, added) v, unnest(v.stat_field_ids, v.nan_count) x(f, n)
    where x.n is not null
      and coalesce((select base_type(y.type) from unnest(fs) y where y.field_id = x.f), '') not in ('float', 'double');
-  return query select format('STA-4: file %s has partition %s for spec %s', v.file_id, v.partition, v.spec_id)
+  return query select problem(format('STA-4: file %s has partition %s for spec %s', v.file_id, v.partition, v.spec_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (v.file_id)::text))
     from checked_files(r, t, s, added) v
    where not exists (select 1 from partition_spec p
                       where p.table_id = t and p.spec_id = v.spec_id
                         and jsonb_array_length(p.fields) = jsonb_array_length(v.partition));
-  return query select format('STA-4: file %s has sort order %s', v.file_id, v.sort_order_id)
+  return query select problem(format('STA-4: file %s has sort order %s', v.file_id, v.sort_order_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (v.file_id)::text))
     from checked_files(r, t, s, added) v
    where v.sort_order_id <> 0
      and not exists (select 1 from sort_order o where o.table_id = t and o.sort_order_id = v.sort_order_id);

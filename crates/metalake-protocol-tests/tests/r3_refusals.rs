@@ -119,3 +119,29 @@ async fn invalid_definitions_match_reference() -> Result<(), Error> {
     }
     pair.drop().await
 }
+
+/// What a client without MetaLake's (psql) shows of a refusal, its MESSAGE on the wire: the specification's prefix,
+/// then its condition's dry template, rendered with the parameters DETAIL carries.
+#[tokio::test]
+async fn a_refusal_says_its_condition_dry() -> Result<(), Error> {
+    let pair = fresh().await?;
+    let schema = quote_ident(&pair.protocol);
+    for (sql, said) in [
+        (
+            format!(
+                "select {schema}.refuse_conflict('TBL-1', 'prose', 'TABLE_ALREADY_EXISTS', \
+                 '{{\"table\": \"db.t\", \"ref\": \"main\", \"operation\": \"create\"}}')"
+            ),
+            "metalake conflict: table db.t already exists: ref main, operation create",
+        ),
+        (
+            format!("select {schema}.refuse_invalid('ID-3', 'prose', 'NO_SUCH_CONDITION', '{{}}')"),
+            "metalake invalid: prose",
+        ),
+    ] {
+        let refused = pair.on_protocol.query(&sql, &[]).await.expect_err(&sql);
+        let message = refused.as_db_error().map(|db| db.message().to_owned());
+        assert_eq!(message.as_deref(), Some(said), "{sql}");
+    }
+    pair.drop().await
+}

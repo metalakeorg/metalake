@@ -243,7 +243,7 @@ raw = "log"
 
 [[boundary.arroyo.match]]
 otherwise = true
-gap = "H9"
+condition = "PIPELINE_ENGINE_FAILED"
 
 [[boundary.arroyo.project]]
 part = "condition.class"
@@ -369,7 +369,7 @@ cause = "cuerpo"
 
 [[boundary.credenciales-nube.match]]
 otherwise = true
-gap = "H7"
+condition = "CLOUD_CREDENTIAL_FAILED"
 
 [boundary.datafusion]
 system = "DataFusion, dentro del proceso"
@@ -400,7 +400,7 @@ condition = "INVALID_STATEMENT_SYNTAX"
 
 [[boundary.datafusion.match]]
 otherwise = true
-gap = "H3"
+condition = "DATAFUSION_ERROR"
 
 [boundary.flink]
 system = "Flink SQL Gateway (REST), un motor remoto"
@@ -453,6 +453,21 @@ type = "NotFoundException"
 part = "condition.name"
 is = ["TABLE_NOT_FOUND"]
 type = "NoSuchTableException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["SCHEMA_NOT_FOUND"]
+type = "NoSuchNamespaceException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["NAMESPACE_NOT_EMPTY"]
+type = "NamespaceNotEmptyException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["ICEBERG_ROUTE_NOT_FOUND"]
+type = "NoSuchEndpointException"
 
 [[boundary.iceberg-rest.project]]
 part = "condition.kind"
@@ -557,21 +572,24 @@ raw = "D"
 
 [boundary.postgres.decode]
 raw = "D"
+# What the wire says of a refusal beside its condition, as object frames: the specification's SQLSTATE (C), and the rule
+# the raw object of D carries with the condition.
+"frames.object" = "C"
 
 [[boundary.postgres.match]]
 slot = "C"
 is = ["40001", "40P01"]
-gap = "H4"
+condition = "POSTGRES_SERIALIZATION_FAILED"
 
 [[boundary.postgres.match]]
 slot = "C"
 present = true
-gap = "H4"
+condition = "POSTGRES_ERROR"
 
 [[boundary.postgres.match]]
 slot = "C"
 present = false
-gap = "H5"
+condition = "POSTGRES_CONNECTION_LOST"
 
 [boundary.postgres-local]
 system = "el Postgres propio de un lago local (proceso hijo)"
@@ -662,11 +680,6 @@ loss = []
 cause = "message"
 "condition.params" = "errorClass"
 
-[boundary.spark-connect.gap]
-errorClass = "H6"
-sqlState = "H6"
-messageParameters = "H6"
-
 [[boundary.spark-connect.match]]
 slot = "code"
 is = [14]
@@ -699,9 +712,6 @@ loss = []
 [boundary.trino.decode]
 cause = "cuerpo"
 "condition.params" = "status-http"
-
-[boundary.trino.gap]
-"cuerpo.errorName" = "H6"
 
 [[boundary.trino.match]]
 slot = "status-http"
@@ -773,7 +783,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "arrow-error"
 discriminator = ["tipo"]
-condition = ["ARROW_BATCH_BUILD_FAILED", "ARROW_CAST_FAILED", "ARROW_READ_FAILED", "ARROW_WRITE_FAILED"]
+condition = ["ARROW_BATCH_BUILD_FAILED", "ARROW_CAST_FAILED", "ARROW_READ_FAILED", "ARROW_WRITE_FAILED", "CLI_OUTPUT_WRITE_FAILED"]
 
 [boundary."lib:arrow".decode]
 cause = "tipo"
@@ -787,7 +797,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "object-store"
 discriminator = ["tipo"]
-condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND"]
+condition = ["STORAGE_LIST_FAILED", "STORAGE_LISTING_FILE_NOT_FOUND", "STORAGE_READ_FAILED", "STORAGE_WRITE_FAILED", "STORAGE_OBJECT_NOT_FOUND"]
 
 [boundary."lib:object_store".decode]
 cause = "tipo"
@@ -857,7 +867,7 @@ control = "foreign_type"
 fidelity = "not_applicable"
 standard = "std-io"
 discriminator = ["tipo"]
-condition = ["LAKE_FILE_READ_FAILED", "LAKE_FILE_WRITE_FAILED", "STATEMENT_FILE_READ_FAILED", "CURSOR_FILE_READ_FAILED"]
+condition = ["LAKE_FILE_READ_FAILED", "LAKE_FILE_WRITE_FAILED", "STATEMENT_FILE_READ_FAILED", "CURSOR_FILE_READ_FAILED", "CURSOR_FILE_WRITE_FAILED", "INGEST_INPUT_READ_FAILED", "CLI_OUTPUT_WRITE_FAILED", "UI_START_FAILED", "LOCAL_POSTGRES_SETUP_FAILED"]
 
 [boundary."lib:std-io".decode]
 cause = "tipo"
@@ -947,32 +957,8 @@ condition = ["INTERNAL_ERROR_CLIENT"]
 cause = "tipo"
 "condition.params" = "Display"
 
-[gap.H1]
-message = "rule: la regla de la especificación no está en conditions.toml"
-
 [gap.H2]
 message = "hint: el remedio no está en conditions.toml"
-
-[gap.H3]
-message = "DataFusion: un error propio sin traducción no tiene condición"
-
-[gap.H4]
-message = "Postgres: un SQLSTATE propio de Postgres sin traducción (23505, 42P06…) no tiene condición"
-
-[gap.H5]
-message = "Postgres: la conexión perdida (kind unknown) no tiene condición"
-
-[gap.H6]
-message = "motores remotos: ENGINE_STATEMENT_FAILED no recibe la condición ni el SQLSTATE del motor (errorClass, sqlState, errorName)"
-
-[gap.H7]
-message = "credenciales de nube: sus errores son String, no hay condiciones"
-
-[gap.H8]
-message = "decodificación: un nombre desconocido (versión cruzada) no tiene condición de reserva"
-
-[gap.H9]
-message = "Arroyo: un error del propio Arroyo (sin línea metalake-raw) no tiene condición"
 
 [vector.cannot-drop-ref-postgres]
 boundary = "postgres"

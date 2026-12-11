@@ -1,6 +1,6 @@
 [package]
 name = "metalake-py"
-version = "0.10.3"
+version = "0.11.0"
 description = "MetaLake's Python package: the command line and the Python API, in one library"
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,8 @@ crate-type = ["cdylib"]
 distributed = ["metalake-client/distributed"]
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["python"] }
 metalake-cli = { path = "../metalake-cli" }
 metalake-client = { path = "../metalake-client" }
 datafusion = { version = "55.2", default-features = false }

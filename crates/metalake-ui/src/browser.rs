@@ -45,10 +45,12 @@ pub fn open(redirect: &Redirect) -> io::Result<()> {
 }
 
 /// The directory of this user's UI files: `~/.metalake/ui`, beside the Iceberg service's `~/.metalake/iceberg`.
-pub fn directory() -> io::Result<PathBuf> {
+pub fn directory() -> Result<PathBuf, metalake_errors_transport::report::Report> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no home directory for MetaLake's UI: set HOME"))?;
+        .ok_or_else(|| {
+            metalake_errors_transport::report::Report::new(metalake_errors::HomeDirectoryNotFound::new("HOME"))
+        })?;
     Ok(PathBuf::from(home).join(".metalake").join("ui"))
 }
 

@@ -9,6 +9,8 @@ use datafusion::arrow::datatypes::SchemaRef;
 use datafusion::arrow::error::ArrowError;
 use futures_util::StreamExt;
 use metalake_client::{Error, Prepared};
+use metalake_errors::{ConcurrentResultRead, PythonLibraryNotInstalled};
+use metalake_errors_transport::report::Report;
 use pyo3::exceptions::{PyImportError, PyStopIteration};
 use pyo3::ffi;
 use pyo3::prelude::*;
@@ -54,7 +56,7 @@ impl Drop for Pump {
 }
 
 impl Pump {
-    fn start(prepared: Arc<Prepared>, ahead: Ahead) -> Self {
+    fn start(prepared: Arc<Prepared>, ahead: Ahead) -> Result<Self, metalake_client::Error> {
         let (sender, batches) = channel();
         let room = Arc::new(Semaphore::new(match ahead {
             Ahead::Some => AHEAD,
@@ -75,7 +77,10 @@ impl Pump {
                 }
             };
             while let Some(batch) = stream.next().await {
-                if sender.send(batch.map_err(Error::from)).is_err() {
+                if sender
+                    .send(batch.map_err(metalake_errors_transport::codec::datafusion::report))
+                    .is_err()
+                {
                     break;
                 }
                 let Ok(permit) = held.acquire().await else {
@@ -83,14 +88,14 @@ impl Pump {
                 };
                 permit.forget();
             }
-        });
-        Self {
+        })?;
+        Ok(Self {
             batches,
             room,
             task,
             ahead,
             asked: false,
-        }
+        })
     }
 
     /// The next batch, none at the end, or an error if this wait ran out.
@@ -148,7 +153,7 @@ impl Iterator for Reader {
                 Ok(None) => return None,
                 Ok(Some(Ok(batch))) => return Some(Ok(batch)),
                 Ok(Some(Err(error))) => {
-                    let said = ArrowError::ExternalError(error.message.clone().into());
+                    let said = ArrowError::ExternalError(error.to_string().into());
                     self.stop(Stopped::Failed(error));
                     return Some(Err(said));
                 }
@@ -214,7 +219,7 @@ impl QueryResult {
     fn reader<'py>(&self, py: Python<'py>, stopped: &Slot) -> PyResult<Bound<'py, PyRecordBatchReader>> {
         self.owner.check(py, "Result")?;
         let reader = Reader {
-            pump: Pump::start(self.prepared.clone(), self.ahead),
+            pump: Pump::start(self.prepared.clone(), self.ahead).map_err(|e| to_python(py, e))?,
             schema: self.prepared.schema(),
             stopped: stopped.clone(),
         };
@@ -248,8 +253,11 @@ fn recent(polars: &Bound<'_, PyModule>) -> PyResult<()> {
     let found = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
     if found < POLARS {
         let (major, minor) = POLARS;
-        return Err(PyImportError::new_err(format!(
-            "to_polars needs polars {major}.{minor} or later, and this is {version}: pip install metalake[polars]"
+        return Err(pyo3::PyErr::from(Report::new(
+            PythonLibraryNotInstalled::new("polars")
+                .expected(format!("{major}.{minor}"))
+                .value(version.to_string())
+                .too_old(),
         )));
     }
     Ok(())
@@ -259,7 +267,12 @@ fn recent(polars: &Bound<'_, PyModule>) -> PyResult<()> {
 fn library<'py>(py: Python<'py>, method: &str, name: &str, extra: &str) -> PyResult<Bound<'py, PyModule>> {
     py.import(name)
         .map_err(|e| match e.is_instance_of::<PyImportError>(py) {
-            true => PyImportError::new_err(format!("{method} needs {name}: pip install metalake[{extra}]")),
+            true => pyo3::PyErr::from(Report::new(
+                PythonLibraryNotInstalled::new(name)
+                    .operation(method)
+                    .extra(extra)
+                    .missing(),
+            )),
             false => e,
         })
 }
@@ -318,7 +331,9 @@ impl QueryResult {
         self.owner.check(py, "Result")?;
         Ok(Batches {
             owner: self.owner.clone(),
-            pump: Mutex::new(Some(Pump::start(self.prepared.clone(), self.ahead))),
+            pump: Mutex::new(Some(
+                Pump::start(self.prepared.clone(), self.ahead).map_err(|e| to_python(py, e))?,
+            )),
         })
     }
 }
@@ -344,7 +359,7 @@ impl Batches {
             Ok(pump) => pump,
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => {
-                return Err(to_python(py, Error::failed("another thread is reading this result")));
+                return Err(to_python(py, Error::new(ConcurrentResultRead::new())));
             }
         };
         let Some(reading) = pump.as_mut() else {

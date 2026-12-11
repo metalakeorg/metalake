@@ -23,10 +23,12 @@ fn c15b_viewfs_without_fallback() {
     unsafe { std::env::set_var("HADOOP_CONF_DIR", &conf) };
 
     let refused = Storage::new("viewfs://cluster/lake", Vec::<(String, String)>::new()).unwrap_err();
-    let message = refused.to_string();
-    assert!(
-        message.contains("fs.viewfs.mounttable.cluster.linkFallback") && message.contains("hdfs://"),
-        "{message}"
+    let report = &refused;
+    assert_eq!(report.condition().name(), "MISSING_VIEWFS_FALLBACK");
+    assert_eq!(
+        report.param("path").as_deref(),
+        Some("fs.viewfs.mounttable.cluster.linkFallback")
     );
+    assert_eq!(report.param("value").as_deref(), Some("cluster"));
     std::fs::remove_dir_all(&conf).unwrap();
 }

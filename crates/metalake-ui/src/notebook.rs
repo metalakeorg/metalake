@@ -23,6 +23,9 @@ use tokio::net::TcpStream;
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 
+use metalake_errors::{Cause, NotebookStartFailed};
+use metalake_errors_transport::report::Report;
+
 use crate::token::Token;
 
 /// The variable that names the Python the UI's Notebook runs in.
@@ -234,11 +237,11 @@ impl Notebook {
 
     /// Starts its JupyterLab, unless it runs already, and answers once it serves. One at a time: a second ask waits for
     /// the first's start.
-    pub async fn start(&self) -> Result<(), String> {
+    pub async fn start(&self) -> Result<(), Report> {
         let python = self
             .python
             .clone()
-            .ok_or("this metalake runs without Python: the Notebook needs metalake installed with pip")?;
+            .ok_or_else(|| Report::new(NotebookStartFailed::new().python_not_found()))?;
         let mut running = self.running.lock().await;
         if running.as_mut().is_some_and(Jupyter::ended)
             && let Some(gone) = running.take()
@@ -312,29 +315,37 @@ impl Jupyter {
         lake: Option<&Path>,
         watched: u32,
         ending: &AtomicBool,
-    ) -> Result<Self, String> {
-        let token = Token::generate().map_err(|e| e.to_string())?;
-        let dir = crate::browser::directory().map_err(|e| e.to_string())?.join(format!(
+    ) -> Result<Self, Report> {
+        // What fails on this side before JupyterLab answers: the error, as the cause.
+        let failed = |e: &dyn std::fmt::Display, path: Option<&Path>| {
+            let failed = NotebookStartFailed::new().cause(Cause::foreign(e.to_string()));
+            Report::new(match path {
+                Some(path) => failed.path(path.display().to_string()),
+                None => failed,
+            })
+        };
+        let token = Token::generate().map_err(|e| failed(&e, None))?;
+        let dir = crate::browser::directory()?.join(format!(
             "jupyter-{}-{}",
             std::process::id(),
             RUNS.fetch_add(1, Ordering::Relaxed)
         ));
         let _ = std::fs::remove_dir_all(&dir);
-        private(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        private(&dir).map_err(|e| failed(&e, Some(&dir)))?;
         for sub in ["runtime", "config", "settings", "workspaces"] {
-            std::fs::create_dir_all(dir.join(sub)).map_err(|e| format!("{}: {e}", dir.display()))?;
+            std::fs::create_dir_all(dir.join(sub)).map_err(|e| failed(&e, Some(&dir)))?;
         }
-        std::fs::create_dir_all(root).map_err(|e| format!("{}: {e}", root.display()))?;
+        std::fs::create_dir_all(root).map_err(|e| failed(&e, Some(root)))?;
         // Jupyter's news never fetched, and never asked about: answered in the run's own settings.
         let notification = dir.join("settings").join("@jupyterlab").join("apputils-extension");
-        std::fs::create_dir_all(&notification).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&notification).map_err(|e| failed(&e, None))?;
         std::fs::write(
             notification.join("notification.jupyterlab-settings"),
             r#"{"fetchNews": "false"}"#,
         )
-        .map_err(|e| e.to_string())?;
-        kernel(&dir, python, lake).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let log = std::fs::File::create(dir.join("jupyter.log")).map_err(|e| e.to_string())?;
+        .map_err(|e| failed(&e, None))?;
+        kernel(&dir, python, lake).map_err(|e| failed(&e, Some(&dir)))?;
+        let log = std::fs::File::create(dir.join("jupyter.log")).map_err(|e| failed(&e, None))?;
         let child = Command::new(python)
             .arg("-c")
             .arg(LAUNCH)
@@ -357,11 +368,18 @@ impl Jupyter {
             .env("JUPYTERLAB_WORKSPACES_DIR", dir.join("workspaces"))
             .env("JUPYTER_PATH", dir.join("data"))
             .stdin(Stdio::null())
-            .stdout(log.try_clone().map_err(|e| e.to_string())?)
+            .stdout(log.try_clone().map_err(|e| failed(&e, None))?)
             .stderr(log)
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| format!("{}: {e}", python.display()))?;
+            .map_err(|e| {
+                Report::new(
+                    NotebookStartFailed::new()
+                        .path(python.display().to_string())
+                        .cause(Cause::of(e))
+                        .spawn_failed(),
+                )
+            })?;
         let mut jupyter = Self {
             child,
             port: 0,
@@ -376,7 +394,13 @@ impl Jupyter {
             Err(e) => {
                 let said = jupyter.said();
                 jupyter.stop().await;
-                Err(format!("JupyterLab did not start: {e}{said}"))
+                // Why it did not start, and what its log said last.
+                let said = said.trim();
+                Err(Report::new(if said.is_empty() {
+                    *e
+                } else {
+                    e.cause(Cause::foreign(said.to_string()))
+                }))
             }
         }
     }
@@ -388,14 +412,18 @@ impl Jupyter {
 
     /// The port it serves at, once its status answers: the port from the runtime file it writes, in a directory of
     /// the run's own, so that no past run's file is read.
-    async fn ready(&mut self, ending: &AtomicBool) -> Result<u16, String> {
+    async fn ready(&mut self, ending: &AtomicBool) -> Result<u16, Box<NotebookStartFailed>> {
         let start = Instant::now();
         while start.elapsed() < START {
             if ending.load(Ordering::Relaxed) {
-                return Err("the UI is ending".to_owned());
+                return Err(Box::new(NotebookStartFailed::new().ui_ending()));
             }
             if let Ok(Some(status)) = self.child.try_wait() {
-                return Err(format!("it ended ({status})"));
+                let ended = NotebookStartFailed::new();
+                return Err(Box::new(match status.code() {
+                    Some(code) => ended.exit_code(code).exited(),
+                    None => ended.exited(),
+                }));
             }
             if let Some(port) = self.written_port()
                 && asked(port, "GET", "api/status", self.token.as_str()).await == Some(200)
@@ -404,7 +432,7 @@ impl Jupyter {
             }
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
-        Err(format!("it did not answer in {}s", START.as_secs()))
+        Err(Box::new(NotebookStartFailed::new().wait(START).timeout()))
     }
 
     fn written_port(&self) -> Option<u16> {

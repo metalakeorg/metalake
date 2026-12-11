@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use arrow_schema::{DataType, Field, Schema};
 use metalake::{ICEBERG_METADATA, NewTable, Ref};
-use metalake_client::{Kind, Lake};
+use metalake_client::Lake;
 
 fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-client bash sql/test.sh")
@@ -96,8 +96,11 @@ async fn rest9_on_commit_missing_table_refuses_all() {
         .on_commit("main", &["db.a", "db.nowhere"])
         .await
         .unwrap_err();
-    assert_eq!(refused.kind, Kind::Failed);
-    assert!(refused.to_string().contains("db.nowhere"), "{refused}");
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Failed);
+    let r = &refused;
+    assert_eq!(r.condition().name(), "TABLE_NOT_FOUND.IN_TABLE_LIST");
+    assert_eq!(r.param("table").as_deref(), Some("db.nowhere"));
+    assert_eq!(r.param("ref").as_deref(), Some("main"));
     assert_eq!(
         main.history(1).await.unwrap()[0].commit_seq,
         before,
@@ -105,7 +108,7 @@ async fn rest9_on_commit_missing_table_refuses_all() {
     );
     assert_eq!(value(&main, "a").await, None);
     let malformed = lake.iceberg().on_commit("main", &["db..a"]).await.unwrap_err();
-    assert_eq!(malformed.kind, Kind::Usage);
+    assert_eq!(malformed.condition().kind(), metalake_errors::Kind::Usage);
     let _ = std::fs::remove_dir_all(dir);
 }
 

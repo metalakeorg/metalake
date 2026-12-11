@@ -13,7 +13,6 @@ use datafusion::parquet::arrow::parquet_to_arrow_schema;
 use datafusion::parquet::file::metadata::ParquetMetaData;
 use metalake::{Evolve, ScanTask};
 
-use crate::catalog::external;
 use metalake::schema::FIELD_ID;
 
 /// The statistics of `task`'s file under the table's `schema`. Its rows are exact: those of the file less those its
@@ -73,7 +72,9 @@ fn partition_constants(
         if in_file.contains(&at) || value.is_none_or(serde_json::Value::is_null) {
             continue;
         }
-        let constant = evolve.column_in(field, None, 1, &partition).map_err(external)?;
+        let constant = evolve
+            .column_in(field, None, 1, &partition)
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let value = ScalarValue::try_from_array(&constant, 0)?;
         let column = &mut statistics.column_statistics[at];
         column.min_value = Precision::Exact(value.clone());

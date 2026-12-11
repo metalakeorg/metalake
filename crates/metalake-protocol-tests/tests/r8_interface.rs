@@ -98,7 +98,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
             .await?;
         if !refused.as_ref().is_err_and(|e| {
             e.downcast_ref::<metalake_pg::Error>()
-                .is_some_and(|e| e.kind() == metalake_pg::ErrorKind::Unsupported)
+                .is_some_and(|e| e.wire_sqlstate().unwrap_or(e.condition().sqlstate()) == "0A000")
         }) {
             return Err(format!("{key} {value}: {refused:?}").into());
         }

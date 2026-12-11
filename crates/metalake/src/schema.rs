@@ -8,6 +8,9 @@ use std::sync::Arc;
 use arrow_array::cast::AsArray;
 use arrow_array::{ArrayRef, make_array};
 use arrow_schema::{ArrowError, DataType, Field as ArrowField, Fields, Schema, TimeUnit};
+use metalake_errors::{
+    Cause, InternalErrorLake, InvalidArrowMapType, InvalidTypeParameter, UnsupportedArrowType, UnsupportedType,
+};
 
 use crate::error::{Error, Result};
 use crate::table::Field;
@@ -33,7 +36,7 @@ fn child<'a>(fields: &'a [Field], parent: &Field, name: &str) -> Result<&'a Fiel
     fields
         .iter()
         .find(|f| f.parent_field_id == Some(parent.field_id) && f.name == name)
-        .ok_or_else(|| Error::Schema(format!("{} {} has no {name} field", parent.ty, parent.name)))
+        .ok_or_else(|| Error::new(InternalErrorLake::missing_nested_field(parent.ty.to_string())))
 }
 
 fn arrow_field(fields: &[Field], f: &Field, name: &str) -> Result<ArrowField> {
@@ -75,19 +78,19 @@ pub fn arrow_type(ty: &str) -> Result<DataType> {
                 let (p, s) = (precision.parse::<u8>(), scale.parse::<i8>());
                 match (p, s) {
                     (Ok(p), Ok(s)) if (1..=38).contains(&p) => DataType::Decimal128(p, s),
-                    _ => return Err(Error::Schema(format!("{other} is not a decimal of the specification"))),
+                    _ => {
+                        return Err(Error::new(InvalidTypeParameter::new(ty, other).decimal_precision()));
+                    }
                 }
             } else if let Some(length) = other.strip_prefix("fixed[").and_then(|r| r.strip_suffix(']')) {
                 match length.parse::<i32>() {
                     Ok(l) if l >= 1 => DataType::FixedSizeBinary(l),
                     _ => {
-                        return Err(Error::Schema(format!(
-                            "{other} is not a fixed type of the specification"
-                        )));
+                        return Err(Error::new(InvalidTypeParameter::new(ty, other).fixed_length()));
                     }
                 }
             } else {
-                return Err(Error::Schema(format!("the core does not read or write {other} yet")));
+                return Err(Error::new(UnsupportedType::new(ty, other)));
             }
         }
     })
@@ -144,13 +147,17 @@ fn add_field(
                 ],
             ),
             _ => {
-                return Err(Error::Schema(format!(
-                    "{name}: a map's entries are a struct of a key and a value"
-                )));
+                return Err(Error::new(InvalidArrowMapType::new(ty.to_string(), name)));
             }
         },
         primitive => (
-            spec_type(primitive).map_err(|e| Error::Schema(format!("{name}: {e}")))?,
+            spec_type(primitive).map_err(|e| {
+                Error::new(
+                    UnsupportedArrowType::new(ty.to_string())
+                        .column(name)
+                        .cause(Cause::of(e)),
+                )
+            })?,
             Vec::new(),
         ),
     };
@@ -191,9 +198,9 @@ pub fn spec_type(ty: &DataType) -> Result<String> {
         DataType::FixedSizeBinary(n) => format!("fixed[{n}]"),
         DataType::Decimal128(p, s) if *s >= 0 => format!("decimal({p},{s})"),
         other => {
-            return Err(Error::Schema(format!(
-                "{other} has no type in the specification: cast it to one that has"
-            )));
+            return Err(Error::new(
+                UnsupportedArrowType::new(ty.to_string()).value(other.to_string()),
+            ));
         }
     })
 }
@@ -302,20 +309,19 @@ mod tests {
 
     #[test]
     fn unsupported_types_refused() {
-        for ty in [
-            "variant",
-            "geometry",
-            "geography",
-            "decimal(39,0)",
-            "decimal(0,0)",
-            "fixed[0]",
-            "nonsense",
+        for (ty, condition) in [
+            ("variant", "UNSUPPORTED_TYPE"),
+            ("geometry", "UNSUPPORTED_TYPE"),
+            ("geography", "UNSUPPORTED_TYPE"),
+            ("decimal(39,0)", "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION"),
+            ("decimal(0,0)", "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION"),
+            ("fixed[0]", "INVALID_TYPE_PARAMETER.FIXED_LENGTH"),
+            ("nonsense", "UNSUPPORTED_TYPE"),
         ] {
             let refused = arrow_type(ty).unwrap_err();
-            assert!(
-                matches!(&refused, Error::Schema(m) if m.contains(ty)),
-                "{ty}: {refused}"
-            );
+            let report = &refused;
+            assert_eq!(report.condition().name(), condition, "{ty}");
+            assert_eq!(report.param("type").as_deref(), Some(ty));
         }
     }
 
@@ -412,16 +418,19 @@ mod tests {
             DataType::Time32(TimeUnit::Millisecond),
         ] {
             let schema = Schema::new(vec![ArrowField::new("c", ty.clone(), true)]);
-            assert!(
-                matches!(spec_fields(&schema), Err(Error::Schema(m)) if m.starts_with("c: ")),
-                "{ty}"
-            );
+            let refused = spec_fields(&schema).unwrap_err();
+            let report = &refused;
+            assert_eq!(report.condition().name(), "UNSUPPORTED_ARROW_TYPE", "{ty}");
+            assert_eq!(report.param("column").as_deref(), Some("c"), "{ty}");
         }
     }
 
     #[test]
     fn list_without_element_refused() {
         let fields = [field(4, None, 1, "tags", "list", false)];
-        assert!(matches!(arrow_schema(&fields), Err(Error::Schema(m)) if m.contains("element")));
+        let refused = arrow_schema(&fields).unwrap_err();
+        let report = &refused;
+        assert_eq!(report.condition().name(), "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD");
+        assert_eq!(report.param("engine_type").as_deref(), Some("list"));
     }
 }

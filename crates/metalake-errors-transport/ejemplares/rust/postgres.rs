@@ -11,16 +11,16 @@ pub const MATCH: [Match; 3] = [
     Match {
         slot: Some("C"),
         when: When::Is(&[Value::Text("40001"), Value::Text("40P01")]),
-        target: Target::Gap("H4"),
+        target: Target::Condition("POSTGRES_SERIALIZATION_FAILED"),
     },
     Match {
         slot: Some("C"),
         when: When::Present(true),
-        target: Target::Gap("H4"),
+        target: Target::Condition("POSTGRES_ERROR"),
     },
     Match {
         slot: Some("C"),
         when: When::Present(false),
-        target: Target::Gap("H5"),
+        target: Target::Condition("POSTGRES_CONNECTION_LOST"),
     },
 ];

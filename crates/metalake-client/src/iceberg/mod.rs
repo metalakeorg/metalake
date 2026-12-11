@@ -18,6 +18,7 @@ use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
 
+use metalake_errors::{InternalErrorTask, MissingTableList, TableNotFound};
 pub use profile::{Artifact, Engine, FLINK, HADOOP, ICEBERG_JAVA, Profile, SCALA, SPARK, Store, Target, profile};
 
 use crate::server::{self, Runtime};
@@ -93,7 +94,7 @@ impl Iceberg<'_> {
 
     async fn set(&self, on: &str, tables: &[&str], value: Option<&str>) -> Result<Option<i64>> {
         if tables.is_empty() {
-            return Err(Error::usage("name a table, [catalog.]schema.table"));
+            return Err(Error::new(MissingTableList::new(on)));
         }
         let on = self.lake.find_ref(on).await?;
         let mut found: BTreeMap<Uuid, (String, Table)> = BTreeMap::new();
@@ -106,16 +107,16 @@ impl Iceberg<'_> {
                 Ok(t) => {
                     found.insert(t.id(), (name.to_string(), t));
                 }
-                Err(metalake::Error::NotFound(_)) => missing.push(name.to_string()),
-                Err(e) => return Err(e.into()),
+                Err(e) if e.is("TABLE_NOT_FOUND") => missing.push(name.to_string()),
+                Err(e) => return Err(e),
             }
         }
         if !missing.is_empty() {
-            return Err(Error::failed(format!(
-                "{} sees no {}: nothing changed",
-                on.name(),
-                missing.join(", ")
-            )));
+            return Err(Error::new(
+                TableNotFound::new((missing.join(", ")).to_string())
+                    .r#ref(on.name())
+                    .in_table_list(),
+            ));
         }
         let mut changed = Vec::new();
         let mut transaction = on.transaction();
@@ -196,5 +197,5 @@ async fn latest_metadata(storage: &metalake::Storage, location: &str) -> Result<
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|e| Error::failed(e.to_string()))?
+        .map_err(|_| Error::new(InternalErrorTask::client()))?
 }

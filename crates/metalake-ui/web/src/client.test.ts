@@ -2,6 +2,7 @@ import { columnFromArray, int64, tableFromColumns, tableToIPC } from "@uwdata/fl
 import { afterEach, describe, expect, it } from "vitest";
 import { adopt, forget, Unauthorized } from "./auth";
 import { client, Failure, runSteps, type Status, status } from "./client";
+import { problem } from "./test/problem";
 
 const LAKE: Status = {
   schema: "metalake",
@@ -39,7 +40,7 @@ describe("status", () => {
   });
 
   it("fails with the API's kind and message", async () => {
-    const { api } = server(502, { kind: "unknown", message: "the connection was lost", retryable: true });
+    const { api } = server(503, problem("POSTGRES_CONNECTION_LOST", "unknown", "the connection was lost"));
     const failure = await status(api).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(Failure);
     expect((failure as Failure).fault.kind).toBe("unknown");
@@ -47,7 +48,10 @@ describe("status", () => {
   });
 
   it("is unauthorized without the run's token", async () => {
-    const { api } = server(401, { kind: "usage", message: "no token", retryable: false });
+    const { api } = server(
+      401,
+      problem("UI_ACCESS_DENIED.MISSING_CREDENTIAL", "usage", "ui 127.0.0.1:4173 access denied (missing credential)"),
+    );
     await expect(status(api)).rejects.toBeInstanceOf(Unauthorized);
   });
 });
@@ -105,7 +109,7 @@ describe("runSteps", () => {
       sql: "select nope",
       state: "error",
       ms: 1,
-      fault: { kind: "usage", message: "no column nope", retryable: false },
+      fault: problem("COLUMN_NOT_FOUND", "usage", "no column nope"),
     });
     const skipped = JSON.stringify({ index: 3, sql: "drop table t", state: "skipped" });
     // The first line split in two chunks, the rest in one.
@@ -136,12 +140,12 @@ describe("runSteps", () => {
     expect(rest[0]?.engine).toBe("duckdb");
     expect(first.value?.engine).toBeUndefined();
     expect(rest[0]?.result).toBeUndefined();
-    expect(rest[1]?.fault?.message).toBe("no column nope");
+    expect(rest[1]?.fault?.condition).toBe("COLUMN_NOT_FOUND");
     expect(rest[2]?.ms).toBeUndefined();
   });
 
   it("fails as a whole with the fault of a text it refuses", async () => {
-    const { api } = server(400, { kind: "usage", message: "no statement to run", retryable: false });
+    const { api } = server(400, problem("MISSING_STATEMENT.EMPTY_TEXT", "usage", "no statement to run"));
     const steps = runSteps("  ", "main", undefined, api);
     const failure = await steps.next().catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(Failure);

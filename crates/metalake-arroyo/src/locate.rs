@@ -16,13 +16,8 @@ use metalake::partition::Scalar;
 use metalake::vectors::{Deletes, FILE_ID, POSITION};
 use metalake::{Catalog, Scan, Storage, Table};
 
-#[derive(Debug, thiserror::Error)]
-pub enum LocateError {
-    #[error(transparent)]
-    Core(#[from] metalake::Error),
-    #[error("{0}")]
-    Arrow(#[from] ArrowError),
-}
+/// The capsule: what carries an error between layers.
+pub type LocateError = metalake_errors_transport::report::Report;
 
 /// What a search found: the rows to delete, and how many deletes found none.
 #[derive(Debug, Default)]
@@ -52,8 +47,17 @@ pub async fn locate(
     let types = names
         .iter()
         .map(|n| Ok(table_schema.field_with_name(n)?.data_type().clone()))
-        .collect::<Result<Vec<DataType>, ArrowError>>()?;
-    let converter = RowConverter::new(types.iter().cloned().map(SortField::new).collect())?;
+        .collect::<Result<Vec<DataType>, ArrowError>>()
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+    let converter = RowConverter::new(types.iter().cloned().map(SortField::new).collect()).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
 
     let mut wanted: HashMap<OwnedRow, usize> = HashMap::new();
     let mut prune: Option<Bounds> = None;
@@ -67,9 +71,22 @@ pub async fn locate(
                     .ok_or_else(|| ArrowError::SchemaError(format!("the rows have no column '{name}'")))?;
                 arrow_cast::cast(column, ty)
             })
-            .collect::<Result<Vec<ArrayRef>, _>>()?;
+            .collect::<Result<Vec<ArrayRef>, _>>()
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         Bounds::widen(&mut prune, &columns[0]);
-        for row in converter.convert_columns(&columns)?.iter() {
+        for row in converter
+            .convert_columns(&columns)
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?
+            .iter()
+        {
             *wanted.entry(row.owned()).or_default() += 1;
         }
     }
@@ -83,7 +100,13 @@ pub async fn locate(
     while !wanted.is_empty()
         && let Some(batch) = batches.try_next().await?
     {
-        let found = converter.convert_columns(&batch.columns()[..names.len()])?;
+        let found = converter
+            .convert_columns(&batch.columns()[..names.len()])
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         let column = |name: &str| {
             batch
                 .column_by_name(name)
@@ -91,7 +114,11 @@ pub async fn locate(
         };
         let (files, positions) = (column(FILE_ID), column(POSITION));
         let (Some(files), Some(positions)) = (files, positions) else {
-            return Err(ArrowError::SchemaError("the scan has no positions".to_string()).into());
+            return Err(metalake_errors_transport::report::Report::new(
+                metalake_errors::ArrowBatchBuildFailed::new(metalake_errors::Cause::of(ArrowError::SchemaError(
+                    "the scan has no positions".to_string(),
+                ))),
+            ));
         };
         for (i, row) in found.iter().enumerate() {
             let key = row.owned();

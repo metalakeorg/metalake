@@ -127,7 +127,7 @@ impl Sweep<'_> {
     /// Forgets the objects the caller deleted from storage, and answers how many.
     pub async fn done(self, deleted: &[String]) -> Result<i64> {
         let forgotten = self.protocol.sweep_done(&self.tx, deleted).await?;
-        self.tx.commit().await?;
+        self.tx.commit().await.map_err(crate::entrada::postgres)?;
         Ok(forgotten)
     }
 }
@@ -153,13 +153,19 @@ impl Protocol {
     }
 
     async fn all(&self, s: &impl Session, call: &str, params: &[Param<'_>]) -> Result<Vec<Row>> {
-        let statement = s.statement(&self.sql(call)).await?;
-        Ok(s.client().query(&statement, params).await?)
+        let statement = s.statement(&self.sql(call)).await.map_err(crate::entrada::postgres)?;
+        s.client()
+            .query(&statement, params)
+            .await
+            .map_err(crate::entrada::postgres)
     }
 
     async fn one(&self, s: &impl Session, call: &str, params: &[Param<'_>]) -> Result<Row> {
-        let statement = s.statement(&self.sql(call)).await?;
-        Ok(s.client().query_one(&statement, params).await?)
+        let statement = s.statement(&self.sql(call)).await.map_err(crate::entrada::postgres)?;
+        s.client()
+            .query_one(&statement, params)
+            .await
+            .map_err(crate::entrada::postgres)
     }
 
     // Writing data and definitions.
@@ -259,15 +265,22 @@ impl Protocol {
     ) -> Result<impl Stream<Item = Result<PlannedFile>> + Send + use<S>> {
         let statement = s
             .statement(&self.sql("plan(ref_id => $1, table_id => $2, at => $3, field_id => $4, lo => $5, hi => $6)"))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         let at = at.unwrap_or(LATEST);
         let (field, lo, hi) = match prune {
             Some(p) => (Some(p.field_id), p.lo.clone(), p.hi.clone()),
             None => (None, None, None),
         };
         let params: [Param<'_>; 6] = [&ref_id, &table_id, &at, &field, &lo, &hi];
-        let rows = s.client().query_raw(&statement, params).await?;
-        Ok(rows.map_ok(|r| PlannedFile::from_row(&r)).map_err(Into::into))
+        let rows = s
+            .client()
+            .query_raw(&statement, params)
+            .await
+            .map_err(crate::entrada::postgres)?;
+        Ok(rows
+            .map_ok(|r| PlannedFile::from_row(&r))
+            .map_err(crate::entrada::postgres))
     }
 
     /// The files a read of `table_id` on `ref_id` at `at` opens, each with its statistics, as they stream from Postgres.
@@ -280,11 +293,18 @@ impl Protocol {
     ) -> Result<impl Stream<Item = Result<ListedFile>> + Send + use<S>> {
         let statement = s
             .statement(&self.sql("listed_files(ref_id => $1, table_id => $2, at => $3)"))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         let at = at.unwrap_or(LATEST);
         let params: [Param<'_>; 3] = [&ref_id, &table_id, &at];
-        let rows = s.client().query_raw(&statement, params).await?;
-        Ok(rows.map_ok(|r| ListedFile::from_row(&r)).map_err(Into::into))
+        let rows = s
+            .client()
+            .query_raw(&statement, params)
+            .await
+            .map_err(crate::entrada::postgres)?;
+        Ok(rows
+            .map_ok(|r| ListedFile::from_row(&r))
+            .map_err(crate::entrada::postgres))
     }
 
     /// The files commit `at` added to `table_id` on `ref_id`, with no vectors, as they stream from the protocol.
@@ -297,10 +317,17 @@ impl Protocol {
     ) -> Result<impl Stream<Item = Result<ListedFile>> + Send + use<S>> {
         let statement = s
             .statement(&self.sql("added_files(ref_id => $1, table_id => $2, at => $3)"))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         let params: [Param<'_>; 3] = [&ref_id, &table_id, &at];
-        let rows = s.client().query_raw(&statement, params).await?;
-        Ok(rows.map_ok(|r| ListedFile::from_row(&r)).map_err(Into::into))
+        let rows = s
+            .client()
+            .query_raw(&statement, params)
+            .await
+            .map_err(crate::entrada::postgres)?;
+        Ok(rows
+            .map_ok(|r| ListedFile::from_row(&r))
+            .map_err(crate::entrada::postgres))
     }
 
     /// What `added_files` gives for each commit of `ats`, in one statement, by commit and then by file.
@@ -313,10 +340,17 @@ impl Protocol {
     ) -> Result<impl Stream<Item = Result<ListedFile>> + Send + use<S>> {
         let statement = s
             .statement(&self.sql("added_files_of(ref_id => $1, table_id => $2, ats => $3)"))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         let params: [Param<'_>; 3] = [&ref_id, &table_id, &ats];
-        let rows = s.client().query_raw(&statement, params).await?;
-        Ok(rows.map_ok(|r| ListedFile::from_row(&r)).map_err(Into::into))
+        let rows = s
+            .client()
+            .query_raw(&statement, params)
+            .await
+            .map_err(crate::entrada::postgres)?;
+        Ok(rows
+            .map_ok(|r| ListedFile::from_row(&r))
+            .map_err(crate::entrada::postgres))
     }
 
     /// The visible files of `table_id` among `paths` and `file_ids`, each as its path, if it has one, and its id.
@@ -330,11 +364,13 @@ impl Protocol {
     ) -> Result<Vec<(Option<String>, i64)>> {
         let statement = s
             .statement(&self.sql("files_at_paths(ref_id => $1, table_id => $2, paths => $3, file_ids => $4)"))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         let rows = s
             .client()
             .query(&statement, &[&ref_id, &table_id, &paths, &file_ids])
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
     }
 
@@ -342,8 +378,13 @@ impl Protocol {
     pub async fn commit_of_key(&self, s: &impl Session, ref_id: i32, app_id: &str) -> Result<Option<i64>> {
         let statement = s
             .statement(&self.sql("commit_of_key(ref_id => $1, app_id => $2)"))
-            .await?;
-        let row = s.client().query_one(&statement, &[&ref_id, &app_id]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let row = s
+            .client()
+            .query_one(&statement, &[&ref_id, &app_id])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(row.get(0))
     }
 
@@ -351,8 +392,13 @@ impl Protocol {
     pub async fn key_version(&self, s: &impl Session, ref_id: i32, app_id: &str) -> Result<Option<i64>> {
         let statement = s
             .statement(&self.sql("key_version(ref_id => $1, app_id => $2)"))
-            .await?;
-        let row = s.client().query_one(&statement, &[&ref_id, &app_id]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let row = s
+            .client()
+            .query_one(&statement, &[&ref_id, &app_id])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(row.get(0))
     }
 
@@ -363,8 +409,13 @@ impl Protocol {
                 "select ref_id, name, kind, protected, parent, fork_seq, created_seq from {}.refs order by ref_id",
                 self.schema
             ))
-            .await?;
-        let rows = s.client().query(&statement, &[]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let rows = s
+            .client()
+            .query(&statement, &[])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(RefRow::from_row).collect())
     }
 
@@ -375,8 +426,13 @@ impl Protocol {
                 "select namespace, properties from {}.namespaces where ref = $1 order by namespace",
                 self.schema
             ))
-            .await?;
-        let rows = s.client().query(&statement, &[&on]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let rows = s
+            .client()
+            .query(&statement, &[&on])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(NamespaceRow::from_row).collect())
     }
 
@@ -404,8 +460,13 @@ impl Protocol {
                 "select ref, namespace, properties from {}.namespaces order by ref, namespace",
                 self.schema
             ))
-            .await?;
-        let rows = s.client().query(&statement, &[]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let rows = s
+            .client()
+            .query(&statement, &[])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows
             .iter()
             .map(|r| {
@@ -426,8 +487,13 @@ impl Protocol {
                  where ref = $1 order by commit_seq desc limit $2",
                 self.schema
             ))
-            .await?;
-        let rows = s.client().query(&statement, &[&on, &limit]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let rows = s
+            .client()
+            .query(&statement, &[&on, &limit])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(CommitEntry::from_row).collect())
     }
 
@@ -439,8 +505,13 @@ impl Protocol {
                  where ref = $1 and table_id = $2 order by snapshot_id desc limit $3",
                 self.schema
             ))
-            .await?;
-        let rows = s.client().query(&statement, &[&on, &table, &limit]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let rows = s
+            .client()
+            .query(&statement, &[&on, &table, &limit])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(SnapshotEntry::from_row).collect())
     }
 
@@ -453,8 +524,13 @@ impl Protocol {
                  where table_id = $1 order by snapshot_id",
                 self.schema
             ))
-            .await?;
-        let rows = s.client().query(&statement, &[&table]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let rows = s
+            .client()
+            .query(&statement, &[&table])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(TableSnapshot::from_row).collect())
     }
 
@@ -475,11 +551,13 @@ impl Protocol {
                  from {}.ancestors(table_id => $1, heads => $2, keep => $3, max_age_ms => $4)",
                 self.schema
             ))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         let rows = s
             .client()
             .query(&statement, &[&table, &heads, &keep, &max_age_ms])
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(rows.iter().map(TableSnapshot::from_row).collect())
     }
 
@@ -585,7 +663,8 @@ impl Protocol {
                 "select pg_try_advisory_lock(hashtext($1), hashtext($2))",
                 &[&self.schema, &name],
             )
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(row.get(0))
     }
 
@@ -600,7 +679,8 @@ impl Protocol {
                                    and objid::bigint = hashtext($2)::bigint & 4294967295)",
                 &[&self.schema, &name],
             )
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(row.get(0))
     }
 
@@ -611,7 +691,8 @@ impl Protocol {
                 "select pg_advisory_unlock(hashtext($1), hashtext($2))",
                 &[&self.schema, &name],
             )
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(())
     }
 
@@ -668,8 +749,13 @@ impl Protocol {
                 "select seq, horizon::text::bigint as horizon from {}.stable_point()",
                 self.schema
             ))
-            .await?;
-        let row = s.client().query_one(&statement, &[]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let row = s
+            .client()
+            .query_one(&statement, &[])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(StablePoint {
             seq: row.get("seq"),
             horizon: row.get::<_, i64>("horizon") as u64,
@@ -690,8 +776,13 @@ impl Protocol {
                    from latest",
                 self.schema
             ))
-            .await?;
-        let row = s.client().query_one(&statement, &[]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let row = s
+            .client()
+            .query_one(&statement, &[])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok((row.get(0), row.get(1), row.get(2)))
     }
 
@@ -701,8 +792,13 @@ impl Protocol {
                 "select at, seq, horizon::text::bigint as horizon from {}.stream_point()",
                 self.schema
             ))
-            .await?;
-        let row = s.client().query_one(&statement, &[]).await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
+        let row = s
+            .client()
+            .query_one(&statement, &[])
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(StreamPoint {
             at: row.get("at"),
             seq: row.get("seq"),
@@ -886,7 +982,7 @@ impl Protocol {
 
     /// Starts a sweep of up to `lim` objects past the grace, in a transaction of its own.
     pub async fn sweep<'s>(&'s self, s: &'s mut crate::PooledSession, lim: Option<i32>) -> Result<Sweep<'s>> {
-        let tx = s.transaction().await?;
+        let tx = s.transaction().await.map_err(crate::entrada::postgres)?;
         let due = self.sweep_due(&tx, lim).await?;
         Ok(Sweep {
             protocol: self,

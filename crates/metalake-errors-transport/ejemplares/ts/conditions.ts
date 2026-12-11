@@ -62,7 +62,7 @@ export type InternalErrorIcebergServer =
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.MALFORMED_MANIFEST'; params: { cause?: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.DELETE_FILE_WRITE_FAILED'; params: { cause: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.TABLE_METADATA_SERIALIZE_FAILED'; params: { path: string; cause: string } }
-  | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND'; params: { cause: string } }
+  | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND'; params: { field: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH'; params: { file: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.MISSING_FILE_CONTENT'; params: { file: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.SNAPSHOT_DEFINITION_NOT_FOUND'; params: { seq: string } }
@@ -78,7 +78,7 @@ export type InternalErrorLake =
   | { condition: 'INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND'; params: { table: string; snapshot: string } }
   | { condition: 'INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND'; params: Record<string, never> }
-  | { condition: 'INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION'; params: { cause?: string } };
+  | { condition: 'INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION'; params: { part?: string; cause?: string } };
 
 /** `INVALID_ENGINE_TYPE`: invalid engine type <engine_type>: known <known> */
 export interface InvalidEngineType {
@@ -123,7 +123,7 @@ export interface TableAlreadyExists {
   params: { table: string; ref: string; operation: string };
 }
 
-/** `TABLE_NOT_FOUND`: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
+/** `TABLE_NOT_FOUND`: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
 export interface TableNotFound {
   condition:
     | 'TABLE_NOT_FOUND'
@@ -131,7 +131,7 @@ export interface TableNotFound {
     | 'TABLE_NOT_FOUND.IN_ANY_BRANCH'
     | 'TABLE_NOT_FOUND.AT_STATEMENT_START'
     | 'TABLE_NOT_FOUND.IN_TABLE_LIST';
-  params: { table: string; ref: string; namespace?: string; pipeline?: string; seq?: string; tables?: string };
+  params: { table: string; ref?: string; namespace?: string; pipeline?: string; seq?: string; tables?: string };
 }
 
 /** `TABLE_SNAPSHOT_CONFLICT`: table <table> snapshot conflict */

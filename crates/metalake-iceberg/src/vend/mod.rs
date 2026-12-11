@@ -13,6 +13,8 @@ pub mod s3;
 mod sigv4;
 
 use futures_util::future::BoxFuture;
+use metalake_errors::CloudCredentialFailed;
+pub use metalake_errors_transport::report::Report;
 
 use crate::wire::credentials::StorageCredential;
 
@@ -33,9 +35,17 @@ pub struct Minted {
     pub expires_at_ms: i64,
 }
 
+/// Why a credential was not minted: CLOUD_CREDENTIAL_FAILED, as each store says it, in its report.
+pub type NotMinted = Report;
+
+/// A credential of `provider` (`s3`, `azure`, `gcs`) not minted, to say why on.
+pub(crate) fn not_minted(provider: &str) -> CloudCredentialFailed {
+    CloudCredentialFailed::new().provider(provider)
+}
+
 /// How one store mints a credential narrowed to a prefix and an access (REST-11).
 pub trait Minter: Send + Sync {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>>;
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>>;
 }
 
 /// How long before it expires a kept credential is minted again: a client given one renews it no sooner.
@@ -79,7 +89,7 @@ impl Vendor {
         location: &str,
         access: Access,
         refresh: Option<&str>,
-    ) -> Result<Vec<StorageCredential>, String> {
+    ) -> Result<Vec<StorageCredential>, NotMinted> {
         let Some(minter) = self.minter(location) else {
             return Ok(Vec::new());
         };
@@ -168,7 +178,7 @@ pub(crate) mod tests {
     }
 
     impl Minter for Fake {
-        fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+        fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
             Box::pin(async move {
                 self.minted.fetch_add(1, Ordering::SeqCst);
                 let config = BTreeMap::from([

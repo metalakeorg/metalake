@@ -2,7 +2,7 @@
 //!
 //!     cargo test --features python     (with Python 3.11 or later; its DLL on PATH on Windows)
 
-#![cfg(feature = "python")]
+#![cfg(feature = "python-embed")]
 
 mod comun;
 

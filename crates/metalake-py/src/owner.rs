@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use metalake_client::Error;
+use metalake_errors::{LakeNotOpen, LakeProcessMismatch};
 use pyo3::prelude::*;
 
 use crate::errors::to_python;
@@ -14,14 +15,17 @@ use crate::errors::to_python;
 pub struct Owner {
     process: u32,
     closed: Arc<AtomicBool>,
+    /// The lake it belongs to, which its errors name.
+    lake: Arc<str>,
 }
 
 impl Owner {
-    /// This process, open.
-    pub fn here() -> Self {
+    /// This process, open, on `lake`.
+    pub fn here(lake: &str) -> Self {
         Self {
             process: std::process::id(),
             closed: Arc::default(),
+            lake: Arc::from(lake),
         }
     }
 
@@ -33,12 +37,15 @@ impl Owner {
     /// Refuses a call from a process other than the one that made `what`, or on a closed lake.
     pub fn check(&self, py: Python<'_>, what: &str) -> PyResult<()> {
         if self.process != std::process::id() {
-            let message = format!("this {what} was opened in another process: connect again in this one");
-            return Err(to_python(py, Error::usage(message)));
+            return Err(to_python(
+                py,
+                Error::new(
+                    LakeProcessMismatch::new(std::process::id().to_string(), self.process.to_string()).object(what),
+                ),
+            ));
         }
         if self.closed.load(Ordering::Acquire) {
-            let message = format!("this {what} belongs to a closed Lake: connect again");
-            return Err(to_python(py, Error::usage(message)));
+            return Err(to_python(py, Error::new(LakeNotOpen::new(&*self.lake).object(what))));
         }
         Ok(())
     }

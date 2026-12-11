@@ -343,7 +343,7 @@ begin
     end loop;
 
     -- MRG-3: the result is valid.
-    problems := (select string_agg(x, '; ') from (
+    problems := (select string_agg(problem_text(x), '; ') from (
       select table_errors(p, t, latest) as x union all select dv_errors(p, t, latest, m)) z);
     if problems is not null then
       perform conflict(format('the merge leaves table %s invalid: %s', t, problems));
@@ -397,7 +397,7 @@ begin
     insert into namespace_property values (ns, row ->> 'key', row ->> 'value', (row ->> 'dropped')::boolean, p, m);
   end loop;
   -- NS-2 and NS-3 on the parent, for the tables the merge named and the namespaces it brought.
-  select z.problem into problems
+  select problem_text(z.problem) into problems
     from namespace_errors(p, latest, array(select x from unnest(named) x where x = any (selected)), chosen) z limit 1;
   if problems is not null then
     perform conflict(format('the merge breaks a namespace rule: %s', problems));
@@ -432,7 +432,7 @@ begin
       (select spec_id from default_spec(b, t, latest)),
       coalesce((select sort_order_id from default_sort_order(b, t, latest)), 0),
       jsonb_build_object('operation', 'rebase'));
-    problems := (select string_agg(x, '; ') from (
+    problems := (select string_agg(problem_text(x), '; ') from (
       select table_errors(b, t, latest) as x union all select dv_errors(b, t, latest, m)) z);
     if problems is not null then
       perform conflict(format('the rebase leaves table %s invalid on the branch: %s', t, problems));
@@ -442,7 +442,7 @@ begin
     if exists (select 1 from visible_table_names(b, latest) group by namespace, name having count(*) > 1) then
       perform conflict('the rebase gives two tables one name on the branch');
     end if;
-    select z.problem into problems from namespace_errors(b, latest,
+    select problem_text(z.problem) into problems from namespace_errors(b, latest,
       array(select x from unnest(named) x where x = any (rest)),
       (select coalesce(jsonb_agg(e), '[]') from jsonb_array_elements(spaces) e
         where not exists (select 1 from jsonb_array_elements(chosen) c where c = e))) z limit 1;

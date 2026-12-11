@@ -6,9 +6,10 @@ use metalake_errors::{Cause, Error, Raw};
 use serde_json::Value;
 
 use crate::codec::Undecoded;
-use crate::codec::entrada::{Inbound, Value as Slot, build, decide, unforeseen};
+use crate::codec::entrada::{Inbound, Value as Slot, build, decide, unforeseen, unknown};
+use crate::generado::concept::Concept;
 use crate::generado::postgres::MATCH;
-use crate::report::Report;
+use crate::report::{FrameKind, Report};
 
 /// What the driver gives of a failure: the fields of an `ErrorResponse`, a lost connection, or no connection.
 #[derive(Debug)]
@@ -40,15 +41,36 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
             detail,
         } => {
             if let Some(raw) = detail.and_then(raw_of) {
-                let condition = Error::decode(&raw).map_err(|_| Undecoded::Unknown(raw))?;
-                return Ok(Inbound::Report(Report::new(condition)));
+                let condition = Error::decode(&raw).unwrap_or_else(|_| unknown(&raw));
+                // What the wire says beside the condition: the specification's SQLSTATE, and the rule it applies.
+                let mut report = Report::new(condition).attach(FrameKind::object(Concept::Sqlstate, sqlstate));
+                if let Some(rule) = detail.and_then(rule_of) {
+                    report = report.attach(FrameKind::object(Concept::Rule, rule));
+                }
+                return Ok(Inbound::Report(report));
             }
             let target = decide(&MATCH, |slot| (slot == "C").then_some(Slot::Text(sqlstate)))
                 .ok_or_else(|| unforeseen("postgres"))?;
-            build(
-                target,
-                &[("sqlstate", sqlstate.to_owned()), ("cause", message.to_owned())],
-            )
+            let mut values = vec![
+                ("postgres_sqlstate", sqlstate.to_owned()),
+                ("cause", message.to_owned()),
+            ];
+            // The protocol's rule (`CMT-7`, `DV-4`) when `D` is one: what code that decides by a refusal reads.
+            let rule = detail.filter(|d| is_rule(d));
+            if let Some(rule) = rule {
+                values.push(("rule", rule.to_owned()));
+            }
+            // The same frames as a refusal of a condition: one way to read the wire, whichever it is.
+            Ok(match build(target, &values)? {
+                Inbound::Report(report) => {
+                    let report = report.attach(FrameKind::object(Concept::Sqlstate, sqlstate));
+                    Inbound::Report(match rule {
+                        Some(rule) => report.attach(FrameKind::object(Concept::Rule, rule)),
+                        None => report,
+                    })
+                }
+                gap @ Inbound::Gap { .. } => gap,
+            })
         }
         Failure::Closed(cause) => {
             let target = decide(&MATCH, |_| None).ok_or_else(|| unforeseen("postgres"))?;
@@ -68,4 +90,20 @@ fn raw_of(detail: &str) -> Option<Raw> {
         .map(|(n, v)| Some((n.clone(), v.as_str()?.to_owned())))
         .collect::<Option<Vec<_>>>()?;
     Some(Raw { name, params })
+}
+
+/// The rule a `D` that holds a condition carries beside it, if it does.
+fn rule_of(detail: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(detail).ok()?;
+    value.get("rule")?.as_str().map(str::to_owned)
+}
+
+/// Whether a `D` is a rule of the protocol's specification: `CMT-7`, `TT-1`, `MRG-12`.
+fn is_rule(detail: &str) -> bool {
+    detail.split_once('-').is_some_and(|(a, n)| {
+        !a.is_empty()
+            && a.chars().all(|c| c.is_ascii_uppercase())
+            && !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_digit())
+    })
 }

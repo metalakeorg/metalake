@@ -5,7 +5,7 @@
 use axum::Extension;
 use axum::extract::{Path, State as Shared};
 use axum::{Json, body::Bytes};
-use metalake::Error;
+
 use serde::Deserialize;
 
 use super::errors::Failure;
@@ -36,7 +36,7 @@ pub(crate) async fn put(
     let Said { on } = decoded(&body)?;
     match state.named(&on).await {
         Ok(_) => {}
-        Err(Error::NotFound(_)) => return Err(Failure::no_ref(&on)),
+        Err(e) if e.is("REF_NOT_FOUND") => return Err(Failure::no_ref(&on)),
         Err(e) => return Err(e.into()),
     }
     state.follow(&id, &on);

@@ -1,7 +1,9 @@
 //! A scheduler's address, as a client and an executor are given it: `df://host:port`, `host:port` or a host alone, an
 //! IPv6 host in brackets (`df://[::1]:50050`). Ballista's port when it names none.
 
-use datafusion::error::{DataFusionError, Result};
+use datafusion::error::Result;
+use metalake_errors::InvalidEngineUrl;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 /// Ballista's scheduler port.
 pub(crate) const DEFAULT_PORT: u16 = 50050;
@@ -13,16 +15,18 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
     let (host, port) = match authority.strip_prefix('[') {
         // An IPv6 host: the port, if any, follows its closing bracket.
         Some(inside) => {
-            let (address, after) = inside
-                .split_once(']')
-                .ok_or_else(|| invalid(url, "an IPv6 host without its closing bracket"))?;
+            let (address, after) = inside.split_once(']').ok_or_else(|| {
+                tunnel(Report::new(
+                    InvalidEngineUrl::new("ballista").url(url).part("host").malformed(),
+                ))
+            })?;
             let port = match after {
                 "" => None,
-                after => Some(
-                    after
-                        .strip_prefix(':')
-                        .ok_or_else(|| invalid(url, "text after the IPv6 host"))?,
-                ),
+                after => Some(after.strip_prefix(':').ok_or_else(|| {
+                    tunnel(Report::new(
+                        InvalidEngineUrl::new("ballista").url(url).part("host").malformed(),
+                    ))
+                })?),
             };
             (format!("[{address}]"), port)
         }
@@ -32,17 +36,24 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
         },
     };
     if host.is_empty() || host == "[]" {
-        return Err(invalid(url, "no host"));
+        return Err(tunnel(Report::new(
+            InvalidEngineUrl::new("ballista").url(url).missing_host(),
+        )));
     }
     let port = match port {
-        Some(port) => port.parse().map_err(|e| invalid(url, &format!("port {port}: {e}")))?,
+        Some(port) => port.parse().map_err(|e| {
+            tunnel(Report::new(
+                InvalidEngineUrl::new("ballista")
+                    .url(url)
+                    .part("port")
+                    .value(port)
+                    .cause(metalake_errors::Cause::of(e))
+                    .malformed(),
+            ))
+        })?,
         None => DEFAULT_PORT,
     };
     Ok((host, port))
-}
-
-fn invalid(url: &str, why: &str) -> DataFusionError {
-    DataFusionError::Configuration(format!("scheduler address {url}: {why}"))
 }
 
 #[cfg(test)]

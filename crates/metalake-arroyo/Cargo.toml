@@ -12,6 +12,10 @@ publish = false
 [workspace]
 
 [dependencies]
+metalake-errors = { path = "../metalake-errors" }
+# Without its DataFusion codec: this workspace is on Arroyo's DataFusion, whose errors carry a report in their own
+# External, which the transport finds there as in any tunnel.
+metalake-errors-transport = { path = "../metalake-errors-transport", default-features = false }
 metalake = { path = "../metalake", features = ["s3", "gcs", "azure", "hdfs"] }
 metalake-pg = { path = "../metalake-pg" }
 arroyo-operator = { git = "https://github.com/describeloai/arroyo", rev = "b02c16daa739361275e7c8cf76a4032e4a3ee79e" }

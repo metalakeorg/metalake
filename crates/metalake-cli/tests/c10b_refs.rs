@@ -63,8 +63,9 @@ fn tag_immutable() {
     assert_eq!(count(&dir, "main"), "3");
     assert_eq!(count(&dir, "q3"), "2");
 
+    // A wrong use (REF_READ_ONLY): 2.
     let refused = run(&dir, &["sql", "use tag q3; insert into db.t values (4, 'd', 3.5)"]);
-    assert_eq!(refused.status.code(), Some(1));
+    assert_eq!(refused.status.code(), Some(2));
     assert_eq!(count(&dir, "q3"), "2");
 
     assert_eq!(objects(&dir, &["tag", "list"]).len(), 1);
@@ -82,8 +83,12 @@ fn ref_from_sequence() {
 
     // A ref starts only from a snapshot its parent keeps (RET-6): a tag's own sequence is none, and is refused.
     let refused = run(&dir, &["branch", "create", "old", "--from", &format!("main@{mark}")]);
-    assert_eq!(refused.status.code(), Some(1));
-    assert!(text(&refused.stderr).contains("RET-6"), "{}", text(&refused.stderr));
+    assert_eq!(refused.status.code(), Some(2));
+    assert!(
+        text(&refused.stderr).contains("REF_START_NOT_RETAINED"),
+        "{}",
+        text(&refused.stderr)
+    );
 
     // The latest one before the tag holds the two rows.
     let started = (1..mark).rev().find(|seq| {
@@ -98,9 +103,13 @@ fn ref_from_sequence() {
     // A time has no one sequence, and a name that is nothing is nothing.
     let time = run(&dir, &["branch", "create", "x", "--from", "main@2026-01-01"]);
     assert_eq!(time.status.code(), Some(2));
-    assert!(text(&time.stderr).contains("metalake log"), "{}", text(&time.stderr));
+    assert!(
+        text(&time.stderr).contains("INVALID_REF_START"),
+        "{}",
+        text(&time.stderr)
+    );
     let none = run(&dir, &["branch", "create", "x", "--from", "nothing"]);
-    assert_eq!(none.status.code(), Some(1));
+    assert_eq!(none.status.code(), Some(2));
 }
 
 #[test]
@@ -110,11 +119,15 @@ fn ref_delete_requires_confirmation() {
 
     let unconfirmed = run(&dir, &["branch", "delete", "dev"]);
     assert_eq!(unconfirmed.status.code(), Some(2));
-    assert!(text(&unconfirmed.stderr).contains("--yes"));
+    assert!(
+        text(&unconfirmed.stderr).contains("REF_DROP_NOT_CONFIRMED"),
+        "{}",
+        text(&unconfirmed.stderr)
+    );
     assert_eq!(objects(&dir, &["branch", "list"]).len(), 2);
 
     // A verb of one kind does not reach the other.
-    assert_eq!(run(&dir, &["tag", "delete", "dev", "--yes"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["tag", "delete", "dev", "--yes"]).status.code(), Some(2));
     assert_eq!(objects(&dir, &["branch", "list"]).len(), 2);
 
     assert_eq!(
@@ -128,7 +141,7 @@ fn ref_delete_requires_confirmation() {
         Some(1),
         "a name is not reused"
     );
-    assert_eq!(run(&dir, &["branch", "delete", "main", "--yes"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["branch", "delete", "main", "--yes"]).status.code(), Some(2));
 }
 
 #[test]
@@ -168,6 +181,10 @@ fn ref_verbs_in_sql() {
 
     let refused = run(&dir, &["sql", "drop branch dev"]);
     assert!(!refused.status.success());
-    assert!(text(&refused.stderr).contains("FORCE"), "{}", text(&refused.stderr));
+    assert!(
+        text(&refused.stderr).contains("REF_DROP_NOT_CONFIRMED"),
+        "{}",
+        text(&refused.stderr)
+    );
     assert!(sql(&dir, "drop branch dev force", "csv").contains("deleted"));
 }

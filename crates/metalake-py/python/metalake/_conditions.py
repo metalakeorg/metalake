@@ -65,9 +65,10 @@ class ArrowBatchBuildFailed(MetaLakeError):
 
 
 class ArrowCastFailed(MetaLakeError):
-    """ARROW_CAST_FAILED: arrow cast failed: field <field>: <cause>
+    """ARROW_CAST_FAILED: arrow cast failed: field <field>[, value <value>][, type <type>][: <cause>]
 
     SQLSTATE XX001 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: PARTITION_VALUE_TYPE, DEFAULT_TYPE, UNSUPPORTED_DEFAULT_TYPE, REQUIRED_MISSING, OVERFLOW.
     """
 
     name: ClassVar[str] = "ARROW_CAST_FAILED"
@@ -101,6 +102,19 @@ class ArrowWriteFailed(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "boundary"
+
+
+class ArroyoChangeUnknown(UsageError):
+    """ARROYO_CHANGE_UNKNOWN: arroyo change <change> unknown[, seq <seq>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "ARROYO_CHANGE_UNKNOWN"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
 
 
 class ArtifactChecksumMismatch(MetaLakeError):
@@ -193,6 +207,7 @@ class CannotChangeColumnType(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
 class CannotCommitToRef(UsageError):
@@ -206,6 +221,7 @@ class CannotCommitToRef(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-4",)
 
 
 class CannotDropPartitionSourceColumn(UsageError):
@@ -232,6 +248,7 @@ class CannotDropRef(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("BR-3",)
 
 
 class CannotDropSessionRef(UsageError):
@@ -247,10 +264,10 @@ class CannotDropSessionRef(UsageError):
     class_: ClassVar[str] = "condition"
 
 
-class CannotMergePartialCommit(UsageError):
-    """CANNOT_MERGE_PARTIAL_COMMIT: cannot merge partial commit <commit>: seq <seq>
+class CannotMergePartialCommit(ConflictError):
+    """CANNOT_MERGE_PARTIAL_COMMIT: cannot merge partial commit <commit>[, seq <seq>]
 
-    SQLSTATE 55000 · usage · never retried · HTTP 409.
+    SQLSTATE 55000 · conflict · never retried · HTTP 409.
     """
 
     name: ClassVar[str] = "CANNOT_MERGE_PARTIAL_COMMIT"
@@ -258,6 +275,7 @@ class CannotMergePartialCommit(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-7",)
 
 
 class CannotMergeRef(UsageError):
@@ -272,6 +290,7 @@ class CannotMergeRef(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-1",)
 
 
 class CannotMoveToPointWithEngines(UsageError):
@@ -421,7 +440,7 @@ class CertificateNotFound(MetaLakeError):
     """CERTIFICATE_NOT_FOUND: certificate <certificate> not found[, file <file>][: <cause>]
 
     SQLSTATE 08001 · failed · never retried · HTTP 500.
-    Subconditions: SYSTEM_ROOTS, ROOT_FILE.
+    Subconditions: SYSTEM_ROOTS, ROOT_FILE, NO_CERTIFICATE.
     """
 
     name: ClassVar[str] = "CERTIFICATE_NOT_FOUND"
@@ -442,6 +461,33 @@ class ChangeFeedRowsNotAvailable(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+
+
+class CliOutputWriteFailed(MetaLakeError):
+    """CLI_OUTPUT_WRITE_FAILED: cli output write failed: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "CLI_OUTPUT_WRITE_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class CloudCredentialFailed(MetaLakeError):
+    """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]
+
+    SQLSTATE 28000 · failed · retry the call · HTTP 503 · boundary.
+    Subconditions: LOCATION, MALFORMED_ANSWER, NOT_CONFIGURED, OWN_CREDENTIAL, SERVICE_ACCOUNT_KEY, TOKEN_SERVICE_REFUSED, TOKEN_SERVICE_UNREACHABLE.
+    """
+
+    name: ClassVar[str] = "CLOUD_CREDENTIAL_FAILED"
+    sqlstate: ClassVar[str] = "28000"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
 
 
 class ColumnAlreadyExists(UsageError):
@@ -495,6 +541,7 @@ class CommitTimeNotTracked(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TT-1",)
 
 
 class ConcurrentFileAdd(ConflictError):
@@ -508,6 +555,7 @@ class ConcurrentFileAdd(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-9",)
 
 
 class ConcurrentFileRemove(ConflictError):
@@ -521,10 +569,11 @@ class ConcurrentFileRemove(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-7",)
 
 
 class ConcurrentResultRead(ConflictError):
-    """CONCURRENT_RESULT_READ: concurrent result read: row <row>
+    """CONCURRENT_RESULT_READ: concurrent result read[, row <row>]
 
     SQLSTATE 40001 · conflict · retry the transaction · HTTP 409.
     """
@@ -547,6 +596,7 @@ class ConcurrentTableDrop(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-7",)
 
 
 class CursorFileReadFailed(MetaLakeError):
@@ -557,6 +607,32 @@ class CursorFileReadFailed(MetaLakeError):
 
     name: ClassVar[str] = "CURSOR_FILE_READ_FAILED"
     sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class CursorFileWriteFailed(MetaLakeError):
+    """CURSOR_FILE_WRITE_FAILED: cursor file write failed: file <file>: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "CURSOR_FILE_WRITE_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class DatafusionError(MetaLakeError):
+    """DATAFUSION_ERROR: datafusion error: <cause>
+
+    SQLSTATE XX000 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "DATAFUSION_ERROR"
+    sqlstate: ClassVar[str] = "XX000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "boundary"
@@ -573,6 +649,7 @@ class DeletionVectorConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("DV-4",)
 
 
 class DeletionVectorCorrupted(MetaLakeError):
@@ -600,6 +677,7 @@ class DeletionVectorIntentExpired(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RET-7",)
 
 
 class DependentRefNotFound(UsageError):
@@ -652,6 +730,7 @@ class EmptyMergeSelection(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-6",)
 
 
 class EngineAccessDenied(MetaLakeError):
@@ -681,9 +760,10 @@ class EngineAlreadyExists(UsageError):
 
 
 class EngineCheckFailed(MetaLakeError):
-    """ENGINE_CHECK_FAILED: engine <engine> check failed: <cause>
+    """ENGINE_CHECK_FAILED: engine <engine> check failed[, option <option>][: <cause>]
 
     SQLSTATE 58M01 · failed · never retried · HTTP 500.
+    Subconditions: LAKE_NOT_CHECKED.
     """
 
     name: ClassVar[str] = "ENGINE_CHECK_FAILED"
@@ -760,7 +840,7 @@ class EngineSessionExpired(UnknownOutcomeError):
 
 
 class EngineStatementFailed(MetaLakeError):
-    """ENGINE_STATEMENT_FAILED: engine statement failed[, engine <engine>][, url <url>][, status <status>]: <cause>
+    """ENGINE_STATEMENT_FAILED: engine statement failed[, engine <engine>][, url <url>][, status <status>][, class <error_class>][, engine sqlstate <engine_sqlstate>]: <cause>
 
     SQLSTATE 58M01 · failed · never retried · HTTP 500.
     """
@@ -824,6 +904,7 @@ class FieldConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-7",)
 
 
 class FieldParentNotFound(UsageError):
@@ -837,6 +918,7 @@ class FieldParentNotFound(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-2",)
 
 
 class FieldTypeConflict(ConflictError):
@@ -850,6 +932,7 @@ class FieldTypeConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
 class FilterValueTypeMismatch(UsageError):
@@ -892,6 +975,73 @@ class HomeDirectoryNotFound(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class IcebergAccessDenied(UsageError):
+    """ICEBERG_ACCESS_DENIED: iceberg access denied
+
+    SQLSTATE 42501 · usage · never retried · HTTP 403.
+    Subconditions: CREDENTIALS_REFUSED, SESSION_REFUSED, UNKNOWN_TOKEN.
+    """
+
+    name: ClassVar[str] = "ICEBERG_ACCESS_DENIED"
+    sqlstate: ClassVar[str] = "42501"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergCommitConflict(ConflictError):
+    """ICEBERG_COMMIT_CONFLICT: iceberg commit conflict: <reason>
+
+    SQLSTATE 40001 · conflict · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "ICEBERG_COMMIT_CONFLICT"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergRefReadOnly(UsageError):
+    """ICEBERG_REF_READ_ONLY: iceberg ref <ref> read only
+
+    SQLSTATE 25006 · usage · never retried · HTTP 403.
+    """
+
+    name: ClassVar[str] = "ICEBERG_REF_READ_ONLY"
+    sqlstate: ClassVar[str] = "25006"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergRequestInvalid(UsageError):
+    """ICEBERG_REQUEST_INVALID: iceberg request invalid[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: COLUMN_MOVED, CREATE_REMOVES_FILES, DUPLICATE_COLUMN, EVOLUTION_WITH_SNAPSHOT, MADE_REQUIRED, MALFORMED, MANY_REFS, MISSING_PART, NEW_COLUMN_NOT_LAST, NOT_ALONE, NOT_FOUND, NO_TABLE_CHANGE, ONLY_AT_CREATE, ONLY_THROUGH_METALAKE, PARTITION_OVER_NEW_COLUMN, SENT_TWICE, SERVER_PROPERTY, SET_AND_REMOVED, SNAPSHOTS_NOT_CHAINED, UNASSERTED_REF, UNSUPPORTED, WITHOUT_COMPANION, WRONG_TARGET.
+    """
+
+    name: ClassVar[str] = "ICEBERG_REQUEST_INVALID"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergRouteNotFound(UsageError):
+    """ICEBERG_ROUTE_NOT_FOUND: iceberg route not found: path <path>
+
+    SQLSTATE 58P01 · usage · never retried · HTTP 404.
+    """
+
+    name: ClassVar[str] = "ICEBERG_ROUTE_NOT_FOUND"
+    sqlstate: ClassVar[str] = "58P01"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
+    class_: ClassVar[str] = "condition"
+
+
 class IcebergServerNotStopped(UsageError):
     """ICEBERG_SERVER_NOT_STOPPED: iceberg server <server> not stopped: url <url>[, wait <wait>]
 
@@ -920,7 +1070,7 @@ class IcebergServerRefUpdateFailed(MetaLakeError):
 
 
 class IcebergServerStartFailed(MetaLakeError):
-    """ICEBERG_SERVER_START_FAILED: iceberg server start failed: exit code <exit_code>, log <log>[, wait <wait>][, files <files>]: <cause>
+    """ICEBERG_SERVER_START_FAILED: iceberg server start failed[, exit code <exit_code>][, log <log>][, wait <wait>][, files <files>]: <cause>
 
     SQLSTATE 08001 · failed · never retried · HTTP 500.
     Subconditions: SPAWN_FAILED, EXITED, TIMEOUT.
@@ -933,8 +1083,21 @@ class IcebergServerStartFailed(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class IdempotencyKeyTaken(ConflictError):
+    """IDEMPOTENCY_KEY_TAKEN: idempotency key <key> taken: table <table>
+
+    SQLSTATE 40001 · conflict · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "IDEMPOTENCY_KEY_TAKEN"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+
+
 class IdempotencyVersionMismatch(UsageError):
-    """IDEMPOTENCY_VERSION_MISMATCH: idempotency version mismatch: value <value>, expected <expected>
+    """IDEMPOTENCY_VERSION_MISMATCH: idempotency version mismatch: value <value>[, expected <expected>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: MISSING_VERSION, UNEXPECTED_VERSION.
@@ -947,11 +1110,24 @@ class IdempotencyVersionMismatch(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class IngestInputReadFailed(MetaLakeError):
+    """INGEST_INPUT_READ_FAILED: ingest input read failed: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "INGEST_INPUT_READ_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class InternalErrorClient(MetaLakeError):
     """INTERNAL_ERROR_CLIENT: internal error (client)
 
     SQLSTATE XX000 · failed · never retried · HTTP 500 · internal.
-    Subconditions: MISSING_ARTIFACT_CHECKSUM, INVALID_ICEBERG_SERVER_URL, STATE_FILE_SERIALIZE_FAILED, EMPTY_LAUNCH_COMMAND, UNEXPECTED_WRITE_RESPONSE, JSON_OUTPUT_SERIALIZE_FAILED, ARROW_STREAM_WRITE_FAILED.
+    Subconditions: MISSING_ARTIFACT_CHECKSUM, INVALID_ICEBERG_SERVER_URL, STATE_FILE_SERIALIZE_FAILED, EMPTY_LAUNCH_COMMAND, RUNTIME_START_FAILED, UNEXPECTED_WRITE_RESPONSE, JSON_OUTPUT_SERIALIZE_FAILED, ARROW_STREAM_WRITE_FAILED.
     """
 
     name: ClassVar[str] = "INTERNAL_ERROR_CLIENT"
@@ -1128,9 +1304,10 @@ class InvalidCatalogName(UsageError):
 
 
 class InvalidChangeFeedArguments(UsageError):
-    """INVALID_CHANGE_FEED_ARGUMENTS: invalid change feed arguments: statement <statement>[, function <function>][, expected <expected>]: <cause>
+    """INVALID_CHANGE_FEED_ARGUMENTS: invalid change feed arguments: statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: NOT_LITERALS, NOT_A_SEQUENCE, ARGUMENT_COUNT, TABLE_NOT_STRING.
     """
 
     name: ClassVar[str] = "INVALID_CHANGE_FEED_ARGUMENTS"
@@ -1182,6 +1359,19 @@ class InvalidClauseSyntax(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidCliArguments(UsageError):
+    """INVALID_CLI_ARGUMENTS: invalid cli arguments[, argument <argument>][: <cause>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_CLI_ARGUMENTS"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidClusterKey(UsageError):
     """INVALID_CLUSTER_KEY: invalid cluster key <cluster_key>
 
@@ -1193,6 +1383,7 @@ class InvalidClusterKey(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-5",)
 
 
 class InvalidColumnDefault(UsageError):
@@ -1210,7 +1401,7 @@ class InvalidColumnDefault(UsageError):
 
 
 class InvalidCommitSummary(UsageError):
-    """INVALID_COMMIT_SUMMARY: invalid commit <commit> summary
+    """INVALID_COMMIT_SUMMARY: invalid commit summary[, commit <commit>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     """
@@ -1220,6 +1411,7 @@ class InvalidCommitSummary(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-12",)
 
 
 class InvalidConnectionString(MetaLakeError):
@@ -1237,7 +1429,7 @@ class InvalidConnectionString(MetaLakeError):
 
 
 class InvalidConnectorColumns(UsageError):
-    """INVALID_CONNECTOR_COLUMNS: invalid connector columns: column <column>[, table <table>][: <cause>]
+    """INVALID_CONNECTOR_COLUMNS: invalid connector columns[, column <column>][, table <table>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: MISSING_COLUMNS, UNEXPECTED_FORMAT, COLUMNS_MISMATCH.
@@ -1251,10 +1443,10 @@ class InvalidConnectorColumns(UsageError):
 
 
 class InvalidConnectorOption(UsageError):
-    """INVALID_CONNECTOR_OPTION: invalid connector option <option>[, value <value>][: <cause>]
+    """INVALID_CONNECTOR_OPTION: invalid connector option <option>[, value <value>][, expected <expected>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
-    Subconditions: INVALID_ROLE, MALFORMED_TIME, INTENT_TTL_OUT_OF_RANGE.
+    Subconditions: INVALID_ROLE, MALFORMED_TIME, INTENT_TTL_OUT_OF_RANGE, UNSUPPORTED_VALUE.
     """
 
     name: ClassVar[str] = "INVALID_CONNECTOR_OPTION"
@@ -1437,6 +1629,7 @@ class InvalidFieldType(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-1",)
 
 
 class InvalidIcebergServerUrl(UsageError):
@@ -1453,7 +1646,7 @@ class InvalidIcebergServerUrl(UsageError):
 
 
 class InvalidIdempotencyVersion(UsageError):
-    """INVALID_IDEMPOTENCY_VERSION: invalid idempotency version: commit <commit>[, value <value>]
+    """INVALID_IDEMPOTENCY_VERSION: invalid idempotency version[, commit <commit>][, value <value>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     """
@@ -1463,6 +1656,7 @@ class InvalidIdempotencyVersion(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-5",)
 
 
 class InvalidIdempotencyVersionColumn(UsageError):
@@ -1494,7 +1688,7 @@ class InvalidLakeFile(MetaLakeError):
 
 
 class InvalidLakePath(UsageError):
-    """INVALID_LAKE_PATH: invalid lake path <path>: catalog <catalog>
+    """INVALID_LAKE_PATH: invalid lake path <path>[, catalog <catalog>]
 
     SQLSTATE 42602 · usage · never retried · HTTP 400.
     """
@@ -1507,7 +1701,7 @@ class InvalidLakePath(UsageError):
 
 
 class InvalidMaintenanceScope(UsageError):
-    """INVALID_MAINTENANCE_SCOPE: invalid maintenance scope: table <table>
+    """INVALID_MAINTENANCE_SCOPE: invalid maintenance scope[, table <table>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: UNSUPPORTED_TASK, MISSING_TABLE.
@@ -1537,7 +1731,7 @@ class InvalidNamespace(UsageError):
     """INVALID_NAMESPACE: invalid namespace <namespace>
 
     SQLSTATE 42602 · usage · never retried · HTTP 400.
-    Subconditions: DUPLICATE, EMPTY_PART.
+    Subconditions: DUPLICATE, EMPTY_PART, UNCLOSED_QUOTE, TEXT_AFTER_QUOTE, QUOTE_IN_LEVEL.
     """
 
     name: ClassVar[str] = "INVALID_NAMESPACE"
@@ -1545,6 +1739,7 @@ class InvalidNamespace(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("NS-1",)
 
 
 class InvalidNameMapping(UsageError):
@@ -1586,8 +1781,22 @@ class InvalidOrcArguments(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidParquetFile(UsageError):
+    """INVALID_PARQUET_FILE: invalid parquet file: path <path>[, size <size>][, footer <footer>][: <cause>]
+
+    SQLSTATE 22P04 · usage · never retried · HTTP 400.
+    Subconditions: TOO_SMALL, NO_FOOTER, FOOTER_TOO_LARGE, MALFORMED_FOOTER, UNSUPPORTED_SCHEMA.
+    """
+
+    name: ClassVar[str] = "INVALID_PARQUET_FILE"
+    sqlstate: ClassVar[str] = "22P04"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidPartitionField(UsageError):
-    """INVALID_PARTITION_FIELD: invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>]
+    """INVALID_PARTITION_FIELD: invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]
 
     SQLSTATE 42P16 · usage · never retried · HTTP 400.
     Subconditions: SOURCE_NOT_PRIMITIVE, TRANSFORM_TYPE_MISMATCH.
@@ -1598,12 +1807,14 @@ class InvalidPartitionField(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-3",)
 
 
 class InvalidPartitionFieldSyntax(UsageError):
-    """INVALID_PARTITION_FIELD_SYNTAX: invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>]
+    """INVALID_PARTITION_FIELD_SYNTAX: invalid partition field syntax[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>]
 
     SQLSTATE 42602 · usage · never retried · HTTP 400.
+    Subconditions: EXPECTED_NAME.
     """
 
     name: ClassVar[str] = "INVALID_PARTITION_FIELD_SYNTAX"
@@ -1665,6 +1876,7 @@ class InvalidRefName(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("BR-4",)
 
 
 class InvalidRefStart(UsageError):
@@ -1684,7 +1896,7 @@ class InvalidRegisterPartitionField(UsageError):
     """INVALID_REGISTER_PARTITION_FIELD: invalid register partition field <partition_field>[, column <column>][, type <type>][, value <value>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
-    Subconditions: MALFORMED, UNSUPPORTED_TYPE.
+    Subconditions: MALFORMED, DEPTH_MISMATCH, UNSUPPORTED_TYPE.
     """
 
     name: ClassVar[str] = "INVALID_REGISTER_PARTITION_FIELD"
@@ -1695,9 +1907,10 @@ class InvalidRegisterPartitionField(UsageError):
 
 
 class InvalidRegisterSchemaSource(UsageError):
-    """INVALID_REGISTER_SCHEMA_SOURCE: invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>]: <cause>
+    """INVALID_REGISTER_SCHEMA_SOURCE: invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: FILES_AT_ROOT, PARTITIONED, HIVE_DATABASE.
     """
 
     name: ClassVar[str] = "INVALID_REGISTER_SCHEMA_SOURCE"
@@ -1722,7 +1935,7 @@ class InvalidRegisterSyntax(UsageError):
 
 
 class InvalidReplaceCommit(UsageError):
-    """INVALID_REPLACE_COMMIT: invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>]
+    """INVALID_REPLACE_COMMIT: invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: UNEXPECTED_CHANGES, ROW_COUNT_MISMATCH.
@@ -1733,10 +1946,11 @@ class InvalidReplaceCommit(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-11",)
 
 
 class InvalidRetentionScope(UsageError):
-    """INVALID_RETENTION_SCOPE: invalid retention <retention> scope
+    """INVALID_RETENTION_SCOPE: invalid retention scope[, retention <retention>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: MISSING_CRITERION, MISSING_REF.
@@ -1774,17 +1988,31 @@ class InvalidSortOrder(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-4",)
 
 
 class InvalidStatementSyntax(UsageError):
     """INVALID_STATEMENT_SYNTAX: invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]
 
     SQLSTATE 42601 · usage · never retried · HTTP 400.
-    Subconditions: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS.
+    Subconditions: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS, MISSING_OPTION_VALUE.
     """
 
     name: ClassVar[str] = "INVALID_STATEMENT_SYNTAX"
     sqlstate: ClassVar[str] = "42601"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class InvalidTablePath(UsageError):
+    """INVALID_TABLE_PATH: invalid table path <path>
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_TABLE_PATH"
+    sqlstate: ClassVar[str] = "22023"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
@@ -1799,6 +2027,20 @@ class InvalidTypeParameter(UsageError):
 
     name: ClassVar[str] = "INVALID_TYPE_PARAMETER"
     sqlstate: ClassVar[str] = "42804"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class InvalidUiToken(UsageError):
+    """INVALID_UI_TOKEN: invalid ui token[, count <count>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: TOO_SHORT, INVALID_CHARACTERS.
+    """
+
+    name: ClassVar[str] = "INVALID_UI_TOKEN"
+    sqlstate: ClassVar[str] = "22023"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
@@ -1977,7 +2219,7 @@ class LocalEngineProcessFailed(MetaLakeError):
 
 
 class LocalPostgresNotFound(UsageError):
-    """LOCAL_POSTGRES_NOT_FOUND: local postgres not found: lake <lake>
+    """LOCAL_POSTGRES_NOT_FOUND: local postgres not found[, lake <lake>]
 
     SQLSTATE 55000 · usage · never retried · HTTP 409.
     """
@@ -1989,10 +2231,24 @@ class LocalPostgresNotFound(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class LocalPostgresSetupFailed(MetaLakeError):
+    """LOCAL_POSTGRES_SETUP_FAILED: local postgres setup failed[, lake <lake>]: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "LOCAL_POSTGRES_SETUP_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class MalformedConnectionStringTls(MetaLakeError):
-    """MALFORMED_CONNECTION_STRING_TLS: malformed connection string tls: value <value>: <cause>
+    """MALFORMED_CONNECTION_STRING_TLS: malformed connection string tls[, value <value>]: <cause>
 
     SQLSTATE 22P02 · failed · never retried · HTTP 500.
+    Subconditions: CATALOG.
     """
 
     name: ClassVar[str] = "MALFORMED_CONNECTION_STRING_TLS"
@@ -2081,6 +2337,19 @@ class MergeCardinalityViolation(ConflictError):
     class_: ClassVar[str] = "condition"
 
 
+class MergeCheckRefused(ConflictError):
+    """MERGE_CHECK_REFUSED: merge check refused: rule <rule>, reason <reason>
+
+    SQLSTATE 40001 · conflict · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "MERGE_CHECK_REFUSED"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+
+
 class MergeDeletionVectorConflict(ConflictError):
     """MERGE_DELETION_VECTOR_CONFLICT: merge deletion vector <deletion_vector> conflict[, scope <scope>]
 
@@ -2093,6 +2362,7 @@ class MergeDeletionVectorConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-5", "MRG-8")
 
 
 class MergeFileConflict(ConflictError):
@@ -2107,6 +2377,7 @@ class MergeFileConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-2", "MRG-5", "MRG-8")
 
 
 class MergeNamespaceConflict(ConflictError):
@@ -2120,6 +2391,7 @@ class MergeNamespaceConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MergeNamespaceViolation(UsageError):
@@ -2133,6 +2405,7 @@ class MergeNamespaceViolation(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-8", "NS-2")
 
 
 class MergeTableDefinitionConflict(ConflictError):
@@ -2146,10 +2419,11 @@ class MergeTableDefinitionConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MergeTableDropConflict(ConflictError):
-    """MERGE_TABLE_DROP_CONFLICT: merge table <table> drop conflict: path <path>[, parent <parent>]
+    """MERGE_TABLE_DROP_CONFLICT: merge table <table> drop conflict[, path <path>][, parent <parent>]
 
     SQLSTATE 40001 · conflict · retry the transaction · HTTP 409.
     """
@@ -2159,6 +2433,7 @@ class MergeTableDropConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-1",)
 
 
 class MergeTableNameConflict(ConflictError):
@@ -2172,6 +2447,7 @@ class MergeTableNameConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MergeTableViolation(ConflictError):
@@ -2185,6 +2461,7 @@ class MergeTableViolation(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("MRG-3", "MRG-8")
 
 
 class MissingColumnDefault(UsageError):
@@ -2198,6 +2475,7 @@ class MissingColumnDefault(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-5",)
 
 
 class MissingCsvHeader(UsageError):
@@ -2267,7 +2545,7 @@ class MissingRegisterSource(UsageError):
 
 
 class MissingRegisterTable(UsageError):
-    """MISSING_REGISTER_TABLE: missing register table: ref <ref>
+    """MISSING_REGISTER_TABLE: missing register table[, ref <ref>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     """
@@ -2395,6 +2673,7 @@ class NamespaceNotEmpty(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("NS-3",)
 
 
 class NamespaceStateMismatch(UsageError):
@@ -2409,6 +2688,7 @@ class NamespaceStateMismatch(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("NS-2",)
 
 
 class NameMappingNotFound(UsageError):
@@ -2425,15 +2705,30 @@ class NameMappingNotFound(UsageError):
 
 
 class NotebookStartFailed(MetaLakeError):
-    """NOTEBOOK_START_FAILED: notebook start failed: <cause>
+    """NOTEBOOK_START_FAILED: notebook start failed[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]
 
     SQLSTATE 58000 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: PYTHON_NOT_FOUND, SPAWN_FAILED, UI_ENDING, EXITED, TIMEOUT.
     """
 
     name: ClassVar[str] = "NOTEBOOK_START_FAILED"
     sqlstate: ClassVar[str] = "58000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class NotebookUnavailable(UnknownOutcomeError):
+    """NOTEBOOK_UNAVAILABLE: notebook unavailable[: <cause>]
+
+    SQLSTATE 08001 · unknown · retry the call · HTTP 503 · boundary.
+    Subconditions: NOT_RUNNING, CONNECTION_FAILED, NO_RESPONSE.
+    """
+
+    name: ClassVar[str] = "NOTEBOOK_UNAVAILABLE"
+    sqlstate: ClassVar[str] = "08001"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
     class_: ClassVar[str] = "boundary"
 
 
@@ -2461,6 +2756,7 @@ class ParentRefNotFound(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("BR-1",)
 
 
 class ParquetReadFailed(MetaLakeError):
@@ -2504,7 +2800,7 @@ class PartitionFieldAlreadyExists(UsageError):
 
 
 class PartitionFieldNotFound(UsageError):
-    """PARTITION_FIELD_NOT_FOUND: partition field <partition_field> not found: table <table>[, column <column>]: <cause>
+    """PARTITION_FIELD_NOT_FOUND: partition field <partition_field> not found: table <table>[, column <column>][, field <field>][: <cause>]
 
     SQLSTATE 42704 · usage · never retried · HTTP 404.
     """
@@ -2529,6 +2825,20 @@ class PipelineAlreadyExists(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class PipelineEngineFailed(MetaLakeError):
+    """PIPELINE_ENGINE_FAILED: pipeline engine failed[, part <part>][, column <column>][, type <type>][: <cause>]
+
+    SQLSTATE 58M05 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: CONTROLLER_GONE, MISSING_COLUMN, NO_START_TIME, UNEXPECTED_SCHEMA.
+    """
+
+    name: ClassVar[str] = "PIPELINE_ENGINE_FAILED"
+    sqlstate: ClassVar[str] = "58M05"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class PipelineHostMismatch(UsageError):
     """PIPELINE_HOST_MISMATCH: pipeline <pipeline> host mismatch: host <host>, expected <expected>
 
@@ -2543,7 +2853,7 @@ class PipelineHostMismatch(UsageError):
 
 
 class PipelineLockNotAvailable(UsageError):
-    """PIPELINE_LOCK_NOT_AVAILABLE: pipeline <pipeline> lock not available: <cause>
+    """PIPELINE_LOCK_NOT_AVAILABLE: pipeline <pipeline> lock not available[, host <host>][: <cause>]
 
     SQLSTATE 55P03 · usage · retry the call · HTTP 409.
     """
@@ -2582,7 +2892,7 @@ class PipelineRecordWriteFailed(MetaLakeError):
 
 
 class PipelineRunnerCommandFailed(MetaLakeError):
-    """PIPELINE_RUNNER_COMMAND_FAILED: pipeline runner command failed: <cause>
+    """PIPELINE_RUNNER_COMMAND_FAILED: pipeline runner command failed[, action <action>]: <cause>
 
     SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
     """
@@ -2672,12 +2982,14 @@ class PointExpired(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CHG-2", "CHG-3", "TT-3")
 
 
 class PostgresBinaryRunFailed(MetaLakeError):
-    """POSTGRES_BINARY_RUN_FAILED: postgres binary run failed: <cause>
+    """POSTGRES_BINARY_RUN_FAILED: postgres binary run failed[, exit code <exit_code>][, wait <wait>][: <cause>]
 
     SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: TIMEOUT, EXITED, MALFORMED_PID_FILE.
     """
 
     name: ClassVar[str] = "POSTGRES_BINARY_RUN_FAILED"
@@ -2699,6 +3011,19 @@ class PostgresBinaryVersionMismatch(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+
+
+class PostgresConnectionLost(UnknownOutcomeError):
+    """POSTGRES_CONNECTION_LOST: postgres connection lost: <cause>
+
+    SQLSTATE 08006 · unknown · never retried · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "POSTGRES_CONNECTION_LOST"
+    sqlstate: ClassVar[str] = "08006"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
 
 
 class PostgresConnectionStringParseFailed(MetaLakeError):
@@ -2727,6 +3052,19 @@ class PostgresConnectFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class PostgresError(MetaLakeError):
+    """POSTGRES_ERROR: postgres error <postgres_sqlstate>[, rule <rule>]: <cause>
+
+    SQLSTATE 58M06 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "POSTGRES_ERROR"
+    sqlstate: ClassVar[str] = "58M06"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
 class PostgresPoolTimeout(UnknownOutcomeError):
     """POSTGRES_POOL_TIMEOUT: postgres <postgres> pool timeout: max <max>, wait <wait>
 
@@ -2738,6 +3076,19 @@ class PostgresPoolTimeout(UnknownOutcomeError):
     retry: ClassVar[str] = "call"
     http: ClassVar[int] = 503
     class_: ClassVar[str] = "condition"
+
+
+class PostgresSerializationFailed(ConflictError):
+    """POSTGRES_SERIALIZATION_FAILED: postgres serialization failed <postgres_sqlstate>[, rule <rule>]: <cause>
+
+    SQLSTATE 40001 · conflict · retry the transaction · HTTP 409 · boundary.
+    """
+
+    name: ClassVar[str] = "POSTGRES_SERIALIZATION_FAILED"
+    sqlstate: ClassVar[str] = "40001"
+    retry: ClassVar[str] = "transaction"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "boundary"
 
 
 class PostgresTlsSetupFailed(MetaLakeError):
@@ -2764,6 +3115,7 @@ class ProtocolVersionMismatch(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("LAY-3",)
 
 
 class PythonExceptionBuildFailed(MetaLakeError):
@@ -2846,6 +3198,7 @@ class RefStartNotRetained(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RET-6",)
 
 
 class RegisterFilesNotFound(MetaLakeError):
@@ -2981,7 +3334,7 @@ class SessionPointReadOnly(UsageError):
 
 
 class StaleCommitFile(UsageError):
-    """STALE_COMMIT_FILE: stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>]
+    """STALE_COMMIT_FILE: stale commit file[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]
 
     SQLSTATE 55000 · usage · never retried · HTTP 409.
     Subconditions: INTENT_EXPIRED, QUEUED_FOR_DELETION.
@@ -2992,6 +3345,7 @@ class StaleCommitFile(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RET-7", "RET-8")
 
 
 class StaleIdempotencyVersion(UsageError):
@@ -3046,6 +3400,19 @@ class StorageListFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class StorageObjectNotFound(MetaLakeError):
+    """STORAGE_OBJECT_NOT_FOUND: storage object not found: path <path>
+
+    SQLSTATE 58P01 · failed · never retried · HTTP 404 · boundary.
+    """
+
+    name: ClassVar[str] = "STORAGE_OBJECT_NOT_FOUND"
+    sqlstate: ClassVar[str] = "58P01"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
+    class_: ClassVar[str] = "boundary"
+
+
 class StoragePathParseFailed(MetaLakeError):
     """STORAGE_PATH_PARSE_FAILED: storage path parse failed: url <url>: <cause>
 
@@ -3059,21 +3426,48 @@ class StoragePathParseFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class StorageReadFailed(MetaLakeError):
+    """STORAGE_READ_FAILED: storage read failed[, path <path>]: <cause>
+
+    SQLSTATE 58030 · failed · retry the call · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "STORAGE_READ_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
+
+
+class StorageWriteFailed(MetaLakeError):
+    """STORAGE_WRITE_FAILED: storage write failed[, path <path>]: <cause>
+
+    SQLSTATE 58030 · failed · retry the call · HTTP 503 · boundary.
+    """
+
+    name: ClassVar[str] = "STORAGE_WRITE_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "boundary"
+
+
 class TableAlreadyExists(UsageError):
     """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
 
-    SQLSTATE 42P07 · usage · never retried · HTTP 400.
+    SQLSTATE 42P07 · usage · never retried · HTTP 409.
     """
 
     name: ClassVar[str] = "TABLE_ALREADY_EXISTS"
     sqlstate: ClassVar[str] = "42P07"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 400
+    http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-1",)
 
 
 class TableNotFound(UsageError):
-    """TABLE_NOT_FOUND: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
+    """TABLE_NOT_FOUND: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
 
     SQLSTATE 42P01 · usage · never retried · HTTP 404.
     Subconditions: AT_SEQUENCE, IN_ANY_BRANCH, AT_STATEMENT_START, IN_TABLE_LIST.
@@ -3097,6 +3491,7 @@ class TableSnapshotConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-6",)
 
 
 class TableSnapshotNotFound(UsageError):
@@ -3113,6 +3508,19 @@ class TableSnapshotNotFound(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class TimestampOutOfRange(UsageError):
+    """TIMESTAMP_OUT_OF_RANGE: timestamp out of range: seq <seq>
+
+    SQLSTATE 22008 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "TIMESTAMP_OUT_OF_RANGE"
+    sqlstate: ClassVar[str] = "22008"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class TimeNotStable(UsageError):
     """TIME_NOT_STABLE: time <time> not stable[, ref <ref>]
 
@@ -3124,6 +3532,7 @@ class TimeNotStable(UsageError):
     retry: ClassVar[str] = "call"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TT-3",)
 
 
 class UiAccessDenied(UsageError):
@@ -3179,30 +3588,43 @@ class UiPortInUse(UsageError):
     class_: ClassVar[str] = "condition"
 
 
-class UiQueryParseFailed(MetaLakeError):
+class UiQueryParseFailed(UsageError):
     """UI_QUERY_PARSE_FAILED: ui query parse failed: <cause>
 
-    SQLSTATE 58000 · failed · never retried · HTTP 500 · boundary.
+    SQLSTATE 58000 · usage · never retried · HTTP 400 · boundary.
     """
 
     name: ClassVar[str] = "UI_QUERY_PARSE_FAILED"
     sqlstate: ClassVar[str] = "58000"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 500
+    http: ClassVar[int] = 400
     class_: ClassVar[str] = "boundary"
 
 
-class UiRouteNotFound(MetaLakeError):
+class UiRouteNotFound(UsageError):
     """UI_ROUTE_NOT_FOUND: ui route not found: path <path>
 
-    SQLSTATE 58P01 · failed · never retried · HTTP 500.
+    SQLSTATE 58P01 · usage · never retried · HTTP 404.
     """
 
     name: ClassVar[str] = "UI_ROUTE_NOT_FOUND"
     sqlstate: ClassVar[str] = "58P01"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 500
+    http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
+
+
+class UiStartFailed(MetaLakeError):
+    """UI_START_FAILED: ui start failed: <cause>
+
+    SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "UI_START_FAILED"
+    sqlstate: ClassVar[str] = "58030"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
 
 
 class UnexpectedConnectionStringCredential(UsageError):
@@ -3242,6 +3664,19 @@ class UnexpectedEngineUrlPart(UsageError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
+
+
+class UnknownCondition(MetaLakeError):
+    """UNKNOWN_CONDITION: unknown condition <condition_name>[: <cause>]
+
+    SQLSTATE 58M07 · failed · never retried · HTTP 500 · boundary.
+    """
+
+    name: ClassVar[str] = "UNKNOWN_CONDITION"
+    sqlstate: ClassVar[str] = "58M07"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
 
 
 class UnsupportedArrowType(UsageError):
@@ -3284,8 +3719,21 @@ class UnsupportedChangeFeedOnChildBranch(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class UnsupportedCreateCatalog(UsageError):
+    """UNSUPPORTED_CREATE_CATALOG: unsupported create catalog <catalog>
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_CREATE_CATALOG"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class UnsupportedDistributedRowPositions(UsageError):
-    """UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: unsupported distributed row positions: statement <statement>
+    """UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: unsupported distributed row positions[, statement <statement>]
 
     SQLSTATE 0A000 · usage · never retried · HTTP 400.
     """
@@ -3324,7 +3772,7 @@ class UnsupportedEngineStorage(UsageError):
 
 
 class UnsupportedFork(UsageError):
-    """UNSUPPORTED_FORK: unsupported fork: lake <lake>
+    """UNSUPPORTED_FORK: unsupported fork[, lake <lake>]
 
     SQLSTATE 0A000 · usage · never retried · HTTP 400.
     """
@@ -3347,6 +3795,7 @@ class UnsupportedFormatVersion(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("LAY-3",)
 
 
 class UnsupportedInsertReplace(UsageError):
@@ -3356,6 +3805,19 @@ class UnsupportedInsertReplace(UsageError):
     """
 
     name: ClassVar[str] = "UNSUPPORTED_INSERT_REPLACE"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class UnsupportedMultipleStatements(UsageError):
+    """UNSUPPORTED_MULTIPLE_STATEMENTS: unsupported multiple statements: count <count>
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_MULTIPLE_STATEMENTS"
     sqlstate: ClassVar[str] = "0A000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
@@ -3425,6 +3887,19 @@ class UnsupportedPipelineOnLocalPostgres(MetaLakeError):
     sqlstate: ClassVar[str] = "0A000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
+    class_: ClassVar[str] = "condition"
+
+
+class UnsupportedPipelineParallelismChange(UsageError):
+    """UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE: unsupported pipeline parallelism change: table <table>, value <value>, expected <expected>
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
 
 
@@ -3544,6 +4019,7 @@ class UnsupportedWriterVersion(MetaLakeError):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("LAY-5",)
 
 
 class UrlParseFailed(MetaLakeError):
@@ -3672,6 +4148,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "ARROW_CAST_FAILED": ArrowCastFailed,
     "ARROW_READ_FAILED": ArrowReadFailed,
     "ARROW_WRITE_FAILED": ArrowWriteFailed,
+    "ARROYO_CHANGE_UNKNOWN": ArroyoChangeUnknown,
     "ARTIFACT_CHECKSUM_MISMATCH": ArtifactChecksumMismatch,
     "ARTIFACT_CLIENT_BUILD_FAILED": ArtifactClientBuildFailed,
     "ARTIFACT_DOWNLOAD_FAILED": ArtifactDownloadFailed,
@@ -3698,6 +4175,8 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "CERTIFICATE_COPY_FAILED": CertificateCopyFailed,
     "CERTIFICATE_NOT_FOUND": CertificateNotFound,
     "CHANGE_FEED_ROWS_NOT_AVAILABLE": ChangeFeedRowsNotAvailable,
+    "CLI_OUTPUT_WRITE_FAILED": CliOutputWriteFailed,
+    "CLOUD_CREDENTIAL_FAILED": CloudCredentialFailed,
     "COLUMN_ALREADY_EXISTS": ColumnAlreadyExists,
     "COLUMN_NOT_FOUND": ColumnNotFound,
     "COLUMN_TYPE_MISMATCH": ColumnTypeMismatch,
@@ -3707,6 +4186,8 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "CONCURRENT_RESULT_READ": ConcurrentResultRead,
     "CONCURRENT_TABLE_DROP": ConcurrentTableDrop,
     "CURSOR_FILE_READ_FAILED": CursorFileReadFailed,
+    "CURSOR_FILE_WRITE_FAILED": CursorFileWriteFailed,
+    "DATAFUSION_ERROR": DatafusionError,
     "DELETION_VECTOR_CONFLICT": DeletionVectorConflict,
     "DELETION_VECTOR_CORRUPTED": DeletionVectorCorrupted,
     "DELETION_VECTOR_INTENT_EXPIRED": DeletionVectorIntentExpired,
@@ -3732,10 +4213,17 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "FILTER_VALUE_TYPE_MISMATCH": FilterValueTypeMismatch,
     "HISTORY_LIMIT_OUT_OF_RANGE": HistoryLimitOutOfRange,
     "HOME_DIRECTORY_NOT_FOUND": HomeDirectoryNotFound,
+    "ICEBERG_ACCESS_DENIED": IcebergAccessDenied,
+    "ICEBERG_COMMIT_CONFLICT": IcebergCommitConflict,
+    "ICEBERG_REF_READ_ONLY": IcebergRefReadOnly,
+    "ICEBERG_REQUEST_INVALID": IcebergRequestInvalid,
+    "ICEBERG_ROUTE_NOT_FOUND": IcebergRouteNotFound,
     "ICEBERG_SERVER_NOT_STOPPED": IcebergServerNotStopped,
     "ICEBERG_SERVER_REF_UPDATE_FAILED": IcebergServerRefUpdateFailed,
     "ICEBERG_SERVER_START_FAILED": IcebergServerStartFailed,
+    "IDEMPOTENCY_KEY_TAKEN": IdempotencyKeyTaken,
     "IDEMPOTENCY_VERSION_MISMATCH": IdempotencyVersionMismatch,
+    "INGEST_INPUT_READ_FAILED": IngestInputReadFailed,
     "INTERNAL_ERROR_CLIENT": InternalErrorClient,
     "INTERNAL_ERROR_COMMIT": InternalErrorCommit,
     "INTERNAL_ERROR_ENGINE": InternalErrorEngine,
@@ -3753,6 +4241,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_CHANGE_FEED_RANGE": InvalidChangeFeedRange,
     "INVALID_CHANGE_FEED_START": InvalidChangeFeedStart,
     "INVALID_CLAUSE_SYNTAX": InvalidClauseSyntax,
+    "INVALID_CLI_ARGUMENTS": InvalidCliArguments,
     "INVALID_CLUSTER_KEY": InvalidClusterKey,
     "INVALID_COLUMN_DEFAULT": InvalidColumnDefault,
     "INVALID_COMMIT_SUMMARY": InvalidCommitSummary,
@@ -3783,6 +4272,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_NAME_MAPPING": InvalidNameMapping,
     "INVALID_NEW_TABLE_ID": InvalidNewTableId,
     "INVALID_ORC_ARGUMENTS": InvalidOrcArguments,
+    "INVALID_PARQUET_FILE": InvalidParquetFile,
     "INVALID_PARTITION_FIELD": InvalidPartitionField,
     "INVALID_PARTITION_FIELD_SYNTAX": InvalidPartitionFieldSyntax,
     "INVALID_PARTITION_TRANSFORM": InvalidPartitionTransform,
@@ -3798,7 +4288,9 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_SESSION_OPTION_VALUE": InvalidSessionOptionValue,
     "INVALID_SORT_ORDER": InvalidSortOrder,
     "INVALID_STATEMENT_SYNTAX": InvalidStatementSyntax,
+    "INVALID_TABLE_PATH": InvalidTablePath,
     "INVALID_TYPE_PARAMETER": InvalidTypeParameter,
+    "INVALID_UI_TOKEN": InvalidUiToken,
     "INVALID_USING_SYNTAX": InvalidUsingSyntax,
     "INVALID_WAREHOUSE_PATH": InvalidWarehousePath,
     "LAKE_CORRUPTED": LakeCorrupted,
@@ -3813,6 +4305,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "LOCAL_ENGINE_NOT_FOUND": LocalEngineNotFound,
     "LOCAL_ENGINE_PROCESS_FAILED": LocalEngineProcessFailed,
     "LOCAL_POSTGRES_NOT_FOUND": LocalPostgresNotFound,
+    "LOCAL_POSTGRES_SETUP_FAILED": LocalPostgresSetupFailed,
     "MALFORMED_CONNECTION_STRING_TLS": MalformedConnectionStringTls,
     "MALFORMED_CURSOR_FILE": MalformedCursorFile,
     "MALFORMED_DURATION": MalformedDuration,
@@ -3820,6 +4313,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "MALFORMED_POINT": MalformedPoint,
     "MALFORMED_UI_REQUEST": MalformedUiRequest,
     "MERGE_CARDINALITY_VIOLATION": MergeCardinalityViolation,
+    "MERGE_CHECK_REFUSED": MergeCheckRefused,
     "MERGE_DELETION_VECTOR_CONFLICT": MergeDeletionVectorConflict,
     "MERGE_FILE_CONFLICT": MergeFileConflict,
     "MERGE_NAMESPACE_CONFLICT": MergeNamespaceConflict,
@@ -3847,6 +4341,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "NAMESPACE_STATE_MISMATCH": NamespaceStateMismatch,
     "NAME_MAPPING_NOT_FOUND": NameMappingNotFound,
     "NOTEBOOK_START_FAILED": NotebookStartFailed,
+    "NOTEBOOK_UNAVAILABLE": NotebookUnavailable,
     "NOT_NULL_VIOLATION": NotNullViolation,
     "PARENT_REF_NOT_FOUND": ParentRefNotFound,
     "PARQUET_READ_FAILED": ParquetReadFailed,
@@ -3854,6 +4349,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "PARTITION_FIELD_ALREADY_EXISTS": PartitionFieldAlreadyExists,
     "PARTITION_FIELD_NOT_FOUND": PartitionFieldNotFound,
     "PIPELINE_ALREADY_EXISTS": PipelineAlreadyExists,
+    "PIPELINE_ENGINE_FAILED": PipelineEngineFailed,
     "PIPELINE_HOST_MISMATCH": PipelineHostMismatch,
     "PIPELINE_LOCK_NOT_AVAILABLE": PipelineLockNotAvailable,
     "PIPELINE_NOT_FOUND": PipelineNotFound,
@@ -3867,9 +4363,12 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "POINT_EXPIRED": PointExpired,
     "POSTGRES_BINARY_RUN_FAILED": PostgresBinaryRunFailed,
     "POSTGRES_BINARY_VERSION_MISMATCH": PostgresBinaryVersionMismatch,
+    "POSTGRES_CONNECTION_LOST": PostgresConnectionLost,
     "POSTGRES_CONNECTION_STRING_PARSE_FAILED": PostgresConnectionStringParseFailed,
     "POSTGRES_CONNECT_FAILED": PostgresConnectFailed,
+    "POSTGRES_ERROR": PostgresError,
     "POSTGRES_POOL_TIMEOUT": PostgresPoolTimeout,
+    "POSTGRES_SERIALIZATION_FAILED": PostgresSerializationFailed,
     "POSTGRES_TLS_SETUP_FAILED": PostgresTlsSetupFailed,
     "PROTOCOL_VERSION_MISMATCH": ProtocolVersionMismatch,
     "PYTHON_EXCEPTION_BUILD_FAILED": PythonExceptionBuildFailed,
@@ -3893,11 +4392,15 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "STATEMENT_FILE_READ_FAILED": StatementFileReadFailed,
     "STORAGE_LISTING_FILE_NOT_FOUND": StorageListingFileNotFound,
     "STORAGE_LIST_FAILED": StorageListFailed,
+    "STORAGE_OBJECT_NOT_FOUND": StorageObjectNotFound,
     "STORAGE_PATH_PARSE_FAILED": StoragePathParseFailed,
+    "STORAGE_READ_FAILED": StorageReadFailed,
+    "STORAGE_WRITE_FAILED": StorageWriteFailed,
     "TABLE_ALREADY_EXISTS": TableAlreadyExists,
     "TABLE_NOT_FOUND": TableNotFound,
     "TABLE_SNAPSHOT_CONFLICT": TableSnapshotConflict,
     "TABLE_SNAPSHOT_NOT_FOUND": TableSnapshotNotFound,
+    "TIMESTAMP_OUT_OF_RANGE": TimestampOutOfRange,
     "TIME_NOT_STABLE": TimeNotStable,
     "UI_ACCESS_DENIED": UiAccessDenied,
     "UI_CREDENTIAL_READ_FAILED": UiCredentialReadFailed,
@@ -3905,23 +4408,28 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UI_PORT_IN_USE": UiPortInUse,
     "UI_QUERY_PARSE_FAILED": UiQueryParseFailed,
     "UI_ROUTE_NOT_FOUND": UiRouteNotFound,
+    "UI_START_FAILED": UiStartFailed,
     "UNEXPECTED_CONNECTION_STRING_CREDENTIAL": UnexpectedConnectionStringCredential,
     "UNEXPECTED_ENGINE_OPTION": UnexpectedEngineOption,
     "UNEXPECTED_ENGINE_URL_PART": UnexpectedEngineUrlPart,
+    "UNKNOWN_CONDITION": UnknownCondition,
     "UNSUPPORTED_ARROW_TYPE": UnsupportedArrowType,
     "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE": UnsupportedChangeFeedColumnChange,
     "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH": UnsupportedChangeFeedOnChildBranch,
+    "UNSUPPORTED_CREATE_CATALOG": UnsupportedCreateCatalog,
     "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS": UnsupportedDistributedRowPositions,
     "UNSUPPORTED_ENGINE_POINT": UnsupportedEnginePoint,
     "UNSUPPORTED_ENGINE_STORAGE": UnsupportedEngineStorage,
     "UNSUPPORTED_FORK": UnsupportedFork,
     "UNSUPPORTED_FORMAT_VERSION": UnsupportedFormatVersion,
     "UNSUPPORTED_INSERT_REPLACE": UnsupportedInsertReplace,
+    "UNSUPPORTED_MULTIPLE_STATEMENTS": UnsupportedMultipleStatements,
     "UNSUPPORTED_ORC_LAYOUT": UnsupportedOrcLayout,
     "UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE": UnsupportedPartitionedWriteOnCreate,
     "UNSUPPORTED_PARTITION_SOURCE_TYPE": UnsupportedPartitionSourceType,
     "UNSUPPORTED_PIPELINE_COLUMN_TYPE": UnsupportedPipelineColumnType,
     "UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES": UnsupportedPipelineOnLocalPostgres,
+    "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE": UnsupportedPipelineParallelismChange,
     "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM": UnsupportedPipelineRunnerPlatform,
     "UNSUPPORTED_PIPELINE_STATEMENT": UnsupportedPipelineStatement,
     "UNSUPPORTED_PROJECTED_PARTITION_TYPE": UnsupportedProjectedPartitionType,
@@ -3951,6 +4459,7 @@ __all__ = [
     "ArrowCastFailed",
     "ArrowReadFailed",
     "ArrowWriteFailed",
+    "ArroyoChangeUnknown",
     "ArtifactChecksumMismatch",
     "ArtifactClientBuildFailed",
     "ArtifactDownloadFailed",
@@ -3978,6 +4487,8 @@ __all__ = [
     "CertificateCopyFailed",
     "CertificateNotFound",
     "ChangeFeedRowsNotAvailable",
+    "CliOutputWriteFailed",
+    "CloudCredentialFailed",
     "ColumnAlreadyExists",
     "ColumnNotFound",
     "ColumnTypeMismatch",
@@ -3987,6 +4498,8 @@ __all__ = [
     "ConcurrentResultRead",
     "ConcurrentTableDrop",
     "CursorFileReadFailed",
+    "CursorFileWriteFailed",
+    "DatafusionError",
     "DeletionVectorConflict",
     "DeletionVectorCorrupted",
     "DeletionVectorIntentExpired",
@@ -4012,10 +4525,17 @@ __all__ = [
     "FilterValueTypeMismatch",
     "HistoryLimitOutOfRange",
     "HomeDirectoryNotFound",
+    "IcebergAccessDenied",
+    "IcebergCommitConflict",
+    "IcebergRefReadOnly",
+    "IcebergRequestInvalid",
+    "IcebergRouteNotFound",
     "IcebergServerNotStopped",
     "IcebergServerRefUpdateFailed",
     "IcebergServerStartFailed",
+    "IdempotencyKeyTaken",
     "IdempotencyVersionMismatch",
+    "IngestInputReadFailed",
     "InternalErrorClient",
     "InternalErrorCommit",
     "InternalErrorEngine",
@@ -4033,6 +4553,7 @@ __all__ = [
     "InvalidChangeFeedRange",
     "InvalidChangeFeedStart",
     "InvalidClauseSyntax",
+    "InvalidCliArguments",
     "InvalidClusterKey",
     "InvalidColumnDefault",
     "InvalidCommitSummary",
@@ -4063,6 +4584,7 @@ __all__ = [
     "InvalidNamespace",
     "InvalidNewTableId",
     "InvalidOrcArguments",
+    "InvalidParquetFile",
     "InvalidPartitionField",
     "InvalidPartitionFieldSyntax",
     "InvalidPartitionTransform",
@@ -4078,7 +4600,9 @@ __all__ = [
     "InvalidSessionOptionValue",
     "InvalidSortOrder",
     "InvalidStatementSyntax",
+    "InvalidTablePath",
     "InvalidTypeParameter",
+    "InvalidUiToken",
     "InvalidUsingSyntax",
     "InvalidWarehousePath",
     "LakeCorrupted",
@@ -4093,6 +4617,7 @@ __all__ = [
     "LocalEngineNotFound",
     "LocalEngineProcessFailed",
     "LocalPostgresNotFound",
+    "LocalPostgresSetupFailed",
     "MalformedConnectionStringTls",
     "MalformedCursorFile",
     "MalformedDuration",
@@ -4100,6 +4625,7 @@ __all__ = [
     "MalformedPoint",
     "MalformedUiRequest",
     "MergeCardinalityViolation",
+    "MergeCheckRefused",
     "MergeDeletionVectorConflict",
     "MergeFileConflict",
     "MergeNamespaceConflict",
@@ -4128,12 +4654,14 @@ __all__ = [
     "NamespaceStateMismatch",
     "NotNullViolation",
     "NotebookStartFailed",
+    "NotebookUnavailable",
     "ParentRefNotFound",
     "ParquetReadFailed",
     "ParquetWriteFailed",
     "PartitionFieldAlreadyExists",
     "PartitionFieldNotFound",
     "PipelineAlreadyExists",
+    "PipelineEngineFailed",
     "PipelineHostMismatch",
     "PipelineLockNotAvailable",
     "PipelineNotFound",
@@ -4148,8 +4676,11 @@ __all__ = [
     "PostgresBinaryRunFailed",
     "PostgresBinaryVersionMismatch",
     "PostgresConnectFailed",
+    "PostgresConnectionLost",
     "PostgresConnectionStringParseFailed",
+    "PostgresError",
     "PostgresPoolTimeout",
+    "PostgresSerializationFailed",
     "PostgresTlsSetupFailed",
     "ProtocolVersionMismatch",
     "PythonExceptionBuildFailed",
@@ -4173,35 +4704,44 @@ __all__ = [
     "StatementFileReadFailed",
     "StorageListFailed",
     "StorageListingFileNotFound",
+    "StorageObjectNotFound",
     "StoragePathParseFailed",
+    "StorageReadFailed",
+    "StorageWriteFailed",
     "TableAlreadyExists",
     "TableNotFound",
     "TableSnapshotConflict",
     "TableSnapshotNotFound",
     "TimeNotStable",
+    "TimestampOutOfRange",
     "UiAccessDenied",
     "UiCredentialReadFailed",
     "UiLakeNotConfigured",
     "UiPortInUse",
     "UiQueryParseFailed",
     "UiRouteNotFound",
+    "UiStartFailed",
     "UnexpectedConnectionStringCredential",
     "UnexpectedEngineOption",
     "UnexpectedEngineUrlPart",
+    "UnknownCondition",
     "UnsupportedArrowType",
     "UnsupportedChangeFeedColumnChange",
     "UnsupportedChangeFeedOnChildBranch",
+    "UnsupportedCreateCatalog",
     "UnsupportedDistributedRowPositions",
     "UnsupportedEnginePoint",
     "UnsupportedEngineStorage",
     "UnsupportedFork",
     "UnsupportedFormatVersion",
     "UnsupportedInsertReplace",
+    "UnsupportedMultipleStatements",
     "UnsupportedOrcLayout",
     "UnsupportedPartitionSourceType",
     "UnsupportedPartitionedWriteOnCreate",
     "UnsupportedPipelineColumnType",
     "UnsupportedPipelineOnLocalPostgres",
+    "UnsupportedPipelineParallelismChange",
     "UnsupportedPipelineRunnerPlatform",
     "UnsupportedPipelineStatement",
     "UnsupportedProjectedPartitionType",

@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures_util::future::BoxFuture;
-use metalake_pg::{Credential, Error, ErrorKind, Password, Pool};
+use metalake_errors::{Cause, CloudCredentialFailed};
+use metalake_pg::{Credential, Error, Password, Pool};
 
 const NAME: &str = "metalake-test.invalid";
 
@@ -132,7 +133,7 @@ impl Credential for Turns {
                     value,
                     expires: Some(Instant::now()),
                 })
-                .map_err(|e| Error::new(ErrorKind::Postgres, e))
+                .map_err(|e| Error::new(CloudCredentialFailed::new().cause(Cause::foreign(e))))
         })
     }
 }

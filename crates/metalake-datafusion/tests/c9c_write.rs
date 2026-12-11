@@ -18,6 +18,7 @@ use datafusion::sql::parser::DFParser;
 use futures_util::TryStreamExt;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Outcome, Ref, Scan, Storage, Table};
 use metalake_datafusion::{MetaLake, WrittenRow};
+use metalake_errors_transport::report::Report;
 use metalake_pg::{Commit, Pool, Protocol};
 use serde_json::json;
 
@@ -188,7 +189,7 @@ async fn create_table_as_select_in_one_commit() -> Result<(), Box<dyn std::error
         .at(copy.snapshot_id().unwrap() - 1)
         .table(&["default", "db"], "copy")
         .await;
-    assert!(matches!(before, Err(Error::NotFound(_))), "{before:?}");
+    assert_not_found(&before, "copy");
 
     // A query of no rows: the table alone.
     run("create table db.none as select k from db.source where k < 0").await?;
@@ -204,7 +205,7 @@ async fn create_table_as_select_in_one_commit() -> Result<(), Box<dyn std::error
             .await
             .is_err()
     );
-    assert!(matches!(lake.table("broken").await, Err(Error::NotFound(_))));
+    assert_not_found(&lake.table("broken").await, "broken");
     Ok(())
 }
 
@@ -241,6 +242,14 @@ async fn create_schema_if_not_exists_passes_over_one_there() -> Result<(), Box<d
 
     // Without it, one that is there is still refused.
     assert!(lake.execute("create schema ventas.eu").await.is_err());
+
+    // A catalog alone is not made: it comes with its first schema.
+    for sql in ["create database compras", "create database if not exists ventas"] {
+        let refused = lake.execute(sql).await.expect_err(sql);
+        let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+        assert_eq!(r.condition().name(), "UNSUPPORTED_CREATE_CATALOG", "{sql}");
+    }
+    assert_eq!(namespaces().await?, made);
     Ok(())
 }
 
@@ -271,7 +280,7 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
         fields,
         [("k", "long", false), ("label", "string", false), ("n", "long", true)]
     );
-    assert!(matches!(lake.table("a").await, Err(Error::NotFound(_))));
+    assert_not_found(&lake.table("a").await, "a");
 
     // The rows written before, under the new definition.
     let rows = lake
@@ -308,18 +317,37 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
     run("alter table if exists db.nope add column z int").await?;
 
     // Refused, and nothing changes.
-    for (sql, says) in [
-        ("alter table db.b alter column k type int", "TYP-3"),
-        ("alter table db.b add column r varchar not null", "TYP-5"),
-        ("alter table db.b alter column label set not null", "set not null"),
-        ("alter table db.b add column y int first", "goes last"),
-        ("alter table db.nope add column z int", "not found"),
+    for (sql, condition, (param, value)) in [
+        (
+            "alter table db.b alter column k type int",
+            "CANNOT_CHANGE_COLUMN_TYPE",
+            ("column", "k"),
+        ),
+        (
+            "alter table db.b add column r varchar not null",
+            "MISSING_COLUMN_DEFAULT",
+            ("column", "r"),
+        ),
+        (
+            "alter table db.b alter column label set not null",
+            "CANNOT_SET_COLUMN_NOT_NULL",
+            ("column", "label"),
+        ),
+        (
+            "alter table db.b add column y int first",
+            "UNSUPPORTED_TABLE_CLAUSE",
+            ("table", "default.db.b"),
+        ),
+        (
+            "alter table db.nope add column z int",
+            "TABLE_NOT_FOUND",
+            ("table", "default.db.nope"),
+        ),
     ] {
-        let refused = run(sql).await.err().map(|e| e.to_string());
-        assert!(
-            refused.as_deref().is_some_and(|r| r.contains(says)),
-            "{sql}: {refused:?}"
-        );
+        let refused = run(sql).await.expect_err(sql);
+        let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+        assert_eq!(r.condition().name(), condition, "{sql}");
+        assert_eq!(r.param(param).as_deref(), Some(value), "{sql}");
     }
     assert_eq!(lake.table("b").await?.fields(), b.fields());
     Ok(())
@@ -347,7 +375,7 @@ async fn refused_commit_rolls_back() -> Result<(), Box<dyn std::error::Error>> {
     // Its file is there, and an orphan once its intent expires.
     let later = SystemTime::now() + Duration::from_secs(7200);
     assert_eq!(p.orphans(&session, Some(later)).await?.len(), 1);
-    assert!(matches!(lake.table("t").await, Err(Error::NotFound(_))));
+    assert_not_found(&lake.table("t").await, "t");
     Ok(())
 }
 
@@ -407,7 +435,10 @@ async fn tag_refuses_writes() -> Result<(), Box<dyn std::error::Error>> {
             Ok(statement) => statement.collect().await.map(|_| ()),
             Err(e) => Err(e),
         };
-        assert!(refused.is_err_and(|e| e.to_string().contains("tag")), "{sql}");
+        let refused = refused.expect_err(sql);
+        let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+        assert_eq!(r.condition().name(), "REF_READ_ONLY.TAG", "{sql}");
+        assert_eq!(r.param("ref").as_deref(), Some("v1"), "{sql}");
     }
     assert_eq!(lake.keys("db.t").await?, [1]);
     Ok(())
@@ -447,4 +478,30 @@ async fn insert_commit_options() -> Result<(), Box<dyn std::error::Error>> {
     let count = context.sql("select count(*) from db.t").await?.collect().await?;
     assert_eq!(count[0].column(0).as_primitive::<Int64Type>().value(0), 2);
     Ok(())
+}
+
+/// The condition an error carries, wherever DataFusion or the core wrapped it: `Report::downcast` alone does not see
+/// one the core's error holds, whose `source()` passes over it.
+fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report> {
+    let mut current = Some(error);
+    while let Some(e) = current {
+        if let Some(r) = e.downcast_ref::<Error>() {
+            return Some(r);
+        }
+        if let Some(r) = e.downcast_ref::<Report>() {
+            return Some(r);
+        }
+        current = e.source();
+    }
+    None
+}
+
+/// Asserts the table `default.db.<name>` is not there, by the core's condition.
+fn assert_not_found(found: &Result<Table, Error>, name: &str) {
+    let r = found
+        .as_ref()
+        .err()
+        .unwrap_or_else(|| panic!("{name}: {:?}", found.as_ref().err()));
+    assert_eq!(r.condition().name(), "TABLE_NOT_FOUND");
+    assert_eq!(r.param("table"), Some(format!("default.db.{name}")));
 }

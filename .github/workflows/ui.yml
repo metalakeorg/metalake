@@ -195,7 +195,7 @@ jobs:
           $METALAKE ui --no-browser --port 4174 > /dev/null 2>&1 & first=$!
           for _ in $(seq 100); do curl -sf -o /dev/null http://127.0.0.1:4174/ && break; sleep 0.1; done
           if $METALAKE ui --no-browser --port 4174 2> taken.err; then echo "a taken port served" && exit 1; fi
-          grep -q "port 4174 is taken" taken.err
+          grep -q "UI_PORT_IN_USE" taken.err
           kill -INT "$first" && wait "$first"
       # What every wheel's e2e.sh checks of the `metalake` it installs, here of the one built from this branch.
       - name: "`metalake ui` as a wheel's is checked: the application, its API, its licenses"

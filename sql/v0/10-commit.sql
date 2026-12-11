@@ -16,37 +16,45 @@ declare
 begin
   if e ? 'create' then
     if exists (select 1 from tbl where table_id = t) then
-      perform refuse_invalid('ID-3', format('table id %s exists', t));
+      perform refuse_invalid('ID-3', format('table id %s exists', t),
+        'INTERNAL_ERROR_COMMIT.DUPLICATE_TABLE_ID', '{}');
     end if;
     if table_id_named(r, array(select jsonb_array_elements_text(e -> 'create' -> 'namespace')), e -> 'create' ->> 'name',
                      latest) is not null then
-      perform refuse_conflict('TBL-1', format('the name %s is taken', e -> 'create'));
+      perform refuse_conflict('TBL-1', format('the name %s is taken', e -> 'create'), 'TABLE_ALREADY_EXISTS',
+        jsonb_build_object('table', array_to_string(array(select jsonb_array_elements_text(e -> 'create' -> 'namespace')) || (e -> 'create' ->> 'name'), '.'), 'ref', ref_label(r), 'operation', 'create'));
     end if;
     return;
   end if;
   if e ? 'rename' and coalesce(table_id_named(r, array(select jsonb_array_elements_text(e -> 'rename' -> 'namespace')),
                                              e -> 'rename' ->> 'name', latest), t) <> t then
-    perform refuse_conflict('TBL-1', format('the name %s is taken', e -> 'rename'));
+    perform refuse_conflict('TBL-1', format('the name %s is taken', e -> 'rename'), 'TABLE_ALREADY_EXISTS',
+      jsonb_build_object('table', array_to_string(array(select jsonb_array_elements_text(e -> 'rename' -> 'namespace')) || (e -> 'rename' ->> 'name'), '.'), 'ref', ref_label(r), 'operation', 'rename'));
   end if;
   for x in select * from jsonb_array_elements(coalesce(e -> 'fields', '[]')) loop
     if coalesce((x ->> 'new')::boolean, false) then
       if exists (select 1 from visible_fields(r, t, latest) v
                   where v.parent_field_id is not distinct from (x ->> 'parent_field_id')::int and v.name = x ->> 'name') then
-        perform refuse_conflict('CMT-7', format('a field named %s exists', x ->> 'name'));
+        perform refuse_conflict('CMT-7', format('a field named %s exists', x ->> 'name'),
+          'FIELD_CONFLICT.NAME_ALREADY_EXISTS', jsonb_build_object('field', x ->> 'name', 'table', t::text));
       end if;
     else
       select * into old from visible_fields(r, t, latest) v where v.field_id = (x ->> 'field_id')::int;
       if old.field_id is null then
-        perform refuse_conflict('CMT-7', format('field %s is not visible', x ->> 'field_id'));
+        perform refuse_conflict('CMT-7', format('field %s is not visible', x ->> 'field_id'),
+          'FIELD_CONFLICT.NOT_VISIBLE', jsonb_build_object('field', x ->> 'field_id', 'table', t::text));
       end if;
       if not field_type_change_allowed(t, old.field_id, old.type, x ->> 'type') then
-        perform refuse_conflict('TYP-3', format('field %s cannot change from %s to %s', old.field_id, old.type, x ->> 'type'));
+        perform refuse_conflict('TYP-3', format('field %s cannot change from %s to %s', old.field_id, old.type, x ->> 'type'),
+          'FIELD_TYPE_CONFLICT',
+          jsonb_build_object('field', old.field_id::text, 'type', x ->> 'type', 'from', old.type::text, 'to', x ->> 'type'));
       end if;
     end if;
   end loop;
   for fid in select jsonb_array_elements_text(coalesce(e -> 'drop_fields', '[]'))::bigint loop
     if not exists (select 1 from visible_fields(r, t, latest) v where v.field_id = fid) then
-      perform refuse_conflict('CMT-7', format('field %s is not visible', fid));
+      perform refuse_conflict('CMT-7', format('field %s is not visible', fid), 'FIELD_CONFLICT.NOT_VISIBLE',
+        jsonb_build_object('field', fid::text, 'table', table_label(r, t, latest)));
     end if;
   end loop;
 end $$;
@@ -86,7 +94,8 @@ begin
     if coalesce((x ->> 'new')::boolean, false) and not e ? 'create' and (
          (x ->> 'field_id')::int > (select last_field_id from table_counter where table_id = t)
          or exists (select 1 from field f where f.table_id = t and f.field_id = (x ->> 'field_id')::int)) then
-      perform refuse_invalid('ID-5', format('field id %s was not drawn for a new field', x ->> 'field_id'));
+      perform refuse_invalid('ID-5', format('field id %s was not drawn for a new field', x ->> 'field_id'),
+        'INTERNAL_ERROR_COMMIT.INVALID_FIELD_ID', jsonb_build_object('field', x ->> 'field_id'));
     end if;
     update field set end_seq = seq
      where table_id = t and field_id = (x ->> 'field_id')::int and ref_id = r and end_seq = open;
@@ -133,7 +142,8 @@ begin
          or exists (select 1 from partition_spec p, jsonb_array_elements(p.fields) y
                      where p.table_id = t and y -> 'field_id' = x -> 'field_id'
                        and (y -> 'source_ids' <> x -> 'source_ids' or y -> 'transform' <> x -> 'transform')) then
-        perform refuse_invalid('ID-5', format('partition field id %s was not drawn for its field', x -> 'field_id'));
+        perform refuse_invalid('ID-5', format('partition field id %s was not drawn for its field', x -> 'field_id'),
+          'INTERNAL_ERROR_COMMIT.INVALID_PARTITION_FIELD_ID', jsonb_build_object('field', x ->> 'field_id'));
       end if;
     end loop;
     update partition_spec set end_seq = seq where table_id = t and ref_id = r and end_seq = open;
@@ -191,29 +201,29 @@ begin
                 lateral visible_cluster_key(r, x.t, latest) k)
   select p into problem from (
     -- STA-2: distinct statistics fields, NaN counts only for float and double.
-    select format('STA-2: file %s repeats a statistics field', a.fid) as p from a
+    select problem(format('STA-2: file %s repeats a statistics field', a.fid), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) as p from a
      where (select count(distinct i) from unnest((a.f).stat_field_ids) i) < cardinality((a.f).stat_field_ids)
     union all
-    select format('STA-2: file %s has a NaN count for field %s', a.fid, x.field) from a,
+    select problem(format('STA-2: file %s has a NaN count for field %s', a.fid, x.field), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text, 'field', (x.field)::text)) from a,
            unnest((a.f).stat_field_ids, (a.f).nan_count) x(field, n)
      where x.n is not null
        and coalesce((select base_type(y.type) from visible_fields(r, (a.f).table_id, latest) y
                       where y.field_id = x.field), '') not in ('float', 'double')
     -- STA-4: the file's spec, with the arity of its partition, and its sort order exist.
     union all
-    select format('STA-4: file %s has partition %s for spec %s', a.fid, (a.f).partition, (a.f).spec_id) from a
+    select problem(format('STA-4: file %s has partition %s for spec %s', a.fid, (a.f).partition, (a.f).spec_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) from a
      where not exists (select 1 from partition_spec p
                         where p.table_id = (a.f).table_id and p.spec_id = coalesce((a.f).spec_id, 0)
                           and jsonb_array_length(p.fields) = jsonb_array_length(coalesce((a.f).partition, '[]')))
     union all
-    select format('STA-4: file %s has sort order %s', a.fid, (a.f).sort_order_id) from a
+    select problem(format('STA-4: file %s has sort order %s', a.fid, (a.f).sort_order_id), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) from a
      where (a.f).sort_order_id <> 0
        and not exists (select 1 from sort_order o
                         where o.table_id = (a.f).table_id and o.sort_order_id = (a.f).sort_order_id)
     -- PAR-3: no partition value that the statistics of its source field contradict; a field without statistics in
     -- the file, or of transform void, is not checked.
     union all
-    select format('PAR-3: file %s has partition %s = %s, which its statistics contradict', a.fid, x.name, x.pv)
+    select problem(format('PAR-3: file %s has partition %s = %s, which its statistics contradict', a.fid, x.name, x.pv), 'INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH', jsonb_build_object('file', (a.fid)::text))
       from a
      cross join lateral (select p.fields from partition_spec p
                           where p.table_id = (a.f).table_id and p.spec_id = coalesce((a.f).spec_id, 0) limit 1) s
@@ -228,52 +238,56 @@ begin
                                  current_bound(x.t, (a.f).upper[x.i]), (a.f).null_count[x.i])
     -- STA-3: bounds for every field of the cluster key.
     union all
-    select format('STA-3: file %s has no statistics for cluster key field %s', a.fid, k) from a
+    select problem(format('STA-3: file %s has no statistics for cluster key field %s', a.fid, k), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text, 'field', (k)::text)) from a
       join ck on ck.t = (a.f).table_id, unnest(ck.field_ids) k
      where not k = any (coalesce((a.f).stat_field_ids, '{}'))
     -- INL-1: a path or inline bytes, of the declared size, under the table's limit.
     union all
-    select format('INL-1: file %s has no path and no inline content, or both', a.fid) from a
+    select problem(format('INL-1: file %s has no path and no inline content, or both', a.fid), 'INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE', jsonb_build_object('file', (a.fid)::text)) from a
      where ((a.f).path is null) <> ((a.f).content is not null)
     union all
-    select format('INL-1: inline file %s has file_size %s for %s bytes', a.fid, (a.f).file_size, length((a.f).content))
+    select problem(format('INL-1: inline file %s has file_size %s for %s bytes', a.fid, (a.f).file_size, length((a.f).content)), 'INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE', jsonb_build_object('file', (a.fid)::text))
       from a
      where (a.f).content is not null
        and ((a.f).file_size <> length((a.f).content)
             or length((a.f).content) > int_property(r, (a.f).table_id, latest, 'inline.max-bytes', 65536))
     -- STA-1: an inline file knows its footer_size.
     union all
-    select format('STA-1: inline file %s has no footer_size', a.fid) from a
+    select problem(format('STA-1: inline file %s has no footer_size', a.fid), 'INTERNAL_ERROR_COMMIT.INVALID_STATISTICS', jsonb_build_object('file', (a.fid)::text)) from a
      where (a.f).content is not null and (a.f).footer_size = 0
     -- FTR-1: a stored footer is the footer, of footer_size bytes unless that is not known.
     union all
-    select format('FTR-1: the footer of file %s has %s bytes, not %s', a.fid, length((a.f).footer), (a.f).footer_size)
+    select problem(format('FTR-1: the footer of file %s has %s bytes, not %s', a.fid, length((a.f).footer), (a.f).footer_size), 'INTERNAL_ERROR_COMMIT.FOOTER_SIZE_MISMATCH', jsonb_build_object('seq', seq::text, 'footer', (length((a.f).footer))::text, 'file', (a.fid)::text))
       from a
      where (a.f).footer is not null and (a.f).footer_size > 0 and length((a.f).footer) <> (a.f).footer_size
     -- RET-7: no file whose intent expired.
     union all
-    select format('RET-7: the intent of %s expired at %s', i.path, i.expires_at) from a
+    select problem(format('RET-7: the intent of %s expired at %s', i.path, i.expires_at), 'STALE_COMMIT_FILE.INTENT_EXPIRED',
+           jsonb_build_object('path', i.path, 'expires_at', i.expires_at::text)) from a
       join intent i on i.path = (a.f).path
      where i.expires_at < now()
     union all
-    select format('RET-7: the intent of %s expired at %s', i.path, i.expires_at) from unnest(vecs) v
+    select problem(format('RET-7: the intent of %s expired at %s', i.path, i.expires_at), 'STALE_COMMIT_FILE.INTENT_EXPIRED',
+           jsonb_build_object('path', i.path, 'expires_at', i.expires_at::text)) from unnest(vecs) v
       join intent i on i.path = v.path
      where i.expires_at < now()
     -- RET-8: no path in the deletion queue, files or Puffin files.
     union all
-    select format('RET-8: %s is queued for deletion', q.path) from a join deletion_queue q on q.path = (a.f).path
+    select problem(format('RET-8: %s is queued for deletion', q.path), 'STALE_COMMIT_FILE.QUEUED_FOR_DELETION',
+           jsonb_build_object('path', q.path)) from a join deletion_queue q on q.path = (a.f).path
     union all
-    select format('RET-8: %s is queued for deletion', q.path) from unnest(vecs) v join deletion_queue q on q.path = v.path
+    select problem(format('RET-8: %s is queued for deletion', q.path), 'STALE_COMMIT_FILE.QUEUED_FOR_DELETION',
+           jsonb_build_object('path', q.path)) from unnest(vecs) v join deletion_queue q on q.path = v.path
     -- CMT-9: a path the table already sees on the ref, or twice in the commit. From each path to the few files of
     -- the table that bear it (data_file_path), then whether the ref sees them (visible_file reads that file's rows
     -- only): the check grows with the files added, not with the table.
     union all
-    select format('CMT-9: %s is already file %s of the table', (a.f).path, d.file_id) from a
+    select problem(format('CMT-9: %s is already file %s of the table', (a.f).path, d.file_id), 'CONCURRENT_FILE_ADD', jsonb_build_object('file', ((a.f).path)::text)) from a
       join data_file d on d.path = (a.f).path and d.table_id = (a.f).table_id and d.file_id <> a.fid
      where file_visible(r, d.table_id, latest, d.file_id)
     -- OWN-2: a prefix of a store the table holds files on, with no query or fragment.
     union all
-    select format('OWN-2: %s is no prefix of a store the table holds files on', o.prefix) from owned_prefix o
+    select problem(format('OWN-2: %s is no prefix of a store the table holds files on', o.prefix), 'INTERNAL_ERROR_COMMIT.INVALID_OWNED_PREFIX', jsonb_build_object('prefix', (o.prefix)::text)) from owned_prefix o
      where o.adopted_seq = seq
        and (o.prefix ~ '[?#]' or authority(o.prefix) is null
             or not (exists (select 1 from tbl b where b.table_id = o.table_id
@@ -285,12 +299,13 @@ begin
 
   -- DV-2 and DV-4, on the vectors set now that apply: no more rows than the file has, no fewer than they replace.
   select p into problem from (
-    select format('DV-2: the vector of file %s deletes more rows than it has', v.file_id) as p
+    select problem(format('DV-2: the vector of file %s deletes more rows than it has', v.file_id), 'INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE', jsonb_build_object('file', (v.file_id)::text)) as p
       from unnest(vecs) v
      where (file_dv(r, v.table_id, latest, v.file_id)).begin_seq = seq
        and v.cardinality > (visible_file(r, v.table_id, latest, v.file_id)).record_count
     union all
-    select format('DV-4: the vector of file %s drops positions of the one it replaces', v.file_id)
+    select problem(format('DV-4: the vector of file %s drops positions of the one it replaces', v.file_id),
+                   'DELETION_VECTOR_CONFLICT', jsonb_build_object('file', coalesce(v.path, v.file_id::text)))
       from unnest(vecs) v
      where (file_dv(r, v.table_id, latest, v.file_id)).begin_seq = seq
        and v.cardinality < (file_dv(r, v.table_id, seq - 1, v.file_id)).cardinality
@@ -343,6 +358,8 @@ declare
   defined uuid[];
   rf ref;
   stored idempotency;
+  culprit text;
+  culprit_table text;
   seq bigint;
   ids bigint[];
   t uuid;
@@ -351,13 +368,15 @@ begin
   -- LAY-5: a writer of revision 0.5 commits to writer_version 4 only.
   if coalesce((select m.value from meta m where m.key = 'writer_version'), '0') <> '4' then
     raise exception 'metalake unsupported: writer_version %',
-      coalesce((select m.value from meta m where m.key = 'writer_version'), '0') using errcode = '0A000';
+      coalesce((select m.value from meta m where m.key = 'writer_version'), '0') using errcode = '0A000',
+      detail = jsonb_build_object('condition', 'UNSUPPORTED_WRITER_VERSION', 'params', jsonb_build_object('catalog', current_schema(), 'value', coalesce((select m.value from meta m where m.key = 'writer_version'), '0')))::text;
   end if;
 
   -- CMT-5: idempotency.
   if app is not null then
     if ver is null or ver < 1 then
-      perform refuse_invalid('CMT-5', 'app_version must be positive');
+      perform refuse_invalid('CMT-5', 'app_version must be positive', 'INVALID_IDEMPOTENCY_VERSION',
+        jsonb_build_object('value', coalesce(ver::text, 'null')));
     end if;
     insert into idempotency values (r, app, 0, 0) on conflict do nothing;
     select * into stored from idempotency x where x.ref_id = r and x.app_id = app for update;
@@ -371,7 +390,7 @@ begin
        select 1 from jsonb_each(notes) n(k, s)
         where jsonb_typeof(s) <> 'object' or octet_length(s::text) > 65536
            or exists (select 1 from jsonb_each(s) y(a, b) where jsonb_typeof(b) <> 'string')) then
-    perform refuse_invalid('CMT-12', 'a summary is an object of strings of at most 65536 bytes');
+    perform refuse_invalid('CMT-12', 'a summary is an object of strings of at most 65536 bytes', 'INVALID_COMMIT_SUMMARY', '{}');
   end if;
 
   tables := array(select distinct x from (
@@ -409,12 +428,14 @@ begin
     order by hashtext(r || ' ' || array_to_string(x.ns, '.') || ' ' || x.name);
   select * into rf from ref x where x.ref_id = r;
   if rf.ref_id is null or rf.deleted or rf.kind <> 'branch' then
-    perform refuse_invalid('CMT-4', format('ref %s does not take commits', r));
+    perform refuse_invalid('CMT-4', format('ref %s does not take commits', r), 'CANNOT_COMMIT_TO_REF',
+      jsonb_build_object('ref', coalesce(rf.name, r::text)));
   end if;
   foreach t in array tables loop
     continue when t = any (created);
     if not table_visible(r, t, latest) then
-      perform refuse_conflict('CMT-7', format('table %s is not visible on ref %s', t, r));
+      perform refuse_conflict('CMT-7', format('table %s is not visible on ref %s', t, r), 'CONCURRENT_TABLE_DROP',
+        jsonb_build_object('table', table_label(r, t, latest), 'ref', ref_label(r)));
     end if;
     -- A ref's first commit to a table it inherits starts its head from what it sees.
     perform 1 from head h where h.ref_id = r and h.table_id = t for update;
@@ -428,25 +449,42 @@ begin
   foreach t in array defined loop
     perform check_definition(r, t, defs -> t::text);
   end loop;
-  if exists (select 1 from unnest(exps) e join head h on h.ref_id = r and h.table_id = e.table_id
-              where not e.table_id = any (created) and e.snapshot_id is distinct from h.snapshot_id) then
-    perform refuse_conflict('CMT-6', 'a table is no longer at its expected snapshot');
+  select table_label(r, e.table_id, latest) into culprit
+    from unnest(exps) e join head h on h.ref_id = r and h.table_id = e.table_id
+   where not e.table_id = any (created) and e.snapshot_id is distinct from h.snapshot_id
+   order by e.table_id limit 1;
+  if found then
+    perform refuse_conflict('CMT-6', 'a table is no longer at its expected snapshot',
+      'TABLE_SNAPSHOT_CONFLICT', jsonb_build_object('table', culprit));
   end if;
-  if exists (select 1 from unnest(rems) x where not file_visible(r, x.table_id, latest, x.file_id)) then
-    perform refuse_conflict('CMT-7', 'a removed file is not visible');
+  select file_label(x.table_id, x.file_id), table_label(r, x.table_id, latest) into culprit, culprit_table
+    from unnest(rems) x where not file_visible(r, x.table_id, latest, x.file_id)
+   order by x.table_id, x.file_id limit 1;
+  if found then
+    perform refuse_conflict('CMT-7', 'a removed file is not visible',
+      'CONCURRENT_FILE_REMOVE', jsonb_build_object('file', culprit, 'table', culprit_table));
   end if;
-  if exists (select 1 from unnest(vecs) v
-              where not (v.base_seq is null and exists (select 1 from unnest(adds) f where (f).file_id = v.file_id))
-                and not file_visible(r, v.table_id, latest, v.file_id)) then
-    perform refuse_conflict('CMT-7', 'a file whose vector is set is not visible');
+  select file_label(v.table_id, v.file_id), table_label(r, v.table_id, latest) into culprit, culprit_table
+    from unnest(vecs) v
+   where not (v.base_seq is null and exists (select 1 from unnest(adds) f where (f).file_id = v.file_id))
+     and not file_visible(r, v.table_id, latest, v.file_id)
+   order by v.table_id, v.file_id limit 1;
+  if found then
+    perform refuse_conflict('CMT-7', 'a file whose vector is set is not visible',
+      'CONCURRENT_FILE_REMOVE', jsonb_build_object('file', culprit, 'table', culprit_table));
   end if;
-  if exists (select 1 from unnest(vecs) v
-              where not (v.base_seq is null and exists (select 1 from unnest(adds) f where (f).file_id = v.file_id))
-                and (file_dv(r, v.table_id, latest, v.file_id)).begin_seq is distinct from v.base_seq) then
-    perform refuse_conflict('DV-4', 'a vector is not the one the commit started from');
+  select file_label(v.table_id, v.file_id) into culprit
+    from unnest(vecs) v
+   where not (v.base_seq is null and exists (select 1 from unnest(adds) f where (f).file_id = v.file_id))
+     and (file_dv(r, v.table_id, latest, v.file_id)).begin_seq is distinct from v.base_seq
+   order by v.table_id, v.file_id limit 1;
+  if found then
+    perform refuse_conflict('DV-4', 'a vector is not the one the commit started from',
+      'DELETION_VECTOR_CONFLICT', jsonb_build_object('file', culprit));
   end if;
   if op = 'replace' and (cardinality(vecs) > 0 or defs <> '{}') then
-    perform refuse_invalid('CMT-11', 'a replace commit only removes and adds files');
+    perform refuse_invalid('CMT-11', 'a replace commit only removes and adds files',
+      'INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES', '{}');
   end if;
 
   -- CMT-11: a replace keeps the live rows of every table it touches.
@@ -460,28 +498,36 @@ begin
               from unnest(tables) t) z
      where removed <> added limit 1;
     if problem is not null then
-      perform refuse_invalid('CMT-11', 'a replace ' || problem);
+      perform refuse_invalid('CMT-11', 'a replace ' || problem, 'INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH', '{}');
     end if;
   end if;
 
   -- NS-1 to NS-3: the namespaces the commit changes, each once, against the current state under their locks.
-  if jsonb_array_length(spaces) <> (select count(distinct y -> 'namespace') from jsonb_array_elements(spaces) y) then
-    perform refuse_invalid('NS-1', 'a commit names a namespace twice');
+  select array_to_string(array(select jsonb_array_elements_text(d.ns)), '.') into culprit
+    from (select y -> 'namespace' as ns from jsonb_array_elements(spaces) y
+           group by 1 having count(*) > 1 order by 1 limit 1) d;
+  if found then
+    perform refuse_invalid('NS-1', 'a commit names a namespace twice',
+      'INVALID_NAMESPACE.DUPLICATE', jsonb_build_object('namespace', culprit));
   end if;
   for sp in select * from jsonb_array_elements(spaces) loop
     ns := array(select jsonb_array_elements_text(sp -> 'namespace'));
     if cardinality(ns) = 0 or array_position(ns, '') is not null then
-      perform refuse_invalid('NS-1', format('%s is not a namespace', sp -> 'namespace'));
+      perform refuse_invalid('NS-1', format('%s is not a namespace', sp -> 'namespace'),
+        'INVALID_NAMESPACE.EMPTY_PART', jsonb_build_object('namespace', (sp -> 'namespace')::text));
     end if;
     nv := namespace_version(r, ns, latest);
     if coalesce((sp ->> 'create')::boolean, false) then
       if nv.namespace is not null and not nv.dropped then
-        perform refuse_conflict('NS-2', format('namespace %s exists', ns));
+        perform refuse_conflict('NS-2', format('namespace %s exists', ns), 'NAMESPACE_STATE_MISMATCH.ALREADY_EXISTS',
+          jsonb_build_object('namespace', array_to_string(ns, '.'), 'value', 'exists', 'expected', 'absent'));
       end if;
     elsif nv.namespace is null then
-      perform refuse_invalid('NS-2', format('namespace %s does not exist', ns));
+      perform refuse_invalid('NS-2', format('namespace %s does not exist', ns), 'NAMESPACE_STATE_MISMATCH.NOT_FOUND',
+        jsonb_build_object('namespace', array_to_string(ns, '.'), 'value', 'absent', 'expected', 'exists'));
     elsif nv.dropped then
-      perform refuse_conflict('NS-2', format('namespace %s is dropped', ns));
+      perform refuse_conflict('NS-2', format('namespace %s is dropped', ns), 'NAMESPACE_STATE_MISMATCH.DROPPED',
+        jsonb_build_object('namespace', array_to_string(ns, '.'), 'value', 'dropped', 'expected', 'exists'));
     end if;
   end loop;
 
@@ -559,7 +605,7 @@ begin
     problem := commit_problem(r, seq, adds, ids, vecs, defined);
   end if;
   if problem is not null then
-    perform refuse_invalid(split_part(problem, ':', 1), problem);
+    perform refuse_problem(false, problem);
   end if;
   -- NS-2, NS-3: the tables it created or renamed, and the namespaces it changed, once applied.
   if cardinality(created) > 0 or jsonb_array_length(spaces) > 0
@@ -569,11 +615,7 @@ begin
       (select coalesce(jsonb_agg(e -> 'namespace'), '[]') from jsonb_array_elements(spaces) e)) z
      order by z.state desc limit 1;
     if problem is not null then
-      if st = '40001' then
-        perform refuse_conflict(split_part(problem, ':', 1), problem);
-      else
-        perform refuse_invalid(split_part(problem, ':', 1), problem);
-      end if;
+      perform refuse_problem(st = '40001', problem);
     end if;
   end if;
 

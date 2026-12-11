@@ -81,12 +81,15 @@ async fn c14_pipeline_lifecycle() {
         .create_pipeline("totals", query, PipelineOptions::default(), "main")
         .await
         .unwrap_err();
-    assert!(again.message.contains("exists"), "{}", again.message);
+    let r = &again;
+    assert_eq!(r.condition().name(), "PIPELINE_ALREADY_EXISTS");
+    assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
     let other = lake
         .create_pipeline("other", query, PipelineOptions::default(), "main")
         .await
         .unwrap_err();
-    assert!(other.message.contains("has rows"), "{}", other.message);
+    let r = &other;
+    assert_eq!(r.condition().name(), "PIPELINE_TARGET_NOT_EMPTY");
 
     sql(&session, "insert into shop.orders values (5, 'bo', 15), (6, 'dee', 30)").await;
     settled(&session, "inserts").await;
@@ -109,11 +112,8 @@ async fn c14_pipeline_lifecycle() {
 
     lake.drop_pipeline("totals").await.unwrap();
     assert!(lake.pipelines().await.unwrap().is_empty());
-    assert!(
-        lake.pipeline("totals")
-            .await
-            .unwrap_err()
-            .message
-            .contains("no pipeline")
-    );
+    let gone = lake.pipeline("totals").await.unwrap_err();
+    let r = &gone;
+    assert_eq!(r.condition().name(), "PIPELINE_NOT_FOUND");
+    assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
 }

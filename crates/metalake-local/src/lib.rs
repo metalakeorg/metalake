@@ -2,29 +2,14 @@
 //! server in processes of its own, so this crate holds what that takes: its binaries and its cluster, inside the lake.
 //! The rest of MetaLake gets a connection string, and cannot tell this Postgres from any other.
 
+use metalake_errors_transport::report::Report;
 mod binaries;
 mod cluster;
 
 pub use binaries::{Binaries, MAJOR};
 pub use cluster::Cluster;
 
-/// What can go wrong with a lake's Postgres.
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    /// The binaries could not be fetched.
-    #[error("Postgres binaries: {0}")]
-    Archive(#[from] postgresql_archive::Error),
-    /// The binaries are not what they should be, or are not there.
-    #[error("Postgres binaries: {0}")]
-    Binaries(String),
-    /// A cluster of a version these binaries cannot run.
-    #[error("the lake's Postgres is version {found}, and this metalake runs {MAJOR}")]
-    Version { found: String },
-    /// Postgres or one of its tools failed: what it said, for a person to act on.
-    #[error("{what}: {detail}")]
-    Failed { what: String, detail: String },
-}
+/// The capsule: what carries an error between layers.
+pub type Error = Report;
 
-pub type Result<T, E = Error> = std::result::Result<T, E>;
+pub type Result<T, E = Report> = std::result::Result<T, E>;

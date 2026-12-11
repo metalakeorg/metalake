@@ -20,7 +20,6 @@ pub mod sink;
 pub mod source;
 pub mod split;
 
-use anyhow::{anyhow, bail};
 use arrow_schema::{Field, Schema};
 use arroyo_operator::connector::{Connection, Connector};
 use arroyo_operator::operator::ConstructedOperator;
@@ -29,6 +28,8 @@ use arroyo_rpc::{ConnectorOptions, OperatorConfig};
 use chrono::Utc;
 use datafusion::common::plan_datafusion_err;
 use metalake::Catalog;
+use metalake_errors::InvalidConnectorColumns;
+use metalake_errors_transport::report::Report;
 use tokio::sync::mpsc::Sender;
 
 use crate::config::{MetaLakeProfile, MetaLakeTable, MetaLakeTableType};
@@ -117,15 +118,33 @@ impl Connector for MetaLakeConnector {
         mut table: Self::TableT,
         schema: Option<&ConnectionSchema>,
     ) -> anyhow::Result<Connection> {
-        let schema = schema
-            .filter(|s| !s.fields.is_empty())
-            .cloned()
-            .ok_or_else(|| anyhow!("a MetaLake table needs its columns declared"))?;
+        let schema = schema.filter(|s| !s.fields.is_empty()).cloned().ok_or_else(|| {
+            anyhow::Error::new(Report::new(
+                InvalidConnectorColumns::new()
+                    .table(table.qualified_name())
+                    .missing_columns(),
+            ))
+        })?;
         if schema.format.is_some() {
-            bail!("a MetaLake table takes no 'format': its rows are the table's columns");
+            return Err(anyhow::Error::new(Report::new(
+                InvalidConnectorColumns::new()
+                    .table(table.qualified_name())
+                    .unexpected_format(),
+            )));
         }
         if schema.fields.iter().any(|f| f.metadata_key.is_some()) {
-            bail!("a MetaLake table has no metadata fields");
+            return Err(anyhow::Error::new(Report::new(
+                InvalidConnectorColumns::new()
+                    .column(
+                        schema
+                            .fields
+                            .iter()
+                            .find(|f| f.metadata_key.is_some())
+                            .map_or("", |f| f.name.as_str()),
+                    )
+                    .table(table.qualified_name())
+                    .unexpected_format(),
+            )));
         }
 
         let (connection_type, kind) = match &mut table.table_type {
@@ -204,7 +223,8 @@ async fn test_table(profile: &MetaLakeProfile, table: &MetaLakeTable, declared: 
             MetaLakeTableType::Source(_) => check_columns(&declared, found.schema()),
             MetaLakeTableType::Sink(_) => check_sink_columns(&declared, found.schema()),
         };
-        checked.map_err(|e| anyhow!("{}: {e}", table.qualified_name()))?;
+        // The columns' own condition, with its reason, as `check_columns` raised it.
+        checked.map_err(anyhow::Error::new)?;
     }
     catalog.close();
     Ok(())
@@ -305,11 +325,25 @@ mod tests {
 
     #[test]
     fn connection_invalid_schema_refused() {
-        let error = |result: anyhow::Result<Connection>| result.unwrap_err().to_string();
-        assert!(error(connect(source(None), None)).contains("columns declared"));
+        let refused = |result: anyhow::Result<Connection>| {
+            let e = result.unwrap_err();
+            let r = e.downcast_ref::<Report>().expect("a condition");
+            (r.condition().name(), r.param("table"))
+        };
+        let table = Some("main:shop.orders".to_string());
+        assert_eq!(
+            refused(connect(source(None), None)),
+            ("INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS".to_string(), table.clone())
+        );
         let json = Format::Json(JsonFormat::default());
-        assert!(error(connect(source(None), Some(&columns(Some(json))))).contains("no 'format'"));
-        assert!(error(connect(source(Some("yesterday")), Some(&columns(None)))).contains("RFC 3339"));
+        assert_eq!(
+            refused(connect(source(None), Some(&columns(Some(json))))),
+            ("INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT".to_string(), table)
+        );
+        let e = connect(source(Some("yesterday")), Some(&columns(None))).unwrap_err();
+        let r = e.downcast_ref::<Report>().expect("a condition");
+        assert_eq!(r.condition().name(), "INVALID_CONNECTOR_OPTION.MALFORMED_TIME");
+        assert_eq!(r.param("option").as_deref(), Some("time"));
     }
 
     #[test]

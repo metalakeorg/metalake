@@ -5,7 +5,8 @@ An engine's library is native code: if it fails as native code fails (an instruc
 pointer), only this process ends, and the one that started it says so and starts another.
 
 Each request is one line of JSON on stdin, `{"engine", "setup", "sql"}`; each answer, one line of JSON on stdout,
-`{"ok": true}` followed by the rows as an Arrow IPC stream, or `{"error": "missing" | "failed", "message"}`. The
+`{"ok": true}` followed by the rows as an Arrow IPC stream, `{"error": "condition", "condition", "params"}` for a
+condition of MetaLake, or `{"error": "missing" | "failed", "message"}`. The
 worker ends when its stdin closes, as when the process that started it ends.
 """
 
@@ -45,6 +46,7 @@ def _answer(channel, header, rows=None):
 def main():
     channel = _channel()
     from . import _engines
+    from ._base import MetaLakeError
 
     for line in sys.stdin.buffer:
         if not line.strip():
@@ -52,6 +54,9 @@ def main():
         request = json.loads(line)
         try:
             rows = _rows(_engines.run_local(request["engine"], request["setup"], request["sql"]))
+        except MetaLakeError as raised:
+            # A condition of MetaLake (a library missing or too old): its name and parameters, whole.
+            _answer(channel, {"error": "condition", "condition": raised.condition, "params": raised.params})
         except ImportError as missing:
             _answer(channel, {"error": "missing", "message": str(missing)})
         except Exception as failed:

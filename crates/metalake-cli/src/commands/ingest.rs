@@ -20,6 +20,10 @@ use datafusion::arrow::datatypes::{DataType, Schema, SchemaRef};
 use datafusion::arrow::json;
 use datafusion::arrow::record_batch::RecordBatch;
 use metalake_client::{Error, Lake, Mode, TablePath, Writer, WriterOptions};
+use metalake_errors::{
+    InvalidIdempotencyVersionColumn, MissingCsvHeader, StaleIdempotencyVersion, WriteColumnsMismatch,
+    WriterColumnNotFound,
+};
 use tokio::sync::mpsc;
 
 use crate::args::{Ingest, Input};
@@ -68,7 +72,11 @@ pub async fn run(args: &Ingest, lake: Arc<Lake>) -> Result<(), Error> {
         tokio::select! {
             read = reads.recv() => match read {
                 None => break,
-                Some(read) => ingestion.read(read?).await?,
+                Some(read) => ingestion
+                    .read(read.map_err(|e| {
+                        Error::new(metalake_errors::IngestInputReadFailed::new(metalake_errors::Cause::of(e)))
+                    })?)
+                    .await?,
             },
             _ = ticker.tick() => {
                 ingestion.give(false).await?;
@@ -139,16 +147,28 @@ impl Ingestion<'_> {
         let Some(first) = rows.first() else {
             return Ok(());
         };
-        let rows = concat_batches(&first.schema(), &rows)?;
-        let versions = versions(&rows, &column)?;
+        let rows = concat_batches(&first.schema(), &rows).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+        let versions = versions(&rows, &column, &self.args.table)?;
         let Some(top) = versions.iter().flatten().max() else {
             return Ok(());
         };
         // The highest version may have more rows to come, unless the input ended: it waits for the next.
         let whole: BooleanArray = versions.iter().map(|v| Some(end || v < Some(top))).collect();
         let waiting: BooleanArray = versions.iter().map(|v| Some(!end && v == Some(top))).collect();
-        let given = filter_record_batch(&rows, &whole)?;
-        let kept = filter_record_batch(&rows, &waiting)?;
+        let given = filter_record_batch(&rows, &whole).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+        let kept = filter_record_batch(&rows, &waiting).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         self.held = (kept.num_rows() > 0).then_some(kept);
         let highest_given = versions.iter().flatten().filter(|v| end || *v < top).max();
         if let Some(version) = highest_given {
@@ -165,42 +185,50 @@ impl Ingestion<'_> {
                 &text,
                 self.header
                     .as_ref()
-                    .ok_or_else(|| Error::usage("a CSV needs its header"))?,
+                    .ok_or_else(|| Error::new(MissingCsvHeader::new(&self.args.table)))?,
             ),
         }
     }
 
     /// The rows past what the key reached, after checking, row by row, that their versions never go back.
     fn past_reached(&mut self, batch: RecordBatch, column: &str) -> Result<Option<RecordBatch>, Error> {
-        let versions = versions(&batch, column)?;
+        let versions = versions(&batch, column, &self.args.table)?;
         for version in versions.iter().flatten() {
             if let Some(highest) = self.highest.filter(|highest| version < *highest) {
-                return Err(Error::usage(format!(
-                    "{column} {version} after {highest}: the versions of a producer do not go back"
-                )));
+                return Err(Error::new(
+                    StaleIdempotencyVersion::new(version.to_string(), highest.to_string()).column(column),
+                ));
             }
             self.highest = Some(version);
         }
         let reached = self.reached;
         let past: BooleanArray = versions.iter().map(|v| Some(v > reached)).collect();
-        let past = filter_record_batch(&batch, &past)?;
+        let past = filter_record_batch(&batch, &past).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         Ok((past.num_rows() > 0).then_some(past))
     }
 }
 
 /// A batch's versions, by its version column, which every row has.
-fn versions(batch: &RecordBatch, column: &str) -> Result<Int64Array, Error> {
+fn versions(batch: &RecordBatch, column: &str, table: &str) -> Result<Int64Array, Error> {
     let values = batch
         .column_by_name(column)
-        .ok_or_else(|| Error::usage(format!("{column} is not a column of the rows")))?;
-    let values = cast(values, &DataType::Int64)?;
+        .ok_or_else(|| Error::new(WriterColumnNotFound::new(column, table)))?;
+    let values = cast(values, &DataType::Int64).map_err(|e| {
+        metalake_errors_transport::report::Report::new(
+            metalake_errors::ArrowCastFailed::new(column).cause(metalake_errors::Cause::of(e)),
+        )
+    })?;
     let values = values
         .as_any()
         .downcast_ref::<Int64Array>()
-        .ok_or_else(|| Error::usage(format!("{column} is a version: a whole number")))?
+        .ok_or_else(|| Error::new(InvalidIdempotencyVersionColumn::new(column).type_mismatch()))?
         .clone();
     if values.null_count() > 0 {
-        return Err(Error::usage(format!("{column} is a version, and has rows without one")));
+        return Err(Error::new(InvalidIdempotencyVersionColumn::new(column).nulls()));
     }
     Ok(values)
 }
@@ -237,7 +265,7 @@ fn header_schema(line: &str, columns: &SchemaRef) -> Result<SchemaRef, Error> {
             columns
                 .field_with_name(name)
                 .cloned()
-                .map_err(|_| Error::usage(format!("{name} is not a column of the table")))
+                .map_err(|_| Error::new(WriteColumnsMismatch::new(line, line).table(name)))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(SchemaRef::new(Schema::new(fields)))
@@ -246,18 +274,46 @@ fn header_schema(line: &str, columns: &SchemaRef) -> Result<SchemaRef, Error> {
 fn parse_json(lines: &[&str], columns: &SchemaRef) -> Result<RecordBatch, Error> {
     let reader = json::ReaderBuilder::new(columns.clone())
         .with_batch_size(lines.len())
-        .build(Cursor::new(lines.join("\n")))?;
-    one(reader.collect::<Result<Vec<_>, _>>()?, columns)
+        .build(Cursor::new(lines.join("\n")))
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowReadFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+    one(
+        reader.collect::<Result<Vec<_>, _>>().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowReadFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?,
+        columns,
+    )
 }
 
 fn parse_csv(lines: &[&str], header: &SchemaRef) -> Result<RecordBatch, Error> {
     let reader = csv::ReaderBuilder::new(header.clone())
         .with_header(false)
         .with_batch_size(lines.len())
-        .build(Cursor::new(lines.join("\n")))?;
-    one(reader.collect::<Result<Vec<_>, _>>()?, header)
+        .build(Cursor::new(lines.join("\n")))
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowReadFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
+    one(
+        reader.collect::<Result<Vec<_>, _>>().map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowReadFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?,
+        header,
+    )
 }
 
 fn one(batches: Vec<RecordBatch>, schema: &SchemaRef) -> Result<RecordBatch, Error> {
-    Ok(datafusion::arrow::compute::concat_batches(schema, &batches)?)
+    datafusion::arrow::compute::concat_batches(schema, &batches).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })
 }

@@ -17,6 +17,7 @@ class MetaLakeError(Exception):
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ()
 
     condition: str
     reason: str | None
@@ -24,13 +25,23 @@ class MetaLakeError(Exception):
     instance: str
     site: str
 
-    def __init__(self, message: str, *, condition: str, params: dict[str, str], instance: str, site: str) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        condition: str,
+        params: dict[str, str],
+        instance: str,
+        site: str,
+        rule: str | None = None,
+    ) -> None:
         super().__init__(message)
         self.condition = condition
         self.reason = condition.partition(".")[2] or None
         self.params = dict(params)
         self.instance = instance
         self.site = site
+        self._rule = rule
 
     @property
     def message(self) -> str:
@@ -49,8 +60,11 @@ class MetaLakeError(Exception):
 
     @property
     def rule(self) -> str | None:
-        """The rule of the specification. Kept from before the catalog, which does not have it yet (H1)."""
-        return None
+        """The rule of the specification this refusal applies: the one the protocol said, else the condition's own when
+        it has only one (its class's `rules`)."""
+        if self._rule is not None:
+            return self._rule
+        return self.rules[0] if len(self.rules) == 1 else None
 
 
 class UsageError(MetaLakeError, ValueError):

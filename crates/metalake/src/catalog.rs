@@ -5,6 +5,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use futures_util::TryStreamExt;
+use metalake_errors::{
+    AmbiguousTimePoint, InternalErrorLake, InvalidRefStart, MissingTableLocation, RefNotFound, RefReadOnly,
+    TableNotFound,
+};
 use metalake_pg::records::{CommitEntry, ListedFile, NamespaceRow, RefRow, SnapshotEntry, TableName, TableSnapshot};
 use metalake_pg::{CreateRef, Credential, Pool, PooledSession, Protocol, Retention, Roles, Session, Versions};
 use serde::{Deserialize, Serialize};
@@ -74,7 +78,7 @@ impl std::fmt::Debug for Reach {
 
 impl Reach {
     fn pool(&self, size: usize, wait: Duration) -> Result<Pool> {
-        Ok(Pool::connecting(&self.postgres, size, wait, self.credential.clone())?)
+        Pool::connecting(&self.postgres, size, wait, self.credential.clone())
     }
 }
 
@@ -108,9 +112,9 @@ struct Inner {
     schema: String,
     versions: Versions,
     warehouse: Option<String>,
-    /// Whether its Postgres keeps commit timestamps (TT-1): without them it is read, and no commit is made. Postgres
-    /// changes this only when it restarts, which ends every connection of the pool.
-    commit_time: bool,
+    /// Its Postgres, as the server names itself, when it keeps no commit timestamps (TT-1): without them it is read,
+    /// and no commit is made. Postgres changes this only when it restarts, which ends every connection of the pool.
+    untimed: Option<String>,
     /// The watch its followers share ([`Catalog::marks`]), while any follows.
     marks: crate::watch::Shared,
 }
@@ -122,7 +126,10 @@ impl Catalog {
         let pool = reach.pool(config.connections, WAIT)?;
         let session = pool.get().await?;
         let versions = metalake_pg::check_versions(&session, &config.schema).await?;
-        let commit_time = metalake_pg::requirements::commit_time_kept(session.client()).await?;
+        let untimed = match metalake_pg::requirements::commit_time_kept(session.client()).await? {
+            true => None,
+            false => Some(metalake_pg::requirements::server(session.client()).await?),
+        };
         let warehouse = match config.warehouse {
             Some(w) => Some(w),
             None => metalake_pg::warehouse(&session, &config.schema).await?,
@@ -136,7 +143,7 @@ impl Catalog {
                 schema: config.schema.clone(),
                 versions,
                 warehouse,
-                commit_time,
+                untimed,
                 marks: crate::watch::Shared::default(),
             }),
         })
@@ -162,12 +169,12 @@ impl Catalog {
     pub async fn migrate(config: &CatalogConfig) -> Result<Option<i64>> {
         let pool = config.reach()?.pool(1, WAIT)?;
         let mut session = pool.get().await?;
-        Ok(metalake_pg::migrate(&mut session, &config.schema).await?)
+        metalake_pg::migrate(&mut session, &config.schema).await
     }
 
     /// Whether its Postgres keeps commit timestamps (TT-1): a catalog without them is read, and never written.
     pub fn keeps_commit_time(&self) -> bool {
-        self.inner.commit_time
+        self.inner.untimed.is_none()
     }
 
     /// The versions of the catalog; whether the core may write it is `versions().writable()`.
@@ -183,13 +190,13 @@ impl Catalog {
     /// How long a queued object waits before a sweep deletes it (RET-9), which reads should end within.
     pub async fn collect_grace(&self) -> Result<Duration> {
         let session = self.session().await?;
-        Ok(self.inner.protocol.collect_grace(&session).await?)
+        self.inner.protocol.collect_grace(&session).await
     }
 
     /// How long a queued object waits before a sweep deletes it (RET-9), which reads should end within.
     pub async fn set_collect_grace(&self, grace: Duration) -> Result<()> {
         let session = self.session().await?;
-        Ok(self.inner.protocol.set_collect_grace(&session, grace).await?)
+        self.inner.protocol.set_collect_grace(&session, grace).await
     }
 
     /// Where to read each table of `refs` now, seen at once: whatever several reads take from this agree, as one point
@@ -203,11 +210,10 @@ impl Catalog {
 
     /// Every snapshot of a table, of any ref, the earliest first.
     pub async fn table_snapshots(&self, table: &Table) -> Result<Vec<TableSnapshot>> {
-        Ok(self
-            .inner
+        self.inner
             .protocol
             .table_snapshots(&self.session().await?, table.id())
-            .await?)
+            .await
     }
 
     /// The snapshots of a table reached from `heads`, back through the last `keep` of each and those committed within
@@ -224,7 +230,7 @@ impl Catalog {
             .inner
             .protocol
             .ancestors(&session, table.id(), heads, keep, max_age_ms);
-        Ok(found.await?)
+        found.await
     }
 
     /// A branch, by name.
@@ -245,7 +251,7 @@ impl Catalog {
 
     /// The namespaces of every ref that is not deleted, at its latest, by the ref's name: one call for all.
     pub async fn namespaces_of_refs(&self) -> Result<Vec<(String, NamespaceRow)>> {
-        Ok(self.inner.protocol.namespaces_of_refs(&self.session().await?).await?)
+        self.inner.protocol.namespaces_of_refs(&self.session().await?).await
     }
 
     /// The tables each ref of `ref_ids` sees at its latest, by the ref's id: one call for all.
@@ -271,18 +277,18 @@ impl Catalog {
     /// The tables each commit of `seqs` made a snapshot of, in one call: its sequence, its ref's id and the table's.
     pub async fn commit_tables(&self, seqs: &[i64]) -> Result<Vec<(i64, i32, uuid::Uuid)>> {
         let session = self.session().await?;
-        Ok(self.inner.protocol.commit_tables(&session, seqs).await?)
+        self.inner.protocol.commit_tables(&session, seqs).await
     }
 
     /// Each ref and table it sees whose property `key` is `value` at its latest (TBL-2): a ref's id and a table's.
     pub async fn tables_with_property(&self, key: &str, value: &str) -> Result<Vec<(i32, uuid::Uuid)>> {
         let session = self.session().await?;
-        Ok(self.inner.protocol.tables_with_property(&session, key, value).await?)
+        self.inner.protocol.tables_with_property(&session, key, value).await
     }
 
     /// Every ref of the catalog that is not deleted, as the protocol describes it: its parent and where it began.
     pub async fn describe_refs(&self) -> Result<Vec<RefRow>> {
-        Ok(self.inner.protocol.refs(&self.session().await?).await?)
+        self.inner.protocol.refs(&self.session().await?).await
     }
 
     async fn find(&self, name: &str, kind: &str) -> Result<Ref> {
@@ -290,7 +296,7 @@ impl Catalog {
             .await?
             .into_iter()
             .find(|r| r.name == name && r.kind == kind)
-            .ok_or_else(|| Error::NotFound(format!("{kind} {name}")))
+            .ok_or_else(|| Error::new(RefNotFound::new(name).kind(kind)))
     }
 
     fn handle(&self, row: RefRow) -> Ref {
@@ -304,7 +310,7 @@ impl Catalog {
     }
 
     pub(crate) async fn session(&self) -> Result<PooledSession> {
-        Ok(self.inner.pool.get().await?)
+        self.inner.pool.get().await
     }
 
     /// A session, with the SDK's error, for a call whose error decides whether it is repeated.
@@ -316,13 +322,8 @@ impl Catalog {
         &self.inner.protocol
     }
 
-    /// The catalog's pool.
-    pub(crate) fn pool(&self) -> &Pool {
-        &self.inner.pool
-    }
-
-    /// The catalog's schema, by its name.
-    pub(crate) fn schema_name(&self) -> &str {
+    /// The catalog's schema, by its name: what names the catalog, in a condition that names one.
+    pub fn schema_name(&self) -> &str {
         &self.inner.schema
     }
 
@@ -354,7 +355,7 @@ impl Catalog {
     pub fn default_location(&self, namespace: &[&str], name: &str, table_id: uuid::Uuid) -> Result<String> {
         let warehouse = self
             .warehouse()
-            .ok_or_else(|| Error::Location(format!("{name} needs a location: the catalog has no warehouse")))?;
+            .ok_or_else(|| Error::new(MissingTableLocation::new(name).table(table_id.to_string())))?;
         let mut location = warehouse.trim_end_matches('/').to_string();
         for part in namespace.iter().chain([&name]) {
             location = format!("{location}/{part}");
@@ -408,7 +409,7 @@ impl Ref {
         let found = p
             .describe(&self.catalog.session().await?, self.id, table.id(), at)
             .await?;
-        found.ok_or_else(|| Error::NotFound(format!("table {} on {}", table.name(), self.name)))
+        found.ok_or_else(|| Error::new(TableNotFound::new(table.name()).r#ref(&self.name)))
     }
 
     /// The files commit `at` added to `table` on this ref, with no vectors. Its cost is what it returns, not the table.
@@ -416,7 +417,7 @@ impl Ref {
         let p = self.catalog.protocol();
         let session = self.catalog.session().await?;
         let files = p.added_files(&session, self.id(), table.id(), at).await?;
-        Ok(files.try_collect().await?)
+        files.try_collect().await
     }
 
     /// The files each commit of `ats` added to `table` on this ref, with no vectors, in one call: by commit, as each
@@ -425,7 +426,7 @@ impl Ref {
         let p = self.catalog.protocol();
         let session = self.catalog.session().await?;
         let files = p.added_files_of(&session, self.id(), table.id(), ats).await?;
-        Ok(files.try_collect().await?)
+        files.try_collect().await
     }
 
     /// The files of `table` this ref sees among `paths` and `file_ids`, as a path, if there is one, and an id.
@@ -437,22 +438,20 @@ impl Ref {
     ) -> Result<Vec<(Option<String>, i64)>> {
         let p = self.catalog.protocol();
         let session = self.catalog.session().await?;
-        Ok(p.files_at_paths(&session, self.id(), table.id(), paths, file_ids)
-            .await?)
+        p.files_at_paths(&session, self.id(), table.id(), paths, file_ids).await
     }
 
     /// The commit an idempotency key applied on this ref, if any (CMT-5).
     pub async fn commit_of_key(&self, app_id: &str) -> Result<Option<i64>> {
         let p = self.catalog.protocol();
-        Ok(p.commit_of_key(&self.catalog.session().await?, self.id(), app_id)
-            .await?)
+        p.commit_of_key(&self.catalog.session().await?, self.id(), app_id).await
     }
 
     /// The version an idempotency key reached on this ref, if any (CMT-5): where a writer that keeps its key goes on
     /// from.
     pub async fn key_version(&self, app_id: &str) -> Result<Option<i64>> {
         let p = self.catalog.protocol();
-        Ok(p.key_version(&self.catalog.session().await?, self.id(), app_id).await?)
+        p.key_version(&self.catalog.session().await?, self.id(), app_id).await
     }
 
     /// The namespaces this ref sees at its read point, in order: at a sequence those visible there (NS-1), as of a time
@@ -470,24 +469,23 @@ impl Ref {
     /// This ref's own commits, the latest first: what it inherited is its parent's, up to its `fork_seq`.
     pub async fn history(&self, limit: i64) -> Result<Vec<CommitEntry>> {
         let p = self.catalog.protocol();
-        Ok(p.history(&self.catalog.session().await?, &self.name, limit).await?)
+        p.history(&self.catalog.session().await?, &self.name, limit).await
     }
 
     /// The snapshots of `table` on this ref, the latest first.
     pub async fn snapshots(&self, table: &Table, limit: i64) -> Result<Vec<SnapshotEntry>> {
         let p = self.catalog.protocol();
         let session = self.catalog.session().await?;
-        Ok(p.snapshots(&session, &self.name, table.id(), limit).await?)
+        p.snapshots(&session, &self.name, table.id(), limit).await
     }
 
     /// What this ref keeps (RET-1); expiring takes the rest.
     pub async fn set_retention(&self, retention: &Retention) -> Result<()> {
         let session = self.catalog.session().await?;
-        Ok(self
-            .catalog
+        self.catalog
             .protocol()
             .set_retention(&session, self.id, retention)
-            .await?)
+            .await
     }
 
     pub(crate) fn catalog(&self) -> &Catalog {
@@ -519,10 +517,7 @@ impl Ref {
         match self.at {
             Point::Seq(seq) => Ok(seq),
             Point::Latest => self.stable().await,
-            Point::Time(_) => Err(Error::Invalid(format!(
-                "a read of {} as of a time reads each table at its own sequence",
-                self.name
-            ))),
+            Point::Time(_) => Err(Error::new(AmbiguousTimePoint::new(self.name.to_string()))),
         }
     }
 
@@ -587,7 +582,7 @@ impl Ref {
     /// A table by its name, as this ref sees it at its read point. At the latest or at a sequence, it is found by its
     /// name alone, so that its cost does not grow with the ref's other tables; as of a time, among those the ref saw.
     pub async fn table(&self, namespace: &[&str], name: &str) -> Result<Table> {
-        let missing = || Error::NotFound(format!("table {}.{name} on {}", namespace.join("."), self.name));
+        let missing = || Error::new(TableNotFound::new(format!("{}.{name}", namespace.join("."))).r#ref(&self.name));
         let p = self.catalog.protocol();
         // One session at a time: a read that held one while it asked for another would wait on the pool, and as many
         // reads at once as the pool has connections would each hold one and wait for ever.
@@ -617,7 +612,7 @@ impl Ref {
         let definition = p
             .describe(&session, self.id, table_id, Some(seq))
             .await?
-            .ok_or_else(|| Error::NotFound(format!("table {table_id} on {}", self.name)))?;
+            .ok_or_else(|| Error::new(InternalErrorLake::table_definition_not_found()))?;
         Table::from_definition(self.id, seq, &definition)
     }
 
@@ -625,7 +620,7 @@ impl Ref {
     /// then the table of that name, which is the one a read by name opens. Not found if this ref does not see it, or
     /// if its name came to be another table's meanwhile.
     pub async fn table_with_id(&self, id: Uuid) -> Result<Table> {
-        let missing = || Error::NotFound(format!("table {id} on {}", self.name));
+        let missing = || Error::new(TableNotFound::new(id.to_string()).r#ref(&self.name));
         let p = self.catalog.protocol();
         let definition = p
             .describe(&self.catalog.session().await?, self.id, id, None)
@@ -651,7 +646,14 @@ impl Ref {
         let definition = p
             .describe(&self.catalog.session().await?, self.id, table.id(), Some(seq))
             .await?
-            .ok_or_else(|| Error::NotFound(format!("table {} on {} at {seq}", table.name(), self.name)))?;
+            .ok_or_else(|| {
+                Error::new(
+                    TableNotFound::new(table.name())
+                        .r#ref(self.name.to_string())
+                        .seq(seq)
+                        .at_sequence(),
+                )
+            })?;
         Table::from_definition(self.id, seq, &definition)
     }
 
@@ -670,10 +672,7 @@ impl Ref {
             Point::Latest => None,
             Point::Seq(seq) => Some(seq),
             Point::Time(_) => {
-                return Err(Error::Invalid(format!(
-                    "a ref of {} as of a time has no one sequence to start from: give it one with at",
-                    self.name
-                )));
+                return Err(Error::new(InvalidRefStart::new(self.name.to_string())));
             }
         };
         let p = self.catalog.protocol();
@@ -697,7 +696,7 @@ impl Ref {
     /// Deletes the ref; its rows go at the next collection (RET-6).
     pub async fn delete(self) -> Result<()> {
         let p = self.catalog.protocol();
-        Ok(p.delete_ref(&self.catalog.session().await?, self.id).await?)
+        p.delete_ref(&self.catalog.session().await?, self.id).await
     }
 
     /// This handle without its catalog.
@@ -746,8 +745,8 @@ impl Ref {
     /// (TT-1), which a commit made without it would never have.
     pub fn committable(&self) -> Result<()> {
         self.writable()?;
-        if !self.catalog.keeps_commit_time() {
-            return Err(metalake_pg::requirements::no_commit_time().into());
+        if let Some(postgres) = &self.catalog.inner.untimed {
+            return Err(metalake_pg::requirements::no_commit_time(postgres));
         }
         Ok(())
     }
@@ -755,16 +754,14 @@ impl Ref {
     /// Whether a commit may write this ref: a branch, at its latest state.
     pub fn writable(&self) -> Result<()> {
         if self.kind != "branch" {
-            return Err(Error::Invalid(format!(
-                "{} is a {}, which no commit writes",
-                self.name, self.kind
-            )));
+            return Err(Error::new(
+                RefReadOnly::new(self.name.to_string())
+                    .kind(self.kind.to_string())
+                    .tag(),
+            ));
         }
         if !matches!(self.at, Point::Latest) {
-            return Err(Error::Invalid(format!(
-                "{} is read in the past here, and a commit writes its latest state",
-                self.name
-            )));
+            return Err(Error::new(RefReadOnly::new(self.name.to_string()).past_point()));
         }
         Ok(())
     }

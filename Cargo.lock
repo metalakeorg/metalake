@@ -3318,6 +3318,8 @@ dependencies = [
  "futures-util",
  "hdfs-native-object-store",
  "hmac",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "object_store",
  "parquet",
@@ -3352,6 +3354,8 @@ dependencies = [
  "log",
  "metalake",
  "metalake-datafusion",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "object_store",
  "serde_json",
@@ -3360,12 +3364,14 @@ dependencies = [
 
 [[package]]
 name = "metalake-cli"
-version = "0.10.3"
+version = "0.11.0"
 dependencies = [
  "clap",
  "datafusion",
  "futures-util",
  "metalake-client",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-iceberg",
  "metalake-ui",
  "serde",
@@ -3375,7 +3381,7 @@ dependencies = [
 
 [[package]]
 name = "metalake-client"
-version = "0.10.3"
+version = "0.11.0"
 dependencies = [
  "arrow-schema",
  "axum",
@@ -3385,6 +3391,8 @@ dependencies = [
  "metalake",
  "metalake-ballista",
  "metalake-datafusion",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-local",
  "metalake-pg",
  "object_store",
@@ -3419,6 +3427,8 @@ dependencies = [
  "datafusion-proto",
  "futures-util",
  "metalake",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "object_store",
  "postcard",
@@ -3455,6 +3465,7 @@ dependencies = [
  "datafusion-common",
  "metalake-errors",
  "metalake-errors-gen",
+ "parquet",
  "pyo3",
  "serde_json",
  "toml_edit",
@@ -3475,6 +3486,8 @@ dependencies = [
  "futures-util",
  "hmac",
  "metalake",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "object_store",
  "parquet",
@@ -3494,6 +3507,8 @@ name = "metalake-local"
 version = "0.0.0"
 dependencies = [
  "metalake",
+ "metalake-errors",
+ "metalake-errors-transport",
  "postgresql_archive",
  "thiserror 2.0.21",
  "tokio",
@@ -3506,6 +3521,8 @@ version = "0.0.0"
 dependencies = [
  "deadpool-postgres",
  "futures-util",
+ "metalake-errors",
+ "metalake-errors-transport",
  "postgres-types",
  "rustls",
  "rustls-native-certs",
@@ -3528,6 +3545,8 @@ dependencies = [
  "deadpool-postgres",
  "futures-util",
  "metalake",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "parquet",
  "postgres-types",
@@ -3540,12 +3559,14 @@ dependencies = [
 
 [[package]]
 name = "metalake-py"
-version = "0.10.3"
+version = "0.11.0"
 dependencies = [
  "datafusion",
  "futures-util",
  "metalake-cli",
  "metalake-client",
+ "metalake-errors",
+ "metalake-errors-transport",
  "pyo3",
  "pyo3-arrow",
  "serde_json",
@@ -3565,6 +3586,8 @@ dependencies = [
  "hyper",
  "hyper-util",
  "metalake-client",
+ "metalake-errors",
+ "metalake-errors-transport",
  "rust-embed",
  "serde",
  "serde_json",

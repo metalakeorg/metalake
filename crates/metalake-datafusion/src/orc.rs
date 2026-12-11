@@ -26,6 +26,8 @@ use datafusion::sql::sqlparser::ast::{
 };
 use datafusion_orc::OrcFormat;
 use metalake::Storage;
+use metalake_errors::{InvalidOrcArguments, RegisterFilesNotFound, UnsupportedOrcLayout};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::changes::is_call;
 
@@ -50,9 +52,9 @@ pub(crate) fn calls(statement: &Statement) -> Result<Vec<String>, DataFusionErro
             match args.args.as_slice() {
                 [FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::Value(value)))] => match &value.value {
                     Value::SingleQuotedString(path) => self.0.push(path.clone()),
-                    _ => return ControlFlow::Break(usage("the path is a string, as '/user/hive/warehouse/t'")),
+                    _ => return ControlFlow::Break(tunnel(Report::new(InvalidOrcArguments::new(factor.to_string())))),
                 },
-                _ => return ControlFlow::Break(usage("it takes one argument, the directory's path")),
+                _ => return ControlFlow::Break(tunnel(Report::new(InvalidOrcArguments::new(factor.to_string())))),
             }
             ControlFlow::Continue(())
         }
@@ -64,21 +66,19 @@ pub(crate) fn calls(statement: &Statement) -> Result<Vec<String>, DataFusionErro
     }
 }
 
-fn usage(why: &str) -> DataFusionError {
-    DataFusionError::Plan(format!("{FUNCTION}('path'): {why}"))
-}
-
 /// The ORC files of the directory `path` names, as a table: its schema read from their footers.
 pub(crate) async fn provider(
     state: &SessionState,
     storage: &Storage,
     path: &str,
 ) -> Result<Arc<dyn TableProvider>, DataFusionError> {
-    let url = storage.url_of(path).map_err(|e| usage(&e.to_string()))?;
+    let url = storage
+        .url_of(path)
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let listed = storage
         .listed(&url)
         .await
-        .map_err(|e| DataFusionError::External(Box::new(e)))?;
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let mut files = Vec::new();
     for object in listed {
         let relative = object.url[url.len()..].trim_start_matches('/');
@@ -87,24 +87,18 @@ pub(crate) async fn provider(
             .iter()
             .any(|p| p.starts_with("delta_") || p.starts_with("delete_delta_") || p.starts_with("base_"))
         {
-            return Err(usage(&format!(
-                "{url} is a transactional (ACID) table of Hive: its rows are its base and its deltas together, which \
-                 {FUNCTION} does not merge. Copy it with Hive, or with an engine that reads it through USING"
-            )));
+            return Err(tunnel(Report::new(UnsupportedOrcLayout::new(path).hive_acid())));
         }
         if parts.iter().any(|p| p.starts_with('_') || p.starts_with('.')) {
             continue;
         }
         if parts.len() > 1 {
-            return Err(usage(&format!(
-                "{url} holds directories, as {relative} lies in one: {FUNCTION} reads one directory of files, and a \
-                 partitioned one's values would be lost"
-            )));
+            return Err(tunnel(Report::new(UnsupportedOrcLayout::new(path).subdirectories())));
         }
         files.push(ListingTableUrl::parse(&object.url)?);
     }
     if files.is_empty() {
-        return Err(usage(&format!("{url} holds no file to read")));
+        return Err(tunnel(Report::new(RegisterFilesNotFound::new(path))));
     }
     files.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     // Hive names its files with no extension, `000000_0`: every file listed is read.

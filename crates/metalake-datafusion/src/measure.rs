@@ -53,7 +53,7 @@ pub async fn measure(plan: &Arc<dyn ExecutionPlan>) -> Result<Measure> {
                 let tasks: Vec<_> = scan
                     .plan()
                     .await
-                    .map_err(external)?
+                    .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
                     .try_collect()
                     .await
                     .map_err(external)?;

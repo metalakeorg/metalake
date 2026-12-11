@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use metalake::{Auth, Catalog, CatalogConfig, Error, Ref, Result, Storage, Table};
+use metalake_errors::WarehouseNotConfigured;
 use uuid::Uuid;
 
 use crate::footers::{Footers, Job, QUEUE};
@@ -126,8 +127,11 @@ impl State {
                 prune(&storage, &location, &kept, grace).await
             };
             if let Err(e) = pruned.await {
-                eprintln!(
-                    "metalake-iceberg: pruning the projection of table {id} failed, and waits for a later load: {e}"
+                metalake_errors_transport::warning::warn(
+                    "metalake-iceberg",
+                    "pruning failed",
+                    &[("table", id.to_string())],
+                    Some(&e),
                 );
             }
         });
@@ -152,7 +156,7 @@ impl State {
     /// A ref by name, branch or tag.
     pub(crate) async fn named(&self, name: &str) -> Result<Ref> {
         match self.catalog.branch(name).await {
-            Err(Error::NotFound(_)) => self.catalog.tag(name).await,
+            Err(e) if e.is("REF_NOT_FOUND") => self.catalog.tag(name).await,
             found => found,
         }
     }
@@ -202,7 +206,7 @@ fn warehouse(catalog: &Catalog) -> Result<Storage> {
     const CREDENTIALS: [&str; 3] = ["AWS_", "GOOGLE_", "AZURE_"];
     let warehouse = catalog
         .warehouse()
-        .ok_or_else(|| Error::Location("the catalog has no warehouse".into()))?;
+        .ok_or_else(|| Error::new(WarehouseNotConfigured::new(catalog.schema_name().to_string())))?;
     let options =
         std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
     let options = options

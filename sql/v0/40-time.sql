@@ -32,7 +32,8 @@ declare
   own bigint;
 begin
   if at > now() - interval '1 second' then
-    perform refuse_invalid('TT-3', format('%s is less than one second ago', at));
+    perform refuse_invalid('TT-3', format('%s is less than one second ago', at),
+      'TIME_NOT_STABLE', jsonb_build_object('time', at::text, 'ref', r::text));
   end if;
   select * into base from ref_base b
    where b.ref_id = r and committed_time(b.begin_seq) <= at
@@ -43,7 +44,8 @@ begin
            order by s.snapshot_id desc limit 1);
   -- TT-3 (0.2): only a retained read: from the ref's floor up (RET-2).
   if coalesce(own, base.begin_seq) < retention_floor(r) then
-    perform refuse_invalid('TT-3', format('%s is older than what ref %s keeps', at, r));
+    perform refuse_invalid('TT-3', format('%s is older than what ref %s keeps', at, r), 'POINT_EXPIRED.TIME_TRAVEL',
+      jsonb_build_object('ref', ref_label(r)));
   end if;
   return coalesce(own, base.begin_seq);
 end $$;
@@ -57,7 +59,8 @@ declare
   own bigint;
 begin
   if at > now() - interval '1 second' then
-    perform refuse_invalid('TT-3', format('%s is less than one second ago', at));
+    perform refuse_invalid('TT-3', format('%s is less than one second ago', at),
+      'TIME_NOT_STABLE', jsonb_build_object('time', at::text, 'ref', r::text));
   end if;
   select * into base from ref_base b
    where b.ref_id = r and committed_time(b.begin_seq) <= at
@@ -68,7 +71,8 @@ begin
             select x.begin_seq from namespace_property x where x.namespace = ns and x.ref_id = r) v
            where v.begin_seq >= coalesce(base.begin_seq, 0) and committed_time(v.begin_seq) <= at);
   if coalesce(own, base.begin_seq) < retention_floor(r) then
-    perform refuse_invalid('TT-3', format('%s is older than what ref %s keeps', at, r));
+    perform refuse_invalid('TT-3', format('%s is older than what ref %s keeps', at, r), 'POINT_EXPIRED.TIME_TRAVEL',
+      jsonb_build_object('ref', ref_label(r)));
   end if;
   return coalesce(own, base.begin_seq);
 end $$;
@@ -109,7 +113,8 @@ declare
   f bigint := retention_floor(r);
 begin
   if not exists (select 1 from ref x where x.ref_id = r and not x.deleted) or a >= b or a < f or b < f then
-    perform refuse_invalid('CHG-2', format('(%s, %s) and (%s, %s) are not two retained reads in order', r, a, r, b));
+    perform refuse_invalid('CHG-2', format('(%s, %s) and (%s, %s) are not two retained reads in order', r, a, r, b),
+      'POINT_EXPIRED.CHANGE_FEED_RANGE', jsonb_build_object('ref', ref_label(r), 'after', a::text, 'until', b::text));
   end if;
   return query
     with va as materialized (select * from plan(r, t, a)), vb as materialized (select * from plan(r, t, b))
@@ -144,7 +149,8 @@ declare
   rebased boolean := exists (select 1 from ref_base x where x.ref_id = r and x.begin_seq = s);
 begin
   if not exists (select 1 from ref x where x.ref_id = r and not x.deleted) or s - 1 < retention_floor(r) then
-    perform refuse_invalid('CHG-3', format('(%s, %s) and (%s, %s) are not two retained reads', r, s - 1, r, s));
+    perform refuse_invalid('CHG-3', format('(%s, %s) and (%s, %s) are not two retained reads', r, s - 1, r, s),
+      'POINT_EXPIRED.CHANGE_FEED_RANGE', jsonb_build_object('ref', ref_label(r), 'after', (s - 1)::text, 'until', s::text));
   end if;
   return query
     with touched (id) as (

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use arrow_array::RecordBatch;
 use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
+use metalake_errors::{DeletionVectorCorrupted, MissingRowPositionColumns, RowPositionOutOfRange};
 use parquet::arrow::arrow_reader::{RowSelection, RowSelector};
 use roaring::RoaringTreemap;
 
@@ -35,7 +36,7 @@ impl DeletionVector {
 
     /// The vector a `deletion-vector-v1` blob holds, after checking its length, magic and checksum.
     pub fn from_blob(blob: &[u8]) -> Result<Self> {
-        let corrupt = |what: &str| Error::Corrupt(format!("a deletion vector {what}"));
+        let corrupt = |_: &str| Error::new(DeletionVectorCorrupted::malformed_content());
         if blob.len() < 20 {
             return Err(corrupt("is too short"));
         }
@@ -52,8 +53,12 @@ impl DeletionVector {
             return Err(corrupt("has a checksum that does not match"));
         }
         let mut bitmap = &body[4..];
-        let positions = RoaringTreemap::deserialize_from(&mut bitmap)
-            .map_err(|e| corrupt(&format!("holds no Roaring bitmap: {e}")))?;
+        let positions =
+            RoaringTreemap::deserialize_from(&mut bitmap).map_err(|_e| {
+                metalake_errors_transport::report::Report::new(
+                    metalake_errors::DeletionVectorCorrupted::malformed_content(),
+                )
+            })?;
         if !bitmap.is_empty() {
             return Err(corrupt("has bytes after its bitmap"));
         }
@@ -175,11 +180,12 @@ impl Deletes {
             batch
                 .column_by_name(name)
                 .and_then(|c| c.as_primitive_opt::<Int64Type>())
-                .ok_or_else(|| Error::Schema(format!("the batch has no {name}: read it with_positions")))
+                .ok_or_else(|| Error::new(MissingRowPositionColumns::new(name)))
         };
         let (files, positions) = (column(FILE_ID)?, column(POSITION)?);
         for (file, position) in files.values().iter().zip(positions.values()) {
-            let position = u64::try_from(*position).map_err(|_| Error::Schema(format!("a position {position}")))?;
+            let position = u64::try_from(*position)
+                .map_err(|_| Error::new(RowPositionOutOfRange::new(i64::MAX, *position).negative()))?;
             self.insert(*file, position);
         }
         Ok(())
@@ -212,13 +218,21 @@ mod tests {
             b[at] ^= 1;
             DeletionVector::from_blob(&b)
         };
+        let corrupted = |refused: Result<DeletionVector>, what: &str| {
+            let refused = refused.expect_err(what);
+            assert_eq!(
+                Some(&refused).map(|r| r.condition().name()),
+                Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT".into()),
+                "{what}"
+            );
+        };
         for at in [0, 5, blob.len() - 1, 16] {
-            assert!(matches!(damaged(at), Err(Error::Corrupt(_))), "byte {at}");
+            corrupted(damaged(at), &format!("byte {at}"));
         }
-        assert!(matches!(DeletionVector::from_blob(&blob[..19]), Err(Error::Corrupt(_))));
+        corrupted(DeletionVector::from_blob(&blob[..19]), "short");
         let mut longer = blob.clone();
         longer.insert(10, 0);
-        assert!(matches!(DeletionVector::from_blob(&longer), Err(Error::Corrupt(_))));
+        corrupted(DeletionVector::from_blob(&longer), "longer");
         // Each check on its own, the checksum right: another magic, and bytes after the bitmap.
         let framed = |body: &[u8]| {
             let mut b = (body.len() as u32).to_be_bytes().to_vec();
@@ -228,12 +242,12 @@ mod tests {
         };
         let mut body = blob[4..blob.len() - 4].to_vec();
         body[0] = 0;
-        assert!(matches!(DeletionVector::from_blob(&framed(&body)), Err(Error::Corrupt(m)) if m.contains("magic")));
+        corrupted(DeletionVector::from_blob(&framed(&body)), "magic");
         let mut body = blob[4..blob.len() - 4].to_vec();
         body.push(0);
-        assert!(matches!(DeletionVector::from_blob(&framed(&body)), Err(Error::Corrupt(m)) if m.contains("after")));
+        corrupted(DeletionVector::from_blob(&framed(&body)), "after");
         let far = DeletionVector::from_positions([1 << 63]).to_blob();
-        assert!(matches!(DeletionVector::from_blob(&far), Err(Error::Corrupt(m)) if m.contains("2^63")));
+        corrupted(DeletionVector::from_blob(&far), "2^63");
     }
 
     #[test]

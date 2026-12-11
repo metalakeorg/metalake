@@ -2,6 +2,7 @@
 //! value in Iceberg's JSON single-value serialization, as `data_file.partition` holds it. The reference's
 //! `transform_value` is the oracle these are tested against.
 
+use metalake_errors::{InternalErrorWrite, InvalidPartitionTransform};
 use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
@@ -34,8 +35,8 @@ pub enum Transform {
 
 impl Transform {
     /// The transform a partition spec names: `identity`, `bucket[N]`, `truncate[W]`, `year`, `month`, `day`,
-    /// `hour` or `void`.
-    pub fn parse(s: &str) -> Result<Self> {
+    /// `hour` or `void`. `field` is the partition field it is the transform of, which a refusal names.
+    pub fn parse(s: &str, field: &str) -> Result<Self> {
         let width = |prefix: &str| {
             s.strip_prefix(prefix)?
                 .strip_suffix(']')?
@@ -53,7 +54,7 @@ impl Transform {
             _ => match (width("bucket["), width("truncate[")) {
                 (Some(n), _) => Self::Bucket(n),
                 (_, Some(w)) => Self::Truncate(w),
-                _ => return Err(Error::Schema(format!("{s} is not a partition transform"))),
+                _ => return Err(Error::new(InvalidPartitionTransform::new(field).value(s))),
             },
         })
     }
@@ -103,7 +104,12 @@ impl Transform {
     /// serialization of the transform's result type: the source type for `identity` and `truncate`, `int` for the
     /// others. A null maps to null.
     pub fn apply(&self, ty: &str, value: Scalar<'_>) -> Result<Value> {
-        let refuse = || Error::Schema(format!("{self:?} does not apply to a {ty} value {value:?}"));
+        let refuse = || {
+            Error::new(InternalErrorWrite::partition_transform_type_mismatch(
+                ty.to_string(),
+                format!("{value:?}"),
+            ))
+        };
         if matches!(value, Scalar::Null) || *self == Self::Void {
             return Ok(Value::Null);
         }
@@ -340,9 +346,14 @@ mod tests {
 
     #[test]
     fn transform_parse_and_field_name() {
-        assert_eq!(Transform::parse("bucket[16]").unwrap(), Transform::Bucket(16));
-        assert_eq!(Transform::parse("truncate[4]").unwrap(), Transform::Truncate(4));
-        assert!(Transform::parse("bucket[0]").is_err() && Transform::parse("hours").is_err());
+        assert_eq!(Transform::parse("bucket[16]", "f").unwrap(), Transform::Bucket(16));
+        assert_eq!(Transform::parse("truncate[4]", "f").unwrap(), Transform::Truncate(4));
+        for refused in ["bucket[0]", "hours"] {
+            let refused = Transform::parse(refused, "f").unwrap_err();
+            let report = &refused;
+            assert_eq!(report.condition().name(), "INVALID_PARTITION_TRANSFORM");
+            assert_eq!(report.param("partition_field").as_deref(), Some("f"));
+        }
         assert_eq!(Transform::Day.field_name("at"), "at_day");
         assert!(Transform::Month.applies("timestamptz") && Transform::Day.applies("date"));
         assert!(!Transform::Hour.applies("date") && !Transform::Truncate(4).applies("uuid"));

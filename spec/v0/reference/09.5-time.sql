@@ -14,7 +14,8 @@ begin
   if x = pg_current_xact_id_if_assigned() then
     return null;
   end if;
-  raise exception 'metalake unsupported: commit % has no time (TT-1)', seq using errcode = '0A000';
+  raise exception 'metalake unsupported: commit % has no time (TT-1)', seq using errcode = '0A000',
+    detail = jsonb_build_object('condition', 'COMMIT_TIME_NOT_TRACKED', 'params', jsonb_build_object('postgres', current_database(), 'seq', seq::text))::text;
 end $$;
 
 -- TT-1: when a commit was committed: committed_at, or its transaction's commit timestamp until it is filled.

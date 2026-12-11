@@ -22,12 +22,10 @@ use datafusion::arrow::array::{ArrayRef, BooleanArray, Int64Array, RecordBatch, 
 use datafusion::arrow::datatypes::{DataType, Field, Schema};
 use datafusion::sql::sqlparser::tokenizer::Token;
 use metalake::register::Report;
+use metalake_errors::{CannotRegisterRejectedFiles, InvalidRegisterPartitionField, InvalidRegisterSyntax};
 
 use crate::words::Words;
 use crate::{Error, Lake, Prepared, RegisterRequest, RegisterSchemaRequest, Result};
-
-const GRAMMAR: &str = "REGISTER TABLE name [FROM 'path'] [PARTITIONED BY (column TYPE, …)] [LOCATION 'url'] [ADOPT] \
-                       [CHECK], or REGISTER SCHEMA name FROM 'path' [ADOPT] [CHECK]";
 
 /// `REGISTER TABLE` or `REGISTER SCHEMA`, as a statement says it: the request but its branch, the session's.
 #[derive(Debug, Clone)]
@@ -49,7 +47,7 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
         return schema_of(&mut words).map(|verb| Some(RegisterVerb::Schema(verb)));
     }
     if !words.take("TABLE") {
-        return Err(Error::usage(GRAMMAR));
+        return Err(Error::new(InvalidRegisterSyntax::new(text).unexpected_clause()));
     }
     let mut verb = RegisterRequest {
         table: words.dotted("the table")?,
@@ -58,10 +56,12 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
     let mut said: Vec<String> = Vec::new();
     while !words.at_end() {
         let Some(clause) = words.keyword() else {
-            return Err(Error::usage(GRAMMAR));
+            return Err(Error::new(InvalidRegisterSyntax::new(text).unexpected_clause()));
         };
         if said.contains(&clause) {
-            return Err(Error::usage(format!("{clause} is said twice: {GRAMMAR}")));
+            return Err(Error::new(
+                InvalidRegisterSyntax::new(text).clause(clause).duplicate_clause(),
+            ));
         }
         match clause.as_str() {
             "FROM" => verb.source = Some(words.string("FROM")?),
@@ -69,7 +69,11 @@ pub fn register_verb_of(text: &str) -> Result<Option<RegisterVerb>> {
             "ADOPT" => verb.adopt = true,
             "CHECK" => verb.check = true,
             "PARTITIONED" if words.take("BY") => verb.partition = columns(&mut words)?,
-            _ => return Err(Error::usage(GRAMMAR)),
+            _ => {
+                return Err(Error::new(
+                    InvalidRegisterSyntax::new(text).clause(clause).unexpected_clause(),
+                ));
+            }
         }
         said.push(clause);
     }
@@ -86,23 +90,33 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
     let mut said: Vec<String> = Vec::new();
     while !words.at_end() {
         let Some(clause) = words.keyword() else {
-            return Err(Error::usage(GRAMMAR));
+            return Err(Error::new(InvalidRegisterSyntax::new(words.text()).unexpected_clause()));
         };
         if said.contains(&clause) {
-            return Err(Error::usage(format!("{clause} is said twice: {GRAMMAR}")));
+            return Err(Error::new(
+                InvalidRegisterSyntax::new(clause.to_string())
+                    .clause(clause.to_string())
+                    .duplicate_clause(),
+            ));
         }
         match clause.as_str() {
             "FROM" => verb.source = words.string("FROM")?,
             "ADOPT" => verb.adopt = true,
             "CHECK" => verb.check = true,
-            _ => return Err(Error::usage(GRAMMAR)),
+            _ => {
+                return Err(Error::new(
+                    InvalidRegisterSyntax::new(clause.to_string())
+                        .clause(clause.to_string())
+                        .unexpected_clause(),
+                ));
+            }
         }
         said.push(clause);
     }
     words.end()?;
     if verb.source.is_empty() {
-        return Err(Error::usage(
-            "REGISTER SCHEMA name FROM 'path': a schema registers from the prefix it is told",
+        return Err(Error::new(
+            InvalidRegisterSyntax::new(words.text().to_string()).missing_from(),
         ));
     }
     Ok(verb)
@@ -110,7 +124,8 @@ fn schema_of(words: &mut Words) -> Result<RegisterSchemaRequest> {
 
 /// `(column TYPE, …)`, each type as SQL names it, as the partition types `register` takes.
 fn columns(words: &mut Words) -> Result<Vec<(String, String)>> {
-    let usage = || Error::usage("PARTITIONED BY (column TYPE, …), a type of DATE, INT, BIGINT, STRING or BOOLEAN");
+    let statement = words.text().to_owned();
+    let usage = || Error::new(InvalidRegisterPartitionField::new(&statement).malformed());
     if words.next() != Some(Token::LParen) {
         return Err(usage());
     }
@@ -142,11 +157,13 @@ pub async fn run(lake: &Lake, verb: RegisterVerb, on: &str) -> Result<Prepared> 
             verb.on = Some(on.to_string());
             let report = lake.register(&verb).await?;
             if !report.check && !report.refused.is_empty() {
-                return Err(Error::usage(format!(
-                    "{} files refused, and nothing registered:\n{}",
-                    report.refused.len(),
-                    refusals(&report)
-                )));
+                return Err(Error::new(
+                    CannotRegisterRejectedFiles::new(
+                        report.table.to_string(),
+                        i64::try_from(report.refused.len()).unwrap_or(i64::MAX),
+                    )
+                    .problems(refusals(&report).lines().map(str::to_owned)),
+                ));
             }
             rows(&[Row::Report(&report)])
         }
@@ -266,7 +283,11 @@ fn rows(rows: &[Row]) -> Result<Prepared> {
         strings(reports.iter().map(|r| r.adopted.clone()).collect()),
         strings(refused),
     ];
-    let batch = RecordBatch::try_new(schema.clone(), columns)?;
+    let batch = RecordBatch::try_new(schema.clone(), columns).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     Prepared::from_batches(schema, vec![batch])
 }
 

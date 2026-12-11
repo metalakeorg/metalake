@@ -9,6 +9,11 @@ use std::time::SystemTime;
 
 use bytes::Bytes;
 use futures_util::{StreamExt, TryStreamExt, stream};
+#[cfg(not(feature = "hdfs"))]
+use metalake_errors::BuildFeatureNotEnabled;
+#[cfg(feature = "hdfs")]
+use metalake_errors::MissingViewfsFallback;
+use metalake_errors::{Cause, StoragePathParseFailed, UrlParseFailed, WarehousePathMismatch};
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
 
@@ -40,20 +45,29 @@ impl Storage {
         K: AsRef<str>,
         V: Into<String>,
     {
-        let url = url::Url::parse(location).map_err(|e| Error::Location(format!("{location}: {e}")))?;
+        let url = url::Url::parse(location).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         let base = format!("{}://{}", url.scheme(), url.authority());
         let store = match url.scheme() {
             // The whole file system is the store, as a bucket is: its keys are absolute paths from its root. The
             // options of the clouds do not apply to it.
             "hdfs" | "viewfs" => hdfs(&base)?,
-            _ => Arc::from(object_store::parse_url_opts(&url, options)?.0),
+            _ => Arc::from(
+                object_store::parse_url_opts(&url, options)
+                    .map_err(|e| {
+                        metalake_errors_transport::report::Report::new(metalake_errors::StoragePathParseFailed::new(
+                            url.as_str(),
+                            metalake_errors::Cause::of(e),
+                        ))
+                    })?
+                    .0,
+            ),
         };
         Ok(Self { store, base })
     }
 
     /// A store the engine already has, for the paths under `location`, a URL.
     pub fn from_store(location: &str, store: Arc<dyn ObjectStore>) -> Result<Self> {
-        let url = url::Url::parse(location).map_err(|e| Error::Location(format!("{location}: {e}")))?;
+        let url = url::Url::parse(location).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         Ok(Self {
             store,
             base: format!("{}://{}", url.scheme(), url.authority()),
@@ -79,10 +93,11 @@ impl Storage {
             format!("{}/{}", self.base, given.trim_start_matches('/'))
         };
         if self.path(&url).is_err() {
-            return Err(Error::Location(format!(
-                "{url} is not on the lake's store, {}: give a path in it, or a URL spelled as the warehouse is",
-                self.base
-            )));
+            return Err(Error::new(
+                WarehousePathMismatch::new(given, given)
+                    .url(url)
+                    .warehouse(self.base.to_string()),
+            ));
         }
         Ok(url)
     }
@@ -99,26 +114,42 @@ impl Storage {
 
     /// The path in the store of `url`, which must be on this store's scheme and authority.
     pub fn path(&self, url: &str) -> Result<Path> {
-        let parsed = url::Url::parse(url).map_err(|e| Error::Location(format!("{url}: {e}")))?;
+        let parsed = url::Url::parse(url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
-            return Err(Error::Location(format!("{url} is not in {}", self.base)));
+            return Err(Error::new(WarehousePathMismatch::new(url, &self.base)));
         }
-        Path::from_url_path(parsed.path()).map_err(|e| Error::Location(format!("{url}: {e}")))
+        Path::from_url_path(parsed.path()).map_err(|e| Error::new(StoragePathParseFailed::new(url, Cause::of(e))))
     }
 
     pub async fn put(&self, url: &str, bytes: Bytes) -> Result<()> {
-        self.store.put(&self.path(url)?, PutPayload::from(bytes)).await?;
+        self.store
+            .put(&self.path(url)?, PutPayload::from(bytes))
+            .await
+            .map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::StorageWriteFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
         Ok(())
     }
 
     pub async fn get(&self, url: &str) -> Result<Bytes> {
-        Ok(self.store.get(&self.path(url)?).await?.bytes().await?)
+        self.store
+            .get(&self.path(url)?)
+            .await
+            .map_err(crate::storage::read_failed)?
+            .bytes()
+            .await
+            .map_err(crate::storage::read_failed)
     }
 
     /// The last `length` bytes of an object of `size` bytes.
     pub async fn tail(&self, url: &str, size: u64, length: u64) -> Result<Bytes> {
         let range = size.saturating_sub(length)..size;
-        Ok(self.store.get_range(&self.path(url)?, range).await?)
+        self.store
+            .get_range(&self.path(url)?, range)
+            .await
+            .map_err(crate::storage::read_failed)
     }
 
     /// Whether an object is there.
@@ -126,7 +157,9 @@ impl Storage {
         match self.store.head(&self.path(url)?).await {
             Ok(_) => Ok(true),
             Err(object_store::Error::NotFound { .. }) => Ok(false),
-            Err(e) => Err(e.into()),
+            Err(e) => Err(metalake_errors_transport::report::Report::new(
+                metalake_errors::StorageListFailed::new(metalake_errors::Cause::of(e)),
+            )),
         }
     }
 
@@ -147,7 +180,11 @@ impl Storage {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64);
         let prefix = self.path(location)?;
-        let found: Vec<_> = self.store.list(Some(&prefix)).try_collect().await?;
+        let found: Vec<_> = self.store.list(Some(&prefix)).try_collect().await.map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::StorageListFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         Ok(found
             .into_iter()
             .map(|o| Listed {
@@ -162,7 +199,7 @@ impl Storage {
     pub async fn delete(&self, url: &str) -> Result<()> {
         match self.store.delete(&self.path(url)?).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
-            Err(e) => Err(e.into()),
+            Err(e) => Err(crate::storage::read_failed(e)),
         }
     }
 
@@ -218,21 +255,49 @@ fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
         Ok(store) => Ok(Arc::new(store)),
         Err(e) if base.starts_with("viewfs://") && e.to_string().contains("No viewfs fallback mount found") => {
             let cluster = base.trim_start_matches("viewfs://");
-            Err(Error::Location(format!(
-                "{base}: its mount table has no fs.viewfs.mounttable.{cluster}.linkFallback, which MetaLake's HDFS \
-                 client needs even when a link covers the warehouse: add one, or name the warehouse by the hdfs:// \
-                 of the namespace its link leads to"
+            Err(Error::new(MissingViewfsFallback::new(
+                base,
+                format!("fs.viewfs.mounttable.{cluster}.linkFallback"),
+                cluster,
             )))
         }
-        Err(e) => Err(e.into()),
+        Err(e) => Err(Error::new(StoragePathParseFailed::new(base, Cause::of(e)))),
+    }
+}
+
+#[cfg(all(test, not(feature = "hdfs")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hdfs_needs_its_feature() {
+        for location in ["hdfs://nn:8020/lake", "viewfs://cluster/lake"] {
+            let error = Storage::new(location, Vec::<(String, String)>::new()).unwrap_err();
+            let report = &error;
+            assert_eq!(
+                report.condition().name(),
+                "BUILD_FEATURE_NOT_ENABLED.HDFS",
+                "{location}"
+            );
+            assert_eq!(report.param("feature").as_deref(), Some("hdfs"));
+        }
+    }
+}
+
+/// A failed read of the store into the capsule: an object that is not there is STORAGE_OBJECT_NOT_FOUND, any other
+/// failure STORAGE_READ_FAILED, with the store's error as its cause.
+pub(crate) fn read_failed(e: object_store::Error) -> crate::Error {
+    match e {
+        object_store::Error::NotFound { path, .. } => {
+            crate::Error::new(metalake_errors::StorageObjectNotFound::new(path))
+        }
+        other => crate::Error::new(metalake_errors::StorageReadFailed::new(Cause::of(other))),
     }
 }
 
 #[cfg(not(feature = "hdfs"))]
 fn hdfs(base: &str) -> Result<Arc<dyn ObjectStore>> {
-    Err(Error::Location(format!(
-        "{base}: HDFS is reached with the feature `hdfs` of metalake, which this build does not have"
-    )))
+    Err(Error::new(BuildFeatureNotEnabled::new("hdfs").path(base).hdfs()))
 }
 
 #[cfg(test)]
@@ -260,18 +325,5 @@ mod listing {
             ]
         );
         assert!(found.iter().all(|o| o.age >= 0 && o.age < 60));
-    }
-}
-
-#[cfg(all(test, not(feature = "hdfs")))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hdfs_needs_its_feature() {
-        for location in ["hdfs://nn:8020/lake", "viewfs://cluster/lake"] {
-            let error = Storage::new(location, Vec::<(String, String)>::new()).unwrap_err();
-            assert!(error.to_string().contains("feature `hdfs`"), "{error}");
-        }
     }
 }

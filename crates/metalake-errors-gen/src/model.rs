@@ -126,6 +126,8 @@ pub struct Cond {
     pub http: u16,
     /// Alignment with another system.
     pub aligned: Option<String>,
+    /// The rules of the specification the condition's points apply (`CMT-6`): what its refusals break.
+    pub rules: Vec<String>,
     /// The message template.
     pub message: String,
     /// The template, parsed.
@@ -386,6 +388,22 @@ fn read_condition(ctx: &mut Ctx<'_>, empty: &Table, name: &str, e: &Value) -> Op
         ctx.problems.push(format!("{at}: HTTP {http}"));
     }
     let aligned = e.get("aligned").and_then(Value::as_str).map(str::to_owned);
+    let rules: Vec<String> = e
+        .get("rules")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_default();
+    for r in &rules {
+        let (letters, number) = r.split_once('-').unwrap_or_default();
+        let rule = !letters.is_empty()
+            && letters.chars().all(|c| c.is_ascii_uppercase())
+            && !number.is_empty()
+            && number.chars().all(|c| c.is_ascii_digit());
+        if !rule {
+            ctx.problems
+                .push(format!("{at}: rule {r:?} is no rule of the specification (LETTERS-N)"));
+        }
+    }
     let message = ctx.str_of(e, "message", at).unwrap_or_default().to_owned();
     let params = ctx.params(e.get("params"), at);
     let segs = check_template(&mut ctx.problems, at, &message, &params.iter().collect::<Vec<_>>());
@@ -408,6 +426,7 @@ fn read_condition(ctx: &mut Ctx<'_>, empty: &Table, name: &str, e: &Value) -> Op
         retry,
         http,
         aligned,
+        rules,
         message,
         segs,
         params,

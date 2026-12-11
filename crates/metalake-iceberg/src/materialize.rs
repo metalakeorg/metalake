@@ -76,7 +76,7 @@ impl Materializer {
                 .await
                 .is_err()
         {
-            eprintln!("metalake-iceberg: materializing stopped with loads still running");
+            metalake_errors_transport::warning::warn("metalake-iceberg", "loads running at stop", &[], None);
         }
     }
 }
@@ -106,7 +106,7 @@ where
                 continue;
             }
             Err(e) => {
-                eprintln!("metalake-iceberg: materializing could not try the lead: {e}");
+                metalake_errors_transport::warning::warn("metalake-iceberg", "lead not tried", &[], Some(&e));
                 if stopped_within(&mut stop, STANDBY).await {
                     return;
                 }
@@ -118,7 +118,7 @@ where
                 let _ = lead.release().await;
                 return;
             }
-            Ended::Lost => eprintln!("metalake-iceberg: materializing lost the lead, and stands by"),
+            Ended::Lost => metalake_errors_transport::warning::warn("metalake-iceberg", "lead lost", &[], None),
         }
     }
 }
@@ -155,7 +155,7 @@ where
                 return Ended::Lost;
             }
             if let Err(e) = look(catalog, &mut plan, &mut cursor).await {
-                eprintln!("metalake-iceberg: materializing could not read the feed: {e}");
+                metalake_errors_transport::warning::warn("metalake-iceberg", "feed not read", &[], Some(&e));
             }
             look_at = Instant::now() + plan.pause();
         }
@@ -201,14 +201,22 @@ fn report(plan: &mut Plan, (table, loaded, took): Loaded, now: Instant) {
     let lag = plan.lag(table, now).unwrap_or_default();
     let ms = took.as_millis();
     match (plan.done(table, loaded.is_ok(), now), loaded) {
-        (_, Err(e)) => eprintln!(
-            "metalake-iceberg: materializing table {table} failed after {ms} ms, {:.1} s behind, and is tried again: {e}",
-            lag.as_secs_f64()
-        ),
-        (Some(lag), Ok(())) if lag >= BEHIND => eprintln!(
-            "metalake-iceberg: table {table} materialized {:.1} s after its commit, in {ms} ms: behind",
-            lag.as_secs_f64()
-        ),
+        (_, Err(e)) => {
+            let at = [
+                ("table", table.to_string()),
+                ("took", format!("{ms} ms")),
+                ("behind", format!("{:.1} s", lag.as_secs_f64())),
+            ];
+            metalake_errors_transport::warning::warn("metalake-iceberg", "materializing failed", &at, Some(&e));
+        }
+        (Some(lag), Ok(())) if lag >= BEHIND => {
+            let at = [
+                ("table", table.to_string()),
+                ("took", format!("{ms} ms")),
+                ("behind", format!("{:.1} s", lag.as_secs_f64())),
+            ];
+            metalake_errors_transport::warning::warn("metalake-iceberg", "materialized behind", &at, None);
+        }
         _ => {}
     }
 }

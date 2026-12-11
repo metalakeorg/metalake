@@ -16,6 +16,8 @@ use datafusion::error::{DataFusionError, Result};
 use datafusion::prelude::SessionContext;
 use metalake::{Catalog, Storage};
 use metalake_datafusion::MetaLake;
+use metalake_errors::{BallistaStartFailed, Cause};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 use tokio::runtime::Runtime;
 
 use crate::{client, executor, scheduler};
@@ -117,5 +119,5 @@ pub async fn standalone(
 }
 
 fn external(e: impl std::error::Error + Send + Sync + 'static) -> DataFusionError {
-    DataFusionError::External(Box::new(e))
+    tunnel(Report::new(BallistaStartFailed::new(Cause::of(e))))
 }

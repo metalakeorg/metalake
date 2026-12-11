@@ -16,7 +16,7 @@ pub const BUDGET: usize = 8192;
 pub const MATCH: [Match; 1] = [Match {
     slot: None,
     when: When::Otherwise,
-    target: Target::Gap("H9"),
+    target: Target::Condition("PIPELINE_ENGINE_FAILED"),
 }];
 
 /// `[[boundary.arroyo.project]]`: for each slot, the first row that holds gives its value.

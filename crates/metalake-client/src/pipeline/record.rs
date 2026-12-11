@@ -6,6 +6,10 @@ use std::future::Future;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use metalake::Storage;
+use metalake_errors::{
+    Cause, InternalErrorPipeline, InvalidPipelineName, PipelineAlreadyExists, PipelineLockNotAvailable,
+    PipelineNotFound, PipelineRecordWriteFailed,
+};
 use object_store::{ObjectStore, ObjectStoreExt, PutMode, PutOptions, PutPayload, UpdateVersion};
 use serde::{Deserialize, Serialize};
 
@@ -83,9 +87,7 @@ pub fn check_name(name: &str) -> Result<()> {
     if first && rest && name.len() <= 63 {
         return Ok(());
     }
-    Err(Error::usage(format!(
-        "{name:?} is not a pipeline's name: a lowercase letter, then lowercase letters, digits, `_` or `-`, at most 63"
-    )))
+    Err(Error::new(InvalidPipelineName::new(name)))
 }
 
 /// The pipelines of a lake, in its warehouse.
@@ -129,32 +131,34 @@ impl Records {
         match self.storage.store().put_opts(&path, payload(record)?, options).await {
             Ok(_) => Ok(()),
             Err(object_store::Error::AlreadyExists { .. }) => {
-                Err(Error::usage(format!("a pipeline {} exists", record.name)))
+                Err(Error::new(PipelineAlreadyExists::new(record.name.to_string())))
             }
-            Err(e) => Err(Error::failed(format!(
-                "the pipeline {} could not be kept: {e}",
-                record.name
+            Err(e) => Err(Error::new(PipelineRecordWriteFailed::new(
+                record.name.to_string(),
+                Cause::of(e),
             ))),
         }
     }
 
     pub async fn put(&self, record: &Record) -> Result<()> {
-        let bytes = serde_json::to_vec_pretty(record).map_err(|e| Error::failed(e.to_string()))?;
-        Ok(self.storage.put(&self.url(&record.name), bytes.into()).await?)
+        let bytes = serde_json::to_vec_pretty(record)
+            .map_err(|_| Error::new(InternalErrorPipeline::record_serialize_failed()))?;
+        self.storage.put(&self.url(&record.name), bytes.into()).await
     }
 
     /// Whether a pipeline has the name.
     pub async fn has(&self, name: &str) -> Result<bool> {
-        Ok(self.storage.exists(&self.url(name)).await?)
+        self.storage.exists(&self.url(name)).await
     }
 
     pub async fn get(&self, name: &str) -> Result<Record> {
         let url = self.url(name);
         if !self.storage.exists(&url).await? {
-            return Err(Error::usage(format!("there is no pipeline {name}")));
+            return Err(Error::new(PipelineNotFound::new(name)));
         }
         let bytes = self.storage.get(&url).await?;
-        serde_json::from_slice(&bytes).map_err(|e| Error::failed(format!("the pipeline {name} is unreadable: {e}")))
+        serde_json::from_slice(&bytes)
+            .map_err(|e| Error::new(InternalErrorPipeline::malformed_record_with(|s| s.cause(Cause::of(e)))))
     }
 
     /// Every pipeline, by name.
@@ -212,16 +216,13 @@ impl Records {
         let busy = |held: &str| {
             // `token host time`, or `host time` as a lock was first written.
             let parts: Vec<&str> = held.split(' ').collect();
-            let host = match parts.as_slice() {
-                [_, host, _] | [host, _] if !host.is_empty() => host,
-                _ => "another caller",
-            };
-            Error::conflict(
-                None,
-                format!("the pipeline {name} is being changed by {host}: try again once it is done"),
-            )
+            let unavailable = metalake_errors::PipelineLockNotAvailable::new(name);
+            Error::new(match parts.as_slice() {
+                [_, host, _] | [host, _] if !host.is_empty() => unavailable.host(*host),
+                _ => unavailable,
+            })
         };
-        let failed = |e: object_store::Error| Error::failed(format!("the pipeline {name} could not be locked: {e}"));
+        let failed = |e: object_store::Error| Error::new(PipelineLockNotAvailable::new(name).cause(Cause::of(e)));
         let lock = Lock {
             store: store.clone(),
             path: path.clone(),
@@ -322,7 +323,8 @@ async fn release(store: std::sync::Arc<dyn ObjectStore>, path: object_store::pat
 }
 
 fn payload(record: &Record) -> Result<PutPayload> {
-    let bytes = serde_json::to_vec_pretty(record).map_err(|e| Error::failed(e.to_string()))?;
+    let bytes =
+        serde_json::to_vec_pretty(record).map_err(|_| Error::new(InternalErrorPipeline::record_serialize_failed()))?;
     Ok(PutPayload::from(bytes))
 }
 
@@ -346,7 +348,9 @@ mod tests {
         let records = Records::new(Storage::in_memory(), "memory:///wh");
         records.create(&record("totals")).await.unwrap();
         let again = records.create(&record("totals")).await.unwrap_err();
-        assert!(again.message.contains("exists"), "{}", again.message);
+        let r = &again;
+        assert_eq!(r.condition().name(), "PIPELINE_ALREADY_EXISTS");
+        assert_eq!(r.param("pipeline").as_deref(), Some("totals"));
 
         let mut changed = records.get("totals").await.unwrap();
         changed.desired = Desired::Suspended;
@@ -369,7 +373,10 @@ mod tests {
         assert!(!records.storage.exists(&state).await.unwrap(), "its state goes with it");
         let names: Vec<String> = records.list().await.unwrap().into_iter().map(|r| r.name).collect();
         assert_eq!(names, ["b"]);
-        assert!(records.get("a").await.unwrap_err().message.contains("no pipeline"));
+        let missing = records.get("a").await.unwrap_err();
+        let r = &missing;
+        assert_eq!(r.condition().name(), "PIPELINE_NOT_FOUND");
+        assert_eq!(r.param("pipeline").as_deref(), Some("a"));
     }
 
     #[tokio::test]
@@ -393,18 +400,23 @@ mod tests {
         let held = records
             .locked("t", async {
                 let other = records.locked("t", async { Ok(()) }).await.unwrap_err();
-                assert!(other.message.contains("being changed"), "{}", other.message);
+                assert!(other.is("PIPELINE_LOCK_NOT_AVAILABLE"), "{other}");
                 assert!(
-                    other.message.contains(&super::super::runner::host()),
-                    "says who: {}",
-                    other.message
+                    other.to_string().contains(&super::super::runner::host()),
+                    "says who: {other}"
                 );
                 Ok(1)
             })
             .await
             .unwrap();
         assert_eq!(held, 1);
-        let failed: Result<()> = records.locked("t", async { Err(Error::failed("x")) }).await;
+        let failed: Result<()> = records
+            .locked("t", async {
+                Err(Error::new(metalake_errors::PipelineRunnerCommandFailed::new(
+                    metalake_errors::Cause::foreign("x"),
+                )))
+            })
+            .await;
         assert!(failed.is_err());
         records
             .locked("t", async { Ok(()) })
@@ -434,7 +446,7 @@ mod tests {
                 records.delete("t").await?;
                 // Dropped, its name is free, but not to change while its dropper holds it.
                 let other = records.locked("t", async { Ok(()) }).await.unwrap_err();
-                assert!(other.message.contains("being changed"), "{}", other.message);
+                assert!(other.is("PIPELINE_LOCK_NOT_AVAILABLE"), "{other}");
                 Ok(())
             })
             .await

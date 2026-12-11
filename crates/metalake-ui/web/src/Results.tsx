@@ -181,7 +181,7 @@ function Answer({ step, turns }: { step: Step; turns: ReactNode }) {
             {took}
           </div>
         )}
-        <Fails kind={fault?.kind} error={{ message: fault?.message ?? "it failed" }} />
+        <Fails kind={fault?.kind} error={{ message: fault?.detail ?? "it failed" }} />
       </>
     );
   }

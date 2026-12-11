@@ -15,7 +15,7 @@ use ring::rand::SystemRandom;
 use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use serde::Deserialize;
 
-use super::{error, http};
+use super::{error, failed, http};
 
 const SCOPE: &str = "https://www.googleapis.com/auth/sqlservice.login";
 const TOKEN_URI: &str = "https://oauth2.googleapis.com/token";
@@ -65,7 +65,7 @@ impl fmt::Debug for Identity {
 #[derive(Debug)]
 pub(crate) struct Gcp {
     /// The identity of a credentials file, if one is found: `Err` says why one named could not be read.
-    identity: Result<Option<Identity>, String>,
+    identity: Result<Option<Identity>, metalake_pg::Error>,
     /// The metadata server, `GCE_METADATA_HOST`'s when set.
     metadata: String,
 }
@@ -79,10 +79,17 @@ impl Gcp {
         let identity = match (var("GOOGLE_SERVICE_ACCOUNT_KEY"), named) {
             (Some(json), _) => read(&json, "GOOGLE_SERVICE_ACCOUNT_KEY").map(Some),
             (None, Some(path)) => std::fs::read_to_string(&path)
-                .map_err(|e| format!("{path}: {e}"))
+                .map_err(|e| {
+                    error(
+                        failed("gcp-iam")
+                            .path(path.as_str())
+                            .cause(metalake_errors::Cause::of(e))
+                            .own_credential(),
+                    )
+                })
                 .and_then(|json| read(&json, &path))
                 .map(Some),
-            (None, None) => Ok(gcloud_default().and_then(|json| read(&json, "gcloud's default").ok())),
+            (None, None) => Ok(gcloud_default().and_then(|(path, json)| read(&json, &path).ok())),
         };
         let metadata = var("GCE_METADATA_HOST").map_or_else(|| METADATA.to_string(), |host| format!("http://{host}"));
         Self { identity, metadata }
@@ -90,7 +97,7 @@ impl Gcp {
 
     async fn mint(&self) -> metalake_pg::Result<Password> {
         let client = http::client();
-        match self.identity.clone().map_err(|e| error(format!("gcp-iam: {e}")))? {
+        match self.identity.clone()? {
             Some(Identity::ServiceAccount {
                 client_email,
                 private_key,
@@ -106,8 +113,8 @@ impl Gcp {
                     ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
                     ("assertion", assertion.as_str()),
                 ];
-                let body = http::json(client.post(&token_uri).form(&form), "gcp-iam: Google's token service").await?;
-                http::token(&body, "gcp-iam: Google's token service")
+                let body = http::json(client.post(&token_uri).form(&form), "gcp-iam", "token-service").await?;
+                http::token(&body, "gcp-iam")
             }
             Some(Identity::AuthorizedUser {
                 client_id,
@@ -121,8 +128,8 @@ impl Gcp {
                     ("client_secret", client_secret.as_str()),
                     ("refresh_token", refresh_token.as_str()),
                 ];
-                let body = http::json(client.post(&token_uri).form(&form), "gcp-iam: Google's token service").await?;
-                http::token(&body, "gcp-iam: Google's token service")
+                let body = http::json(client.post(&token_uri).form(&form), "gcp-iam", "token-service").await?;
+                http::token(&body, "gcp-iam")
             }
             None => {
                 let url = format!(
@@ -133,8 +140,7 @@ impl Gcp {
                     .get(&url)
                     .query(&[("scopes", SCOPE)])
                     .header("Metadata-Flavor", "Google");
-                let what = "gcp-iam: no credentials file, and the metadata server";
-                http::token(&http::json(request, what).await?, what)
+                http::token(&http::json(request, "gcp-iam", "metadata-server").await?, "gcp-iam")
             }
         }
     }
@@ -146,14 +152,22 @@ impl Credential for Gcp {
     }
 }
 
-fn read(json: &str, from: &str) -> Result<Identity, String> {
-    serde_json::from_str(json)
-        .map_err(|e| format!("{from} is not a service account's key or a user's credentials: {e}"))
+fn read(json: &str, from: &str) -> metalake_pg::Result<Identity> {
+    serde_json::from_str(json).map_err(|e| {
+        error(
+            failed("gcp-iam")
+                .path(from)
+                .cause(metalake_errors::Cause::of(e))
+                .service_account_key(),
+        )
+    })
 }
 
-/// gcloud's application default credentials, where it writes them.
-fn gcloud_default() -> Option<String> {
-    std::fs::read_to_string(default_file()?).ok()
+/// gcloud's application default credentials: the file where it writes them, and what it holds.
+fn gcloud_default() -> Option<(String, String)> {
+    let file = default_file()?;
+    let json = std::fs::read_to_string(&file).ok()?;
+    Some((file.display().to_string(), json))
 }
 
 /// The file of gcloud's application default credentials, if this machine has one.
@@ -187,7 +201,14 @@ fn jwt(email: &str, key_pem: &str, key_id: &str, audience: &str, now: u64) -> me
         URL_SAFE_NO_PAD.encode(claims.to_string())
     );
     let der = pem_der(key_pem)?;
-    let pair = RsaKeyPair::from_pkcs8(&der).map_err(|e| error(format!("gcp-iam: the service account's key: {e}")))?;
+    let pair = RsaKeyPair::from_pkcs8(&der).map_err(|e| {
+        error(
+            failed("gcp-iam")
+                .part("key")
+                .cause(metalake_errors::Cause::of(e))
+                .service_account_key(),
+        )
+    })?;
     let mut signature = vec![0; pair.public().modulus_len()];
     pair.sign(
         &RSA_PKCS1_SHA256,
@@ -195,7 +216,7 @@ fn jwt(email: &str, key_pem: &str, key_id: &str, audience: &str, now: u64) -> me
         signed.as_bytes(),
         &mut signature,
     )
-    .map_err(|_| error("gcp-iam: signing the service account's JWT failed"))?;
+    .map_err(|_| error(failed("gcp-iam").part("signature").service_account_key()))?;
     Ok(format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature)))
 }
 
@@ -203,7 +224,14 @@ fn pem_der(pem: &str) -> metalake_pg::Result<Vec<u8>> {
     let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
     base64::engine::general_purpose::STANDARD
         .decode(body.trim())
-        .map_err(|e| error(format!("gcp-iam: the service account's key is not PEM: {e}")))
+        .map_err(|e| {
+            error(
+                failed("gcp-iam")
+                    .part("pem")
+                    .cause(metalake_errors::Cause::of(e))
+                    .service_account_key(),
+            )
+        })
 }
 
 #[cfg(test)]
@@ -303,6 +331,9 @@ mod tests {
     async fn refusal_said() {
         let (address, _got) = http::tests::answering(400, r#"{"error":"invalid_grant","error_description":"bad"}"#);
         let refused = account(&address).mint().await.unwrap_err().to_string();
-        assert!(refused.contains("refused: bad"), "{refused}");
+        assert!(
+            refused.contains("(token service refused)") && refused.ends_with(": bad"),
+            "{refused}"
+        );
     }
 }

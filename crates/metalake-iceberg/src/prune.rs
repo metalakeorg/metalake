@@ -63,7 +63,7 @@ async fn read_all(storage: &Storage, paths: Vec<String>) -> Result<Vec<(String, 
             async move {
                 match storage.get(&path).await {
                     Ok(bytes) => Ok(Some((path, bytes))),
-                    Err(e) if e.is_missing_object() => Ok(None),
+                    Err(e) if e.is("STORAGE_OBJECT_NOT_FOUND") => Ok(None),
                     Err(e) => Err(e),
                 }
             }

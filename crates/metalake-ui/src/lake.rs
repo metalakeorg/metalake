@@ -9,11 +9,12 @@ use datafusion::arrow::datatypes::{Int64Type, SchemaRef, UInt64Type};
 use datafusion::arrow::ipc::writer::StreamWriter;
 use futures_util::{StreamExt, TryStreamExt};
 use metalake_client::{Lake, Prepared, Session, SourcedStep, Step};
+use metalake_errors::{Cause, InternalErrorClient, MissingStatement};
 
 use crate::api::{
-    Answer, Backend, Column, Commit, Fault, IcebergState, Kind, Mark, Marks, Named, Ref, RefDetails, Rows,
-    SchemaDetails, SchemaSummary, Size, Snapshot, Statement, Status, StepAnswer, StepAnswers, StepOutcome, Table,
-    TableDetails, TableSummary,
+    Answer, Backend, Column, Commit, Fault, IcebergState, Mark, Marks, Named, Ref, RefDetails, Rows, SchemaDetails,
+    SchemaSummary, Size, Snapshot, Statement, Status, StepAnswer, StepAnswers, StepOutcome, Table, TableDetails,
+    TableSummary,
 };
 
 /// A run's state between its statements: the session they share, those left, and whether one failed.
@@ -39,7 +40,7 @@ async fn answer(session: &Session, step: Step, limit: usize) -> Result<StepOutco
         .read()?
         .try_collect()
         .await
-        .map_err(metalake_client::Error::from)?;
+        .map_err(metalake_errors_transport::codec::datafusion::report)?;
     let schema = prepared.schema();
     // A write answers one row: its commit, none when it changed nothing, and its count.
     if let (Ok(commit), Ok(count)) = (schema.index_of("commit"), schema.index_of("count"))
@@ -69,7 +70,7 @@ async fn first_rows(prepared: &Prepared, limit: usize) -> Result<Rows, Fault> {
     let mut stream = prepared.read()?;
     let (mut batches, mut rows, mut truncated) = (Vec::<RecordBatch>::new(), 0, false);
     while let Some(batch) = stream.next().await {
-        let batch = batch.map_err(metalake_client::Error::from)?;
+        let batch = batch.map_err(metalake_errors_transport::codec::datafusion::report)?;
         if batch.num_rows() == 0 {
             continue;
         }
@@ -103,7 +104,7 @@ fn arrow_of(schema: &SchemaRef, batches: &[RecordBatch]) -> Result<Vec<u8>, Faul
         }
         writer.finish()
     })();
-    written.map_err(|e| Fault::new(Kind::Failed, format!("the rows could not be written as Arrow: {e}")))?;
+    written.map_err(|e| Fault::new(InternalErrorClient::arrow_stream_write_failed(Cause::of(e))))?;
     Ok(arrow)
 }
 
@@ -207,7 +208,7 @@ impl Backend for Lake {
             // A text that cannot be split fails as a whole, before any statement runs.
             let steps: VecDeque<SourcedStep> = Session::sourced_steps(&statement.sql)?.into();
             if steps.is_empty() {
-                return Err(Fault::new(Kind::Usage, "no statement to run"));
+                return Err(Fault::new(MissingStatement::new().empty_text()));
             }
             // One session for the run, as a SQL editor's: what a statement sets, the next sees.
             let session = Session::new(self).await?;
@@ -400,22 +401,5 @@ fn size(s: metalake_client::Size) -> Size {
         tables: s.tables,
         rows: s.rows,
         bytes: s.bytes,
-    }
-}
-
-impl From<metalake_client::Error> for Fault {
-    fn from(e: metalake_client::Error) -> Self {
-        Fault {
-            kind: match e.kind {
-                metalake_client::Kind::Usage => Kind::Usage,
-                metalake_client::Kind::Failed => Kind::Failed,
-                metalake_client::Kind::Conflict => Kind::Conflict,
-                metalake_client::Kind::Unknown => Kind::Unknown,
-            },
-            message: e.message,
-            rule: e.rule,
-            code: e.code,
-            retryable: e.retryable,
-        }
     }
 }

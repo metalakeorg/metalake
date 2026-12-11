@@ -8,7 +8,8 @@ use metalake_client::{
     EngineConfig, EngineKind, Error, Lake, MaintainRequest, MergeRequest, PipelineOptions, RefKind, RegisterRequest,
     RegisterSchemaRequest, Retention, Session, Task, duration,
 };
-use pyo3::exceptions::PyValueError;
+use metalake_errors::{CannotMoveToPointWithEngines, MissingRegisterTable, RefNotFound};
+use metalake_errors_transport::report::Report;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 
@@ -81,8 +82,13 @@ impl PyLake {
 
     fn new(py: Python<'_>, reached: metalake_client::Result<(Lake, Session)>) -> PyResult<Self> {
         let (lake, session) = reached.map_err(|e| to_python(py, e))?;
+        // By its directory, or by its schema for a lake its environment names alone: never by its Postgres, which may
+        // carry a password.
+        let name = lake
+            .directory()
+            .map_or_else(|| lake.schema().to_owned(), |d| d.display().to_string());
         Ok(Self {
-            owner: Owner::here(),
+            owner: Owner::here(&name),
             lake: Arc::new(lake),
             session: Arc::new(session),
             following: Arc::new(Following::new()),
@@ -296,21 +302,15 @@ impl PyLake {
             // The ref is there: what is left to refuse is the point.
             match lake.find_ref(&name).await {
                 Ok(_) => Ok(Some(true)),
-                Err(e) => Err(Error::usage(e.to_string())),
+                Err(e) => Err(e),
             }
         })?
         .map_err(|e| to_python(py, e))?;
         let Some(at_point) = at_point else {
-            return Err(to_python(py, Error::usage(format!("no ref {}", r#ref))));
+            return Err(to_python(py, Error::new(RefNotFound::new(r#ref).session())));
         };
         if at_point && self.following.engaged.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(to_python(
-                py,
-                Error::usage(format!(
-                    "{}: the engines lake.iceberg connected follow a ref, not a point in it; a tag at that point is one",
-                    r#ref
-                )),
-            ));
+            return Err(to_python(py, Error::new(CannotMoveToPointWithEngines::new(r#ref))));
         }
         if at_point {
             let (session, on) = (self.session.clone(), r#ref.clone());
@@ -520,7 +520,11 @@ impl PyLake {
         on: Option<String>,
     ) -> PyResult<PyRegistered> {
         self.owner.check(py, "Lake")?;
-        let table = table.ok_or_else(|| PyValueError::new_err("register needs the table: register(source, table)"))?;
+        let table = table.ok_or_else(|| {
+            let mut missing = MissingRegisterTable::new();
+            missing.r#ref = on.clone().map(Into::into);
+            pyo3::PyErr::from(Report::new(missing))
+        })?;
         let partition = partition
             .map(|p| {
                 p.iter()

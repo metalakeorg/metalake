@@ -18,7 +18,7 @@ use datafusion::arrow::datatypes::{DataType, Field, FieldRef, Schema, SchemaRef}
 use datafusion::catalog::default_table_source::provider_as_source;
 use datafusion::catalog::streaming::StreamingTable;
 use datafusion::catalog::{Session, TableProvider};
-use datafusion::common::{Column, DFSchema, DFSchemaRef, JoinType, TableReference, exec_err};
+use datafusion::common::{Column, DFSchema, DFSchemaRef, JoinType, TableReference};
 use datafusion::datasource::TableType;
 use datafusion::datasource::sink::DataSink;
 use datafusion::error::Result;
@@ -34,8 +34,9 @@ use datafusion::physical_plan::{DisplayAs, DisplayFormatType, ExecutionPlan};
 use futures_util::{TryStreamExt, stream};
 use metalake::vectors::{Deletes, FILE_ID, POSITION};
 use metalake::{Scan, TableWriter, WriteOptions};
+use metalake_errors::MergeCardinalityViolation;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
-use crate::catalog::external;
 use crate::details;
 use crate::sink::{mark, session};
 use crate::table::{MetaTable, no_input};
@@ -145,7 +146,10 @@ pub(crate) async fn plan(
     on: Expr,
     clauses: Vec<MergeIntoClause>,
 ) -> Result<Arc<dyn ExecutionPlan>> {
-    table.on.writable().map_err(external)?;
+    table
+        .on
+        .writable()
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
     let schema = table.table.schema().clone();
     let sink = Merge::new(table.clone(), source, combined, on, clauses, state)?;
     Ok(no_input(schema, sink))
@@ -338,8 +342,8 @@ impl DataSink for Merge {
             ..
         } = &self.table;
         let mut joined = execute_stream(self.joined(context).await?, context.clone())?;
-        let mut writer =
-            TableWriter::new(catalog, table, storage.clone(), WriteOptions::default()).map_err(external)?;
+        let mut writer = TableWriter::new(catalog, table, storage.clone(), WriteOptions::default())
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         let mut deletes = Deletes::new();
         let (mut affected, mut marked) = (0, 0);
         while let Some(batch) = joined.try_next().await? {
@@ -375,13 +379,13 @@ impl DataSink for Merge {
                         writer
                             .write(&self.row(&rows, true, assigned)?)
                             .await
-                            .map_err(external)?;
+                            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
                     }
                     Action::Insert(assigned) => {
                         writer
                             .write(&self.row(&rows, false, assigned)?)
                             .await
-                            .map_err(external)?;
+                            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
                     }
                 }
             }
@@ -389,15 +393,20 @@ impl DataSink for Merge {
         // A row taken twice would depend on the order of the source: the standard refuses it.
         let distinct: u64 = deletes.files().values().map(|v| v.cardinality()).sum();
         if distinct != marked {
-            return exec_err!("merge into: a row of {} matches more than one source row", table.name());
+            return Err(tunnel(Report::new(MergeCardinalityViolation::new(table.name()))));
         }
-        let files = writer.finish().await.map_err(external)?;
+        let files = writer
+            .finish()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
         if !deletes.is_empty() || !files.is_empty() {
             let mut transaction = on.transaction().append(files).delete(table, storage, deletes);
             if self.inserts {
                 transaction = transaction.expect_unchanged(table);
             }
-            details::commit(transaction, context).await.map_err(external)?;
+            details::commit(transaction, context)
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             details::merged(context, affected - marked, marked);
         }
         Ok(affected)

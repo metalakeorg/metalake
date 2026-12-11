@@ -11,6 +11,7 @@ use bytes::Bytes;
 use futures_util::future::try_join_all;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use metalake::{Error, ListedFile, Ref, Result, Scan, Storage, Table, TableSnapshot, listed_vector};
+use metalake_errors::{Cause, InternalErrorIcebergServer, RefNotFound};
 
 use crate::project::deletes::position_deletes;
 use crate::project::manifest::{
@@ -58,7 +59,7 @@ fn delete_path(location: &str, file: &ListedFile, sequence: i64) -> String {
 fn known<'a>(refs: &'a [Ref], name: &str) -> Result<&'a Ref> {
     refs.iter()
         .find(|r| r.name() == name)
-        .ok_or_else(|| Error::NotFound(format!("ref {name}")))
+        .ok_or_else(|| Error::new(RefNotFound::new(name).iceberg_server()))
 }
 
 /// The rows of `table`, on the ref `served` a client is connected to, and only the snapshots served (REST-5).
@@ -133,7 +134,11 @@ async fn materialize<'f>(
     let mut puts: Vec<(String, Bytes)> = Vec::new();
     for file in files {
         if file.path.is_none() && new(file.begin_seq) {
-            let held = || Error::Corrupt(format!("file {} has no bytes", file.file_id));
+            let held = || {
+                Error::new(InternalErrorIcebergServer::missing_file_content(
+                    file.file_id.to_string(),
+                ))
+            };
             let bytes = file.content.clone().ok_or_else(held)?;
             puts.push((served_path(location, file), bytes.into()));
         }
@@ -303,7 +308,11 @@ async fn generate(
     let deletes = materialize(&files, location, storage, base.since).await?;
 
     let definition = &rows.definition;
-    let unread = || Error::Corrupt(format!("schema {} of snapshot {at} not read", snapshot.schema_seq));
+    let unread = || {
+        Error::new(InternalErrorIcebergServer::snapshot_definition_not_found(
+            snapshot.schema_seq,
+        ))
+    };
     let fields = rows.schemas.get(&snapshot.schema_seq).ok_or_else(unread)?;
     let types: HashMap<i32, String> = fields
         .as_array()
@@ -402,7 +411,12 @@ async fn added_at_once(
 /// The metadata a load serves, as the file that holds it and where it lies. A ref can change it with no new sequence, so
 /// its name carries its content.
 fn rendered(location: &str, served: &TableMetadata) -> Result<(String, Bytes)> {
-    let body = serde_json::to_vec(served).map_err(|e| Error::Corrupt(format!("metadata of {location}: {e}")))?;
+    let body = serde_json::to_vec(served).map_err(|e| {
+        Error::new(InternalErrorIcebergServer::table_metadata_serialize_failed(
+            location,
+            Cause::of(e),
+        ))
+    })?;
     let mut hasher = DefaultHasher::new();
     body.hash(&mut hasher);
     let (sequence, content) = (served.last_sequence_number, hasher.finish());
@@ -782,7 +796,9 @@ mod tests {
                 let written = &written;
                 async move {
                     if written.borrow().len() == cut {
-                        return Err(Error::Corrupt("cut".into()));
+                        return Err(Error::new(metalake_errors::StorageWriteFailed::new(
+                            metalake_errors::Cause::foreign("cut"),
+                        )));
                     }
                     written.borrow_mut().push(path);
                     Ok(())

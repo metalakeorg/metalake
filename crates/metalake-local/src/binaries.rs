@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
 
+use metalake_errors::{Cause, HomeDirectoryNotFound, PostgresBinaryRunFailed, PostgresBinaryVersionMismatch};
 use postgresql_archive::VersionReq;
 use postgresql_archive::blocking::{extract, get_archive};
 use postgresql_archive::configuration::theseus::URL;
@@ -48,10 +49,14 @@ impl Binaries {
         let binaries = Self { bin };
         let found = binaries.major()?;
         if found != MAJOR {
-            return Err(Error::Binaries(format!(
-                "{} is Postgres {found}, and this metalake runs {MAJOR}",
-                binaries.bin.display()
-            )));
+            return Err(Error::new(
+                PostgresBinaryVersionMismatch::new(
+                    binaries.bin.display().to_string(),
+                    found.to_string(),
+                    MAJOR.to_string(),
+                )
+                .other_major(),
+            ));
         }
         Ok(binaries)
     }
@@ -70,22 +75,37 @@ impl Binaries {
             .tool("pg_ctl")
             .arg("--version")
             .output()
-            .map_err(|e| Error::Binaries(format!("{}: {e}", self.bin.display())))?;
+            .map_err(|e| Error::new(PostgresBinaryRunFailed::new().cause(Cause::of(e))))?;
         let version = String::from_utf8_lossy(&output.stdout);
         let major = version
             .split_whitespace()
             .last()
             .and_then(|v| v.split('.').next())
             .and_then(|v| v.parse().ok());
-        major.ok_or_else(|| Error::Binaries(format!("{}: pg_ctl says {version}", self.bin.display())))
+        major.ok_or_else(|| {
+            Error::new(
+                PostgresBinaryVersionMismatch::new(self.bin.display().to_string(), version.trim(), MAJOR.to_string())
+                    .unreadable(),
+            )
+        })
     }
 }
 
 /// Fetches the binaries into `target`, which appears whole or not at all.
 fn fetch(target: &Path) -> Result<()> {
     let wanted = VersionReq::parse(&format!("={MAJOR}")).expect("a version requirement");
-    let (_, archive) = get_archive(URL, &wanted)?;
-    extract(URL, &archive, target)?;
+    let (_, archive) = get_archive(URL, &wanted).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArtifactDownloadFailed::new(
+            URL,
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
+    extract(URL, &archive, target).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArtifactDownloadFailed::new(
+            URL,
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     Ok(())
 }
 
@@ -93,5 +113,5 @@ fn home() -> Result<PathBuf> {
     env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .ok_or_else(|| Error::Binaries(format!("no home directory: set {ENVIRONMENT}")))
+        .ok_or_else(|| Error::new(HomeDirectoryNotFound::new(ENVIRONMENT).binary()))
 }

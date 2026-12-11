@@ -5,8 +5,12 @@
 
 use std::sync::Arc;
 
+use metalake_errors::{
+    AmbiguousPostgresCredential, BuildFeatureNotEnabled, CannotSendCredentialToUnverifiedPostgres,
+    InvalidCredentialMethod,
+};
+use metalake_pg::Credential;
 use metalake_pg::tls::SslMode;
-use metalake_pg::{Credential, ErrorKind};
 
 #[cfg(feature = "s3")]
 mod aws;
@@ -49,7 +53,7 @@ impl Auth {
             "gcp-iam" => Self::GcpIam,
             "azure-entra" => Self::AzureEntra,
             other => {
-                return Err(error(format!("auth `{other}` is none of {}", Self::NAMES.join(", "))).into());
+                return Err(metalake_pg::Error::new(InvalidCredentialMethod::new(name, other)));
             }
         })
     }
@@ -80,12 +84,7 @@ impl Auth {
     #[cfg_attr(not(feature = "s3"), allow(unused_variables))]
     pub fn credential(self, postgres: &str) -> crate::Result<Option<Arc<dyn Credential>>> {
         #[allow(unused_variables)]
-        let unbuilt = |cloud: &str| {
-            error(format!(
-                "auth `{}` needs this build's {cloud} support, which it was built without",
-                self.name()
-            ))
-        };
+        let unbuilt = |cloud: &str| metalake_pg::Error::new(BuildFeatureNotEnabled::new(cloud).cloud_credential());
         match self {
             Self::Password => Ok(None),
             #[cfg(feature = "s3")]
@@ -113,22 +112,18 @@ impl Auth {
         }
         let name = self.name();
         if crate::environment::has_password(postgres) {
-            return Err(error(format!(
-                "auth `{name}` signs in with a token: the connection string names a password"
-            ))
-            .into());
+            return Err(metalake_pg::Error::new(
+                AmbiguousPostgresCredential::new(name).connection_string_credential(),
+            ));
         }
         let (_, tls) = metalake_pg::tls::split(postgres)?;
         let postgres = match (tls.named, tls.mode) {
             (false, _) => with_mode(postgres, "verify-full"),
             (true, mode) if mode >= SslMode::VerifyCa => postgres.to_string(),
             (true, _) => {
-                return Err(error(format!(
-                    "auth `{name}` sends a token, which goes only to a server whose certificate is checked: \
-                     sslmode verify-full or verify-ca, with sslrootcert naming the server's CA (RDS's bundle, \
-                     a Cloud SQL instance's) unless the system's roots hold it"
-                ))
-                .into());
+                return Err(metalake_pg::Error::new(CannotSendCredentialToUnverifiedPostgres::new(
+                    name,
+                )));
             }
         };
         let credential = self.credential(&postgres)?;
@@ -146,8 +141,17 @@ fn with_mode(postgres: &str, mode: &str) -> String {
     }
 }
 
-pub(crate) fn error(message: impl Into<String>) -> metalake_pg::Error {
-    metalake_pg::Error::new(ErrorKind::Postgres, message)
+/// A failure of a cloud's identity, for the credentials of the cloud features: CLOUD_CREDENTIAL_FAILED, as each site
+/// says it.
+#[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
+pub(crate) fn error(condition: metalake_errors::CloudCredentialFailed) -> metalake_pg::Error {
+    metalake_pg::Error::new(condition)
+}
+
+/// A credential of `provider` that failed, to say how on.
+#[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
+pub(crate) fn failed(provider: &str) -> metalake_errors::CloudCredentialFailed {
+    metalake_errors::CloudCredentialFailed::new().provider(provider)
 }
 
 #[cfg(test)]
@@ -159,11 +163,10 @@ mod tests {
         for name in Auth::NAMES {
             assert_eq!(Auth::parse(name).unwrap().name(), name);
         }
-        let refused = Auth::parse("kerberos").unwrap_err().to_string();
-        assert!(
-            refused.contains("auth `kerberos` is none of password, aws-iam"),
-            "{refused}"
-        );
+        let refused = Auth::parse("kerberos").unwrap_err();
+        let report = &refused;
+        assert_eq!(report.condition().name(), "INVALID_CREDENTIAL_METHOD");
+        assert_eq!(report.param("value").as_deref(), Some("kerberos"));
         assert!(Auth::Password.credential("host=h user=u").unwrap().is_none());
     }
 
@@ -175,7 +178,11 @@ mod tests {
         for name in Auth::NAMES {
             assert_eq!(Auth::named(Some(name)).unwrap().name(), name);
         }
-        assert!(Auth::named(Some("kerberos")).is_err());
+        let refused = Auth::named(Some("kerberos")).unwrap_err();
+        assert_eq!(
+            Some(&refused).map(|r| r.condition().name()),
+            Some("INVALID_CREDENTIAL_METHOD".into())
+        );
     }
 
     #[test]
@@ -184,14 +191,28 @@ mod tests {
         assert_eq!((kept.as_str(), none.is_none()), ("host=h user=u sslmode=disable", true));
 
         for auth in [Auth::AwsIam, Auth::GcpIam, Auth::AzureEntra] {
-            for refused in [
-                "host=h user=u sslmode=require",
-                "postgresql://u@h/db?sslmode=prefer",
-                "host=h user=u password=p sslmode=verify-full",
-                "postgresql://u:p@h/db",
+            for (refused, condition) in [
+                (
+                    "host=h user=u sslmode=require",
+                    "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES",
+                ),
+                (
+                    "postgresql://u@h/db?sslmode=prefer",
+                    "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES",
+                ),
+                (
+                    "host=h user=u password=p sslmode=verify-full",
+                    "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL",
+                ),
+                (
+                    "postgresql://u:p@h/db",
+                    "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL",
+                ),
             ] {
-                let error = auth.prepared(refused).expect_err(refused).to_string();
-                assert!(error.contains(&format!("auth `{}`", auth.name())), "{error}");
+                let error = auth.prepared(refused).expect_err(refused);
+                let report = &error;
+                assert_eq!(report.condition().name(), condition, "{refused}");
+                assert_eq!(report.param("credential").as_deref(), Some(auth.name()), "{refused}");
             }
         }
     }

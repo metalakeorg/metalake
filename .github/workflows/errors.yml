@@ -10,12 +10,14 @@ on:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
       - crates/metalake-errors-transport/**
+      - crates/metalake-py/python/metalake/_conditions.py
       - .github/workflows/errors.yml
   pull_request:
     paths:
       - crates/metalake-errors/**
       - crates/metalake-errors-gen/**
       - crates/metalake-errors-transport/**
+      - crates/metalake-py/python/metalake/_conditions.py
       - .github/workflows/errors.yml
   workflow_dispatch:
 
@@ -55,20 +57,20 @@ jobs:
           cargo run -q -p metalake-errors-gen -- transport --check \
             --conditions crates/metalake-errors/conditions.toml --vocabulary crates/metalake-errors/vocabulary.toml \
             --concepts crates/metalake-errors/concepts.toml --transport $T/transport.toml --glossary $T/glossary.toml \
-            --python $T/generated/_conditions.py --ts $T/generated/conditions.ts --sql $T/generated/raise.sql \
+            --python crates/metalake-py/python/metalake/_conditions.py --ts $T/generated/conditions.ts --sql $T/generated/raise.sql \
             --vectors $T/vectores.json
       - name: Format
         run: cargo fmt -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport --check
       - name: Clippy
         run: >-
           cargo clippy -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport
-          --features metalake-errors-transport/python --all-targets -- -D warnings
+          --features metalake-errors-transport/python-embed,metalake-errors-transport/parquet --all-targets -- -D warnings
       # The generator against its canon (byte for byte), the catalog against its registry, the generated code, and the
       # transport: its rules and their mutations, its codecs, its vectors, the legacy probes.
       - name: Tests
         run: >-
           cargo test -p metalake-errors-gen -p metalake-errors -p metalake-errors-transport
-          --features metalake-errors-transport/python
+          --features metalake-errors-transport/python-embed,metalake-errors-transport/parquet
       - name: Transport in Python, TypeScript and SQL
         run: |
           E=crates/metalake-errors-transport/ejemplares

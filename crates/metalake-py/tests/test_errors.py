@@ -39,7 +39,7 @@ def command(directory, *args):
         (["merge", "dev", "--check"], 3, lambda lake: lake.merge("dev", check=True), metalake.ConflictError),
         (["merge", "dev"], 3, lambda lake: lake.merge("dev"), metalake.ConflictError),
         (["maintain", "expire", "--table", "default.t"], 2, lambda lake: lake.maintain("expire", table="default.t"), metalake.UsageError),
-        (["log", "nobody"], 1, lambda lake: lake.log("nobody"), metalake.MetaLakeError),
+        (["log", "nobody"], 2, lambda lake: lake.log("nobody"), metalake.UsageError),
         (["sql", "select * from nowhere"], 1, lambda lake: lake.sql("select * from nowhere"), metalake.MetaLakeError),
     ],
 )
@@ -47,7 +47,8 @@ def test_exit_code_matches_exception(lake, directory, args, code, call, exceptio
     assert command(directory, *args) == code
     with pytest.raises(metalake.MetaLakeError) as raised:
         call(lake)
-    assert type(raised.value) is exception
+    # The condition's own class, under the base of its kind.
+    assert isinstance(raised.value, exception)
 
 
 def test_error_hierarchy():
@@ -75,8 +76,10 @@ def test_unknown_outcome_error(tmp_path):
             yield pyarrow.record_batch([[1]], schema=schema)
             lake.close()
 
-        with pytest.raises(metalake.UnknownOutcomeError) as raised:
+        # The commit then asks the closed pool for a connection: nothing was sent, so the write failed, and says so.
+        with pytest.raises(metalake.MetaLakeError) as raised:
             lake.table("t").append(pyarrow.RecordBatchReader.from_batches(schema, batches()))
+        assert raised.value.condition == "POSTGRES_CONNECT_FAILED", raised.value
         assert raised.value.retryable is False
     finally:
         metalake._cli(["metalake", "--lake", str(tmp_path), "stop"])
@@ -85,16 +88,28 @@ def test_unknown_outcome_error(tmp_path):
 @pytest.mark.parametrize(
     "error",
     [
-        metalake.MetaLakeError("it failed", "CMT-6", "40001", True),
-        metalake.ConflictError("it conflicts", "DV-4", "40001", False),
-        metalake.UsageError("wrong"),
+        metalake.errors.lookup("POSTGRES_ERROR")(
+            "it failed",
+            condition="POSTGRES_ERROR",
+            params={"postgres_sqlstate": "40001", "rule": "CMT-6"},
+            instance="0" * 32,
+            site="f.rs:1",
+        ),
+        metalake.errors.lookup("TABLE_SNAPSHOT_CONFLICT")(
+            "it conflicts", condition="TABLE_SNAPSHOT_CONFLICT", params={"table": "demo.t"}, instance="0" * 32, site="f.rs:1"
+        ),
+        metalake.errors.lookup("MISSING_STATEMENT")(
+            "wrong", condition="MISSING_STATEMENT.EMPTY_TEXT", params={}, instance="0" * 32, site="f.rs:1"
+        ),
     ],
 )
 def test_error_pickle_round_trip(error):
     again = pickle.loads(pickle.dumps(error))
     assert type(again) is type(error)
-    assert (str(again), again.rule, again.code, again.retryable) == (
+    assert (str(again), again.condition, again.params, again.rule, again.code, again.retryable) == (
         str(error),
+        error.condition,
+        error.params,
         error.rule,
         error.code,
         error.retryable,

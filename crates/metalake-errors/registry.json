@@ -89,6 +89,41 @@
    },
    "firma_provisional": true
   },
+  "ARROW_CAST_FAILED.DEFAULT_TYPE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.OVERFLOW": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.REQUIRED_MISSING": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
   "ARROW_READ_FAILED": {
    "tipo": "frontera",
    "claves": [
@@ -123,6 +158,17 @@
     "cause": "cause!"
    },
    "firma_provisional": true
+  },
+  "ARROYO_CHANGE_UNKNOWN": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "change": "value!",
+    "seq": "commit_seq"
+   }
   },
   "ARTIFACT_CHECKSUM_MISMATCH": {
    "tipo": "condicion",
@@ -342,8 +388,8 @@
    "sqlstate": "55000",
    "estado": "activo",
    "firma": {
-    "seq": "commit_seq!",
-    "commit": "commit_seq!"
+    "commit": "commit_seq!",
+    "seq": "commit_seq"
    }
   },
   "CANNOT_MERGE_REF": {
@@ -581,6 +627,13 @@
     "certificate": "path!"
    }
   },
+  "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
+  },
   "CERTIFICATE_NOT_FOUND.ROOT_FILE": {
    "tipo": "subcondicion",
    "claves": [
@@ -616,6 +669,78 @@
    "firma": {
     "row": "number!"
    }
+  },
+  "CLI_OUTPUT_WRITE_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "CLOUD_CREDENTIAL_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo",
+   "firma": {
+    "status": "number",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "CLOUD_CREDENTIAL_FAILED.LOCATION": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
   },
   "COLUMN_ALREADY_EXISTS": {
    "tipo": "condicion",
@@ -746,7 +871,7 @@
    "sqlstate": "40001",
    "estado": "activo",
    "firma": {
-    "row": "number!"
+    "row": "number"
    }
   },
   "CONCURRENT_TABLE_DROP": {
@@ -776,6 +901,29 @@
    "estado": "activo",
    "firma": {
     "file": "path!",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "CURSOR_FILE_WRITE_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "file": "path!",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "DATAFUSION_ERROR": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX000",
+   "estado": "activo",
+   "firma": {
     "cause": "cause!"
    },
    "firma_provisional": true
@@ -940,8 +1088,16 @@
    "estado": "activo",
    "firma": {
     "engine": "identifier!",
-    "cause": "cause!"
+    "option": "identifier",
+    "cause": "cause"
    }
+  },
+  "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M01",
+   "estado": "activo"
   },
   "ENGINE_CREDENTIAL_NOT_FOUND": {
    "tipo": "condicion",
@@ -1052,9 +1208,11 @@
    "estado": "activo",
    "firma": {
     "engine": "identifier",
-    "cause": "cause!",
     "url": "url",
-    "status": "number"
+    "status": "number",
+    "error_class": "identifier",
+    "engine_sqlstate": "value",
+    "cause": "cause!"
    }
   },
   "ENGINE_TLS_SETUP_FAILED": {
@@ -1308,6 +1466,248 @@
    "sqlstate": "42704",
    "estado": "activo"
   },
+  "ICEBERG_ACCESS_DENIED": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo",
+   "firma": {}
+  },
+  "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo"
+  },
+  "ICEBERG_ACCESS_DENIED.SESSION_REFUSED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo"
+  },
+  "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo"
+  },
+  "ICEBERG_COMMIT_CONFLICT": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "40001",
+   "estado": "activo",
+   "firma": {
+    "reason": "value!"
+   }
+  },
+  "ICEBERG_REF_READ_ONLY": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "25006",
+   "estado": "activo",
+   "firma": {
+    "ref": "ref_name!"
+   }
+  },
+  "ICEBERG_REQUEST_INVALID": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "action": "identifier",
+    "feature": "identifier",
+    "part": "identifier",
+    "property": "identifier",
+    "column": "identifier",
+    "field": "identifier",
+    "type": "type_name",
+    "value": "value",
+    "expected": "value",
+    "partition_spec": "number",
+    "format_version": "version",
+    "path": "path",
+    "cause": "cause"
+   }
+  },
+  "ICEBERG_REQUEST_INVALID.COLUMN_MOVED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MADE_REQUIRED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MALFORMED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MANY_REFS": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MISSING_PART": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NOT_ALONE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NOT_FOUND": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SENT_TWICE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.UNASSERTED_REF": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.UNSUPPORTED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.WRONG_TARGET": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_ROUTE_NOT_FOUND": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58P01",
+   "estado": "activo",
+   "firma": {
+    "path": "path!"
+   }
+  },
   "ICEBERG_SERVER_NOT_STOPPED": {
    "tipo": "condicion",
    "claves": [
@@ -1366,11 +1766,11 @@
    "sqlstate": "08001",
    "estado": "activo",
    "firma": {
-    "cause": "cause!",
-    "exit_code": "number!",
-    "log": "path!",
+    "exit_code": "number",
+    "log": "path",
     "wait": "duration",
-    "files": "list"
+    "files": "list",
+    "cause": "cause!"
    }
   },
   "ICEBERG_SERVER_START_FAILED.EXITED": {
@@ -1406,6 +1806,17 @@
    "sqlstate": "08001",
    "estado": "activo"
   },
+  "IDEMPOTENCY_KEY_TAKEN": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "40001",
+   "estado": "activo",
+   "firma": {
+    "key": "list!",
+    "table": "qualified_name!"
+   }
+  },
   "IDEMPOTENCY_VERSION_MISMATCH": {
    "tipo": "condicion",
    "claves": [
@@ -1419,7 +1830,7 @@
    "estado": "activo",
    "firma": {
     "value": "value!",
-    "expected": "value!"
+    "expected": "value"
    }
   },
   "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION": {
@@ -1443,6 +1854,17 @@
    ],
    "sqlstate": "22023",
    "estado": "activo"
+  },
+  "INGEST_INPUT_READ_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause!"
+   },
+   "firma_provisional": true
   },
   "INTERNAL_ERROR_CLIENT": {
    "tipo": "interna",
@@ -1542,6 +1964,17 @@
    "estado": "activo",
    "firma": {
     "artifact": "url!"
+   },
+   "firma_provisional": true
+  },
+  "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX000",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause!"
    },
    "firma_provisional": true
   },
@@ -2806,11 +3239,42 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "function": "identifier",
-    "expected": "value",
     "statement": "sql!",
-    "cause": "cause!"
+    "function": "identifier",
+    "argument": "identifier",
+    "value": "value",
+    "count": "number",
+    "expected": "value",
+    "cause": "cause"
    }
+  },
+  "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
   },
   "INVALID_CHANGE_FEED_RANGE": {
    "tipo": "condicion",
@@ -2949,6 +3413,17 @@
    "sqlstate": "42601",
    "estado": "activo"
   },
+  "INVALID_CLI_ARGUMENTS": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "argument": "identifier",
+    "cause": "cause"
+   }
+  },
   "INVALID_CLUSTER_KEY": {
    "tipo": "condicion",
    "claves": [
@@ -3012,7 +3487,7 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "commit": "commit_seq!"
+    "commit": "commit_seq"
    }
   },
   "INVALID_CONNECTION_STRING": {
@@ -3086,9 +3561,9 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
+    "column": "identifier",
     "table": "qualified_name",
-    "cause": "cause",
-    "column": "identifier!"
+    "cause": "cause"
    }
   },
   "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH": {
@@ -3140,6 +3615,7 @@
    "firma": {
     "option": "identifier!",
     "value": "value",
+    "expected": "value",
     "cause": "cause"
    }
   },
@@ -3173,6 +3649,13 @@
    "puntos": [
     "E0182"
    ],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
    "sqlstate": "22023",
    "estado": "activo"
   },
@@ -3599,8 +4082,8 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "value": "value",
-    "commit": "commit_seq!"
+    "commit": "commit_seq",
+    "value": "value"
    }
   },
   "INVALID_IDEMPOTENCY_VERSION_COLUMN": {
@@ -3690,7 +4173,7 @@
    "estado": "activo",
    "firma": {
     "path": "path!",
-    "catalog": "identifier!"
+    "catalog": "identifier"
    }
   },
   "INVALID_MAINTENANCE_SCOPE": {
@@ -3705,7 +4188,7 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "table": "qualified_name!"
+    "table": "qualified_name"
    }
   },
   "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE": {
@@ -3784,6 +4267,27 @@
    "sqlstate": "42602",
    "estado": "activo"
   },
+  "INVALID_NAMESPACE.QUOTE_IN_LEVEL": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42602",
+   "estado": "activo"
+  },
+  "INVALID_NAMESPACE.TEXT_AFTER_QUOTE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42602",
+   "estado": "activo"
+  },
+  "INVALID_NAMESPACE.UNCLOSED_QUOTE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42602",
+   "estado": "activo"
+  },
   "INVALID_NAME_MAPPING": {
    "tipo": "condicion",
    "claves": [
@@ -3828,6 +4332,54 @@
     "statement": "sql!"
    }
   },
+  "INVALID_PARQUET_FILE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo",
+   "firma": {
+    "path": "path!",
+    "size": "size",
+    "footer": "size",
+    "cause": "cause"
+   }
+  },
+  "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.MALFORMED_FOOTER": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.NO_FOOTER": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.TOO_SMALL": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
   "INVALID_PARTITION_FIELD": {
    "tipo": "condicion",
    "claves": [
@@ -3842,7 +4394,7 @@
    "sqlstate": "42P16",
    "estado": "activo",
    "firma": {
-    "partition_field": "identifier!",
+    "partition_field": "identifier",
     "column": "identifier",
     "type": "type_name",
     "partition_spec": "number"
@@ -3889,12 +4441,20 @@
    "sqlstate": "42602",
    "estado": "activo",
    "firma": {
+    "partition_field": "identifier",
+    "part": "identifier",
     "found": "sql",
     "expected": "value",
-    "partition_field": "identifier!",
-    "cause": "cause",
-    "function": "identifier"
+    "function": "identifier",
+    "cause": "cause"
    }
+  },
+  "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42602",
+   "estado": "activo"
   },
   "INVALID_PARTITION_TRANSFORM": {
    "tipo": "condicion",
@@ -4033,6 +4593,13 @@
     "partition_field": "identifier!"
    }
   },
+  "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
   "INVALID_REGISTER_PARTITION_FIELD.MALFORMED": {
    "tipo": "subcondicion",
    "claves": [
@@ -4068,12 +4635,33 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
+    "schema": "qualified_name!",
+    "value": "value!",
     "path": "path",
     "expected": "value",
-    "schema": "qualified_name!",
-    "cause": "cause!",
-    "value": "value!"
+    "cause": "cause"
    }
+  },
+  "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
   },
   "INVALID_REGISTER_SYNTAX": {
    "tipo": "condicion",
@@ -4147,10 +4735,10 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
+    "commit": "commit_seq",
     "table": "qualified_name",
     "expected": "value",
     "value": "value",
-    "commit": "commit_seq!",
     "problems": "list"
    }
   },
@@ -4188,7 +4776,7 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "retention": "duration!"
+    "retention": "duration"
    }
   },
   "INVALID_RETENTION_SCOPE.MISSING_CRITERION": {
@@ -4306,6 +4894,13 @@
     "key": "list"
    }
   },
+  "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42601",
+   "estado": "activo"
+  },
   "INVALID_STATEMENT_SYNTAX.PIPELINE": {
    "tipo": "subcondicion",
    "claves": [
@@ -4352,6 +4947,16 @@
    "sqlstate": "42601",
    "estado": "activo"
   },
+  "INVALID_TABLE_PATH": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "path": "path!"
+   }
+  },
   "INVALID_TYPE_PARAMETER": {
    "tipo": "condicion",
    "claves": [
@@ -4388,6 +4993,30 @@
     "E0109"
    ],
    "sqlstate": "42804",
+   "estado": "activo"
+  },
+  "INVALID_UI_TOKEN": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "count": "number"
+   }
+  },
+  "INVALID_UI_TOKEN.INVALID_CHARACTERS": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_UI_TOKEN.TOO_SHORT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
    "estado": "activo"
   },
   "INVALID_USING_SYNTAX": {
@@ -4671,8 +5300,20 @@
    "sqlstate": "55000",
    "estado": "activo",
    "firma": {
-    "lake": "path!"
+    "lake": "path"
    }
+  },
+  "LOCAL_POSTGRES_SETUP_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "lake": "path",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
   },
   "MALFORMED_CONNECTION_STRING_TLS": {
    "tipo": "condicion",
@@ -4685,9 +5326,16 @@
    "sqlstate": "22P02",
    "estado": "activo",
    "firma": {
-    "cause": "cause!",
-    "value": "value!"
+    "value": "value",
+    "cause": "cause!"
    }
+  },
+  "MALFORMED_CONNECTION_STRING_TLS.CATALOG": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P02",
+   "estado": "activo"
   },
   "MALFORMED_CURSOR_FILE": {
    "tipo": "condicion",
@@ -4800,6 +5448,17 @@
    "estado": "activo",
    "firma": {
     "table": "qualified_name!"
+   }
+  },
+  "MERGE_CHECK_REFUSED": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "40001",
+   "estado": "activo",
+   "firma": {
+    "rule": "identifier!",
+    "reason": "value!"
    }
   },
   "MERGE_DELETION_VECTOR_CONFLICT": {
@@ -4968,8 +5627,8 @@
    "estado": "activo",
    "firma": {
     "table": "qualified_name!",
-    "parent": "ref_name",
-    "path": "path!"
+    "path": "path",
+    "parent": "ref_name"
    }
   },
   "MERGE_TABLE_NAME_CONFLICT": {
@@ -5136,7 +5795,7 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "ref": "ref_name!"
+    "ref": "ref_name"
    }
   },
   "MISSING_RETENTION_CRITERION": {
@@ -5383,6 +6042,73 @@
    },
    "firma_provisional": true
   },
+  "NOTEBOOK_START_FAILED.EXITED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58000",
+   "estado": "activo"
+  },
+  "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58000",
+   "estado": "activo"
+  },
+  "NOTEBOOK_START_FAILED.SPAWN_FAILED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58000",
+   "estado": "activo"
+  },
+  "NOTEBOOK_START_FAILED.TIMEOUT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58000",
+   "estado": "activo"
+  },
+  "NOTEBOOK_START_FAILED.UI_ENDING": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58000",
+   "estado": "activo"
+  },
+  "NOTEBOOK_UNAVAILABLE": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause"
+   },
+   "firma_provisional": true
+  },
+  "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
+  },
+  "NOTEBOOK_UNAVAILABLE.NOT_RUNNING": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
+  },
+  "NOTEBOOK_UNAVAILABLE.NO_RESPONSE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
+  },
   "NOT_NULL_VIOLATION": {
    "tipo": "condicion",
    "claves": [
@@ -5496,9 +6222,10 @@
    "estado": "activo",
    "firma": {
     "partition_field": "identifier!",
-    "column": "identifier",
     "table": "qualified_name!",
-    "cause": "cause!"
+    "column": "identifier",
+    "field": "identifier",
+    "cause": "cause"
    }
   },
   "PIPELINE_ALREADY_EXISTS": {
@@ -5515,6 +6242,45 @@
    "firma": {
     "pipeline": "identifier!"
    }
+  },
+  "PIPELINE_ENGINE_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
+  "PIPELINE_ENGINE_FAILED.MISSING_COLUMN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
+  "PIPELINE_ENGINE_FAILED.NO_START_TIME": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
+  "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
   },
   "PIPELINE_HOST_MISMATCH": {
    "tipo": "condicion",
@@ -5544,7 +6310,8 @@
    "estado": "activo",
    "firma": {
     "pipeline": "identifier!",
-    "cause": "cause!"
+    "host": "identifier",
+    "cause": "cause"
    }
   },
   "PIPELINE_NOT_FOUND": {
@@ -5787,6 +6554,27 @@
    },
    "firma_provisional": true
   },
+  "POSTGRES_BINARY_RUN_FAILED.EXITED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo"
+  },
+  "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo"
+  },
+  "POSTGRES_BINARY_RUN_FAILED.TIMEOUT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo"
+  },
   "POSTGRES_BINARY_VERSION_MISMATCH": {
    "tipo": "condicion",
    "claves": [
@@ -5826,6 +6614,17 @@
    "sqlstate": "0A000",
    "estado": "activo"
   },
+  "POSTGRES_CONNECTION_LOST": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08006",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
   "POSTGRES_CONNECTION_STRING_PARSE_FAILED": {
    "tipo": "frontera",
    "claves": [
@@ -5858,6 +6657,19 @@
    },
    "firma_provisional": true
   },
+  "POSTGRES_ERROR": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M06",
+   "estado": "activo",
+   "firma": {
+    "postgres_sqlstate": "value!",
+    "rule": "identifier",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
   "POSTGRES_POOL_TIMEOUT": {
    "tipo": "condicion",
    "claves": [
@@ -5873,6 +6685,19 @@
     "wait": "duration!",
     "postgres": "url!"
    }
+  },
+  "POSTGRES_SERIALIZATION_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "40001",
+   "estado": "activo",
+   "firma": {
+    "postgres_sqlstate": "value!",
+    "rule": "identifier",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
   },
   "POSTGRES_TLS_SETUP_FAILED": {
    "tipo": "frontera",
@@ -6328,9 +7153,9 @@
    "estado": "activo",
    "firma": {
     "path": "path",
-    "expires_at": "timestamp",
-    "value": "value!",
-    "expected": "value!"
+    "value": "value",
+    "expected": "value",
+    "expires_at": "timestamp"
    }
   },
   "STALE_COMMIT_FILE.INTENT_EXPIRED": {
@@ -6422,6 +7247,17 @@
    },
    "firma_provisional": true
   },
+  "STORAGE_OBJECT_NOT_FOUND": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58P01",
+   "estado": "activo",
+   "firma": {
+    "path": "path!"
+   },
+   "firma_provisional": true
+  },
   "STORAGE_PATH_PARSE_FAILED": {
    "tipo": "frontera",
    "claves": [
@@ -6434,6 +7270,30 @@
    "estado": "activo",
    "firma": {
     "url": "url!",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "STORAGE_READ_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "path": "path",
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
+  "STORAGE_WRITE_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "path": "path",
     "cause": "cause!"
    },
    "firma_provisional": true
@@ -6475,7 +7335,7 @@
    "estado": "activo",
    "firma": {
     "table": "qualified_name!",
-    "ref": "ref_name!",
+    "ref": "ref_name",
     "namespace": "qualified_name",
     "pipeline": "identifier",
     "seq": "commit_seq",
@@ -6583,6 +7443,16 @@
    ],
    "sqlstate": "55000",
    "estado": "activo"
+  },
+  "TIMESTAMP_OUT_OF_RANGE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22008",
+   "estado": "activo",
+   "firma": {
+    "seq": "commit_seq!"
+   }
   },
   "TIME_NOT_STABLE": {
    "tipo": "condicion",
@@ -6738,6 +7608,17 @@
     "path": "path!"
    }
   },
+  "UI_START_FAILED": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58030",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause!"
+   },
+   "firma_provisional": true
+  },
   "UNEXPECTED_CONNECTION_STRING_CREDENTIAL": {
    "tipo": "condicion",
    "claves": [
@@ -6789,6 +7670,18 @@
     "engine_type": "identifier",
     "value": "value!"
    }
+  },
+  "UNKNOWN_CONDITION": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M07",
+   "estado": "activo",
+   "firma": {
+    "condition_name": "value!",
+    "cause": "cause"
+   },
+   "firma_provisional": true
   },
   "UNSUPPORTED_ARROW_TYPE": {
    "tipo": "condicion",
@@ -6867,6 +7760,16 @@
     "ref": "ref_name!"
    }
   },
+  "UNSUPPORTED_CREATE_CATALOG": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "0A000",
+   "estado": "activo",
+   "firma": {
+    "catalog": "identifier!"
+   }
+  },
   "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS": {
    "tipo": "condicion",
    "claves": [
@@ -6878,7 +7781,7 @@
    "sqlstate": "0A000",
    "estado": "activo",
    "firma": {
-    "statement": "sql!"
+    "statement": "sql"
    }
   },
   "UNSUPPORTED_ENGINE_POINT": {
@@ -6923,7 +7826,7 @@
    "sqlstate": "0A000",
    "estado": "activo",
    "firma": {
-    "lake": "path!"
+    "lake": "path"
    }
   },
   "UNSUPPORTED_FORMAT_VERSION": {
@@ -6958,6 +7861,16 @@
    "firma": {
     "operation": "identifier!",
     "table": "qualified_name!"
+   }
+  },
+  "UNSUPPORTED_MULTIPLE_STATEMENTS": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "0A000",
+   "estado": "activo",
+   "firma": {
+    "count": "number!"
    }
   },
   "UNSUPPORTED_ORC_LAYOUT": {
@@ -7057,6 +7970,18 @@
    "firma": {
     "variable": "identifier",
     "pipeline": "identifier!"
+   }
+  },
+  "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "0A000",
+   "estado": "activo",
+   "firma": {
+    "table": "qualified_name!",
+    "value": "value!",
+    "expected": "value!"
    }
   },
   "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM": {

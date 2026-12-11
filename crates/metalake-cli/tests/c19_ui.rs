@@ -146,7 +146,8 @@ fn refs_and_tables_of_branch() {
     };
     assert_eq!(names("main"), ["default.sales.orders"]);
     assert_eq!(names("dev"), ["default.default.only_dev", "default.sales.orders"]);
-    assert_eq!(get(port, "/api/v1/refs/nope/tables", Some(TOKEN)).0, 400);
+    // REF_NOT_FOUND: not found, 404.
+    assert_eq!(get(port, "/api/v1/refs/nope/tables", Some(TOKEN)).0, 404);
     ui.kill().unwrap();
     ui.wait().unwrap();
 }
@@ -271,7 +272,11 @@ fn sql_on_branch_writes_and_reads() {
     let (code, _, body) = run(port, r#"{"sql":"select k from default.t"}"#);
     assert!(code >= 400, "{code}");
     let fault: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert!(fault["message"].as_str().unwrap().contains("t"), "{fault}");
+    // A problem (RFC 9457): its message, the detail, names the table.
+    assert!(
+        fault["detail"].as_str().unwrap().contains("default.default.t"),
+        "{fault}"
+    );
     ui.kill().unwrap();
     ui.wait().unwrap();
 }

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use arrow_schema::{Schema, SchemaRef};
+use metalake_errors::{Cause, InternalErrorLake};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
@@ -73,8 +74,11 @@ impl TryFrom<Described> for Table {
     type Error = Error;
 
     fn try_from(described: Described) -> Result<Self> {
-        let definition: Value = serde_json::from_str(&described.definition)
-            .map_err(|e| Error::Schema(format!("a table's definition is not JSON: {e}")))?;
+        let definition: Value = serde_json::from_str(&described.definition).map_err(|e| {
+            Error::new(InternalErrorLake::malformed_table_definition_with(|s| {
+                s.cause(Cause::of(e))
+            }))
+        })?;
         Self::from_definition(described.ref_id, described.seq, &definition)
     }
 }
@@ -82,18 +86,18 @@ impl TryFrom<Described> for Table {
 impl Table {
     /// The table `describe` answered for a read of `ref_id` at `seq`.
     pub(crate) fn from_definition(ref_id: i32, seq: i64, d: &Value) -> Result<Self> {
-        let malformed = |what: &str| Error::Schema(format!("describe answered a definition without {what}: {d}"));
+        let malformed = |what: &str| Error::new(InternalErrorLake::malformed_table_definition_with(|s| s.part(what)));
         let fields: Vec<Field> = d["fields"]
             .as_array()
             .ok_or_else(|| malformed("fields"))?
             .iter()
             .map(|f| {
                 Ok(Field {
-                    field_id: int(&f["field_id"]).ok_or_else(|| malformed("a field id"))?,
+                    field_id: int(&f["field_id"]).ok_or_else(|| malformed("field_id"))?,
                     parent_field_id: int(&f["parent_field_id"]),
-                    position: int(&f["position"]).ok_or_else(|| malformed("a position"))?,
-                    name: f["name"].as_str().ok_or_else(|| malformed("a name"))?.to_string(),
-                    ty: f["type"].as_str().ok_or_else(|| malformed("a type"))?.to_string(),
+                    position: int(&f["position"]).ok_or_else(|| malformed("position"))?,
+                    name: f["name"].as_str().ok_or_else(|| malformed("name"))?.to_string(),
+                    ty: f["type"].as_str().ok_or_else(|| malformed("type"))?.to_string(),
                     required: f["required"].as_bool().unwrap_or(false),
                     doc: f["doc"].as_str().map(str::to_string),
                     initial_default: Some(f["initial_default"].clone()).filter(|v| !v.is_null()),
@@ -112,21 +116,18 @@ impl Table {
             id: d["table_id"]
                 .as_str()
                 .and_then(|s| s.parse().ok())
-                .ok_or_else(|| malformed("an id"))?,
+                .ok_or_else(|| malformed("table_id"))?,
             ref_id,
             seq,
             snapshot_id: d["snapshot_id"].as_i64(),
             namespace: d["namespace"]
                 .as_array()
-                .ok_or_else(|| malformed("a namespace"))?
+                .ok_or_else(|| malformed("namespace"))?
                 .iter()
-                .map(|n| n.as_str().map(str::to_string).ok_or_else(|| malformed("a namespace")))
+                .map(|n| n.as_str().map(str::to_string).ok_or_else(|| malformed("namespace")))
                 .collect::<Result<_>>()?,
-            name: d["name"].as_str().ok_or_else(|| malformed("a name"))?.to_string(),
-            location: d["location"]
-                .as_str()
-                .ok_or_else(|| malformed("a location"))?
-                .to_string(),
+            name: d["name"].as_str().ok_or_else(|| malformed("name"))?.to_string(),
+            location: d["location"].as_str().ok_or_else(|| malformed("location"))?.to_string(),
             schema: Arc::new(arrow_schema(&fields)?),
             fields,
             spec_id: int(&d["spec_id"]),
@@ -293,6 +294,10 @@ mod tests {
             seq: 42,
             definition: json!({"name": "events"}).to_string(),
         };
-        assert!(matches!(Table::try_from(described), Err(Error::Schema(_))));
+        let refused = Table::try_from(described).unwrap_err();
+        assert_eq!(
+            Some(&refused).map(|r| r.condition().name()),
+            Some("INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION".into())
+        );
     }
 }

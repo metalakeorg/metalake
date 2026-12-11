@@ -1,11 +1,9 @@
 //! What the source and the sink open in each subtask: the catalog, the table on its branch, and the store of its files;
 //! and how the core's errors reach Arroyo, by what to do about them.
 
-use arroyo_rpc::connector_err;
 use arroyo_rpc::errors::{DataflowError, ErrorDomain, RetryHint};
 use metalake::environment;
 use metalake::{Catalog, CatalogConfig, Ref, Storage, Table};
-use metalake_pg::ErrorKind;
 
 use crate::config::{MetaLakeProfile, MetaLakeTable};
 
@@ -23,7 +21,7 @@ pub struct Lake {
 impl Lake {
     pub async fn open(profile: &MetaLakeProfile, at: &MetaLakeTable) -> Result<Self, DataflowError> {
         let name = at.qualified_name();
-        let config = catalog_config(profile, CONNECTIONS).map_err(|e| user(&name, e))?;
+        let config = catalog_config(profile, CONNECTIONS).map_err(|e| option(&name, "catalog.postgres", e))?;
         let catalog = Catalog::connect(config).await.map_err(|e| core(&name, e))?;
         let branch = catalog.branch(&at.branch).await.map_err(|e| core(&name, e))?;
         let namespace: Vec<&str> = at.namespace.iter().map(String::as_str).collect();
@@ -31,9 +29,12 @@ impl Lake {
         let options = profile
             .storage
             .iter()
-            .map(|(k, v)| Ok((k.clone(), v.sub_env_vars()?)))
-            .collect::<anyhow::Result<Vec<(String, String)>>>()
-            .map_err(|e| user(&name, e))?;
+            .map(|(k, v)| {
+                v.sub_env_vars()
+                    .map(|v| (k.clone(), v))
+                    .map_err(|e| option(&name, &format!("storage.{k}"), e))
+            })
+            .collect::<Result<Vec<(String, String)>, DataflowError>>()?;
         let storage = Storage::new(table.location(), options).map_err(|e| core(&name, e))?;
         Ok(Self {
             catalog,
@@ -66,43 +67,38 @@ pub fn postgres_of(profile: &MetaLakeProfile) -> anyhow::Result<String> {
     Ok(environment::with_password(&postgres, password.as_deref()))
 }
 
-/// A core error by what to do about it: try again for what may pass, stop for what the user has to change.
+/// A core error as Arroyo takes it: the transport's arroyo codec gives its domain and its retry, by its condition (R4),
+/// and its text, the message then the line with the capsule, which MetaLake reads back from Arroyo's log.
 pub fn core(table: &str, e: metalake::Error) -> DataflowError {
-    let (domain, retry) = classify(&e);
+    let said = metalake_errors_transport::codec::arroyo::encode(&e);
+    let domain = match said.domain {
+        "User" => ErrorDomain::User,
+        "Internal" => ErrorDomain::Internal,
+        _ => ErrorDomain::External,
+    };
+    let retry = match said.retry {
+        "NoRetry" => RetryHint::NoRetry,
+        _ => RetryHint::WithBackoff,
+    };
     DataflowError::ConnectorError {
         domain,
         retry,
-        error: format!("{table}: {e}"),
+        error: format!("{table}: {}", said.error),
         source: Some(e.into()),
     }
 }
 
-fn classify(e: &metalake::Error) -> (ErrorDomain, RetryHint) {
-    use metalake::Error;
-    match e {
-        Error::Protocol(p) => match p.kind() {
-            ErrorKind::Conflict | ErrorKind::Serialization | ErrorKind::Unknown | ErrorKind::Postgres => {
-                (ErrorDomain::External, RetryHint::WithBackoff)
-            }
-            ErrorKind::Invalid | ErrorKind::Unsupported | ErrorKind::Permission => {
-                (ErrorDomain::User, RetryHint::NoRetry)
-            }
-            _ => (ErrorDomain::Internal, RetryHint::NoRetry),
-        },
-        Error::Storage(_) => (ErrorDomain::External, RetryHint::WithBackoff),
-        Error::NotFound(_) | Error::Invalid(_) | Error::Unsupported(_) | Error::Location(_) => {
-            (ErrorDomain::User, RetryHint::NoRetry)
-        }
-        _ => (ErrorDomain::Internal, RetryHint::NoRetry),
+/// An option of the connector that does not resolve: its condition, as a core error. A condition the error holds already
+/// (the catalog's auth, a time) is the one that reaches Arroyo.
+pub fn option(table: &str, name: &str, e: anyhow::Error) -> DataflowError {
+    match e.downcast::<metalake::Error>() {
+        Ok(report) => core(table, report),
+        Err(e) => core(
+            table,
+            metalake::Error::new(
+                metalake_errors::InvalidConnectorOption::new(name)
+                    .cause(metalake_errors::Cause::foreign(e.to_string())),
+            ),
+        ),
     }
-}
-
-/// An error the user has to fix: the configuration, or data the declaration doesn't allow.
-pub fn user(table: &str, e: impl std::fmt::Display) -> DataflowError {
-    connector_err!(User, NoRetry, "{table}: {e}")
-}
-
-/// An error a plan should have refused.
-pub fn internal(table: &str, e: impl std::fmt::Display) -> DataflowError {
-    connector_err!(Internal, NoRetry, "{table}: {e}")
 }

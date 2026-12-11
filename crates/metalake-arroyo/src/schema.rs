@@ -53,18 +53,22 @@ fn sanitize(mut schema: Value) -> Value {
 
 /// Checks the columns a table is declared with against the table's: each must be one of its columns, by name, of a type
 /// the source can give it. A column of the table that isn't declared is fine: it isn't read.
-pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), String> {
+pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), metalake::Error> {
     for field in declared.fields() {
         let Ok(column) = table.field_with_name(field.name()) else {
-            return Err(format!("the table has no column '{}'", field.name()));
+            return Err(metalake::Error::new(
+                metalake_errors::InvalidConnectorColumns::new()
+                    .column(field.name())
+                    .missing_columns(),
+            ));
         };
         if !compatible(column.data_type(), field.data_type()) {
-            return Err(format!(
-                "column '{}' is {} in the table, and declared {}",
+            // Given by the declaration, expected by the table.
+            return Err(metalake::Error::new(metalake_errors::ColumnTypeMismatch::new(
                 field.name(),
-                column.data_type(),
-                field.data_type()
-            ));
+                field.data_type().to_string(),
+                column.data_type().to_string(),
+            )));
         }
     }
     Ok(())
@@ -72,16 +76,17 @@ pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), String> {
 
 /// Checks the columns a sink is declared with against its table's: each is one of the table's, of a type it can be
 /// written as, and every column the table requires is declared, since nothing else could fill it.
-pub fn check_sink_columns(declared: &Schema, table: &Schema) -> Result<(), String> {
+pub fn check_sink_columns(declared: &Schema, table: &Schema) -> Result<(), metalake::Error> {
     check_columns(declared, table)?;
     match table
         .fields()
         .iter()
         .find(|c| !c.is_nullable() && declared.field_with_name(c.name()).is_err())
     {
-        Some(column) => Err(format!(
-            "the table requires column '{}', and it isn't declared",
-            column.name()
+        Some(column) => Err(metalake::Error::new(
+            metalake_errors::InvalidConnectorColumns::new()
+                .column(column.name())
+                .missing_columns(),
         )),
         None => Ok(()),
     }
@@ -133,17 +138,16 @@ mod tests {
         );
 
         let missing = schema(vec![("other", DataType::Int64)]);
-        assert_eq!(
-            check_columns(&missing, &table),
-            Err("the table has no column 'other'".into())
-        );
+        let refused = check_columns(&missing, &table).unwrap_err();
+        assert!(refused.is("INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS"), "{refused}");
+        assert_eq!(refused.param("column").as_deref(), Some("other"));
 
         let other_type = schema(vec![("id", DataType::Int32)]);
-        assert!(
-            check_columns(&other_type, &table)
-                .unwrap_err()
-                .contains("is Int64 in the table")
-        );
+        let refused = check_columns(&other_type, &table).unwrap_err();
+        assert!(refused.is("COLUMN_TYPE_MISMATCH"), "{refused}");
+        assert_eq!(refused.param("column").as_deref(), Some("id"));
+        assert_eq!(refused.param("given_type").as_deref(), Some("Int32"));
+        assert_eq!(refused.param("expected_type").as_deref(), Some("Int64"));
     }
 
     #[test]
@@ -159,10 +163,9 @@ mod tests {
             "an optional column may be left out"
         );
         let note_only = schema(vec![("note", DataType::Utf8)]);
-        assert_eq!(
-            check_sink_columns(&note_only, &table),
-            Err("the table requires column 'id', and it isn't declared".into())
-        );
+        let refused = check_sink_columns(&note_only, &table).unwrap_err();
+        assert!(refused.is("INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS"), "{refused}");
+        assert_eq!(refused.param("column").as_deref(), Some("id"));
         let unknown = schema(vec![("id", DataType::Int64), ("other", DataType::Int64)]);
         assert!(check_sink_columns(&unknown, &table).is_err());
     }

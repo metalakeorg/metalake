@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use datafusion::arrow::array::{RecordBatch, RecordBatchReader};
 use metalake_client::{Error, Writer, Wrote};
+use metalake_errors::{Cause, WriterInputReadFailed, WriterNotOpen};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3_arrow::input::AnyRecordBatch;
@@ -22,18 +23,21 @@ use crate::table::PyWritten;
 pub struct PyWriter {
     owner: Owner,
     writer: Arc<Mutex<Option<Writer>>>,
+    /// The table it writes, which its errors name.
+    table: Arc<str>,
 }
 
 impl PyWriter {
-    pub fn new(owner: Owner, writer: Writer) -> Self {
+    pub fn new(owner: Owner, writer: Writer, table: &str) -> Self {
         Self {
             owner,
             writer: Arc::new(Mutex::new(Some(writer))),
+            table: Arc::from(table),
         }
     }
 
-    fn closed() -> Error {
-        Error::usage("this writer is closed")
+    fn closed(table: &str) -> Error {
+        Error::new(WriterNotOpen::new(table))
     }
 
     /// Closes it without committing what it holds.
@@ -46,10 +50,10 @@ impl PyWriter {
 
     /// Gives the writer one batch, with Python free meanwhile, for the commit it made, if any.
     fn take(&self, py: Python<'_>, batch: RecordBatch, version: Option<i64>) -> PyResult<Option<PyWritten>> {
-        let writer = self.writer.clone();
+        let (writer, table) = (self.writer.clone(), self.table.clone());
         let wrote = wait(py, async move {
             let mut writer = writer.lock().await;
-            let writer = writer.as_mut().ok_or_else(Self::closed)?;
+            let writer = writer.as_mut().ok_or_else(|| Self::closed(&table))?;
             writer.write(batch, version).await
         })?;
         Ok(match wrote.map_err(|e| to_python(py, e))? {
@@ -68,7 +72,7 @@ impl PyWriter {
         self.owner.check(py, "Writer")?;
         let writer = self.writer.clone();
         let version = wait(py, async move { writer.lock().await.as_ref().map(Writer::version) })?;
-        version.ok_or_else(|| to_python(py, Self::closed()))
+        version.ok_or_else(|| to_python(py, Self::closed(&self.table)))
     }
 
     /// Takes rows, from anything that speaks Arrow, with the producer's version of them when the writer has a key:
@@ -91,11 +95,9 @@ impl PyWriter {
                     self.abandon(py)?;
                     return Err(to_python(
                         py,
-                        Error::failed(format!(
-                            "the rows could not be read: {e}. The writer dropped what it held and is closed; \
-                             {} commit(s) of this write stand, and with a key a new writer's `version` says where to \
-                             go on",
-                            committed.len()
+                        Error::new(WriterInputReadFailed::new(
+                            i64::try_from(committed.len()).unwrap_or(i64::MAX),
+                            Cause::of(e),
                         )),
                     ));
                 }
@@ -113,10 +115,10 @@ impl PyWriter {
     /// Commits what it holds, if anything. With a key, between versions.
     fn flush(&self, py: Python<'_>) -> PyResult<Option<PyWritten>> {
         self.owner.check(py, "Writer")?;
-        let writer = self.writer.clone();
+        let (writer, table) = (self.writer.clone(), self.table.clone());
         let flushed = wait(py, async move {
             let mut writer = writer.lock().await;
-            writer.as_mut().ok_or_else(Self::closed)?.flush().await
+            writer.as_mut().ok_or_else(|| Self::closed(&table))?.flush().await
         })?;
         Ok(flushed.map_err(|e| to_python(py, e))?.map(PyWritten::from))
     }

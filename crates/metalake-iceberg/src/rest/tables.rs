@@ -7,7 +7,7 @@ use axum::extract::{Path, State as Shared};
 use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use metalake::path::{DEFAULT_CATALOG, MAIN};
-use metalake::{Error, Ref, Table};
+use metalake::{Ref, Table};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -99,7 +99,7 @@ pub(crate) async fn list(On(on, catalog): On, Path(namespace): Path<String>) -> 
     let wanted = strs(&full);
     let names = on.namespaces().await?;
     if !names.iter().any(|n| n.namespace.iter().eq(&wanted)) {
-        return Err(Failure::no_namespace(&levels(&namespace).join(".")));
+        return Err(Failure::no_namespace(&levels(&namespace).join("."), on.name()));
     }
     let tables = on.tables().await?;
     let here = tables.iter().filter(|t| t.namespace.iter().eq(&wanted));
@@ -118,13 +118,20 @@ fn qualified<S: AsRef<str>>(namespace: &[S], name: &str) -> String {
 /// The table a client names on the ref, or Iceberg's `NoSuchTableException` naming it.
 async fn found(on: &Ref, namespace: &[&str], name: &str) -> Result<Table, Failure> {
     on.table(namespace, name).await.map_err(|e| match e {
-        Error::NotFound(_) => Failure::no_table(&qualified(shown(namespace), name)),
+        e if e.is("TABLE_NOT_FOUND") => Failure::no_table(&qualified(shown(namespace), name), on.name()),
         other => other.into(),
     })
 }
 
 pub(super) fn decoded<T: DeserializeOwned>(body: &Bytes) -> Result<T, Failure> {
-    let malformed = |e: serde_json::Error| Refused::Invalid(format!("a malformed request: {e}"));
+    let malformed = |e: serde_json::Error| {
+        Refused::new(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("request")
+                .cause(metalake_errors::Cause::of(e))
+                .malformed(),
+        )
+    };
     Ok(serde_json::from_slice(body).map_err(malformed)?)
 }
 
@@ -145,10 +152,14 @@ pub(crate) async fn create(
     let name = request.name.clone();
     let namespaces = on.namespaces().await?;
     if !namespaces.iter().any(|n| n.namespace.iter().eq(&wanted)) {
-        return Err(Failure::no_namespace(&shown(&wanted).join(".")));
+        return Err(Failure::no_namespace(&shown(&wanted).join("."), on.name()));
     }
     if on.table(&wanted, &name).await.is_ok() {
-        return Err(Failure::already_exists(&qualified(shown(&wanted), &name)));
+        return Err(Failure::already_exists(
+            &qualified(shown(&wanted), &name),
+            on.name(),
+            "create",
+        ));
     }
     let new = create::requested(&state, &wanted, request)?;
     if new.stage {
@@ -181,7 +192,7 @@ pub(crate) async fn create(
     let table = create::create(&state, &on, &wanted, &name, new).await.map_err(|e| {
         let failure = Failure::from(e);
         if failure.is_conflict() {
-            Failure::already_exists(&qualified(shown(&wanted), &name))
+            Failure::already_exists(&qualified(shown(&wanted), &name), on.name(), "create")
         } else {
             failure
         }
@@ -282,7 +293,13 @@ pub(crate) async fn commit_transaction(
     let mut targets = Vec::with_capacity(request.table_changes.len());
     for mut entry in request.table_changes {
         let identifier = entry.identifier.take();
-        let identifier = identifier.ok_or_else(|| Refused::Invalid("a table change names no table".into()))?;
+        let identifier = identifier.ok_or_else(|| {
+            Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("table")
+                    .missing_part(),
+            )
+        })?;
         let namespace = catalog.inside(&identifier.namespace);
         let change = checked(&on, &namespace, &identifier.name, entry).await?;
         targets.push(Target {
@@ -323,14 +340,16 @@ pub(crate) async fn rename(On(on, catalog): On, body: Bytes) -> Result<StatusCod
     let into = catalog.inside(&destination.namespace);
     let namespaces = on.namespaces().await?;
     if !namespaces.iter().any(|n| n.namespace == into) {
-        return Err(Failure::no_namespace(&destination.namespace.join(".")));
+        return Err(Failure::no_namespace(&destination.namespace.join("."), on.name()));
     }
     ddl::rename_table(&on, &table, &into, &destination.name)
         .await
         .map_err(|e| match Failure::from(e) {
-            failure if failure.is_conflict() => {
-                Failure::already_exists(&qualified(&destination.namespace, &destination.name))
-            }
+            failure if failure.is_conflict() => Failure::already_exists(
+                &qualified(&destination.namespace, &destination.name),
+                on.name(),
+                "rename",
+            ),
             failure => failure,
         })?;
     Ok(StatusCode::NO_CONTENT)

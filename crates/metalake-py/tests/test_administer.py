@@ -63,9 +63,9 @@ def test_stopped_server_error_message(made):
 
 
 def test_migrate_missing_lake_raises(tmp_path):
-    with pytest.raises(metalake.MetaLakeError, match="neither"):
+    with pytest.raises(metalake.MetaLakeError, match=r"not found \(at path\)"):
         metalake.stop(tmp_path)
-    with pytest.raises(metalake.MetaLakeError, match="neither"):
+    with pytest.raises(metalake.MetaLakeError, match=r"not found \(at path\)"):
         metalake.migrate(tmp_path)
 
 
@@ -76,10 +76,10 @@ def test_stop_external_postgres_raises(tmp_path, monkeypatch):
     schema = f"py_{uuid.uuid4().hex[:8]}"
     metalake.init(url, tmp_path.as_uri(), schema=schema)
     assert isinstance(metalake.migrate(url, schema=schema), metalake.Lake)
-    with pytest.raises(metalake.MetaLakeError, match="no Postgres of its own"):
+    with pytest.raises(metalake.MetaLakeError, match="local postgres not found"):
         metalake.stop(url)
 
 
 def test_stop_without_local_server_raises():
-    with pytest.raises(metalake.MetaLakeError, match="no Postgres of its own"):
+    with pytest.raises(metalake.MetaLakeError, match="local postgres not found"):
         metalake.stop("postgresql://metalake@127.0.0.1:1/none")

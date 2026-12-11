@@ -7,7 +7,7 @@
 use crate::codec::predicado::{Project, Value, When};
 
 /// `[[boundary.iceberg-rest.project]]`: for each slot, the first row that holds gives its value.
-pub const PROJECT: [Project<&str>; 12] = [
+pub const PROJECT: [Project<&str>; 15] = [
     Project {
         slot: "type",
         part: Some("condition.name"),
@@ -19,6 +19,24 @@ pub const PROJECT: [Project<&str>; 12] = [
         part: Some("condition.name"),
         when: When::Is(&[Value::Text("TABLE_NOT_FOUND")]),
         value: "NoSuchTableException",
+    },
+    Project {
+        slot: "type",
+        part: Some("condition.name"),
+        when: When::Is(&[Value::Text("SCHEMA_NOT_FOUND")]),
+        value: "NoSuchNamespaceException",
+    },
+    Project {
+        slot: "type",
+        part: Some("condition.name"),
+        when: When::Is(&[Value::Text("NAMESPACE_NOT_EMPTY")]),
+        value: "NamespaceNotEmptyException",
+    },
+    Project {
+        slot: "type",
+        part: Some("condition.name"),
+        when: When::Is(&[Value::Text("ICEBERG_ROUTE_NOT_FOUND")]),
+        value: "NoSuchEndpointException",
     },
     Project {
         slot: "type",

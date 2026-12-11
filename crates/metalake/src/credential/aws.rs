@@ -11,7 +11,7 @@ use metalake_pg::{Credential, Password, Target};
 use object_store::aws::AmazonS3Builder;
 use sha2::{Digest, Sha256};
 
-use super::error;
+use super::{error, failed};
 
 /// How long a token lasts: RDS takes no longer.
 const LASTING: Duration = Duration::from_secs(900);
@@ -33,10 +33,12 @@ impl Aws {
             .or_else(|| var("AWS_REGION"))
             .or_else(|| var("AWS_DEFAULT_REGION"))
             .ok_or_else(|| {
-                error(format!(
-                    "aws-iam: {} is not an RDS host that names its region: set AWS_REGION",
-                    target.host
-                ))
+                error(
+                    failed("aws-iam")
+                        .host(target.host.as_str())
+                        .variable("AWS_REGION")
+                        .not_configured(),
+                )
             })?;
         Ok(Self { target, region })
     }
@@ -49,12 +51,22 @@ impl Credential for Aws {
                 .with_bucket_name("metalake-catalog")
                 .with_region(&self.region)
                 .build()
-                .map_err(|e| error(format!("aws-iam: the client's AWS identity: {e}")))?;
-            let own = store
-                .credentials()
-                .get_credential()
-                .await
-                .map_err(|e| error(format!("aws-iam: the client's AWS identity: {e}")))?;
+                .map_err(|e| {
+                    error(
+                        failed("aws-iam")
+                            .part("identity")
+                            .cause(metalake_errors::Cause::of(e))
+                            .own_credential(),
+                    )
+                })?;
+            let own = store.credentials().get_credential().await.map_err(|e| {
+                error(
+                    failed("aws-iam")
+                        .part("identity")
+                        .cause(metalake_errors::Cause::of(e))
+                        .own_credential(),
+                )
+            })?;
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()

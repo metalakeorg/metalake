@@ -5,6 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use metalake_errors::{
+    ArtifactChecksumMismatch, ArtifactClientBuildFailed, ArtifactDownloadFailed, Cause, InternalErrorClient,
+};
 use object_store::http::HttpBuilder;
 use object_store::path::Path as ObjectPath;
 use object_store::{ObjectStore, ObjectStoreExt};
@@ -72,7 +75,7 @@ pub(crate) async fn fetch(artifacts: &[Artifact]) -> Result<Vec<PathBuf>> {
     let maven = HttpBuilder::new()
         .with_url(MAVEN)
         .build()
-        .map_err(|e| Error::failed(format!("Maven Central: {e}")))?;
+        .map_err(|e| Error::new(ArtifactClientBuildFailed::new(Cause::of(e))))?;
     let directory = directory()?;
     let mut fetched = Vec::new();
     for artifact in artifacts {
@@ -90,7 +93,7 @@ fn pinned(artifact: &Artifact) -> Result<&'static str> {
             (*group, *name, *version) == (artifact.group, artifact.name.as_str(), artifact.version)
         })
         .map(|(_, _, _, sha512)| *sha512)
-        .ok_or_else(|| Error::failed(format!("no hash is pinned for {}", artifact.coordinate())))
+        .ok_or_else(|| Error::new(InternalErrorClient::missing_artifact_checksum(artifact.coordinate())))
 }
 
 /// One jar, from `store`, into `directory`: written whole under another name and renamed once its hash is the one
@@ -100,7 +103,7 @@ async fn fetch_one(store: &dyn ObjectStore, directory: &Path, artifact: &Artifac
     if target.exists() {
         return Ok(target);
     }
-    let failed = |e: object_store::Error| Error::failed(format!("fetching {}: {e}", artifact.url()));
+    let failed = |e: object_store::Error| Error::new(ArtifactDownloadFailed::new(artifact.url(), Cause::of(e)));
     let bytes = store
         .get(&ObjectPath::from(artifact.path()))
         .await
@@ -110,19 +113,28 @@ async fn fetch_one(store: &dyn ObjectStore, directory: &Path, artifact: &Artifac
         .map_err(failed)?;
     let got = hex(&Sha512::digest(&bytes));
     if got != sha512 {
-        return Err(Error::failed(format!(
-            "{} is not the jar pinned: its SHA-512 is {got}, not {sha512}",
-            artifact.url()
-        )));
+        return Err(Error::new(ArtifactChecksumMismatch::new(artifact.url(), got, sha512)));
     }
-    fs::create_dir_all(directory)?;
+    fs::create_dir_all(directory).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArtifactDownloadFailed::new(
+            artifact.url(),
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     let partial = target.with_extension(format!("jar.{}", uuid::Uuid::new_v4().simple()));
-    fs::write(&partial, &bytes)?;
+    fs::write(&partial, &bytes).map_err(|e| {
+        metalake_errors_transport::report::Report::new(metalake_errors::ArtifactDownloadFailed::new(
+            artifact.url(),
+            metalake_errors::Cause::of(e),
+        ))
+    })?;
     if let Err(e) = fs::rename(&partial, &target) {
         let _ = fs::remove_file(&partial);
         // Another caller renamed the same jar first.
         if !target.exists() {
-            return Err(e.into());
+            return Err(metalake_errors_transport::report::Report::new(
+                metalake_errors::ArtifactDownloadFailed::new(artifact.url(), metalake_errors::Cause::of(e)),
+            ));
         }
     }
     Ok(target)
@@ -161,11 +173,12 @@ mod tests {
         let directory = temporary();
         let right = hex(&Sha512::digest(b"a jar"));
 
-        let wrong = fetch_one(&store, &directory, &artifact, &hex(&Sha512::digest(b"another")))
-            .await
-            .unwrap_err()
-            .to_string();
-        assert!(wrong.contains("is not the jar pinned"), "{wrong}");
+        let pinned = hex(&Sha512::digest(b"another"));
+        let wrong = fetch_one(&store, &directory, &artifact, &pinned).await.unwrap_err();
+        let r = &wrong;
+        assert_eq!(r.condition().name(), "ARTIFACT_CHECKSUM_MISMATCH");
+        assert_eq!(r.param("value").as_deref(), Some(right.as_str()));
+        assert_eq!(r.param("expected").as_deref(), Some(pinned.as_str()));
         assert!(
             !path(&directory, &artifact).exists(),
             "nothing kept that was not checked"

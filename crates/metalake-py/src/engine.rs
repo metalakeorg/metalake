@@ -54,10 +54,7 @@ impl PyEngine {
         self.owner.check(py, "Lake")?;
         let remote = metalake_client::Remote::new(&self.name, &self.config).map_err(|e| to_python(py, e))?;
         let checked = wait(py, async move { remote.check().await })?;
-        let link = |r: &Result<String, String>| match r {
-            Ok(said) => (true, said.clone()),
-            Err(said) => (false, said.clone()),
-        };
+        let link = |l: &metalake_client::Link| (l.holds(), l.said());
         Ok([
             ("engine".to_string(), link(&checked.engine)),
             ("lake".to_string(), link(&checked.lake)),

@@ -13,6 +13,19 @@ create function visible_table_names(r int, s bigint) returns setof table_name la
    where not (v).dropped;
 $$;
 
+-- Table t as an error names it: its namespace and name at (r, s), dot-separated, or its id when (r, s) does not see it.
+create function table_label(r int, t uuid, s bigint) returns text language plpgsql stable as $$
+begin
+  return coalesce((select array_to_string(v.namespace || v.name, '.') from visible_table_names(r, s) v
+                    where v.table_id = t), t::text);
+end $$;
+
+-- Ref r as an error names it: its name, or its id when there is none.
+create function ref_label(r int) returns text language plpgsql stable as $$
+begin
+  return coalesce((select x.name from ref x where x.ref_id = r), r::text);
+end $$;
+
 create function visible_properties(r int, t uuid, s bigint) returns setof table_property language sql stable as $$
   select (v).* from (
     select distinct on (x.key) x as v
@@ -100,22 +113,22 @@ create function namespace_errors(r int, s bigint, tables uuid[], spaces jsonb)
 returns table (state text, problem text) language sql stable as $$
   -- A table's namespace exists.
   select case when v.namespace is null then '22023' else '40001' end,
-         format('NS-2: table %s is in namespace %s, which %s', t.table_id, t.namespace,
-                case when v.namespace is null then 'does not exist' else 'is dropped' end)
+         problem(format('NS-2: table %s is in namespace %s, which %s', t.table_id, t.namespace,
+                case when v.namespace is null then 'does not exist' else 'is dropped' end), 'MERGE_NAMESPACE_VIOLATION', jsonb_build_object('schema', to_jsonb(t.namespace)::text, 'table', (t.table_id)::text, 'seq', s::text))
     from visible_table_names(r, s) t
     left join lateral (select (namespace_version(r, t.namespace, s)).*) v on true
    where t.table_id = any (tables) and (v.namespace is null or v.dropped)
   union all
   -- An existing namespace's parent exists.
   select case when pv.namespace is null then '22023' else '40001' end,
-         format('NS-2: the parent of namespace %s %s', n.ns,
-                case when pv.namespace is null then 'does not exist' else 'is dropped' end)
+         problem(format('NS-2: the parent of namespace %s %s', n.ns,
+                case when pv.namespace is null then 'does not exist' else 'is dropped' end), 'MERGE_NAMESPACE_VIOLATION', jsonb_build_object('schema', to_jsonb(n.ns)::text, 'seq', s::text))
     from (select array(select jsonb_array_elements_text(j)) as ns from jsonb_array_elements(spaces) j) n
     left join lateral (select (namespace_version(r, n.ns[1:cardinality(n.ns) - 1], s)).*) pv on true
    where cardinality(n.ns) > 1 and namespace_exists(r, n.ns, s) and (pv.namespace is null or pv.dropped)
   union all
   -- A dropped namespace has nothing under it.
-  select '40001', format('NS-3: namespace %s is dropped with tables or namespaces under it', n.ns)
+  select '40001', problem(format('NS-3: namespace %s is dropped with tables or namespaces under it', n.ns), 'NAMESPACE_NOT_EMPTY', jsonb_build_object('schema', to_jsonb(n.ns)::text))
     from (select array(select jsonb_array_elements_text(j)) as ns from jsonb_array_elements(spaces) j) n
    where (namespace_version(r, n.ns, s)).dropped
      and (exists (select 1 from visible_table_names(r, s) t where t.namespace[1:cardinality(n.ns)] = n.ns)

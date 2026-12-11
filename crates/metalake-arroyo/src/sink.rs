@@ -21,6 +21,8 @@ use arroyo_types::{CheckpointBarrier, TaskInfo};
 use async_trait::async_trait;
 use metalake::vectors::Deletes;
 use metalake::{FileAdd, RowLocation, TableWriter, WriteOptions};
+use metalake_errors::InternalErrorPipeline;
+use metalake_errors_transport::report::Report;
 use prost::Message;
 use tracing::{debug, info, warn};
 
@@ -29,7 +31,7 @@ use crate::config::{MetaLakeProfile, MetaLakeSink, MetaLakeTable, MetaLakeTableT
 use crate::conform::{ConformError, conform};
 use crate::epoch::SinkEpoch;
 use crate::inserted::InsertedRows;
-use crate::lake::{Lake, core, internal, user};
+use crate::lake::{Lake, core};
 use crate::locate::{LocateError, locate};
 use crate::schema::check_sink_columns;
 
@@ -56,7 +58,9 @@ pub struct MetaLakeSinkFunc {
 impl MetaLakeSinkFunc {
     pub fn new(profile: MetaLakeProfile, table: MetaLakeTable) -> anyhow::Result<Self> {
         let MetaLakeTableType::Sink(sink) = table.table_type.clone() else {
-            anyhow::bail!("{} is not a sink", table.qualified_name());
+            return Err(anyhow::Error::new(Report::new(
+                InternalErrorPipeline::connector_role_mismatch(table.qualified_name()),
+            )));
         };
         sink.validate()?;
         Ok(Self {
@@ -76,7 +80,7 @@ impl MetaLakeSinkFunc {
     async fn insert(&mut self, rows: &RecordBatch) -> DataflowResult<()> {
         let name = self.table.qualified_name();
         let lake = self.lake.as_ref().expect("opened on start");
-        let conformed = conform(rows, lake.table.schema()).map_err(|e| conform_error(&name, e))?;
+        let conformed = conform(rows, lake.table.schema(), &name).map_err(|e| conform_error(&name, e))?;
         if self.writer.is_none() {
             let options = WriteOptions {
                 intent_ttl: self.sink.intent_ttl(),
@@ -88,18 +92,39 @@ impl MetaLakeSinkFunc {
         let writer = self.writer.as_mut().expect("opened above");
         let located = writer.write_located(&conformed).await.map_err(|e| core(&name, e))?;
         let inserted = self.inserted.as_mut().expect("built on start");
-        inserted.insert(rows, &located).map_err(|e| internal(&name, e))
+        inserted.insert(rows, &located).map_err(|e| {
+            core(
+                &name,
+                metalake::Error::new(metalake_errors::ArrowBatchBuildFailed::new(metalake_errors::Cause::of(
+                    e,
+                ))),
+            )
+        })
     }
 
     /// Deletes rows this epoch inserted, where they went; keeps the others for the commit to find.
     fn delete(&mut self, rows: &RecordBatch) -> DataflowResult<()> {
         let name = self.table.qualified_name();
         let inserted = self.inserted.as_mut().expect("built on start");
-        let taken = inserted.take(rows).map_err(|e| internal(&name, e))?;
+        let taken = inserted.take(rows).map_err(|e| {
+            core(
+                &name,
+                metalake::Error::new(metalake_errors::ArrowBatchBuildFailed::new(metalake_errors::Cause::of(
+                    e,
+                ))),
+            )
+        })?;
         self.deleted.extend(taken.located);
         if !taken.unmatched.is_empty() {
             let unmatched = UInt32Array::from(taken.unmatched);
-            let others = take_record_batch(rows, &unmatched).map_err(|e| internal(&name, e))?;
+            let others = take_record_batch(rows, &unmatched).map_err(|e| {
+                core(
+                    &name,
+                    metalake::Error::new(metalake_errors::ArrowBatchBuildFailed::new(metalake_errors::Cause::of(
+                        e,
+                    ))),
+                )
+            })?;
             self.to_find.push(others);
         }
         Ok(())
@@ -120,7 +145,7 @@ impl MetaLakeSinkFunc {
         }
         SinkEpoch::new(files, &std::mem::take(&mut self.deleted))
             .with_rows_to_find(&std::mem::take(&mut self.to_find))
-            .map_err(|e| internal(&self.table.qualified_name(), e))
+            .map_err(|e| core(&self.table.qualified_name(), e))
     }
 
     /// Commits every subtask's files of `epoch`, and its deletes, once. The first commit of a run may replay the last
@@ -140,14 +165,25 @@ impl MetaLakeSinkFunc {
         let mut own = Deletes::new();
         let mut to_find: Vec<RecordBatch> = Vec::new();
         for (subtask, bytes) in by_subtask {
-            let epoch = SinkEpoch::from_bytes(bytes)
-                .map_err(|e| internal(&name, format!("the files of subtask {subtask} are {e}")))?;
+            let epoch = SinkEpoch::from_bytes(bytes).map_err(|e| {
+                core(
+                    &name,
+                    e.attach(metalake_errors_transport::report::FrameKind::operation(format!(
+                        "the files of subtask {subtask}"
+                    ))),
+                )
+            })?;
             for at in epoch.deleted() {
                 own.insert(at.file_id, at.position);
             }
-            let rows = epoch
-                .rows_to_find()
-                .map_err(|e| internal(&name, format!("subtask {subtask}: {e}")))?;
+            let rows = epoch.rows_to_find().map_err(|e| {
+                core(
+                    &name,
+                    e.attach(metalake_errors_transport::report::FrameKind::operation(format!(
+                        "the rows of subtask {subtask}"
+                    ))),
+                )
+            })?;
             to_find.extend(rows);
             files.extend(epoch.files);
         }
@@ -220,15 +256,11 @@ fn cardinality(deletes: &Deletes) -> u64 {
 
 /// Whether a commit was refused because a vector it replaces changed (DV-4): the rows are found again.
 fn vector_changed(e: &metalake::Error) -> bool {
-    use metalake_pg::ErrorKind;
-    matches!(e, metalake::Error::Protocol(p) if p.kind() == ErrorKind::Conflict && p.rule() == Some("DV-4"))
+    e.condition().kind() == metalake_errors::Kind::Conflict && e.rule() == Some("DV-4")
 }
 
 fn locate_error(table: &str, e: LocateError) -> DataflowError {
-    match e {
-        LocateError::Core(e) => core(table, e),
-        LocateError::Arrow(e) => internal(table, e),
-    }
+    core(table, e)
 }
 
 #[async_trait]
@@ -261,9 +293,9 @@ impl ArrowOperator for MetaLakeSinkFunc {
         let name = self.table.qualified_name();
         let lake = Lake::open(&self.profile, &self.table).await?;
         let input = &ctx.in_schemas.first().expect("a sink has an input").schema;
-        let fields = declared(input).map_err(|e| internal(&name, e))?;
-        check_sink_columns(&Schema::new(fields.clone()), lake.table.schema()).map_err(|e| user(&name, e))?;
-        self.inserted = Some(InsertedRows::new(&fields, &self.sink.key).map_err(|e| user(&name, e))?);
+        let fields = declared(input).map_err(|e| core(&name, e))?;
+        check_sink_columns(&Schema::new(fields.clone()), lake.table.schema()).map_err(|e| core(&name, e))?;
+        self.inserted = Some(InsertedRows::new(&fields, &self.sink.key).map_err(|e| core(&name, e))?);
         info!(
             table = name,
             subtask = ctx.task_info.task_index,
@@ -330,21 +362,19 @@ impl ArrowOperator for MetaLakeSinkFunc {
         ctx.control_tx
             .send(ControlResp::CheckpointEvent(event))
             .await
-            .map_err(|_| internal(&self.table.qualified_name(), "the controller is gone"))
+            .map_err(|_| {
+                core(
+                    &self.table.qualified_name(),
+                    metalake::Error::new(metalake_errors::PipelineEngineFailed::new().controller_gone()),
+                )
+            })
     }
 }
 
 fn changelog_error(table: &str, e: ChangelogError) -> DataflowError {
-    match e {
-        ChangelogError::UnknownChange(_) => user(table, e),
-        ChangelogError::Internal(_) => internal(table, e),
-    }
+    core(table, e)
 }
 
 fn conform_error(table: &str, e: ConformError) -> DataflowError {
-    if e.is_data() {
-        user(table, e)
-    } else {
-        internal(table, e)
-    }
+    core(table, e)
 }

@@ -51,7 +51,7 @@ async fn check<T: ToSql + Sync + std::fmt::Debug>(
 ) -> Result<(), Error> {
     for transform in transforms {
         let want = reference(on, ty, transform, array, text, values).await?;
-        let t = Transform::parse(transform)?;
+        let t = Transform::parse(transform, "t")?;
         for (v, w) in values.iter().zip(&want) {
             let got = t.apply(ty, scalar(v))?;
             assert_eq!(&got, w, "{transform} of the {ty} {v:?}");
@@ -127,7 +127,7 @@ async fn transforms_match_reference() -> Result<(), Error> {
         let pairs: Vec<(String, i128)> = texts.iter().cloned().zip(unscaled.iter().copied()).collect();
         for transform in ["bucket[16]", "truncate[3]", "truncate[100]"] {
             let want = reference(&on, &ty, transform, "text[]", "x", &texts).await?;
-            let t = Transform::parse(transform)?;
+            let t = Transform::parse(transform, "t")?;
             for ((text, u), w) in pairs.iter().zip(&want) {
                 assert_eq!(&t.apply(&ty, Scalar::Decimal(*u))?, w, "{transform} of the {ty} {text}");
             }

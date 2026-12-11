@@ -11,6 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use datafusion::arrow::array::RecordBatch;
 use datafusion::arrow::datatypes::SchemaRef;
+use metalake_errors::{Cause, EngineStatementFailed, InternalErrorTask, LocalEngineNotFound, LocalEngineProcessFailed};
 
 use super::Using;
 use crate::iceberg::Engine;
@@ -20,14 +21,20 @@ use crate::{Error, Lake, Prepared, Result};
 pub const LOCAL: [&str; 1] = ["duckdb"];
 
 /// Why a local engine did not answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum LocalFailure {
+    /// A condition of MetaLake the worker raised (a library missing or too old): whole, as it raised it.
+    Raised(Error),
     /// The engine is not installed in this Python: what to install says how.
     Missing(String),
     /// The engine refused the statement, in its words.
     Failed(String),
     /// The process the engine runs in ended while it ran the statement: how it ended, as [`how_it_ended`] says.
     Stopped(String),
+    /// There is no Python to run the engine in.
+    NoPython,
+    /// The process the engine runs in did not start: why.
+    NotStarted(String),
 }
 
 /// How a process ended, in words: what an engine's native code does when it fails is end its process, by a code
@@ -83,12 +90,10 @@ pub fn set_local_runner(runner: LocalRunner) {
 
 /// One statement `USING` a local engine, on `lake`, the session reading `on`.
 pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Prepared> {
-    let runner = RUNNER.get().cloned().ok_or_else(|| {
-        Error::usage(format!(
-            "USING {} runs in the Python metalake is installed in: pip install \"metalake[{}]\", and run it from there",
-            using.engine, using.engine
-        ))
-    })?;
+    let runner = RUNNER
+        .get()
+        .cloned()
+        .ok_or_else(|| Error::new(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()))?;
     // On the session's ref: its namespaces and tables, as the selector of whatever face runs it says (I6). The
     // worker keeps a connection per setup, and the ref and its catalogs are part of it, so that one ref's connection is
     // never another's, and a catalog made since is attached by the next statement.
@@ -116,13 +121,21 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
     let (engine, sql) = (using.engine.clone(), using.sql.clone());
     let answered = tokio::task::spawn_blocking(move || runner(&engine, &setup, &sql))
         .await
-        .map_err(|e| Error::failed(format!("USING {}: {e}", using.engine)))?;
+        .map_err(|e| Error::new(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
     let (schema, batches) = answered.map_err(|failure| match failure {
-        LocalFailure::Missing(said) => Error::usage(said),
-        LocalFailure::Failed(said) => Error::failed(format!("{}: {said}", using.engine)),
-        LocalFailure::Stopped(how) => Error::failed(format!(
-            "{engine} stopped: {how}; the next USING {engine} starts it again",
-            engine = using.engine
+        LocalFailure::Raised(raised) => raised,
+        LocalFailure::Missing(_) => Error::new(LocalEngineNotFound::new(using.engine.to_string()).package_not_found()),
+        LocalFailure::Failed(said) => Error::new(
+            EngineStatementFailed::new(metalake_errors::Cause::foreign(said.to_string())).engine(&using.engine),
+        ),
+        LocalFailure::Stopped(how) => Error::new(LocalEngineProcessFailed::new(
+            using.engine.to_string(),
+            metalake_errors::Cause::foreign(how.to_string()),
+        )),
+        LocalFailure::NoPython => Error::new(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()),
+        LocalFailure::NotStarted(why) => Error::new(LocalEngineProcessFailed::new(
+            using.engine.to_string(),
+            metalake_errors::Cause::foreign(why),
         )),
     })?;
     Prepared::from_batches(schema, batches)

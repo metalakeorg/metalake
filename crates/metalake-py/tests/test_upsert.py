@@ -72,9 +72,9 @@ def test_key_only_table(lake):
 
 def test_duplicate_key_raises(lake, table):
     before = rows(lake, table)
-    with pytest.raises(metalake.UsageError, match="more than once"):
+    with pytest.raises(metalake.UsageError, match=r"key violation \(duplicates\)"):
         lake.table(table).upsert(frame((7, 1, "a"), (7, 2, "b")), on=["id"])
-    with pytest.raises(metalake.UsageError, match="more than once"):
+    with pytest.raises(metalake.UsageError, match=r"key violation \(duplicates\)"):
         lake.table(table).upsert(frame((1, 1, "a"), (1, 2, "b")), on=["id"])
     assert rows(lake, table) == before
 
@@ -96,7 +96,7 @@ def test_invalid_key_raises(lake, table):
 
 
 def test_missing_column_raises(lake, table):
-    with pytest.raises(metalake.UsageError, match="missing"):
+    with pytest.raises(metalake.UsageError, match="write columns mismatch"):
         lake.table(table).upsert(pl.DataFrame({"id": [1]}), on=["id"])
 
 

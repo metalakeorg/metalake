@@ -47,7 +47,7 @@ def test_connect_preserved_after_chdir(made, monkeypatch):
 
 
 def test_connect_missing_lake_raises(tmp_path):
-    with pytest.raises(metalake.MetaLakeError, match="neither") as raised:
+    with pytest.raises(metalake.MetaLakeError, match=r"not found \(at path\)") as raised:
         metalake.connect(tmp_path)
     assert raised.value.retryable is False and raised.value.rule is None
 
@@ -59,7 +59,7 @@ def test_connect_unreachable_postgres_raises():
 
 def test_password_in_url_raises(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(metalake.UsageError, match="PGPASSWORD") as raised:
+    with pytest.raises(metalake.UsageError, match="unexpected connection string credential") as raised:
         metalake.init("postgresql://u:secret@host/db", "s3://bucket/x")
     assert isinstance(raised.value, ValueError)
     assert not (tmp_path / "metalake.toml").exists()

@@ -69,7 +69,11 @@ fn an_engine_is_named_listed_and_forgotten_with_nothing_running() {
         ],
     );
     assert!(!taken.status.success());
-    assert!(text(&taken.stderr).contains("--replace"), "{}", text(&taken.stderr));
+    assert!(
+        text(&taken.stderr).contains("ENGINE_ALREADY_EXISTS"),
+        "{}",
+        text(&taken.stderr)
+    );
 
     ok(&dir, &["engine", "remove", "trino_prod"]);
     assert_eq!(ok(&dir, &["engine", "list", "--format", "json"]).trim(), "");
@@ -143,7 +147,7 @@ fn a_trino_named_and_checked_end_to_end() {
     );
     assert!(connected.status.success(), "{}", text(&connected.stderr));
     assert!(
-        text(&connected.stderr).contains("does not write it"),
+        text(&connected.stderr).contains("read only, variable METALAKE_ICEBERG_TOKEN"),
         "{}",
         text(&connected.stderr)
     );
@@ -200,7 +204,7 @@ fn a_trino_named_and_checked_end_to_end() {
             .collect();
         assert!(links.iter().all(|l| l["holds"] == true), "{links:?}");
         assert!(
-            links[1]["said"].as_str().unwrap().contains("sees the lake"),
+            links[1]["said"].as_str().unwrap().starts_with("holds, catalog "),
             "{links:?}"
         );
 
@@ -368,7 +372,7 @@ fn a_spark_named_and_checked_end_to_end() {
             .collect();
         assert!(links.iter().all(|l| l["holds"] == true), "{links:?}");
         assert!(
-            links[1]["said"].as_str().unwrap().contains("reaches the lake"),
+            links[1]["said"].as_str().unwrap().starts_with("holds, url "),
             "{links:?}"
         );
 
@@ -594,7 +598,7 @@ fn a_flink_named_and_checked_end_to_end() {
         );
         assert!(!streaming.status.success());
         assert!(
-            text(&streaming.stderr).contains("does not end"),
+            text(&streaming.stderr).contains("UNSUPPORTED_STREAMING_SELECT"),
             "{}",
             text(&streaming.stderr)
         );

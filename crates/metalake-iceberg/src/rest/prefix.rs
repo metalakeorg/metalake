@@ -20,8 +20,8 @@ use axum::http::request::Parts;
 use axum::http::{StatusCode, Uri};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use metalake::Ref;
 use metalake::path::DEFAULT_CATALOG;
-use metalake::{Error, Ref};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 use super::errors::Failure;
@@ -158,7 +158,7 @@ pub(crate) async fn route(Shared(state): Shared<State>, mut request: Request, ne
     };
     let on = match state.named(&name).await {
         Ok(on) => on,
-        Err(Error::NotFound(_)) => return Failure::no_ref(&name).into_response(),
+        Err(e) if e.is("REF_NOT_FOUND") => return Failure::no_ref(&name).into_response(),
         Err(e) => return Failure::from(e).into_response(),
     };
     request.extensions_mut().insert(On(on, catalog));

@@ -47,7 +47,7 @@ def test_create_use_merge_drop_from_lake_sql(lake):
     assert merged[0]["outcome"] == "merged"
     assert count(lake, "demo.t") == 3
 
-    with pytest.raises(metalake.UsageError, match="FORCE"):
+    with pytest.raises(metalake.UsageError, match=r"drop not confirmed \(sql\)"):
         lake.sql("drop branch py_dev")
     assert rows(lake.sql("drop branch py_dev force")) == [{"deleted": "py_dev"}]
 
@@ -76,7 +76,7 @@ def test_catalogs_from_lake_sql(lake):
     lake.sql("create schema ventas.eu; create table ventas.eu.t (k bigint); insert into ventas.eu.t values (1)")
     assert {r["name"] for r in rows(lake.sql("show catalogs"))} >= {"default", "ventas"}
     assert count(lake, "ventas.eu.t") == 1
-    with pytest.raises(metalake.UsageError, match="holds schemas"):
+    with pytest.raises(metalake.UsageError, match="catalog ventas not empty"):
         lake.sql("drop catalog ventas")
     assert rows(lake.sql("create catalog if not exists ventas")) == [{"name": "ventas"}]
     lake.sql("create catalog bare")

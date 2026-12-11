@@ -12,7 +12,7 @@ use arrow_array::types::{Date32Type, Int64Type};
 use arrow_array::{ArrayRef, Int64Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema};
 use bytes::Bytes;
-use common::{fresh_schema, url};
+use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::register::{BATCH, Register, register};
 use metalake::{Catalog, CatalogConfig, Scan, Storage};
@@ -97,7 +97,11 @@ async fn c17_register_a_hive_directory() -> Result<(), Box<dyn std::error::Error
         "{checked:?}"
     );
     assert!(checked.commits.is_empty() && checked.refused.is_empty(), "{checked:?}");
-    assert!(main.table(&["db"], "ventas").await.is_err(), "no table yet");
+    assert_eq!(
+        refused_as(main.table(&["db"], "ventas").await).as_deref(),
+        Some("TABLE_NOT_FOUND"),
+        "no table yet"
+    );
 
     // A file that is not Parquet stops the run before any commit.
     storage
@@ -109,7 +113,15 @@ async fn c17_register_a_hive_directory() -> Result<(), Box<dyn std::error::Error
     let refused = register(&main, &storage, &request(false, false)).await?;
     assert_eq!(refused.refused.len(), 1, "{refused:?}");
     assert_eq!(refused.refused[0].rule, "parquet");
-    assert!(refused.commits.is_empty() && main.table(&["db"], "ventas").await.is_err());
+    assert_eq!(
+        refused.refused[0].condition, "INVALID_PARQUET_FILE.TOO_SMALL",
+        "11 bytes"
+    );
+    assert!(refused.commits.is_empty());
+    assert_eq!(
+        refused_as(main.table(&["db"], "ventas").await).as_deref(),
+        Some("TABLE_NOT_FOUND")
+    );
     storage.delete(&format!("{SOURCE}/dt=2024-01-04/notes.txt")).await?;
 
     // The run: created, registered, read back with dt from the directories.
@@ -168,11 +180,11 @@ async fn c17_register_a_hive_directory() -> Result<(), Box<dyn std::error::Error
         source: Some("s3://other/hive"),
         ..request(true, false)
     };
-    let refused = register(&main, &storage, &elsewhere).await.unwrap_err().to_string();
-    assert!(
-        refused.contains("s3://other/hive") && refused.contains("memory://"),
-        "{refused}"
-    );
+    let refused = register(&main, &storage, &elsewhere).await.unwrap_err();
+    let report = &refused;
+    assert_eq!(report.condition().name(), "WAREHOUSE_PATH_MISMATCH");
+    assert_eq!(report.param("value").as_deref(), Some("s3://other/hive"));
+    assert_eq!(report.param("warehouse").as_deref(), Some("memory://"));
     Ok(())
 }
 
@@ -209,6 +221,12 @@ async fn c17_register_discovers_and_remembers() -> Result<(), Box<dyn std::error
     let refused = register(&main, &storage, &found(Some("/wh/raw/pedidos"))).await?;
     assert_eq!(refused.refused.len(), 1, "{refused:?}");
     assert_eq!(refused.refused[0].rule, "partition");
+    assert!(
+        refused.refused[0]
+            .condition
+            .starts_with("INVALID_REGISTER_PARTITION_FIELD."),
+        "{refused:?}"
+    );
     storage.delete(&format!("{source}/region=EU/part-0.parquet")).await?;
 
     // A path in the store, no partition said: both found.
@@ -247,13 +265,18 @@ async fn c17_register_discovers_and_remembers() -> Result<(), Box<dyn std::error
         partition: vec![("year", "string")],
         ..found(None)
     };
-    assert!(register(&main, &storage, &other).await.is_err());
+    assert_eq!(
+        refused_as(register(&main, &storage, &other).await).as_deref(),
+        Some("REGISTER_PARTITION_CONFLICT")
+    );
     let unknown = Register {
         name: "nada",
         ..found(None)
     };
-    let said = register(&main, &storage, &unknown).await.unwrap_err().to_string();
-    assert!(said.contains("does not exist"), "{said}");
+    let said = register(&main, &storage, &unknown).await.unwrap_err();
+    let report = &said;
+    assert_eq!(report.condition().name(), "MISSING_REGISTER_SOURCE.TABLE_NOT_FOUND");
+    assert_eq!(report.param("table").as_deref(), Some("ventas.nada"));
 
     // A table that keeps no source, as one registered by 0.9.0: run with one and nothing new, it keeps it by a commit
     // of its own, and from then on needs none.
@@ -262,8 +285,9 @@ async fn c17_register_discovers_and_remembers() -> Result<(), Box<dyn std::error
     main.transaction().define(table.id(), forgotten).commit().await?;
     let table = main.table(&["ventas"], "pedidos").await?;
     assert!(!table.properties().contains_key(metalake::register::SOURCE_PROPERTY));
-    assert!(
-        register(&main, &storage, &found(None)).await.is_err(),
+    assert_eq!(
+        refused_as(register(&main, &storage, &found(None)).await).as_deref(),
+        Some("MISSING_REGISTER_SOURCE.NO_SOURCE"),
         "no source kept, none given"
     );
     let kept = register(&main, &storage, &found(Some("/wh/raw/pedidos"))).await?;
@@ -328,8 +352,9 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(table("raros").report.as_ref().unwrap().refused[0].rule, "parquet");
     assert!(table("otra.db").error.as_deref().unwrap().contains("schema of its own"));
     assert!(main.table(&["curated"], "ventas").await.is_ok());
-    assert!(
-        main.table(&["curated"], "raros").await.is_err(),
+    assert_eq!(
+        refused_as(main.table(&["curated"], "raros").await).as_deref(),
+        Some("TABLE_NOT_FOUND"),
         "a refused table commits nothing"
     );
 
@@ -357,8 +382,17 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
 
     // A table is not a schema.
     let parted = register_schema(&main, &storage, &schema("/wh/hive/curated.db/ventas")).await;
-    assert!(parted.unwrap_err().to_string().contains("partitioned"));
+    let parted = parted.unwrap_err();
+    let report = &parted;
+    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE");
+    assert!(
+        report.param("path").is_some_and(|p| p.starts_with("dt=")),
+        "partitioned: {parted}"
+    );
     let own = register_schema(&main, &storage, &schema("/wh/hive/curated.db/clientes")).await;
-    assert!(own.unwrap_err().to_string().contains("files of its own"));
+    let own = own.unwrap_err();
+    let report = &own;
+    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE");
+    assert_eq!(report.param("path").as_deref(), Some("000000_0"), "files of its own");
     Ok(())
 }

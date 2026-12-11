@@ -14,7 +14,7 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema};
-use common::{fresh_schema, url};
+use common::{fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::partition::Scalar;
 use metalake::vectors::{self, Deletes};
@@ -188,11 +188,14 @@ async fn delete_selected_rows() -> Result<(), Box<dyn std::error::Error>> {
     let mut past = Deletes::new();
     past.insert(inline.file_id, 10);
     let refused = main.transaction().delete(&t, &storage, past).commit().await;
-    assert!(matches!(refused, Err(Error::Invalid(_))), "{refused:?}");
+    assert_eq!(refused_as(refused).as_deref(), Some("ROW_POSITION_OUT_OF_RANGE"));
     let mut nowhere = Deletes::new();
     nowhere.insert(999_999, 0);
     let refused = main.transaction().delete(&t, &storage, nowhere).commit().await;
-    assert!(matches!(refused, Err(Error::NotFound(_))), "{refused:?}");
+    let refused = refused.unwrap_err();
+    let report = &refused;
+    assert_eq!(report.condition().name(), "CONCURRENT_FILE_REMOVE");
+    assert_eq!(report.param("file").as_deref(), Some("999999"));
     assert_eq!(planned.iter().filter(|t| t.vector.is_some()).count(), 2);
     Ok(())
 }
@@ -257,10 +260,7 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
     let more = delete_where(&storage, Scan::new(&catalog, &read), |k| k % 4 == 0).await?;
     main.transaction().remove(&read, [planned[0].file_id]).commit().await?;
     let refused = main.transaction().delete(&read, &storage, more).commit().await;
-    assert!(
-        matches!(&refused, Err(Error::Protocol(e)) if e.rule() == Some("CMT-7")),
-        "{refused:?}"
-    );
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("CMT-7")), "{refused:?}");
     let orphans = Protocol::new(&schema).orphans(&pool.get().await?, Some(later)).await?;
     assert!(
         orphans.len() == 1 && orphans[0].ends_with("-deletes.puffin"),
@@ -321,6 +321,6 @@ async fn dv4_delete_added_file_rows_applies() -> Result<(), Box<dyn std::error::
         .delete(&t, &storage, past)
         .commit()
         .await;
-    assert!(matches!(refused, Err(Error::Invalid(_))), "{refused:?}");
+    assert_eq!(refused_as(refused).as_deref(), Some("ROW_POSITION_OUT_OF_RANGE"));
     Ok(())
 }

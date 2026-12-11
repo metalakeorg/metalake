@@ -18,6 +18,7 @@
 
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer};
+use metalake_errors::InvalidUsingSyntax;
 
 use super::check_engine_name;
 use crate::{Error, Result};
@@ -60,9 +61,7 @@ pub fn using_of(text: &str) -> Result<Option<UsingOf>> {
     let (named, engine) = match at.next() {
         Some((i, Token::Word(w))) if w.quote_style.is_none() => (i, w.value.to_ascii_lowercase()),
         _ => {
-            return Err(Error::usage(
-                "USING <engine> [statement]: as `USING duckdb SELECT 1`, or `USING duckdb` for the statements after it",
-            ));
+            return Err(Error::new(InvalidUsingSyntax::new(text)));
         }
     };
     // The lake's own and the local engines are named as they are; any other, as a named engine may be.

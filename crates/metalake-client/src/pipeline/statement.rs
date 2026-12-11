@@ -9,6 +9,7 @@ use datafusion::sql::resolve::resolve_table_references;
 use datafusion::sql::sqlparser::ast::{Statement, TableObject};
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::parser::Parser;
+use metalake_errors::{CannotWritePipelineSource, Cause, MalformedPipelineStatement, UnsupportedPipelineStatement};
 
 use crate::{Error, Result, TablePath};
 
@@ -26,7 +27,7 @@ pub struct Names {
 /// the lake's tables, and never reads one it writes, since it would feed itself.
 pub fn names_of(query: &str, on: &str) -> Result<Names> {
     let statements = Parser::parse_sql(&GenericDialect {}, query)
-        .map_err(|e| Error::usage(format!("the pipeline's query does not parse: {e}")))?;
+        .map_err(|e| Error::new(MalformedPipelineStatement::new(query, Cause::of(e))))?;
     let mut reads: Vec<TablePath> = Vec::new();
     let mut writes: Vec<TablePath> = Vec::new();
     let add = |into: &mut Vec<TablePath>, path: TablePath| {
@@ -38,9 +39,12 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
         match statement {
             Statement::Insert(insert) => {
                 let TableObject::TableName(name) = &insert.table else {
-                    return Err(Error::usage("a pipeline inserts into a table of the lake, by its name"));
+                    return Err(Error::new(
+                        UnsupportedPipelineStatement::new(query).missing_target_table(),
+                    ));
                 };
-                let reference = object_name_to_table_reference(name.clone(), NORMALIZE)?;
+                let reference = object_name_to_table_reference(name.clone(), NORMALIZE)
+                    .map_err(metalake_errors_transport::codec::datafusion::report)?;
                 add(&mut writes, path_of(&reference, on));
                 if let Some(source) = &insert.source {
                     for read in relations(&Statement::Query(source.clone()), on)? {
@@ -49,39 +53,30 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
                 }
             }
             Statement::CreateTable(_) => {
-                return Err(Error::usage(
-                    "a pipeline names the lake's tables and declares none: create a table with `sql` first",
+                return Err(Error::new(
+                    UnsupportedPipelineStatement::new(statement.to_string()).table_declaration(),
                 ));
             }
-            other => {
-                return Err(Error::usage(format!(
-                    "a pipeline is made of `INSERT INTO t SELECT …`, not {}",
-                    other
-                        .to_string()
-                        .split_whitespace()
-                        .take(2)
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )));
+            _ => {
+                return Err(Error::new(
+                    UnsupportedPipelineStatement::new(statement.to_string()).not_insert(),
+                ));
             }
         }
     }
     if writes.is_empty() {
-        return Err(Error::usage(
-            "a pipeline writes into a table: `INSERT INTO t SELECT … FROM s`",
-        ));
+        return Err(Error::new(UnsupportedPipelineStatement::new(query).not_insert()));
     }
     if let Some(both) = reads.iter().find(|read| writes.contains(read)) {
-        return Err(Error::usage(format!(
-            "{both} is both read and written by this pipeline: it would feed itself"
-        )));
+        return Err(Error::new(CannotWritePipelineSource::new(both.to_string())));
     }
     Ok(Names { reads, writes })
 }
 
 /// The tables a statement reads, without the names of its CTEs.
 fn relations(statement: &Statement, on: &str) -> Result<Vec<TablePath>> {
-    let (relations, _ctes) = resolve_table_references(&DFStatement::Statement(Box::new(statement.clone())), NORMALIZE)?;
+    let (relations, _ctes) = resolve_table_references(&DFStatement::Statement(Box::new(statement.clone())), NORMALIZE)
+        .map_err(metalake_errors_transport::codec::datafusion::report)?;
     Ok(relations.iter().map(|r| path_of(r, on)).collect())
 }
 
@@ -130,15 +125,35 @@ mod tests {
 
     #[test]
     fn refusals() {
-        for (query, says) in [
-            ("SELECT * FROM s", "INSERT INTO"),
-            ("INSERT INTO s SELECT * FROM s", "feed itself"),
-            ("INSERT INTO default.db.s SELECT * FROM db.s", "feed itself"),
-            ("CREATE TABLE x (a int)", "declares none"),
-            ("INSERT INTO", "does not parse"),
+        for (query, condition, param) in [
+            ("SELECT * FROM s", "UNSUPPORTED_PIPELINE_STATEMENT.NOT_INSERT", None),
+            (
+                "INSERT INTO s SELECT * FROM s",
+                "CANNOT_WRITE_PIPELINE_SOURCE",
+                Some(("table", "default.default.s")),
+            ),
+            (
+                "INSERT INTO default.db.s SELECT * FROM db.s",
+                "CANNOT_WRITE_PIPELINE_SOURCE",
+                Some(("table", "default.db.s")),
+            ),
+            (
+                "CREATE TABLE x (a int)",
+                "UNSUPPORTED_PIPELINE_STATEMENT.TABLE_DECLARATION",
+                None,
+            ),
+            (
+                "INSERT INTO",
+                "MALFORMED_PIPELINE_STATEMENT",
+                Some(("value", "INSERT INTO")),
+            ),
         ] {
             let refused = names_of(query, "main").unwrap_err();
-            assert!(refused.message.contains(says), "{query}: {}", refused.message);
+            let r = &refused;
+            assert_eq!(r.condition().name(), condition, "{query}");
+            if let Some((param, value)) = param {
+                assert_eq!(r.param(param).as_deref(), Some(value), "{query}");
+            }
         }
     }
 }

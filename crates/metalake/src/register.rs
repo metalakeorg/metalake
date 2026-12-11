@@ -12,6 +12,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_schema::{Field as ArrowField, Schema};
 use futures_util::{StreamExt, TryStreamExt, stream};
+use metalake_errors::{
+    Cause, ColumnNotFound, ColumnTypeMismatch, InternalErrorWrite, InvalidParquetFile, InvalidRegisterPartitionField,
+    InvalidRegisterSchemaSource, MissingRegisterSource, NameMappingNotFound, RegisterFilesNotFound,
+    RegisterPartitionConflict, UnsupportedRegisterPartition,
+};
 use parquet::arrow::parquet_to_arrow_schema;
 use parquet::file::metadata::{ParquetMetaData, ParquetMetaDataReader};
 use serde::Serialize;
@@ -120,12 +125,26 @@ impl std::fmt::Display for Report {
     }
 }
 
-/// A file a run refuses, the rule it breaks, and why.
+/// A file a run refuses, the rule it breaks, and why: the condition it is refused with, its parameters, and its
+/// message.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Refusal {
     pub path: String,
     pub rule: &'static str,
+    pub condition: String,
+    pub params: BTreeMap<String, String>,
     pub why: String,
+}
+
+/// A failure as a report keeps it: its condition, its parameters (each its wire form), and its message.
+fn described(error: &Error) -> (String, BTreeMap<String, String>, String) {
+    let condition = error.condition();
+    let params = condition
+        .params()
+        .into_iter()
+        .map(|(n, v)| (n.to_string(), v))
+        .collect();
+    (condition.name(), params, condition.message())
 }
 
 /// A file that fits, as the plan found it.
@@ -141,29 +160,31 @@ struct Candidate {
 pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<Report> {
     for (column, ty) in &r.partition {
         if !PARTITION_TYPES.contains(ty) {
-            return Err(Error::Invalid(format!(
-                "partition {column}: {ty} is none of {}",
-                PARTITION_TYPES.join(", ")
-            )));
+            return Err(Error::new(
+                InvalidRegisterPartitionField::new(column.to_string())
+                    .column(column.to_string())
+                    .r#type(ty.to_string())
+                    .unsupported_type(),
+            ));
         }
     }
     let existing = match on.table(r.namespace, r.name).await {
         Ok(table) => Some(table),
-        Err(Error::NotFound(_)) => None,
+        Err(e) if e.is("TABLE_NOT_FOUND") => None,
         Err(e) => return Err(e),
     };
     let name = format!("{}.{}", r.namespace.join("."), r.name);
     let source = match (r.source, &existing) {
         (Some(source), _) => resolved(storage, source)?,
-        (None, Some(table)) => table.properties().get(SOURCE_PROPERTY).cloned().ok_or_else(|| {
-            Error::Invalid(format!(
-                "{name} keeps no source ({SOURCE_PROPERTY}): say where its files are"
-            ))
-        })?,
+        (None, Some(table)) => table
+            .properties()
+            .get(SOURCE_PROPERTY)
+            .cloned()
+            .ok_or_else(|| Error::new(MissingRegisterSource::new(name.to_string(), on.name()).no_source()))?,
         (None, None) => {
-            return Err(Error::Invalid(format!(
-                "{name} does not exist: say where its files are"
-            )));
+            return Err(Error::new(
+                MissingRegisterSource::new(name.to_string(), on.name()).table_not_found(),
+            ));
         }
     };
     let source = source.as_str();
@@ -190,13 +211,10 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
             .collect(),
     };
     let mapping = match &existing {
-        Some(table) => Some(NameMapping::of_table(table)?.ok_or_else(|| {
-            Error::Invalid(format!(
-                "{} has no name mapping ({}): it holds files MetaLake wrote, not registered ones",
-                report.table,
-                mapping::PROPERTY
-            ))
-        })?),
+        Some(table) => Some(
+            NameMapping::of_table(table)?
+                .ok_or_else(|| Error::new(NameMappingNotFound::new(&report.table, on.name())))?,
+        ),
         None => None,
     };
     let held: HashSet<String> = match &existing {
@@ -247,10 +265,15 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     let mut merged = Merged::default();
     let mut candidates = Vec::new();
     for (object, relative, footer) in read {
-        let refuse = |rule, why| Refusal {
-            path: object.url.clone(),
-            rule,
-            why,
+        let refuse = |rule, error: Error| {
+            let (condition, params, why) = described(&error);
+            Refusal {
+                path: object.url.clone(),
+                rule,
+                condition,
+                params,
+                why,
+            }
         };
         let metadata = match footer {
             Ok((metadata, _)) => metadata,
@@ -270,7 +293,10 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         let schema = match parquet_to_arrow_schema(file.schema_descr(), file.key_value_metadata()) {
             Ok(schema) => schema,
             Err(e) => {
-                report.refused.push(refuse("schema", e.to_string()));
+                let unsupported = InvalidParquetFile::new(object.url.as_str()).cause(Cause::of(e));
+                report
+                    .refused
+                    .push(refuse("schema", Error::new(unsupported.unsupported_schema())));
                 continue;
             }
         };
@@ -304,7 +330,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     let table = match existing {
         Some(table) => table,
         None => {
-            let schema = merged.schema(&partition)?;
+            let schema = merged.schema(&partition, source)?;
             let fields = spec_fields(&schema)?;
             let mapping = NameMapping::of_fields(&fields).to_json();
             let partitioning: Vec<(&str, &str)> = partition.iter().map(|(c, _)| (*c, "identity")).collect();
@@ -412,12 +438,15 @@ impl std::fmt::Display for SchemaReport {
     }
 }
 
-/// One table of a schema: its report, or why it was not registered at all.
+/// One table of a schema: its report, or why it was not registered at all: the message, the condition and its
+/// parameters.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TableOutcome {
     pub name: String,
     pub report: Option<Report>,
     pub error: Option<String>,
+    pub condition: Option<String>,
+    pub params: BTreeMap<String, String>,
 }
 
 /// Registers each prefix right under `r.source` as a table of `r.namespace`, named as its prefix is: a Hive
@@ -434,9 +463,11 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
         let relative = object.url[source.len()..].trim_start_matches('/');
         let Some((first, _)) = relative.split_once('/') else {
             if !(relative.starts_with('_') || relative.starts_with('.')) {
-                return Err(Error::Invalid(format!(
-                    "{source} holds files of its own, as {relative}: it is a table, which REGISTER TABLE takes"
-                )));
+                return Err(Error::new(
+                    InvalidRegisterSchemaSource::new(r.namespace.join("."), source.to_string())
+                        .path(relative)
+                        .files_at_root(),
+                ));
             }
             continue;
         };
@@ -444,9 +475,11 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
             continue;
         }
         if first.contains('=') {
-            return Err(Error::Invalid(format!(
-                "{source} is partitioned, as {first} is: it is a table, which REGISTER TABLE takes"
-            )));
+            return Err(Error::new(
+                InvalidRegisterSchemaSource::new(r.namespace.join("."), source.to_string())
+                    .path(first)
+                    .partitioned(),
+            ));
         }
         names.push(first.to_string());
     }
@@ -458,8 +491,10 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
     };
     for name in names {
         let outcome = if name.ends_with(".db") {
-            Err(format!(
-                "{name} is a Hive database's directory: register it as a schema of its own, from {source}/{name}"
+            Err(Error::new(
+                InvalidRegisterSchemaSource::new(r.namespace.join("."), source.to_string())
+                    .path(name.as_str())
+                    .hive_database(),
             ))
         } else {
             let table = Register {
@@ -472,19 +507,26 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
                 check: r.check,
                 batch: r.batch,
             };
-            register(on, storage, &table).await.map_err(|e| e.to_string())
+            register(on, storage, &table).await
         };
         report.tables.push(match outcome {
             Ok(table) => TableOutcome {
                 name,
                 report: Some(table),
                 error: None,
+                condition: None,
+                params: BTreeMap::new(),
             },
-            Err(error) => TableOutcome {
-                name,
-                report: None,
-                error: Some(error),
-            },
+            Err(error) => {
+                let (condition, params, message) = described(&error);
+                TableOutcome {
+                    name,
+                    report: None,
+                    error: Some(message),
+                    condition: Some(condition),
+                    params,
+                }
+            }
         });
     }
     Ok(report)
@@ -504,17 +546,18 @@ fn said(mut tx: Transaction, table: &Table, source: &str, keep: &mut bool, adopt
 
 /// A file's footer, its length, read with its size: the tail, then the rest of the footer if the tail was short. A file
 /// that is not Parquet is a refusal, not an error.
-async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Result<(ParquetMetaData, i32), String>> {
+async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Result<(ParquetMetaData, i32), Error>> {
+    let invalid = || InvalidParquetFile::new(object.url.as_str()).size(object.size);
     if object.size < 12 {
-        return Ok(Err(format!("{} bytes is too few for Parquet", object.size)));
+        return Ok(Err(Error::new(invalid().too_small())));
     }
     let mut tail = storage.tail(&object.url, object.size, TAIL.min(object.size)).await?;
     let Some(length) = stats::footer_size(&tail).filter(|l| *l >= 0) else {
-        return Ok(Err("no Parquet footer: the file does not end in PAR1".into()));
+        return Ok(Err(Error::new(invalid().no_footer())));
     };
     let needed = length as u64 + 8;
     if needed > object.size {
-        return Ok(Err(format!("a footer of {length} bytes in a file of {}", object.size)));
+        return Ok(Err(Error::new(invalid().footer(length as u64).footer_too_large())));
     }
     if needed > tail.len() as u64 {
         tail = storage.tail(&object.url, object.size, needed).await?;
@@ -523,7 +566,7 @@ async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Resul
     Ok(
         ParquetMetaDataReader::decode_metadata(&tail[end - length as usize..end])
             .map(|metadata| (metadata, length))
-            .map_err(|e| format!("its footer does not read: {e}")),
+            .map_err(|e| Error::new(invalid().cause(Cause::of(e)).malformed_footer())),
     )
 }
 
@@ -536,7 +579,8 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
     };
     let (metadata, footer_size) = footer(storage, &listed)
         .await?
-        .map_err(|why| Error::Corrupt(format!("{}: {why}", c.url)))?;
+        // The file's own condition (INVALID_PARQUET_FILE), whole, as the cause of a footer that read when registered.
+        .map_err(|why| Error::with_cause(InternalErrorWrite::malformed_registered_footer_with(&c.url, |s| s), why))?;
     let statistics = stats::of_footer(table, &metadata, &HashMap::new());
     Ok(statistics.into_file_add(
         table.id(),
@@ -555,33 +599,40 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
 
 /// The partition of a file from the directories between the source and its name: `k=v` for each declared column, in
 /// order, unescaped as Hive escapes them, each value in Iceberg's JSON single value (PAR-2).
-fn partition_of(relative: &str, declared: &[(&str, &str)]) -> std::result::Result<Value, String> {
+fn partition_of(relative: &str, declared: &[(&str, &str)]) -> std::result::Result<Value, Error> {
     let directories: Vec<&str> = relative.split('/').collect();
     let directories = &directories[..directories.len() - 1];
     if directories.len() != declared.len() {
         let keys: Vec<&str> = declared.iter().map(|(c, _)| *c).collect();
-        return Err(format!(
-            "it lies {} directories deep, and the partition is [{}]",
-            directories.len(),
-            keys.join(", ")
-        ));
+        let deep = InvalidRegisterPartitionField::new(keys.join(", ")).value(directories.len().to_string());
+        return Err(Error::new(deep.depth_mismatch()));
     }
     let mut values = Vec::with_capacity(declared.len());
     for (directory, (column, ty)) in directories.iter().zip(declared) {
         let Some((key, raw)) = directory.split_once('=') else {
-            return Err(format!("{directory} is not {column}=value"));
+            return Err(malformed(column, ty, directory));
         };
         if unescaped(key) != *column {
-            return Err(format!("{directory} is not {column}=value"));
+            return Err(malformed(column, ty, directory));
         }
         let value = unescaped(raw);
         values.push(if value == NULL_PARTITION {
             Value::Null
         } else {
-            typed(&value, ty).ok_or_else(|| format!("{column}={value} is not a {ty}"))?
+            typed(&value, ty).ok_or_else(|| malformed(column, ty, directory))?
         });
     }
     Ok(Value::Array(values))
+}
+
+/// A directory that is not `column=value`, or whose value is not a `ty`.
+fn malformed(column: &str, ty: &str, directory: &str) -> Error {
+    Error::new(
+        InvalidRegisterPartitionField::new(column)
+            .r#type(ty)
+            .value(directory)
+            .malformed(),
+    )
 }
 
 /// A directory's value as a partition value of `ty`, in Iceberg's JSON single value.
@@ -675,10 +726,10 @@ fn partitioning_of(table: &Table) -> Result<Vec<(String, String)>> {
                 (Some((name, ty)), Some("identity")) if PARTITION_TYPES.contains(ty) => {
                     Ok((name.to_string(), ty.to_string()))
                 }
-                _ => Err(Error::Invalid(format!(
-                    "{} is partitioned by {f}, which no directory says: only identity partitions of {} are registered",
+                _ => Err(Error::new(UnsupportedRegisterPartition::new(
+                    (f["name"].as_str().unwrap_or_default()).to_string(),
                     table.name(),
-                    PARTITION_TYPES.join(", ")
+                    (column.map_or("", |(name, _)| *name)).to_string(),
                 ))),
             }
         })
@@ -776,16 +827,18 @@ fn check_partitioning(table: &Table, declared: &[(&str, &str)]) -> Result<()> {
         .map(|(c, _)| (c.to_string(), "identity".into()))
         .collect();
     if has != wanted {
-        return Err(Error::Invalid(format!(
-            "{} is partitioned by {has:?}, not by {wanted:?} as declared",
-            table.name()
+        return Err(Error::new(RegisterPartitionConflict::new(
+            wanted.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>().join(", "),
+            table.name(),
+            format!("{wanted:?}"),
+            format!("{has:?}"),
         )));
     }
     Ok(())
 }
 
 /// Whether a file's columns are the table's: each top-level column named by the mapping, of the field's type.
-fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::result::Result<(), String> {
+fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::result::Result<(), Error> {
     let mapped = mapping.apply(schema);
     let fields: HashMap<i32, &str> = table.fields().iter().map(|f| (f.field_id, f.ty.as_str())).collect();
     for column in mapped.fields() {
@@ -794,12 +847,14 @@ fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::res
             .get(schema::FIELD_ID)
             .and_then(|i| i.parse::<i32>().ok());
         let Some(ty) = id.and_then(|i| fields.get(&i)) else {
-            return Err(format!("{} is a column the table lacks", column.name()));
+            return Err(Error::new(
+                ColumnNotFound::new(column.name().as_str(), table.name()).usage("register"),
+            ));
         };
         if let Ok(file) = spec_type(column.data_type())
             && file != *ty
         {
-            return Err(format!("{} is a {file}, and the table's is a {ty}", column.name()));
+            return Err(Error::new(ColumnTypeMismatch::new(column.name().as_str(), file, *ty)));
         }
     }
     Ok(())
@@ -816,17 +871,16 @@ struct Merged {
 }
 
 impl Merged {
-    fn add(&mut self, schema: &Schema) -> std::result::Result<(), String> {
+    fn add(&mut self, schema: &Schema) -> std::result::Result<(), Error> {
         for column in schema.fields() {
             if let Some(at) = self.at.get(column.name()) {
                 let known = &self.columns[at];
                 if known.data_type() != column.data_type() {
-                    return Err(format!(
-                        "{} is a {}, and another file's is a {}",
-                        column.name(),
-                        column.data_type(),
-                        known.data_type()
-                    ));
+                    return Err(Error::new(ColumnTypeMismatch::new(
+                        column.name().as_str(),
+                        column.data_type().to_string(),
+                        known.data_type().to_string(),
+                    )));
                 }
             }
         }
@@ -850,8 +904,8 @@ impl Merged {
     }
 
     /// The table's schema: the files' columns, each optional unless every file has it as required, then the partition
-    /// columns no file holds, of their declared types.
-    fn schema(&self, partition: &[(&str, &str)]) -> Result<Schema> {
+    /// columns no file holds, of their declared types. `source` is where the files are, which a refusal names.
+    fn schema(&self, partition: &[(&str, &str)], source: &str) -> Result<Schema> {
         let mut fields: Vec<ArrowField> = self
             .columns
             .values()
@@ -866,7 +920,7 @@ impl Merged {
             }
         }
         if fields.is_empty() {
-            return Err(Error::Invalid("the source holds no Parquet file to register".into()));
+            return Err(Error::new(RegisterFilesNotFound::new(source)));
         }
         Ok(Schema::new(fields))
     }
@@ -925,36 +979,52 @@ mod tests {
         assert_eq!(resolved(&memory, "/wh/hive/t/").unwrap(), "memory:///wh/hive/t");
         assert_eq!(resolved(&memory, "wh/hive/t").unwrap(), "memory:///wh/hive/t");
         assert_eq!(resolved(&memory, "memory:///wh/hive/t").unwrap(), "memory:///wh/hive/t");
-        assert!(resolved(&memory, "s3://other/t").is_err());
+        let refused = resolved(&memory, "s3://other/t").unwrap_err();
+        let report = &refused;
+        assert_eq!(report.condition().name(), "WAREHOUSE_PATH_MISMATCH");
+        assert_eq!(report.param("warehouse").as_deref(), Some("memory://"));
     }
 
     #[test]
     fn partition_from_directories() {
         let declared = [("dt", "date"), ("country", "string")];
         assert_eq!(
-            partition_of("dt=2024-01-02/country=ES/part-0.parquet", &declared),
-            Ok(json!(["2024-01-02", "ES"]))
+            partition_of("dt=2024-01-02/country=ES/part-0.parquet", &declared).ok(),
+            Some(json!(["2024-01-02", "ES"]))
         );
         assert_eq!(
-            partition_of("dt=2024-01-02/country=a%3Ab/x.parquet", &declared),
-            Ok(json!(["2024-01-02", "a:b"])),
+            partition_of("dt=2024-01-02/country=a%3Ab/x.parquet", &declared).ok(),
+            Some(json!(["2024-01-02", "a:b"])),
             "unescaped as Hive escapes"
         );
         assert_eq!(
-            partition_of("dt=__HIVE_DEFAULT_PARTITION__/country=ES/x.parquet", &declared),
-            Ok(json!([null, "ES"]))
+            partition_of("dt=__HIVE_DEFAULT_PARTITION__/country=ES/x.parquet", &declared).ok(),
+            Some(json!([null, "ES"]))
         );
-        for (relative, why) in [
-            ("dt=2024-13-01/country=ES/x.parquet", "is not a date"),
-            ("country=ES/dt=2024-01-02/x.parquet", "is not dt=value"),
-            ("dt=2024-01-02/x.parquet", "1 directories deep"),
-            ("x.parquet", "0 directories deep"),
+        for (relative, condition, value) in [
+            (
+                "dt=2024-13-01/country=ES/x.parquet",
+                "INVALID_REGISTER_PARTITION_FIELD.MALFORMED",
+                "dt=2024-13-01",
+            ),
+            (
+                "country=ES/dt=2024-01-02/x.parquet",
+                "INVALID_REGISTER_PARTITION_FIELD.MALFORMED",
+                "country=ES",
+            ),
+            (
+                "dt=2024-01-02/x.parquet",
+                "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
+                "1",
+            ),
+            ("x.parquet", "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH", "0"),
         ] {
             let refused = partition_of(relative, &declared).unwrap_err();
-            assert!(refused.contains(why), "{relative}: {refused}");
+            assert_eq!(refused.condition().name(), condition, "{relative}");
+            assert_eq!(refused.param("value").as_deref(), Some(value), "{relative}");
         }
-        assert_eq!(partition_of("x.parquet", &[]), Ok(json!([])));
-        assert_eq!(partition_of("n=7/x.parquet", &[("n", "int")]), Ok(json!([7])));
+        assert_eq!(partition_of("x.parquet", &[]).ok(), Some(json!([])));
+        assert_eq!(partition_of("n=7/x.parquet", &[("n", "int")]).ok(), Some(json!([7])));
         assert!(partition_of("n=x/x.parquet", &[("n", "long")]).is_err());
         assert!(typed("2024-02-29", "date").is_some() && typed("2023-02-29", "date").is_none());
     }
@@ -972,7 +1042,7 @@ mod tests {
         let mut merged = Merged::default();
         merged.add(&a).unwrap();
         merged.add(&b).unwrap();
-        let schema = merged.schema(&[("dt", "date")]).unwrap();
+        let schema = merged.schema(&[("dt", "date")], "memory:///s").unwrap();
         let shape: Vec<(&str, bool)> = schema
             .fields()
             .iter()
@@ -984,6 +1054,8 @@ mod tests {
             "k in every file and required; w only in the second; dt from the directories"
         );
         let clash = Schema::new(vec![ArrowField::new("k", DataType::Utf8, true)]);
-        assert!(merged.add(&clash).unwrap_err().contains("k is a Utf8"));
+        let refused = merged.add(&clash).unwrap_err();
+        assert_eq!(refused.condition().name(), "COLUMN_TYPE_MISMATCH");
+        assert_eq!(refused.param("given_type").as_deref(), Some("Utf8"));
     }
 }

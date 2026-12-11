@@ -71,11 +71,10 @@ async fn a_query_in_batch_follows_its_pages_to_their_end() {
 async fn a_query_in_streaming_is_refused_and_its_operation_closed() {
     let (flink, fake) = flink(None).await;
     let error = flink.sql("select n from t").await.unwrap_err();
-    assert!(matches!(error.kind, crate::Kind::Usage));
-    assert!(
-        error.to_string().contains("'execution.runtime-mode' = 'batch'"),
-        "{error}"
-    );
+    assert_eq!(error.condition().kind(), metalake_errors::Kind::Usage);
+    let r = &error;
+    assert_eq!(r.condition().name(), "UNSUPPORTED_STREAMING_SELECT");
+    assert_eq!(r.param("statement").as_deref(), Some("select n from t"));
     until(&fake, |h| !h.closed_operations.is_empty()).await;
     let heard = fake.heard.lock().unwrap();
     assert_eq!(heard.closed_operations.len(), 1);

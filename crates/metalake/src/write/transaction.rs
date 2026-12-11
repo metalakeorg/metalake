@@ -3,8 +3,9 @@
 
 use arrow_schema::Schema;
 use futures_util::TryStreamExt;
+use metalake_errors::{ColumnNotFound, InvalidNewTableId, UnsupportedPartitionedWriteOnCreate};
+use metalake_pg::Commit;
 use metalake_pg::records::{FileAdd, FileRef, TableExpect};
-use metalake_pg::{Commit, ErrorKind};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -176,7 +177,11 @@ impl Transaction {
                 .iter()
                 .find(|f| f.parent_field_id.is_none() && f.name == name)
                 .map(|f| f.field_id)
-                .ok_or_else(|| Error::Schema(format!("the {what} names {name}, which is not a column")))
+                .ok_or_else(|| {
+                    Error::new(
+                        ColumnNotFound::new(name, format!("{}.{}", new.namespace.join("."), new.name)).usage(what),
+                    )
+                })
         };
         let cluster_key = new
             .cluster_key
@@ -189,7 +194,7 @@ impl Transaction {
             .iter()
             .enumerate()
             .map(|(i, (name, transform))| {
-                let parsed = Transform::parse(transform)?;
+                let parsed = Transform::parse(transform, name)?;
                 Ok(
                     json!({"source_ids": [column(name, "partition spec")?], "field_id": 1000 + i,
                           "name": parsed.field_name(name), "transform": transform}),
@@ -234,11 +239,9 @@ impl Transaction {
             .changes
             .get(&id.to_string())
             .filter(|d| d.get("create").is_some())
-            .ok_or_else(|| Error::Invalid(format!("this transaction creates no table {id}")))?;
+            .ok_or_else(|| Error::new(InvalidNewTableId::new(id.to_string())))?;
         if definition.get("partition_spec").is_some() {
-            return Err(Error::Unsupported(
-                "writing a partitioned table in the commit that creates it".to_string(),
-            ));
+            return Err(Error::new(UnsupportedPartitionedWriteOnCreate::new(id.to_string())));
         }
         let create = &definition["create"];
         // A field as `describe` has it: no mark of being new.
@@ -276,7 +279,7 @@ impl Transaction {
             let catalog = catalog.clone();
             async move {
                 let session = catalog.session().await?;
-                Ok(catalog.protocol().next_id(&session, table.id(), kind).await?)
+                catalog.protocol().next_id(&session, table.id(), kind).await
             }
         })
         .await?;
@@ -398,7 +401,7 @@ impl Transaction {
             match result {
                 Ok(r) if r.applied => return Ok(Outcome::Committed(r.commit_seq)),
                 Ok(r) => return Ok(Outcome::AlreadyApplied(r.commit_seq)),
-                Err(e) if attempt < ATTEMPTS && repeatable(e.kind(), call.app_id.is_some()) => continue,
+                Err(e) if attempt < ATTEMPTS && repeatable(&e, call.app_id.is_some()) => continue,
                 // A delete commutes with another. An update does not: its new rows would stand for a row that the commit
                 // it lost to has deleted or changed, so that row would come back, or twice.
                 Err(e)
@@ -409,19 +412,17 @@ impl Transaction {
                 {
                     rebase = true
                 }
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(e),
             }
         }
     }
 }
 
 /// Whether a commit that failed with `kind` may be tried again (ADR 0003 §3.6).
-pub(crate) fn repeatable(kind: ErrorKind, idempotent: bool) -> bool {
-    match kind {
-        ErrorKind::Serialization => true,
-        ErrorKind::Unknown => idempotent,
-        _ => false,
-    }
+pub(crate) fn repeatable(e: &Error, idempotent: bool) -> bool {
+    // Postgres's own serialization failure, not a refusal the protocol raised with its rule (CMT-7, DV-4): the same
+    // call may be repeated. A lost connection only for a write that is idempotent.
+    (e.is("POSTGRES_SERIALIZATION_FAILED") && e.rule().is_none()) || (idempotent && e.is("POSTGRES_CONNECTION_LOST"))
 }
 
 #[cfg(test)]
@@ -429,17 +430,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn repeatable_error_kinds() {
-        assert!(repeatable(ErrorKind::Serialization, false));
-        assert!(repeatable(ErrorKind::Unknown, true));
-        assert!(!repeatable(ErrorKind::Unknown, false));
-        for kind in [
-            ErrorKind::Conflict,
-            ErrorKind::Invalid,
-            ErrorKind::Unsupported,
-            ErrorKind::Postgres,
-        ] {
-            assert!(!repeatable(kind, true), "{kind:?}");
-        }
+    fn repeatable_conditions() {
+        use metalake_errors::{Cause, PostgresConnectionLost, PostgresError, PostgresSerializationFailed};
+        use metalake_errors_transport::generado::concept::Concept;
+        use metalake_errors_transport::report::FrameKind;
+        let serialization = Error::new(PostgresSerializationFailed::new("40001", Cause::foreign("x")));
+        assert!(repeatable(&serialization, false));
+        // A refusal of the protocol carries its rule as the wire says it, a RULE frame.
+        let refused = Error::new(PostgresSerializationFailed::new("40001", Cause::foreign("x")))
+            .attach(FrameKind::object(Concept::Rule, "DV-4"));
+        assert!(!repeatable(&refused, true));
+        let lost = Error::new(PostgresConnectionLost::new(Cause::foreign("x")));
+        assert!(repeatable(&lost, true));
+        assert!(!repeatable(&lost, false));
+        let other = Error::new(PostgresError::new("22023", Cause::foreign("x")));
+        assert!(!repeatable(&other, true));
     }
 }

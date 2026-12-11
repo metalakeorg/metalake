@@ -15,6 +15,10 @@ use arrow_schema::{DataType, Field as ArrowField, SchemaRef};
 use arrow_select::take::take_record_batch;
 use bytes::Bytes;
 use futures_util::future::BoxFuture;
+use metalake_errors::{
+    ArrowWriteFailed, Cause, ColumnTypeMismatch, InternalErrorLake, InternalErrorWrite, NotNullViolation,
+    WriteColumnsMismatch,
+};
 use metalake_pg::records::FileAdd;
 use object_store::{ObjectStoreExt, WriteMultipart};
 use parquet::arrow::AsyncArrowWriter;
@@ -132,14 +136,17 @@ impl TableWriter {
                 let source_id = f["source_ids"][0]
                     .as_i64()
                     .and_then(|v| i32::try_from(v).ok())
-                    .ok_or_else(|| Error::Schema(format!("a partition field without a source: {f}")))?;
+                    .ok_or_else(|| Error::new(InternalErrorLake::malformed_partition_field()))?;
                 let ty = table
                     .fields()
                     .iter()
                     .find(|x| x.field_id == source_id)
                     .map(|x| x.ty.clone())
-                    .ok_or_else(|| Error::Schema(format!("partition source {source_id} is not a field")))?;
-                let transform = Transform::parse(f["transform"].as_str().unwrap_or_default())?;
+                    .ok_or_else(|| Error::new(InternalErrorLake::partition_source_not_found()))?;
+                let transform = Transform::parse(
+                    f["transform"].as_str().unwrap_or_default(),
+                    f["name"].as_str().unwrap_or_default(),
+                )?;
                 Ok(PartitionField {
                     source_id,
                     ty,
@@ -236,7 +243,7 @@ impl TableWriter {
             .iter()
             .map(|f| {
                 column_of(self.table.schema().fields(), batch.columns(), f.source_id)
-                    .ok_or_else(|| Error::Schema(format!("partition source {} is not a column", f.source_id)))
+                    .ok_or_else(|| Error::new(InternalErrorLake::partition_source_not_found()))
             })
             .collect::<Result<Vec<_>>>()?;
         let mut groups: Vec<(Value, Vec<u32>)> = Vec::new();
@@ -259,7 +266,7 @@ impl TableWriter {
             .into_iter()
             .map(|(value, indices)| {
                 let rows = take_record_batch(batch, &UInt32Array::from(indices.clone()))
-                    .map_err(|e| Error::Schema(e.to_string()))?;
+                    .map_err(|e| Error::new(ArrowWriteFailed::new(Cause::of(e))))?;
                 Ok((value, indices, rows))
             })
             .collect()
@@ -307,8 +314,8 @@ impl TableWriter {
         let spill = open.writer.into_inner();
         // The footer's length is in the file's last 8 bytes: the page indexes come before it, so it cannot be told
         // from what was written before closing.
-        let footer_size = stats::footer_size(&spill.tail)
-            .ok_or_else(|| Error::Schema("the writer ended a file without a Parquet tail".into()))?;
+        let footer_size =
+            stats::footer_size(&spill.tail).ok_or_else(|| Error::new(InternalErrorWrite::malformed_footer()))?;
         let file_size = spill.written as i64;
         // An inline file's footer is in its content: the commit carries the footer of an uploaded one.
         let (path, content, footer) = match spill.state {
@@ -359,7 +366,12 @@ fn scalar_at<'a>(column: &'a ArrayRef, ty: &str, row: usize) -> Result<Scalar<'a
     if column.is_null(row) {
         return Ok(Scalar::Null);
     }
-    let wrong = || Error::Schema(format!("a {ty} column holds {}", column.data_type()));
+    let wrong = || {
+        Error::new(InternalErrorWrite::column_type_mismatch(
+            column.data_type().to_string(),
+            column.data_type().to_string(),
+        ))
+    };
     let base = ty.split(['(', '[']).next().unwrap_or(ty);
     Ok(match base {
         "boolean" => Scalar::Boolean(column.as_boolean_opt().ok_or_else(wrong)?.value(row)),
@@ -445,7 +457,11 @@ impl AsyncFileWriter for Spill {
             }
             if matches!(self.state, State::Inline) {
                 let p = self.catalog.protocol();
-                let session = self.catalog.session().await.map_err(external)?;
+                let session = self
+                    .catalog
+                    .session()
+                    .await
+                    .map_err(metalake_errors_transport::codec::parquet::tunnel)?;
                 p.register_intents(
                     &session,
                     self.ref_id,
@@ -454,14 +470,16 @@ impl AsyncFileWriter for Spill {
                     self.ttl,
                 )
                 .await
-                .map_err(|e| external(e.into()))?;
-                let location = self.storage.path(&self.path).map_err(external)?;
-                let upload = self
+                .map_err(metalake_errors_transport::codec::parquet::tunnel)?;
+                let location = self
                     .storage
-                    .store()
-                    .put_multipart(&location)
-                    .await
-                    .map_err(|e| external(e.into()))?;
+                    .path(&self.path)
+                    .map_err(metalake_errors_transport::codec::parquet::tunnel)?;
+                let upload = self.storage.store().put_multipart(&location).await.map_err(|e| {
+                    external(metalake_errors_transport::report::Report::new(
+                        metalake_errors::StorageWriteFailed::new(metalake_errors::Cause::of(e)),
+                    ))
+                })?;
                 let mut upload = WriteMultipart::new(upload);
                 upload.write(&std::mem::take(&mut self.buffer));
                 self.state = State::Uploading(upload);
@@ -469,7 +487,11 @@ impl AsyncFileWriter for Spill {
             let State::Uploading(upload) = &mut self.state else {
                 return Err(ParquetError::General("a file written after it was uploaded".into()));
             };
-            upload.wait_for_capacity(8).await.map_err(|e| external(e.into()))?;
+            upload.wait_for_capacity(8).await.map_err(|e| {
+                external(metalake_errors_transport::report::Report::new(
+                    metalake_errors::StorageWriteFailed::new(metalake_errors::Cause::of(e)),
+                ))
+            })?;
             upload.write(&bs);
             Ok(())
         })
@@ -478,7 +500,11 @@ impl AsyncFileWriter for Spill {
     fn complete(&mut self) -> BoxFuture<'_, parquet::errors::Result<()>> {
         Box::pin(async move {
             if let State::Uploading(upload) = std::mem::replace(&mut self.state, State::Uploaded) {
-                upload.finish().await.map_err(|e| external(e.into()))?;
+                upload.finish().await.map_err(|e| {
+                    external(metalake_errors_transport::report::Report::new(
+                        metalake_errors::StorageWriteFailed::new(metalake_errors::Cause::of(e)),
+                    ))
+                })?;
             } else {
                 self.state = State::Inline;
             }
@@ -488,17 +514,12 @@ impl AsyncFileWriter for Spill {
 }
 
 fn external(e: Error) -> ParquetError {
-    ParquetError::External(Box::new(e))
+    metalake_errors_transport::codec::parquet::tunnel(e)
 }
 
 fn parquet_error(e: ParquetError) -> Error {
-    match e {
-        ParquetError::External(inner) => match inner.downcast::<Error>() {
-            Ok(e) => *e,
-            Err(other) => Error::Schema(other.to_string()),
-        },
-        other => Error::Schema(format!("writing Parquet: {other}")),
-    }
+    use metalake_errors_transport::codec::parquet::{Side, decode};
+    decode(e, Side::Write(None))
 }
 
 /// The batch with the table's schema, whose fields carry the ids: its columns must be the table's, by name and in
@@ -507,10 +528,9 @@ fn conform(schema: &SchemaRef, batch: &RecordBatch) -> Result<RecordBatch> {
     let given = batch.schema();
     let names = |s: &arrow_schema::Schema| s.fields().iter().map(|f| f.name().clone()).collect::<Vec<_>>();
     if names(&given) != names(schema) {
-        return Err(Error::Schema(format!(
-            "the batch's columns {:?} are not the table's {:?}",
-            names(&given),
-            names(schema)
+        return Err(Error::new(WriteColumnsMismatch::new(
+            names(&given).join(", "),
+            names(schema).join(", "),
         )));
     }
     let columns = schema
@@ -519,15 +539,21 @@ fn conform(schema: &SchemaRef, batch: &RecordBatch) -> Result<RecordBatch> {
         .zip(batch.columns())
         .map(|(field, column)| {
             if !field.is_nullable() && column.null_count() > 0 {
-                return Err(Error::Schema(format!(
-                    "{} is required and the batch has nulls in it",
-                    field.name()
-                )));
+                return Err(Error::new(NotNullViolation::new(field.name())));
             }
-            schema::retype(column, field.data_type()).map_err(|e| Error::Schema(format!("{}: {e}", field.name())))
+            schema::retype(column, field.data_type()).map_err(|e| {
+                Error::new(
+                    ColumnTypeMismatch::new(
+                        field.name(),
+                        column.data_type().to_string(),
+                        field.data_type().to_string(),
+                    )
+                    .cause(Cause::of(e)),
+                )
+            })
         })
         .collect::<Result<Vec<_>>>()?;
-    RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::Schema(e.to_string()))
+    RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::new(ArrowWriteFailed::new(Cause::of(e))))
 }
 
 /// Adds the NaN of each `float` or `double` column to its field's count: a footer has none (STA-2).

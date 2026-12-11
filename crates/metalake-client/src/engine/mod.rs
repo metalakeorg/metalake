@@ -24,6 +24,11 @@ mod using;
 pub use flink::Flink;
 use local::run_local;
 pub use local::{LOCAL, LocalFailure, LocalRunner, how_it_ended, set_local_runner};
+use metalake_errors::{
+    CannotSendCredentialUnencrypted, Cause, EngineNotFound, EngineRefMismatch, InvalidEngineCredential,
+    InvalidEngineIcebergServerUrl, InvalidEngineName, InvalidEngineOptionValue, InvalidEngineUrl,
+    UnexpectedEngineOption, UnexpectedEngineUrlPart, UnsupportedEnginePoint,
+};
 pub use spark::Spark;
 pub use trino::Trino;
 pub use using::{OWN, Using, UsingOf, using_of};
@@ -70,62 +75,113 @@ impl Remote {
     pub async fn check(&self) -> Checked {
         if let Self::Flink(flink) = self {
             // Not a query: one, in streaming, is refused.
-            let engine = flink
-                .sql("SHOW CATALOGS")
-                .await
-                .map(|_| "answers, and lets this side in".to_string())
-                .map_err(|e| e.to_string());
+            let engine = Link::of(flink.sql("SHOW CATALOGS").await);
             let lake = match &engine {
-                Err(_) => Err("not asked: the engine is not reached".to_string()),
-                Ok(_) => flink_check_lake(flink).await,
+                Link::Holds(_) => flink_check_lake(flink).await,
+                _ => Link::NotAsked(NotAsked::EngineNotReached),
             };
             return Checked { engine, lake };
         }
         if let Self::Spark(spark) = self {
-            let engine = spark
-                .sql("select 1")
-                .await
-                .map(|_| "answers, and lets this side in".to_string())
-                .map_err(|e| e.to_string());
+            let engine = Link::of(spark.sql("select 1").await);
             let lake = match &engine {
-                Err(_) => Err("not asked: the engine is not reached".to_string()),
-                Ok(_) => spark.check_lake().await,
+                Link::Holds(_) => spark.check_lake().await,
+                _ => Link::NotAsked(NotAsked::EngineNotReached),
             };
             return Checked { engine, lake };
         }
-        let engine = self
-            .sql("select 1")
-            .await
-            .map(|_| "answers, and lets this side in".to_string());
+        let engine = Link::of(self.sql("select 1").await);
         let lake = match &engine {
-            Err(_) => Err("not asked: the engine is not reached".to_string()),
-            Ok(_) => match self.sql(&format!("show schemas from {}", self.catalog())).await {
+            Link::Holds(_) => match self.sql(&format!("show schemas from {}", self.catalog())).await {
                 Ok((_, batches)) => {
                     let schemas: usize = batches.iter().map(RecordBatch::num_rows).sum();
-                    Ok(format!("sees the lake as `{}`: {schemas} schemas", self.catalog()))
+                    Link::Holds(vec![
+                        ("catalog", self.catalog().to_string()),
+                        ("schemas", schemas.to_string()),
+                    ])
                 }
-                Err(e) => Err(e.to_string()),
+                Err(e) => Link::Fails(e),
             },
+            _ => Link::NotAsked(NotAsked::EngineNotReached),
         };
-        Checked {
-            engine: engine.map_err(|e| e.to_string()),
-            lake,
+        Checked { engine, lake }
+    }
+}
+
+/// What `check` found of one link.
+#[derive(Debug, Clone)]
+pub enum Link {
+    /// It holds: what was found, as values.
+    Holds(Vec<(&'static str, String)>),
+    /// It does not hold: its condition.
+    Fails(Error),
+    /// It was not asked.
+    NotAsked(NotAsked),
+}
+
+/// Why a link was not asked: a state, not a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotAsked {
+    /// The link before it does not hold.
+    EngineNotReached,
+    /// The engine names no `lake_url` to ask.
+    NoLakeUrl,
+}
+
+impl Link {
+    /// A link whose statement answered, or failed.
+    fn of<T>(answered: Result<T>) -> Self {
+        match answered {
+            Ok(_) => Self::Holds(Vec::new()),
+            Err(e) => Self::Fails(e),
+        }
+    }
+
+    /// Whether it holds.
+    pub fn holds(&self) -> bool {
+        matches!(self, Self::Holds(_))
+    }
+
+    /// The condition of a link that does not hold.
+    pub fn condition(&self) -> Option<String> {
+        match self {
+            Self::Fails(e) => Some(e.condition().name().to_string()),
+            _ => None,
+        }
+    }
+
+    /// What was found, dry: `holds[, <name> <value>]…`, a failure's message, or `not asked: <why>`.
+    pub fn said(&self) -> String {
+        match self {
+            Self::Holds(found) => {
+                let mut said = "holds".to_string();
+                for (name, value) in found {
+                    said.push_str(", ");
+                    said.push_str(name);
+                    said.push(' ');
+                    said.push_str(value);
+                }
+                said
+            }
+            Self::Fails(e) => e.to_string(),
+            Self::NotAsked(NotAsked::EngineNotReached) => "not asked: engine not reached".to_string(),
+            Self::NotAsked(NotAsked::NoLakeUrl) => "not asked: no lake_url".to_string(),
         }
     }
 }
 
-/// What `check` found of each link: what holds, or why not.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What `check` found of each link.
+#[derive(Debug, Clone)]
 pub struct Checked {
     /// This side → the engine.
-    pub engine: std::result::Result<String, String>,
+    pub engine: Link,
     /// The engine → the lake, through its Iceberg server.
-    pub lake: std::result::Result<String, String>,
+    pub lake: Link,
 }
 
 impl Checked {
     pub fn holds(&self) -> bool {
-        self.engine.is_ok() && self.lake.is_ok()
+        self.engine.holds() && self.lake.holds()
     }
 
     /// As rows: a link each, whether it holds, and what was found.
@@ -134,6 +190,7 @@ impl Checked {
             Field::new("link", DataType::Utf8, false),
             Field::new("holds", DataType::Boolean, false),
             Field::new("said", DataType::Utf8, false),
+            Field::new("condition", DataType::Utf8, true),
         ]));
         let links = [
             (format!("metalake -> {name}"), &self.engine),
@@ -141,19 +198,18 @@ impl Checked {
         ];
         let columns: Vec<ArrayRef> = vec![
             Arc::new(links.iter().map(|(l, _)| Some(l.clone())).collect::<StringArray>()),
-            Arc::new(links.iter().map(|(_, r)| Some(r.is_ok())).collect::<BooleanArray>()),
-            Arc::new(
-                links
-                    .iter()
-                    .map(|(_, r)| {
-                        Some(match r {
-                            Ok(s) | Err(s) => s.clone(),
-                        })
-                    })
-                    .collect::<StringArray>(),
-            ),
+            Arc::new(links.iter().map(|(_, l)| Some(l.holds())).collect::<BooleanArray>()),
+            Arc::new(links.iter().map(|(_, l)| Some(l.said())).collect::<StringArray>()),
+            Arc::new(links.iter().map(|(_, l)| l.condition()).collect::<StringArray>()),
         ];
-        Ok((schema.clone(), RecordBatch::try_new(schema, columns)?))
+        Ok((
+            schema.clone(),
+            RecordBatch::try_new(schema, columns).map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?,
+        ))
     }
 }
 
@@ -189,9 +245,9 @@ impl EngineKind {
             "trino" => Ok(Self::Trino),
             "spark" => Ok(Self::Spark),
             "flink" => Ok(Self::Flink),
-            other => Err(Error::usage(format!(
-                "an engine of type `{other}`: the types are trino, spark, flink"
-            ))),
+            other => Err(Error::new(
+                InvalidEngineOptionValue::new(name).value(other).unsupported_value(),
+            )),
         }
     }
 }
@@ -216,9 +272,9 @@ impl RuntimeMode {
         match name {
             "streaming" => Ok(Self::Streaming),
             "batch" => Ok(Self::Batch),
-            other => Err(Error::usage(format!(
-                "a Flink engine's mode is streaming or batch, not `{other}`"
-            ))),
+            other => Err(Error::new(
+                InvalidEngineOptionValue::new(name).value(other).unsupported_value(),
+            )),
         }
     }
 }
@@ -259,49 +315,67 @@ impl EngineConfig {
     pub fn validate(&self) -> Result<()> {
         match self.kind {
             EngineKind::Trino => {
-                let url =
-                    Url::parse(&self.url).map_err(|e| Error::usage(format!("an engine's url {}: {e}", self.url)))?;
+                let url = Url::parse(&self.url).map_err(|e| {
+                    Error::new(
+                        InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
+                            .url(&self.url)
+                            .cause(Cause::of(e))
+                            .malformed(),
+                    )
+                })?;
                 if !matches!(url.scheme(), "http" | "https") {
-                    return Err(Error::usage(format!(
-                        "an engine's url is http or https, not {}",
-                        self.url
-                    )));
+                    return Err(Error::new(
+                        InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
+                            .url(&self.url)
+                            .unsupported_scheme(),
+                    ));
                 }
                 if self.lake_url.is_some() {
-                    return Err(Error::usage(
-                        "Trino reaches the lake by the catalog its own server names: no lake url to give it",
+                    return Err(Error::new(
+                        UnexpectedEngineOption::new("lake_url").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
             }
             EngineKind::Flink => {
-                let url = Url::parse(&self.url)
-                    .map_err(|e| Error::usage(format!("a Flink engine's url {}: {e}", self.url)))?;
+                let url = Url::parse(&self.url).map_err(|e| {
+                    Error::new(
+                        InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
+                            .url(&self.url)
+                            .cause(Cause::of(e))
+                            .malformed(),
+                    )
+                })?;
                 if !matches!(url.scheme(), "http" | "https") {
-                    return Err(Error::usage(format!(
-                        "a Flink engine's url is its SQL Gateway's, http or https, not {}",
-                        self.url
-                    )));
+                    return Err(Error::new(
+                        InvalidEngineUrl::new(format!("{:?}", self.kind).to_lowercase())
+                            .url(&self.url)
+                            .unsupported_scheme(),
+                    ));
                 }
-                if !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
-                    return Err(Error::usage(
-                        "a Flink engine's url is where its Gateway answers, nothing else: a token is never in it, but \
-                         in the variable token_env names",
+                let given = [
+                    ("user", !url.username().is_empty()),
+                    ("password", url.password().is_some()),
+                    ("query", url.query().is_some()),
+                ];
+                if let Some(part) = given.into_iter().find_map(|(part, given)| given.then_some(part)) {
+                    return Err(Error::new(
+                        UnexpectedEngineUrlPart::new(part).engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
                 if self.token_env.is_some() && url.scheme() != "https" && !local {
-                    return Err(Error::usage(
-                        "a Flink engine elsewhere is sent its token encrypted: its url is https",
-                    ));
+                    return Err(Error::new(CannotSendCredentialUnencrypted::new(
+                        format!("{:?}", self.kind).to_lowercase(),
+                    )));
                 }
                 if self.password_env.is_some() || self.user.is_some() {
-                    return Err(Error::usage(
-                        "Flink's SQL Gateway asks no user: a proxy in front of it takes a token, token_env",
+                    return Err(Error::new(
+                        UnexpectedEngineOption::new("user").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 if self.catalog.is_some() {
-                    return Err(Error::usage(
-                        "Flink is given each of the lake's catalogs by its own name: no catalog to name",
+                    return Err(Error::new(
+                        UnexpectedEngineOption::new("catalog").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 lake_url(self.lake_url.as_deref())?;
@@ -309,36 +383,50 @@ impl EngineConfig {
             EngineKind::Spark => {
                 let endpoint = spark::Endpoint::parse(&self.url)?;
                 if self.token_env.is_some() && !endpoint.tls() && !endpoint.is_local() {
-                    return Err(Error::usage(
-                        "a Spark engine elsewhere is sent its token encrypted: add ;use_ssl=true to its url",
-                    ));
+                    return Err(Error::new(CannotSendCredentialUnencrypted::new(
+                        format!("{:?}", self.kind).to_lowercase(),
+                    )));
                 }
                 lake_url(self.lake_url.as_deref())?;
                 if self.password_env.is_some() {
-                    return Err(Error::usage("Spark Connect takes a token, not a password"));
+                    return Err(Error::new(
+                        UnexpectedEngineOption::new("password").engine_type(format!("{:?}", self.kind).to_lowercase()),
+                    ));
                 }
                 if self.catalog.is_some() {
-                    return Err(Error::usage(
-                        "Spark is given each of the lake's catalogs by its own name: no catalog to name",
+                    return Err(Error::new(
+                        UnexpectedEngineOption::new("catalog").engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
             }
         }
         if self.mode.is_some() && self.kind != EngineKind::Flink {
-            return Err(Error::usage("a mode is Flink's: streaming or batch"));
+            return Err(Error::new(
+                UnexpectedEngineOption::new("mode").engine_type(format!("{:?}", self.kind).to_lowercase()),
+            ));
         }
         if self.token_env.is_some() && self.password_env.is_some() {
-            return Err(Error::usage("an engine signs in by a token or by a password, not both"));
+            return Err(Error::new(
+                InvalidEngineCredential::new(format!("{:?}", self.kind).to_lowercase()).ambiguous(),
+            ));
         }
         if self.password_env.is_some() && self.user.is_none() {
-            return Err(Error::usage("a password is a user's: name the user too"));
+            return Err(Error::new(
+                InvalidEngineCredential::new(format!("{:?}", self.kind).to_lowercase()).missing_user(),
+            ));
         }
         if self.kind == EngineKind::Trino && self.user.is_none() {
-            return Err(Error::usage("Trino asks who runs a statement: name the user"));
+            return Err(Error::new(
+                InvalidEngineCredential::new(format!("{:?}", self.kind).to_lowercase()).missing_user(),
+            ));
         }
         for variable in [&self.token_env, &self.password_env].into_iter().flatten() {
             if variable.is_empty() || variable.contains('=') {
-                return Err(Error::usage(format!("`{variable}` is not the name of a variable")));
+                return Err(Error::new(
+                    InvalidEngineOptionValue::new(variable)
+                        .variable(variable)
+                        .invalid_variable_name(),
+                ));
             }
         }
         Ok(())
@@ -362,16 +450,32 @@ impl EngineConfig {
     }
 }
 
+/// ENGINE_NOT_FOUND for `name`, with the engines the lake's file names when it names any.
+pub(crate) fn engine_not_found(name: &str, names: Vec<String>) -> EngineNotFound {
+    let missing = EngineNotFound::new(name.to_string());
+    if names.is_empty() {
+        missing
+    } else {
+        missing.engines(names)
+    }
+}
+
 /// Refuses a lake server's url that is not http or https.
 fn lake_url(lake_url: Option<&str>) -> Result<()> {
     let Some(lake_url) = lake_url else {
         return Ok(());
     };
-    let parsed = Url::parse(lake_url).map_err(|e| Error::usage(format!("the lake's server url {lake_url}: {e}")))?;
+    let parsed = Url::parse(lake_url).map_err(|e| {
+        Error::new(
+            InvalidEngineIcebergServerUrl::new(lake_url, lake_url)
+                .cause(Cause::of(e))
+                .malformed(),
+        )
+    })?;
     if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(Error::usage(format!(
-            "the lake's server url is http or https, not {lake_url}"
-        )));
+        return Err(Error::new(
+            InvalidEngineIcebergServerUrl::new(lake_url, lake_url).unsupported_scheme(),
+        ));
     }
     Ok(())
 }
@@ -397,16 +501,9 @@ pub(crate) async fn run_using(
     }
     let engines = lake.engines()?;
     let Some(config) = engines.get(&using.engine) else {
-        let named: Vec<&str> = engines.keys().map(String::as_str).collect();
-        return Err(Error::usage(format!(
-            "USING {}: no such engine; {} run here, and {}",
-            using.engine,
-            LOCAL.join(", "),
-            match named.as_slice() {
-                [] => "metalake.toml names none: `metalake engine add` names one".to_string(),
-                named => format!("metalake.toml names {}", named.join(", ")),
-            }
-        )));
+        return Err(Error::new(
+            engine_not_found(&using.engine, engines.keys().cloned().collect()).using(),
+        ));
     };
     let remote = {
         let mut held = remotes.lock().unwrap_or_else(|e| e.into_inner());
@@ -424,20 +521,14 @@ pub(crate) async fn run_using(
         // --ref`): MetaLake cannot move it, and on another ref than `main` it would answer for that one without a word.
         Remote::Trino(trino) => {
             if on != crate::MAIN {
-                return Err(Error::usage(format!(
-                    "USING {} reads the ref its own catalog is connected to, which is not this session's `{on}`: connect it with `metalake iceberg connect <engine> --ref {on}`",
-                    using.engine
-                )));
+                return Err(Error::new(EngineRefMismatch::new(on, &using.engine, on, crate::MAIN)));
             }
             trino.sql(&using.sql).await?
         }
         // Spark is given the lake's catalogs on `on` by MetaLake itself.
         Remote::Spark(spark) => {
             if on.contains('@') {
-                return Err(Error::usage(format!(
-                    "USING {} reads and writes a branch as it is now, and this session reads `{on}` at a point: USE BRANCH first",
-                    using.engine
-                )));
+                return Err(Error::new(UnsupportedEnginePoint::new(on, using.engine.to_string())));
             }
             let catalogs = spark_catalogs(lake, on, config).await?;
             spark.sql_on(on, &catalogs, &using.sql).await?
@@ -445,11 +536,7 @@ pub(crate) async fn run_using(
         // Flink is given the lake's catalogs on `on` by MetaLake itself, as Spark is.
         Remote::Flink(flink) => {
             if on.contains('@') {
-                return Err(Error::usage(format!(
-                    "USING {} reads and writes a branch as it is now, and this session reads `{on}` at a point: \
-                     USE BRANCH first",
-                    using.engine
-                )));
+                return Err(Error::new(UnsupportedEnginePoint::new(on, using.engine.to_string())));
             }
             let catalogs = flink_catalogs(lake, on, config).await?;
             flink.sql_on(on, &catalogs, &using.sql).await?
@@ -543,13 +630,9 @@ fn catalog_profiles(
 
 /// Whether Flink reaches the lake's Iceberg server, as its `lake_url` names it: a catalog of its own on a session of
 /// its own, `metalake_check`, asked for the lake's databases on `main`.
-async fn flink_check_lake(flink: &Flink) -> std::result::Result<String, String> {
+async fn flink_check_lake(flink: &Flink) -> Link {
     let Some(lake_url) = flink.lake_url() else {
-        return Err(
-            "not asked: the engine names no lake_url, so Flink is given this lake's own server when a \
-                    statement runs; `USING <engine> SHOW DATABASES IN `default`` asks it"
-                .to_string(),
-        );
+        return Link::NotAsked(NotAsked::NoLakeUrl);
     };
     let mut properties = BTreeMap::from([
         ("type".to_string(), "iceberg".to_string()),
@@ -573,11 +656,12 @@ async fn flink_check_lake(flink: &Flink) -> std::result::Result<String, String> 
     match answered {
         Ok((_, batches)) => {
             let databases: usize = batches.iter().map(RecordBatch::num_rows).sum();
-            Ok(format!(
-                "reaches the lake at {lake_url}: {databases} databases in `default`"
-            ))
+            Link::Holds(vec![
+                ("url", lake_url.to_string()),
+                ("databases", databases.to_string()),
+            ])
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => Link::Fails(e),
     }
 }
 
@@ -594,23 +678,17 @@ pub async fn sql_on_engine(lake: &crate::Lake, name: &str, text: &str) -> Result
 /// Refuses a name `USING` could not take bare: lowercase letters, digits and `_`, not first a digit.
 pub fn check_engine_name(name: &str) -> Result<()> {
     if LOCAL.contains(&name) {
-        return Err(Error::usage(format!(
-            "`{name}` is an engine that runs here, as `USING {name}` names it: an engine takes another name"
-        )));
+        return Err(Error::new(InvalidEngineName::new(name).reserved()));
     }
     if name == using::OWN {
-        return Err(Error::usage(format!(
-            "`{name}` is the lake's own engine, as `USING {name}` names it: an engine takes another name"
-        )));
+        return Err(Error::new(InvalidEngineName::new(name).reserved()));
     }
     let mut chars = name.chars();
     let first = chars.next().is_some_and(|c| c.is_ascii_lowercase() || c == '_');
     if first && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
         Ok(())
     } else {
-        Err(Error::usage(format!(
-            "an engine's name is lowercase letters, digits and `_`, not first a digit: `{name}`"
-        )))
+        Err(Error::new(InvalidEngineName::new(name).malformed()))
     }
 }
 
@@ -639,7 +717,14 @@ pub fn engine_rows(engines: &Engines) -> Result<(SchemaRef, RecordBatch)> {
         column(&|_, e| e.lake_url.clone()),
         column(&|_, e| e.mode.map(|m| m.name().to_string())),
     ];
-    Ok((schema.clone(), RecordBatch::try_new(schema, columns)?))
+    Ok((
+        schema.clone(),
+        RecordBatch::try_new(schema, columns).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?,
+    ))
 }
 
 #[cfg(test)]
@@ -714,12 +799,10 @@ token_env = \"SPARK_TOKEN\"
         assert_eq!(read, spark());
         assert_eq!(toml::to_string(&read).unwrap(), text);
         assert_eq!(EngineKind::parse("spark").unwrap(), EngineKind::Spark);
-        assert!(
-            EngineKind::parse("oracle")
-                .unwrap_err()
-                .to_string()
-                .contains("trino, spark, flink")
-        );
+        let oracle = EngineKind::parse("oracle").unwrap_err();
+        let r = &oracle;
+        assert_eq!(r.condition().name(), "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE");
+        assert_eq!(r.param("value").as_deref(), Some("oracle"));
     }
 
     #[test]

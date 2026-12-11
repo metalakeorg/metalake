@@ -8,12 +8,13 @@ use datafusion::arrow::datatypes::SchemaRef;
 use datafusion::common::{ColumnStatistics, ScalarValue, Statistics};
 use datafusion::datasource::listing::PartitionedFile;
 use datafusion::datasource::physical_plan::parquet::{ParquetFileReaderFactory, ParquetRowSelection};
-use datafusion::error::{DataFusionError, Result};
+use datafusion::error::Result;
 use datafusion::parquet::arrow::async_reader::AsyncFileReader;
 use datafusion::physical_plan::metrics::ExecutionPlanMetricsSet;
 use metalake::{Evolve, ScanTask, Storage};
+use metalake_errors::InternalErrorRead;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
-use crate::catalog::external;
 use crate::stats;
 
 /// Opens the task each file carries.
@@ -30,10 +31,15 @@ impl ParquetFileReaderFactory for TaskReaders {
         _size_hint: Option<usize>,
         _metrics: &ExecutionPlanMetricsSet,
     ) -> Result<Box<dyn AsyncFileReader + Send>> {
-        let task = file
-            .extension::<Arc<ScanTask>>()
-            .ok_or_else(|| DataFusionError::Internal(format!("{}: a file without its task", file.path())))?;
-        Ok(Box::new(task.reader(&self.storage).map_err(external)?))
+        let task = file.extension::<Arc<ScanTask>>().ok_or_else(|| {
+            tunnel(Report::new(InternalErrorRead::missing_file_task(
+                file.path().to_string(),
+            )))
+        })?;
+        Ok(Box::new(
+            task.reader(&self.storage)
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?,
+        ))
     }
 }
 
@@ -48,19 +54,35 @@ pub(crate) async fn file(
 ) -> Result<(PartitionedFile, Statistics)> {
     let size = task.file_size as u64;
     let mut file = match &task.path {
-        Some(url) => PartitionedFile::new(storage.path(url).map_err(external)?.to_string(), size),
+        Some(url) => PartitionedFile::new(
+            storage
+                .path(url)
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
+                .to_string(),
+            size,
+        ),
         // An inline file has no object: this name is only DataFusion's, which the reader above never asks for.
         None => PartitionedFile::new(format!("inline/{}", task.file_id), size),
     };
-    let metadata = match (task.metadata().map_err(external)?, &task.vector) {
+    let metadata = match (
+        task.metadata()
+            .map_err(metalake_errors_transport::codec::datafusion::tunnel)?,
+        &task.vector,
+    ) {
         (Some(metadata), _) => Some(Arc::new(metadata)),
         (None, Some(_)) => {
-            let mut reader = task.reader(storage).map_err(external)?;
+            let mut reader = task
+                .reader(storage)
+                .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
             Some(reader.get_metadata(None).await?)
         }
         (None, None) => None,
     };
-    if let Some(vector) = task.vector(storage).await.map_err(external)? {
+    if let Some(vector) = task
+        .vector(storage)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?
+    {
         let metadata = metadata.as_ref().expect("read above for a task with a vector");
         let mut first = 0;
         let groups: Vec<(u64, u64)> = metadata

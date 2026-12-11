@@ -6,6 +6,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
+use metalake_errors::{
+    Cause, IcebergServerRefUpdateFailed, InternalErrorClient, InternalErrorIcebergServer, InvalidEngineCatalogName,
+    InvalidEngineType, InvalidIcebergServerUrl, RefNotFound, UnsupportedWarehouseScheme, UrlParseFailed,
+};
 use serde::Serialize;
 use url::Url;
 
@@ -70,7 +74,7 @@ impl FromStr for Engine {
             .find(|engine| engine.as_str() == name)
             .ok_or_else(|| {
                 let known: Vec<_> = Engine::ALL.iter().map(|e| e.as_str()).collect();
-                Error::usage(format!("no engine {name}: one of {}", known.join(", ")))
+                Error::new(InvalidEngineType::new(name, known.iter().map(ToString::to_string)))
             })
     }
 }
@@ -90,16 +94,14 @@ pub enum Store {
 impl Store {
     /// The store of a warehouse's URL.
     pub fn of(warehouse: &str) -> Result<Store> {
-        let url = Url::parse(warehouse).map_err(|e| Error::failed(format!("the warehouse {warehouse}: {e}")))?;
+        let url = Url::parse(warehouse).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         match url.scheme() {
             "file" => Ok(Store::Local),
             "s3" | "s3a" => Ok(Store::S3),
             "gs" => Ok(Store::Gcs),
             "abfs" | "abfss" => Ok(Store::Azure),
             "hdfs" | "viewfs" => Ok(Store::Hdfs),
-            other => Err(Error::failed(format!(
-                "no engine profile reads a warehouse on {other}: {warehouse}"
-            ))),
+            other => Err(Error::new(UnsupportedWarehouseScheme::new(warehouse, other))),
         }
     }
 }
@@ -361,9 +363,7 @@ fn catalog_name(name: &str) -> Result<&str> {
     if first && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
         Ok(name)
     } else {
-        Err(Error::usage(format!(
-            "a catalog's name is lowercase letters, digits and _, not starting with a digit: {name}"
-        )))
+        Err(Error::new(InvalidEngineCatalogName::new(name)))
     }
 }
 
@@ -378,9 +378,9 @@ impl Iceberg<'_> {
     /// there: nothing is started here. The token an engine bears to write is the one that server was started with, in
     /// `METALAKE_ICEBERG_TOKEN`; without it, the engine reads.
     pub fn target_at(&self, uri: &str) -> Result<Target> {
-        let parsed = url::Url::parse(uri).map_err(|e| Error::usage(format!("the server's uri {uri}: {e}")))?;
+        let parsed = url::Url::parse(uri).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         if !matches!(parsed.scheme(), "http" | "https") {
-            return Err(Error::usage(format!("the server's uri is http or https, not {uri}")));
+            return Err(Error::new(InvalidIcebergServerUrl::new(uri, uri)));
         }
         let token = std::env::var(crate::SHUTDOWN_TOKEN).ok().filter(|t| !t.is_empty());
         self.target_of(uri.trim_end_matches('/').to_string(), token)
@@ -452,9 +452,13 @@ impl Iceberg<'_> {
     /// a notebook's selector do. The server is started if it is not; the request bears the lake's token.
     pub async fn follow(&self, id: &str, on: &str) -> Result<()> {
         let server = self.ensure().await?;
-        let mut url = url::Url::parse(&server.url).map_err(|e| Error::failed(format!("the server's url: {e}")))?;
+        let mut url = url::Url::parse(&server.url).map_err(|e| {
+            Error::new(InternalErrorClient::invalid_iceberg_server_url_with(|s| {
+                s.cause(Cause::of(e))
+            }))
+        })?;
         url.path_segments_mut()
-            .map_err(|()| Error::failed("the server's url takes no path"))?
+            .map_err(|()| Error::new(InternalErrorClient::invalid_iceberg_server_url()))?
             .extend(["metalake", "sessions", id]);
         let answer = reqwest::Client::new()
             .put(url)
@@ -462,20 +466,19 @@ impl Iceberg<'_> {
             .json(&serde_json::json!({"ref": on}))
             .send()
             .await
-            .map_err(|e| Error::failed(format!("the lake's server, telling it session {id} is on {on}: {e}")))?;
+            .map_err(|e| {
+                Error::new(IcebergServerRefUpdateFailed::new(on, 0, id.to_string(), Cause::of(e)).no_response())
+            })?;
         if answer.status().is_success() {
             return Ok(());
         }
         let status = answer.status();
-        let said: serde_json::Value = answer.json().await.unwrap_or_default();
-        let message = said["error"]["message"]
-            .as_str()
-            .unwrap_or("no reason given")
-            .to_string();
         Err(match status.as_u16() {
-            404 => Error::usage(message),
-            _ => Error::failed(format!(
-                "the lake's server refused session {id} on {on} ({status}): {message}"
+            404 => Error::new(RefNotFound::new(on).iceberg_server()),
+            _ => Error::new(InternalErrorIcebergServer::ref_update_failed(
+                id,
+                on,
+                i64::from(status.as_u16()),
             )),
         })
     }
@@ -518,8 +521,10 @@ mod tests {
         for engine in Engine::ALL {
             assert_eq!(engine.as_str().parse::<Engine>().unwrap(), engine);
         }
-        let error = "hive".parse::<Engine>().unwrap_err().to_string();
-        assert!(error.contains("pyiceberg, duckdb, spark, flink, trino"), "{error}");
+        let error = "hive".parse::<Engine>().unwrap_err();
+        let r = &error;
+        assert_eq!(r.condition().name(), "INVALID_ENGINE_TYPE");
+        assert_eq!(r.param("engine_type").as_deref(), Some("hive"));
     }
 
     #[test]

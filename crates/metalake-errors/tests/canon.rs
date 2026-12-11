@@ -36,7 +36,7 @@ fn builders_render_the_message_and_name_the_condition() {
         (
             EngineUnavailable::new("spark", "sc://h:15002")
                 .count(3)
-                .cause("refused")
+                .cause(Cause::foreign("refused"))
                 .busy()
                 .into(),
             "ENGINE_UNAVAILABLE.BUSY",
@@ -48,7 +48,8 @@ fn builders_render_the_message_and_name_the_condition() {
             "field f type conflict: type int, from long",
         ),
         (
-            TableNotFound::new("t", "main")
+            TableNotFound::new("t")
+                .r#ref("main")
                 .tables(["a", "b"])
                 .in_table_list()
                 .into(),
@@ -68,7 +69,7 @@ fn builders_render_the_message_and_name_the_condition() {
             "build feature hdfs not enabled",
         ),
         (
-            ParquetReadFailed::new("s3://lake/f.parquet", "bad footer").into(),
+            ParquetReadFailed::new("s3://lake/f.parquet", Cause::foreign("bad footer")).into(),
             "PARQUET_READ_FAILED",
             "parquet read failed: value s3://lake/f.parquet: bad footer",
         ),
@@ -137,12 +138,12 @@ fn a_cause_is_the_source() {
     let io = std::io::Error::new(std::io::ErrorKind::ConnectionReset, "reset by peer");
     let e: Error = EngineUnavailable::new("spark", "sc://h").cause(Cause::of(io)).into();
     assert_eq!(e.source().map(ToString::to_string).as_deref(), Some("reset by peer"));
-    let e: Error = ParquetReadFailed::new("f", "text only").into();
+    let e: Error = ParquetReadFailed::new("f", Cause::foreign("text only")).into();
     assert!(
         e.source().is_none(),
         "a cause given as text has no error object behind it"
     );
-    let e: Error = TableNotFound::new("t", "main").into();
+    let e: Error = TableNotFound::new("t").r#ref("main").into();
     assert!(e.source().is_none());
 }
 

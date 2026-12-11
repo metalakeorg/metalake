@@ -12,7 +12,7 @@ use object_store::aws::AmazonS3Builder;
 use serde_json::{Value, json};
 
 use super::sigv4::{Signed, Signer};
-use super::{Access, Minted, Minter, element};
+use super::{Access, Minted, Minter, NotMinted, Report, element, not_minted};
 
 /// The variable naming the role whose session a credential is, narrowed by a policy.
 pub const ROLE: &str = "METALAKE_S3_ROLE_ARN";
@@ -56,17 +56,27 @@ impl S3 {
         }
     }
 
-    async fn mint_s3(&self, prefix: &str, access: Access) -> Result<Minted, String> {
+    async fn mint_s3(&self, prefix: &str, access: Access) -> Result<Minted, NotMinted> {
         let (bucket, key) = bucket_and_key(prefix)?;
         let store = AmazonS3Builder::from_env()
             .with_bucket_name(bucket)
             .build()
-            .map_err(|e| format!("the server's S3 store: {e}"))?;
-        let own = store
-            .credentials()
-            .get_credential()
-            .await
-            .map_err(|e| format!("the server's S3 credential: {e}"))?;
+            .map_err(|e| {
+                Report::new(
+                    not_minted("s3")
+                        .part("store")
+                        .cause(metalake_errors::Cause::of(e))
+                        .own_credential(),
+                )
+            })?;
+        let own = store.credentials().get_credential().await.map_err(|e| {
+            Report::new(
+                not_minted("s3")
+                    .part("credential")
+                    .cause(metalake_errors::Cause::of(e))
+                    .own_credential(),
+            )
+        })?;
         let mut form = vec![
             ("Version", STS_VERSION.to_string()),
             ("DurationSeconds", LASTING_S.to_string()),
@@ -87,7 +97,14 @@ impl S3 {
         let body = url::form_urlencoded::Serializer::new(String::new())
             .extend_pairs(form.iter().map(|(k, v)| (*k, v.as_str())))
             .finish();
-        let url = url::Url::parse(&self.token_service()).map_err(|e| format!("the token service: {e}"))?;
+        let url = url::Url::parse(&self.token_service()).map_err(|e| {
+            Report::new(
+                not_minted("s3")
+                    .part("url")
+                    .cause(metalake_errors::Cause::of(e))
+                    .token_service_unreachable(),
+            )
+        })?;
         let host = match url.port() {
             Some(port) => format!("{}:{port}", url.host_str().unwrap_or_default()),
             None => url.host_str().unwrap_or_default().to_string(),
@@ -126,17 +143,26 @@ impl S3 {
         if let Some(token) = &own.token {
             request = request.header("x-amz-security-token", token);
         }
-        let answer = request
-            .send()
-            .await
-            .map_err(|e| format!("the token service at {url}: {e}"))?;
-        let ok = answer.status().is_success();
+        let answer = request.send().await.map_err(|e| {
+            Report::new(
+                not_minted("s3")
+                    .url(url.as_str())
+                    .cause(metalake_errors::Cause::of(e))
+                    .token_service_unreachable(),
+            )
+        })?;
+        let status = answer.status();
         let text = answer
             .text()
             .await
-            .map_err(|e| format!("the token service's answer: {e}"))?;
-        if !ok {
-            return Err(format!("the token service refused: {}", refusal(&text)));
+            .map_err(|e| Report::new(not_minted("s3").cause(metalake_errors::Cause::of(e)).malformed_answer()))?;
+        if !status.is_success() {
+            return Err(Report::new(
+                not_minted("s3")
+                    .status(i64::from(status.as_u16()))
+                    .cause(metalake_errors::Cause::foreign(refusal(&text)))
+                    .token_service_refused(),
+            ));
         }
         let issued = issued(&text)?;
         Ok(Minted {
@@ -167,32 +193,27 @@ impl S3 {
 }
 
 impl Minter for S3 {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
         Box::pin(self.mint_s3(prefix, access))
     }
 }
 
 /// Why a credential cannot be minted unnarrowed, with `GetSessionToken`, if it cannot: one narrowed to reading needs a
 /// role, and AWS refuses that call to a temporary credential, as an instance's or a web identity's is.
-fn unnarrowed_refused(access: Access, temporary: bool) -> Option<String> {
+fn unnarrowed_refused(access: Access, temporary: bool) -> Option<NotMinted> {
+    let needs = |part: &str| Report::new(not_minted("s3").part(part).variable(ROLE).not_configured());
     if access == Access::Read {
-        return Some(format!(
-            "a credential narrowed to reading needs a role to assume: set {ROLE}"
-        ));
+        return Some(needs("read-access"));
     }
-    temporary.then(|| {
-        format!(
-            "the server's own S3 credential is temporary, as an instance's or a web identity's is, and AWS mints none              from it without a role to assume: set {ROLE}"
-        )
-    })
+    temporary.then(|| needs("temporary-credential"))
 }
 
 /// The bucket and the key a prefix such as `s3://bucket/lake/db/t/` names.
-fn bucket_and_key(prefix: &str) -> Result<(&str, &str), String> {
+fn bucket_and_key(prefix: &str) -> Result<(&str, &str), NotMinted> {
     let rest = prefix
         .split_once("://")
         .map(|(_, rest)| rest)
-        .ok_or_else(|| format!("{prefix} is not a store's location"))?;
+        .ok_or_else(|| Report::new(not_minted("s3").path(prefix).location()))?;
     Ok(rest.split_once('/').unwrap_or((rest, "")))
 }
 
@@ -232,14 +253,22 @@ struct Issued {
 }
 
 /// The credential in an answer of `AssumeRole` or `GetSessionToken`.
-fn issued(xml: &str) -> Result<Issued, String> {
+fn issued(xml: &str) -> Result<Issued, NotMinted> {
     let field = |name: &str| {
         element(xml, name)
             .map(str::to_string)
-            .ok_or_else(|| format!("the token service answered no {name}"))
+            .ok_or_else(|| Report::new(not_minted("s3").part(name).malformed_answer()))
     };
     let expiration = field("Expiration")?;
-    let expires = DateTime::parse_from_rfc3339(&expiration).map_err(|e| format!("its expiration {expiration}: {e}"))?;
+    let expires = DateTime::parse_from_rfc3339(&expiration).map_err(|e| {
+        Report::new(
+            not_minted("s3")
+                .part("Expiration")
+                .value(expiration.as_str())
+                .cause(metalake_errors::Cause::of(e))
+                .malformed_answer(),
+        )
+    })?;
     Ok(Issued {
         key_id: field("AccessKeyId")?,
         secret: field("SecretAccessKey")?,
@@ -268,10 +297,16 @@ mod tests {
     #[test]
     fn unnarrowed_only_for_a_writer_from_a_lasting_key() {
         assert!(unnarrowed_refused(Access::ReadWrite, false).is_none());
-        assert!(unnarrowed_refused(Access::Read, false).unwrap().contains(ROLE));
+        assert!(
+            unnarrowed_refused(Access::Read, false)
+                .unwrap()
+                .to_string()
+                .contains(ROLE)
+        );
         assert!(
             unnarrowed_refused(Access::ReadWrite, true)
                 .unwrap()
+                .to_string()
                 .contains("temporary")
         );
     }
@@ -289,7 +324,7 @@ mod tests {
         );
         let refused = "<ErrorResponse><Error><Code>AccessDenied</Code><Message>no</Message></Error></ErrorResponse>";
         assert_eq!(refusal(refused), "AccessDenied: no");
-        assert!(issued(refused).unwrap_err().contains("answered no"));
+        assert!(issued(refused).unwrap_err().to_string().contains("malformed answer"));
     }
 
     #[test]

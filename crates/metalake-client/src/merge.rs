@@ -73,7 +73,20 @@ impl Lake {
 
         let (merged, rebased) = match merge.report().await? {
             MergeReport::Nothing => return Ok(outcome(request, "nothing")),
-            MergeReport::Refused { rule, message } if request.check => return Err(Error::conflict(rule, message)),
+            MergeReport::Refused { rule, message } if request.check => {
+                let refused = Error::new(metalake_errors::MergeCheckRefused::new(
+                    rule.clone().unwrap_or_default(),
+                    message,
+                ));
+                // The rule as the protocol says a refusal's: its RULE frame, which `rule` reads.
+                return Err(match rule {
+                    Some(rule) => refused.attach(metalake_errors_transport::report::FrameKind::object(
+                        metalake_errors_transport::generado::concept::Concept::Rule,
+                        rule,
+                    )),
+                    None => refused,
+                });
+            }
             // A commit says why better than a report does: its refusal has a kind.
             MergeReport::Refused { .. } => (vec![], vec![]),
             MergeReport::Merges { merged, rebased } => (merged, rebased),

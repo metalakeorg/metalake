@@ -38,7 +38,7 @@ pub(crate) async fn list(On(on, catalog): On, Query(listing): Query<Listing>) ->
     let parent = catalog.inside(&asked);
     let namespaces = on.namespaces().await?;
     let names: Vec<Vec<String>> = namespaces.into_iter().map(|n| n.namespace).collect();
-    let found = children(&names, &strs(&parent)).ok_or_else(|| Failure::no_namespace(&asked.join(".")))?;
+    let found = children(&names, &strs(&parent)).ok_or_else(|| Failure::no_namespace(&asked.join("."), on.name()))?;
     let found: Vec<&[String]> = found.into_iter().filter_map(|n| catalog.outside(n)).collect();
     Ok(Json(json!({"namespaces": found})))
 }
@@ -47,7 +47,7 @@ pub(crate) async fn list(On(on, catalog): On, Query(listing): Query<Listing>) ->
 async fn found(on: &Ref, wanted: &[&str]) -> Result<NamespaceRow, Failure> {
     let namespaces = on.namespaces().await?;
     let row = namespaces.into_iter().find(|n| n.namespace.iter().eq(wanted));
-    row.ok_or_else(|| Failure::no_namespace(&shown(wanted).join(".")))
+    row.ok_or_else(|| Failure::no_namespace(&shown(wanted).join("."), on.name()))
 }
 
 /// `POST /v1/namespaces`.

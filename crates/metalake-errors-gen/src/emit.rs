@@ -11,7 +11,8 @@ use crate::template::Seg;
 const HEADER_WIDTH: usize = 112;
 
 /// The first line of the generated file.
-pub const HEADER: &str = "// Generated from conditions.toml by metalake-errors-gen: do not edit. The canon is ejemplares/conditions.rs and CANON.md.";
+pub const HEADER: &str =
+    "// Generated from conditions.toml by metalake-errors-gen: do not edit. The canon is ejemplares/conditions.rs.";
 
 fn section(title: &str) -> String {
     let head = format!("// ── {title} ");
@@ -143,8 +144,16 @@ fn metadata(c: &Cond) -> String {
         .as_ref()
         .map(|a| format!(" · aligned with `{a}`"))
         .unwrap_or_default();
+    let rules = if c.rules.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " · rules {}",
+            c.rules.iter().map(|r| format!("`{r}`")).collect::<Vec<_>>().join(", ")
+        )
+    };
     format!(
-        "/// SQLSTATE `{}` · {kind} · {retry} · HTTP {} · {place}{aligned}.",
+        "/// SQLSTATE `{}` · {kind} · {retry} · HTTP {} · {place}{aligned}{rules}.",
         c.sqlstate, c.http
     )
 }
@@ -180,7 +189,7 @@ fn spec(c: &Cond) -> String {
         .as_ref()
         .map_or_else(|| "None".to_owned(), |a| format!("Some({})", lit(a)));
     format!(
-        "    /// The catalog row of `{name}`.\n    pub const SPEC: &'static Spec = &Spec {{\n        name: {nl},\n        class: Class::{class},\n        area: {area},\n        sqlstate: {sql},\n        kind: Kind::{kind},\n        retry: Retry::{retry},\n        http: {http},\n        aligned: {aligned},\n        message: {msg},\n        params: {params},\n        subs: &[{subs}],\n    }};\n",
+        "    /// The catalog row of `{name}`.\n    pub const SPEC: &'static Spec = &Spec {{\n        name: {nl},\n        class: Class::{class},\n        area: {area},\n        sqlstate: {sql},\n        kind: Kind::{kind},\n        retry: Retry::{retry},\n        http: {http},\n        aligned: {aligned},\n        rules: &[{rules}],\n        message: {msg},\n        params: {params},\n        subs: &[{subs}],\n    }};\n",
         name = c.name,
         nl = lit(&c.name),
         area = lit(&c.area),
@@ -189,6 +198,7 @@ fn spec(c: &Cond) -> String {
         retry = c.retry,
         http = c.http,
         msg = segs(&c.segs),
+        rules = c.rules.iter().map(|r| lit(r)).collect::<Vec<_>>().join(", "),
         params = param_specs(&c.params),
         subs = subs.join(", "),
     )

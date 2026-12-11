@@ -2,7 +2,6 @@
 //! byte for byte both ways, on random sets of positions and on the edges of Roaring's layout: none, one, a full
 //! container (a bitset), positions across 2^16 and 2^32, and far ones; damaged blobs are refused by both.
 
-use metalake::Error as CoreError;
 use metalake::vectors::DeletionVector;
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_reference, quote_ident};
 use proptest::prelude::*;
@@ -66,8 +65,10 @@ async fn vector_encoding_matches_reference() -> Result<(), Error> {
     for b in &damaged {
         let refused = on.query("select dv_positions($1)", &[b]).await;
         assert!(refused.is_err(), "the reference takes {b:02x?}");
-        assert!(
-            matches!(DeletionVector::from_blob(b), Err(CoreError::Corrupt(_))),
+        let refused = DeletionVector::from_blob(b).err();
+        assert_eq!(
+            refused.as_ref().map(|r| r.condition().name()).as_deref(),
+            Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT"),
             "{b:02x?}"
         );
     }

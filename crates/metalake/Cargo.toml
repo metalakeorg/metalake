@@ -18,6 +18,8 @@ azure = ["object_store/azure", "dep:reqwest"]
 hdfs = ["dep:hdfs-native-object-store"]
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["parquet"] }
 metalake-pg.workspace = true
 arrow-schema.workspace = true
 parquet.workspace = true

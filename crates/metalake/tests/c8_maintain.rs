@@ -12,13 +12,13 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{ArrayRef, Int64Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
-use common::{Counting, fresh_schema, url};
+use common::{Counting, fresh_schema, refused_as, url};
 use futures_util::TryStreamExt;
 use metalake::vectors::Deletes;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Retention, Scan, Storage, Table, TableWriter, WriteOptions};
 use metalake_pg::records::FileAdd;
 use metalake_pg::records::VectorSet;
-use metalake_pg::{Commit, ErrorKind, Merge, Pool, Protocol};
+use metalake_pg::{Commit, Merge, Pool, Protocol};
 use object_store::ObjectStoreExt;
 
 fn batch(keys: std::ops::Range<i64>) -> RecordBatch {
@@ -178,7 +178,7 @@ async fn sweep_retries_failed_ignores_missing() -> Result<(), Box<dyn std::error
     store.report_missing(vec![paths[0].clone()]);
     store.refuse_deletes(vec![paths[1].clone()]);
     let failed = maintain.sweep(&storage).await;
-    assert!(matches!(failed, Err(Error::Storage(_))), "{failed:?}");
+    assert!(matches!(&failed, Err(e) if e.is("STORAGE_READ_FAILED")), "{failed:?}");
     let left = objects(&store).await;
     assert!(left.contains(&paths[1].to_string()), "{left:?}");
 
@@ -217,7 +217,7 @@ async fn orphan_upload_removed() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     store.refuse_deletes(refused);
     let failed = catalog.maintenance().batch(1).orphans(&storage).await;
-    assert!(matches!(failed, Err(Error::Storage(_))), "{failed:?}");
+    assert!(matches!(&failed, Err(e) if e.is("STORAGE_READ_FAILED")), "{failed:?}");
     assert_eq!(objects(&store).await.len(), 4);
     store.refuse_deletes(vec![]);
 
@@ -295,7 +295,7 @@ async fn cmt9_expired_puffin_intent_refused() -> Result<(), Box<dyn std::error::
         cardinality: 1,
         inline: None,
     };
-    let refused = |e: &metalake_pg::Error| e.kind() == ErrorKind::Invalid && e.rule() == Some("RET-7");
+    let refused = |e: &metalake_pg::Error| e.wire_sqlstate() == Some("22023") && e.rule() == Some("RET-7");
 
     let commit = Commit {
         ref_id: main.id(),
@@ -371,7 +371,8 @@ async fn ret7b_adopt_orphans() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await?;
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(main.transaction().append(late).commit().await.is_err());
+    let refused = main.transaction().append(late).commit().await;
+    assert!(matches!(&refused, Err(e) if e.rule() == Some("RET-7")), "{refused:?}");
     Ok(())
 }
 
@@ -386,7 +387,7 @@ async fn ret7b_unlisted_live_file_refused() -> Result<(), Box<dyn std::error::Er
     let path = objects(&store).await[0].clone();
     store.delete(&path.as_str().into()).await?;
     let refused = catalog.maintenance().strays(&t, &storage, Duration::ZERO).await;
-    assert!(matches!(refused, Err(Error::Location(_))), "{refused:?}");
+    assert_eq!(refused_as(refused).as_deref(), Some("STORAGE_LISTING_FILE_NOT_FOUND"));
     Ok(())
 }
 

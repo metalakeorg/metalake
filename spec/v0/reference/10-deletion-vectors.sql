@@ -217,21 +217,23 @@ begin
     if d.inline is not null then
       p := array(select dv_positions(d.inline));
       if cardinality(p) <> d.cardinality then
-        return next format('DV-2: the vector of file %s holds %s positions, not %s', d.file_id, cardinality(p), d.cardinality);
+        return next problem(format('DV-2: the vector of file %s holds %s positions, not %s', d.file_id, cardinality(p), d.cardinality), 'INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE', jsonb_build_object('file', (d.file_id)::text));
       end if;
       if exists (select 1 from unnest(p) x where x >= f.record_count) then
-        return next format('DV-2: the vector of file %s holds a position beyond its %s rows', d.file_id, f.record_count);
+        return next problem(format('DV-2: the vector of file %s holds a position beyond its %s rows', d.file_id, f.record_count), 'INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE', jsonb_build_object('file', (d.file_id)::text));
       end if;
     end if;
     if d.cardinality > f.record_count then
-      return next format('DV-2: the vector of file %s deletes more rows than it has', d.file_id);
+      return next problem(format('DV-2: the vector of file %s deletes more rows than it has', d.file_id), 'INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE', jsonb_build_object('file', (d.file_id)::text));
     end if;
     base := file_dv(r, t, d.begin_seq - 1, d.file_id);
     if base.file_id is not null and d.cardinality < base.cardinality then
-      return next format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id);
+      return next problem(format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id),
+        'DELETION_VECTOR_CONFLICT', jsonb_build_object('file', coalesce(d.path, d.file_id::text)));
     elsif base.inline is not null and d.inline is not null
           and exists (select dv_positions(base.inline) except select unnest(p)) then
-      return next format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id);
+      return next problem(format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id),
+        'DELETION_VECTOR_CONFLICT', jsonb_build_object('file', coalesce(d.path, d.file_id::text)));
     end if;
   end loop;
 end $$;

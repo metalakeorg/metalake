@@ -15,11 +15,11 @@ begin
     )::text;
 end $$;
 
--- TABLE_NOT_FOUND: SQLSTATE 42P01 · usage · never. Optional: namespace, pipeline, seq, tables. Subconditions, by
+-- TABLE_NOT_FOUND: SQLSTATE 42P01 · usage · never. Optional: ref, namespace, pipeline, seq, tables. Subconditions, by
 -- `reason`: AT_SEQUENCE, IN_ANY_BRANCH, AT_STATEMENT_START, IN_TABLE_LIST.
 create or replace function @schema@.raise_table_not_found(
   "table" text,
-  ref text,
+  ref text default null,
   namespace text default null,
   pipeline text default null,
   seq bigint default null,
@@ -29,11 +29,11 @@ create or replace function @schema@.raise_table_not_found(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'AT_SEQUENCE' then 'table <table> not found (at sequence): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    when 'IN_ANY_BRANCH' then 'table <table> not found (in any branch): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    when 'AT_STATEMENT_START' then 'table <table> not found (at statement start): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    when 'IN_TABLE_LIST' then 'table <table> not found (in table list): ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
-    else 'table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'AT_SEQUENCE' then 'table <table> not found (at sequence)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'IN_ANY_BRANCH' then 'table <table> not found (in any branch)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'AT_STATEMENT_START' then 'table <table> not found (at statement start)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    when 'IN_TABLE_LIST' then 'table <table> not found (in table list)[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
+    else 'table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]'
   end;
 begin
   if reason is not null and reason not in ('AT_SEQUENCE', 'IN_ANY_BRANCH', 'AT_STATEMENT_START', 'IN_TABLE_LIST') then

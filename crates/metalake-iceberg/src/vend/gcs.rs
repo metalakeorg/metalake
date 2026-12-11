@@ -19,7 +19,7 @@ use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Access, Minted, Minter};
+use super::{Access, Minted, Minter, NotMinted, Report, not_minted};
 
 const SCOPE: &str = "https://www.googleapis.com/auth/cloud-platform";
 const STS: &str = "https://sts.googleapis.com/v1/token";
@@ -75,24 +75,34 @@ impl Gcs {
     }
 
     /// The server's own access token.
-    async fn own_token(&self, bucket: &str) -> Result<String, String> {
+    async fn own_token(&self, bucket: &str) -> Result<String, NotMinted> {
         if let Some(account) = &self.account {
             return self.exchange_jwt(account).await;
         }
         let store = GoogleCloudStorageBuilder::from_env()
             .with_bucket_name(bucket)
             .build()
-            .map_err(|e| format!("the server's GCS store: {e}"))?;
-        let credential = store
-            .credentials()
-            .get_credential()
-            .await
-            .map_err(|e| format!("the server's GCS credential: {e}"))?;
+            .map_err(|e| {
+                Report::new(
+                    not_minted("gcs")
+                        .part("store")
+                        .cause(metalake_errors::Cause::of(e))
+                        .own_credential(),
+                )
+            })?;
+        let credential = store.credentials().get_credential().await.map_err(|e| {
+            Report::new(
+                not_minted("gcs")
+                    .part("credential")
+                    .cause(metalake_errors::Cause::of(e))
+                    .own_credential(),
+            )
+        })?;
         Ok(credential.bearer.clone())
     }
 
     /// A service account's access token, for a JWT it signs (RFC 7523).
-    async fn exchange_jwt(&self, account: &ServiceAccount) -> Result<String, String> {
+    async fn exchange_jwt(&self, account: &ServiceAccount) -> Result<String, NotMinted> {
         let assertion = jwt(account, chrono::Utc::now().timestamp())?;
         let form = [
             ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
@@ -102,27 +112,41 @@ impl Gcs {
         token_of(&answer)
     }
 
-    async fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Value, String> {
-        let answer = self
-            .client
-            .post(url)
-            .form(form)
-            .send()
-            .await
-            .map_err(|e| format!("{url}: {e}"))?;
-        let ok = answer.status().is_success();
-        let body: Value = answer.json().await.map_err(|e| format!("{url}'s answer: {e}"))?;
-        if !ok {
+    async fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Value, NotMinted> {
+        let answer = self.client.post(url).form(form).send().await.map_err(|e| {
+            Report::new(
+                not_minted("gcs")
+                    .url(url)
+                    .cause(metalake_errors::Cause::of(e))
+                    .token_service_unreachable(),
+            )
+        })?;
+        let status = answer.status();
+        let body: Value = answer.json().await.map_err(|e| {
+            Report::new(
+                not_minted("gcs")
+                    .url(url)
+                    .cause(metalake_errors::Cause::of(e))
+                    .malformed_answer(),
+            )
+        })?;
+        if !status.is_success() {
             let said = body["error_description"]
                 .as_str()
                 .or(body["error"].as_str())
                 .unwrap_or("refused");
-            return Err(format!("{url} refused: {said}"));
+            return Err(Report::new(
+                not_minted("gcs")
+                    .url(url)
+                    .status(i64::from(status.as_u16()))
+                    .cause(metalake_errors::Cause::foreign(said.to_string()))
+                    .token_service_refused(),
+            ));
         }
         Ok(body)
     }
 
-    async fn mint_gcs(&self, prefix: &str, access: Access) -> Result<Minted, String> {
+    async fn mint_gcs(&self, prefix: &str, access: Access) -> Result<Minted, NotMinted> {
         let (bucket, path) = bucket_and_path(prefix)?;
         let own = self.own_token(bucket).await?;
         let options = boundary(bucket, path, access).to_string();
@@ -149,20 +173,20 @@ impl Gcs {
 }
 
 impl Minter for Gcs {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
         Box::pin(self.mint_gcs(prefix, access))
     }
 }
 
-fn token_of(answer: &Value) -> Result<String, String> {
+fn token_of(answer: &Value) -> Result<String, NotMinted> {
     answer["access_token"]
         .as_str()
         .map(str::to_string)
-        .ok_or_else(|| "the token service answered no access_token".to_string())
+        .ok_or_else(|| Report::new(not_minted("gcs").part("access_token").malformed_answer()))
 }
 
 /// A JWT a service account signs to be given an access token, issued at `now`.
-fn jwt(account: &ServiceAccount, now: i64) -> Result<String, String> {
+fn jwt(account: &ServiceAccount, now: i64) -> Result<String, NotMinted> {
     let header = json!({"alg": "RS256", "typ": "JWT", "kid": account.private_key_id});
     let claims = json!({
         "iss": account.client_email,
@@ -176,8 +200,14 @@ fn jwt(account: &ServiceAccount, now: i64) -> Result<String, String> {
         URL_SAFE_NO_PAD.encode(header.to_string()),
         URL_SAFE_NO_PAD.encode(claims.to_string())
     );
-    let key = RsaKeyPair::from_pkcs8(&pem_der(&account.private_key)?)
-        .map_err(|e| format!("the service account's key: {e}"))?;
+    let key = RsaKeyPair::from_pkcs8(&pem_der(&account.private_key)?).map_err(|e| {
+        Report::new(
+            not_minted("gcs")
+                .part("key")
+                .cause(metalake_errors::Cause::of(e))
+                .service_account_key(),
+        )
+    })?;
     let mut signature = vec![0; key.public().modulus_len()];
     key.sign(
         &RSA_PKCS1_SHA256,
@@ -185,23 +215,37 @@ fn jwt(account: &ServiceAccount, now: i64) -> Result<String, String> {
         signed.as_bytes(),
         &mut signature,
     )
-    .map_err(|e| format!("signing with the service account's key: {e}"))?;
+    .map_err(|e| {
+        Report::new(
+            not_minted("gcs")
+                .part("signature")
+                .cause(metalake_errors::Cause::of(e))
+                .service_account_key(),
+        )
+    })?;
     Ok(format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature)))
 }
 
 /// The DER of a PEM key, its lines between the markers.
-fn pem_der(pem: &str) -> Result<Vec<u8>, String> {
+fn pem_der(pem: &str) -> Result<Vec<u8>, NotMinted> {
     let body: String = pem.lines().filter(|line| !line.starts_with("-----")).collect();
     base64::engine::general_purpose::STANDARD
         .decode(body.trim())
-        .map_err(|e| format!("the service account's key is not PEM: {e}"))
+        .map_err(|e| {
+            Report::new(
+                not_minted("gcs")
+                    .part("pem")
+                    .cause(metalake_errors::Cause::of(e))
+                    .service_account_key(),
+            )
+        })
 }
 
 /// The bucket and the object path a prefix such as `gs://bucket/lake/db/t/` names.
-fn bucket_and_path(prefix: &str) -> Result<(&str, &str), String> {
+fn bucket_and_path(prefix: &str) -> Result<(&str, &str), NotMinted> {
     let rest = prefix
         .strip_prefix("gs://")
-        .ok_or_else(|| format!("{prefix} is not a GCS location"))?;
+        .ok_or_else(|| Report::new(not_minted("gcs").path(prefix).location()))?;
     Ok(rest.split_once('/').unwrap_or((rest, "")))
 }
 

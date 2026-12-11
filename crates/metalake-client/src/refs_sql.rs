@@ -23,6 +23,7 @@ use datafusion::arrow::array::{ArrayRef, BooleanArray, Int64Array, RecordBatch, 
 use datafusion::arrow::datatypes::{DataType, Field, Schema};
 use datafusion::sql::sqlparser::tokenizer::Token;
 use metalake::{CommitEntry, Retention};
+use metalake_errors::{ArrowBatchBuildFailed, Cause, InvalidStatementSyntax, RefDropNotConfirmed, RetentionOutOfRange};
 
 use crate::merge::{MergeOutcome, MergeRequest};
 use crate::refs::{RefInfo, RefKind};
@@ -70,7 +71,7 @@ fn as_of(words: &mut Words) -> Result<Option<String>> {
         return Ok(None);
     }
     if !words.take("OF") {
-        return Err(Error::usage("AS OF takes a commit sequence or a time, '…'"));
+        return Err(Error::new(InvalidStatementSyntax::new(words.text())));
     }
     match words.peek() {
         Some(Token::Number(..)) => Ok(Some(words.number("AS OF")?.to_string())),
@@ -131,10 +132,7 @@ pub fn ref_verb_of(text: &str) -> Result<Option<RefVerb>> {
             }
             let name = words.name("a ref")?;
             if !words.take("FORCE") {
-                return Err(Error::usage(format!(
-                    "DROP {} {name} FORCE: a ref's name is never used again, so dropping one says FORCE",
-                    kind_name(kind)
-                )));
+                return Err(Error::new(RefDropNotConfirmed::new(name).kind(kind_name(kind)).sql()));
             }
             RefVerb::Drop { kind, name, if_exists }
         }
@@ -171,8 +169,13 @@ pub fn ref_verb_of(text: &str) -> Result<Option<RefVerb>> {
                 match words.keyword().as_deref() {
                     Some("DAYS" | "DAY") => retention.max_age = Some(Duration::from_secs(days(n)?)),
                     Some("SNAPSHOTS" | "SNAPSHOT") => {
-                        retention.min_snapshots =
-                            Some(i32::try_from(n).map_err(|_| Error::usage(format!("{n} snapshots is too many")))?);
+                        retention.min_snapshots = Some(i32::try_from(n).map_err(|_| {
+                            Error::new(RetentionOutOfRange::new(
+                                n.to_string().to_string(),
+                                i32::MAX.to_string(),
+                                n,
+                            ))
+                        })?);
                     }
                     _ => return Err(usage_retain(kind)),
                 }
@@ -184,11 +187,11 @@ pub fn ref_verb_of(text: &str) -> Result<Option<RefVerb>> {
         }
         (Some("ALTER"), Some("LAKE")) => {
             if !words.take("GRACE") {
-                return Err(Error::usage("ALTER LAKE GRACE n DAYS"));
+                return Err(Error::new(InvalidStatementSyntax::new(text)));
             }
             let n = words.number("GRACE")?;
             if !matches!(words.keyword().as_deref(), Some("DAYS" | "DAY")) {
-                return Err(Error::usage("ALTER LAKE GRACE n DAYS"));
+                return Err(Error::new(InvalidStatementSyntax::new(text)));
             }
             RefVerb::Grace(Duration::from_secs(days(n)?))
         }
@@ -202,19 +205,19 @@ fn days(n: i64) -> Result<u64> {
     u64::try_from(n)
         .ok()
         .and_then(|n| n.checked_mul(86_400))
-        .ok_or_else(|| Error::usage(format!("{n} days is not a number of days")))
+        .ok_or_else(|| Error::new(RetentionOutOfRange::new(n.to_string(), "0..=213503982334601", n).kind("days")))
 }
 
 fn usage_create(kind: RefKind) -> Error {
-    Error::usage(format!("CREATE {} [IF NOT EXISTS] name [FROM ref]", kind_name(kind)))
+    Error::new(InvalidStatementSyntax::new(format!("CREATE {}", kind_name(kind))).kind(kind_name(kind)))
 }
 
 fn usage_drop(kind: RefKind) -> Error {
-    Error::usage(format!("DROP {} [IF EXISTS] name FORCE", kind_name(kind)))
+    Error::new(InvalidStatementSyntax::new(format!("DROP {}", kind_name(kind))).kind(kind_name(kind)))
 }
 
 fn usage_retain(kind: RefKind) -> Error {
-    Error::usage(format!("ALTER {} name RETAIN [n DAYS] [m SNAPSHOTS]", kind_name(kind)))
+    Error::new(InvalidStatementSyntax::new(format!("ALTER {} RETAIN", kind_name(kind))).kind(kind_name(kind)))
 }
 
 /// `MERGE BRANCH name [DRY RUN] [TABLES a, b] [SPLIT] [MESSAGE '…'] [AUTHOR '…']`, its clauses in any order.
@@ -223,7 +226,8 @@ fn merge(words: &mut Words) -> Result<MergeRequest> {
         branch: words.name("a branch")?,
         ..MergeRequest::default()
     };
-    let usage = || Error::usage("MERGE BRANCH name [DRY RUN] [TABLES a, b] [SPLIT] [MESSAGE '…'] [AUTHOR '…']");
+    let statement = words.text().to_owned();
+    let usage = || Error::new(InvalidStatementSyntax::new(&statement));
     while !words.at_end() {
         match words.keyword().as_deref() {
             Some("DRY") if words.take("RUN") => request.check = true,
@@ -332,7 +336,8 @@ pub(crate) fn dropped_rows(name: Option<&str>) -> Result<Prepared> {
 }
 
 fn batch(schema: Arc<Schema>, columns: Vec<ArrayRef>) -> Result<Prepared> {
-    let batch = RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::failed(e.to_string()))?;
+    let batch = RecordBatch::try_new(schema.clone(), columns)
+        .map_err(|e| Error::new(ArrowBatchBuildFailed::new(Cause::of(e))))?;
     Prepared::from_batches(schema, vec![batch])
 }
 
@@ -407,19 +412,53 @@ mod tests {
 
     #[test]
     fn a_verb_written_wrongly_says_how_it_is_written() {
-        for (text, said) in [
-            ("drop branch dev", "FORCE"),
-            ("create branch if dev", "IF NOT EXISTS"),
-            ("alter branch dev retain", "RETAIN"),
-            ("alter branch dev retain 3 weeks", "RETAIN"),
-            ("alter lake grace", "GRACE"),
-            ("merge branch dev now", "MERGE BRANCH"),
-            ("show log dev limit many", "LIMIT"),
-            ("create branch", "name is missing"),
-            ("show branches please", "where the statement ends"),
+        for (text, condition, (param, value)) in [
+            ("drop branch dev", "REF_DROP_NOT_CONFIRMED.SQL", ("ref", "dev")),
+            (
+                "create branch if dev",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "CREATE BRANCH"),
+            ),
+            (
+                "alter branch dev retain",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "ALTER BRANCH RETAIN"),
+            ),
+            (
+                "alter branch dev retain 3 weeks",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "ALTER BRANCH RETAIN"),
+            ),
+            (
+                "alter lake grace",
+                "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER",
+                ("clause", "GRACE"),
+            ),
+            (
+                "merge branch dev now",
+                "INVALID_STATEMENT_SYNTAX",
+                ("statement", "merge branch dev now"),
+            ),
+            (
+                "show log dev limit many",
+                "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER",
+                ("clause", "LIMIT"),
+            ),
+            (
+                "create branch",
+                "INVALID_CLAUSE_SYNTAX.MISSING_NAME",
+                ("clause", "a ref"),
+            ),
+            (
+                "show branches please",
+                "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT",
+                ("value", "please"),
+            ),
         ] {
             let error = ref_verb_of(text).expect_err(text);
-            assert!(error.message.contains(said), "{text}: {}", error.message);
+            let r = &error;
+            assert_eq!(r.condition().name(), condition, "{text}");
+            assert_eq!(r.param(param).as_deref(), Some(value), "{text}");
         }
     }
 

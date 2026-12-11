@@ -5,7 +5,7 @@
 //! declares, by name, from the values the boundary brought, and lets [`Error::decode`] check them: no code per
 //! condition, and no reading of the meaning of a message (CT10).
 
-use metalake_errors::{CATALOG, Error, Raw};
+use metalake_errors::{CATALOG, Cause, Error, Raw, UnknownCondition};
 
 use crate::codec::Undecoded;
 pub use crate::codec::predicado::{Match, Target, Value, When, decide};
@@ -69,5 +69,18 @@ pub fn build(target: Target, values: &[(&str, String)]) -> Result<Inbound, Undec
     match Error::decode(&raw) {
         Ok(condition) => Ok(Inbound::Report(Report::new(condition))),
         Err(e) => Err(Undecoded::Malformed(format!("{name}: {e}"))),
+    }
+}
+
+/// The condition of a wire form this catalog does not know (a name of another version, H8): `UNKNOWN_CONDITION`, with
+/// the name as it came and its parameters as its cause, so that nothing of it is lost.
+#[must_use]
+pub fn unknown(raw: &Raw) -> Error {
+    let condition = UnknownCondition::new(raw.name.as_str());
+    let params: Vec<String> = raw.params.iter().map(|(n, v)| format!("{n}={v}")).collect();
+    if params.is_empty() {
+        condition.into()
+    } else {
+        condition.cause(Cause::foreign(params.join(", "))).into()
     }
 }

@@ -13,8 +13,9 @@ use arrow_schema::{DataType, Field, Schema};
 use common::{fresh_schema, url};
 use datafusion::prelude::SessionContext;
 use datafusion::sql::parser::DFParser;
-use metalake::{Catalog, CatalogConfig, NewTable, Ref, Storage};
+use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Storage};
 use metalake_datafusion::MetaLake;
+use metalake_errors_transport::report::Report;
 
 struct Lake {
     main: Ref,
@@ -181,20 +182,24 @@ async fn table_changes_composes() {
 async fn table_changes_refusals() {
     let lake = lake().await;
     let one = committed(&lake, "insert into db.t values (1, 'a')").await;
-    for (sql, says) in [
-        (
-            format!("select * from table_changes('db.t', {one}, 0)"),
-            "the end comes before the start",
-        ),
-        ("select * from table_changes('db.t')".into(), "two or three arguments"),
-        ("select * from table_changes(db.t, 1)".into(), "as literals"),
-        ("select * from table_changes('db.t', 'x')".into(), "commit sequence"),
-        ("select * from table_changes('', 1)".into(), "a table is"),
-        ("select * from table_changes('db.missing', 1)".into(), "missing"),
+    // The arguments: one condition, its cause says which.
+    for sql in [
+        format!("select * from table_changes('db.t', {one}, 0)"),
+        "select * from table_changes('db.t')".into(),
+        "select * from table_changes(db.t, 1)".into(),
+        "select * from table_changes('db.t', 'x')".into(),
+        "select * from table_changes('', 1)".into(),
     ] {
         let refused = lake.run(&sql).await.unwrap_err();
-        assert!(refused.to_string().contains(says), "{sql}: {refused}");
+        let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+        assert_eq!(r.condition().name(), "INVALID_CHANGE_FEED_ARGUMENTS", "{sql}");
+        assert_eq!(r.param("function").as_deref(), Some("table_changes"), "{sql}");
     }
+    let sql = "select * from table_changes('db.missing', 1)";
+    let refused = lake.run(sql).await.unwrap_err();
+    let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+    assert_eq!(r.condition().name(), "TABLE_NOT_FOUND");
+    assert_eq!(r.param("table").as_deref(), Some("default.db.missing"));
 }
 
 #[tokio::test]
@@ -230,4 +235,20 @@ async fn table_changes_qualified_and_quoted() {
         .rows(&format!(r#"select * from "table_changes"('db.t', {one}, {two})"#))
         .await;
     assert_eq!(quoted, [row("insert", 2, two)]);
+}
+
+/// The condition an error carries, wherever DataFusion or the core wrapped it: `Report::downcast` alone does not see
+/// one the core's error holds, whose `source()` passes over it.
+fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report> {
+    let mut current = Some(error);
+    while let Some(e) = current {
+        if let Some(r) = e.downcast_ref::<Error>() {
+            return Some(r);
+        }
+        if let Some(r) = e.downcast_ref::<Report>() {
+            return Some(r);
+        }
+        current = e.source();
+    }
+    None
 }

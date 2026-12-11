@@ -8,6 +8,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use arrow_schema::DataType;
+use metalake_errors::{
+    CannotChangeColumnType, CannotDropPartitionSourceColumn, Cause, ColumnAlreadyExists, ColumnNotFound,
+    DuplicatePartitionField, DuplicateTimeTransform, InternalErrorLake, InvalidPartitionField,
+    InvalidPartitionTransform, MissingColumnDefault, PartitionFieldAlreadyExists, PartitionFieldNotFound,
+    UnsupportedArrowType, UnsupportedPartitionSourceType,
+};
 use serde_json::{Map, Value, json};
 
 use crate::error::{Error, Result};
@@ -125,16 +131,21 @@ where
                 default,
                 doc,
             } => {
-                if column(&fields, name).is_ok() {
-                    return Err(Error::Invalid(format!("a column named {name} exists")));
+                if column(&fields, table.name(), name).is_ok() {
+                    return Err(Error::new(ColumnAlreadyExists::new(name, table.name().to_string())));
                 }
                 if *required && default.as_ref().is_none_or(Value::is_null) {
-                    return Err(Error::Invalid(format!(
-                        "{name}: a required column added to a table needs a default, which the rows already written \
-                         read (TYP-5)"
-                    )));
+                    return Err(Error::new(
+                        MissingColumnDefault::new(table.name().to_string()).column(name),
+                    ));
                 }
-                let ty = spec_type(ty).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
+                let ty = spec_type(ty).map_err(|e| {
+                    Error::new(
+                        UnsupportedArrowType::new(ty.to_string())
+                            .column(name)
+                            .cause(Cause::of(e)),
+                    )
+                })?;
                 let position = fields
                     .values()
                     .filter(|f| f.parent_field_id.is_none())
@@ -159,13 +170,11 @@ where
                 added.insert(id);
             }
             TableChange::DropColumn(name) => {
-                let id = column(&fields, name)?;
+                let id = column(&fields, table.name(), name)?;
                 // The files written with a spec over it read its type to read their partition (STA-4). Specs are the
                 // table's, on every ref (ID-5): a merge brings another branch's files, and their spec, to this one.
                 if let Some(spec_id) = spec_over(table, id) {
-                    return Err(Error::Invalid(format!(
-                        "{name} is the source of a partition field of spec {spec_id}, which files written with that                          spec read"
-                    )));
+                    return Err(Error::new(CannotDropPartitionSourceColumn::new(name, spec_id)));
                 }
                 fields.remove(&id);
                 // A column added by these same changes is never written.
@@ -175,28 +184,31 @@ where
                 }
             }
             TableChange::RenameColumn { from, to } => {
-                let id = column(&fields, from)?;
-                if column(&fields, to).is_ok() {
-                    return Err(Error::Invalid(format!("a column named {to} exists")));
+                let id = column(&fields, table.name(), from)?;
+                if column(&fields, table.name(), to).is_ok() {
+                    return Err(Error::new(ColumnAlreadyExists::new(to, table.name())));
                 }
                 fields.get_mut(&id).expect("found").name = to.clone();
                 changed.insert(id);
             }
             TableChange::Widen { column: name, ty } => {
-                let id = column(&fields, name)?;
-                let to = spec_type(ty).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
+                let id = column(&fields, table.name(), name)?;
+                let to = spec_type(ty).map_err(|e| {
+                    Error::new(
+                        UnsupportedArrowType::new(ty.to_string())
+                            .column(name)
+                            .cause(Cause::of(e)),
+                    )
+                })?;
                 let field = fields.get_mut(&id).expect("found");
                 if !widens(&field.ty, &to) {
-                    return Err(Error::Invalid(format!(
-                        "{name} cannot change from {} to {to}: a type only widens as Iceberg allows (TYP-3)",
-                        field.ty
-                    )));
+                    return Err(Error::new(CannotChangeColumnType::new(name, to, field.ty.to_string())));
                 }
                 field.ty = to;
                 changed.insert(id);
             }
             TableChange::DropNotNull(name) => {
-                let id = column(&fields, name)?;
+                let id = column(&fields, table.name(), name)?;
                 fields.get_mut(&id).expect("found").required = false;
                 changed.insert(id);
             }
@@ -205,22 +217,22 @@ where
             }
             TableChange::AddPartitionField(term) => {
                 let spec = spec.as_mut().expect("read");
-                add(spec, resolve(&fields, term)?, &fields)?;
+                add(spec, resolve(&fields, table.name(), term)?, &fields, table.name())?;
             }
             TableChange::DropPartitionField(term) => {
                 let spec = spec.as_mut().expect("read");
-                spec.remove(find(spec, term, &fields)?);
+                spec.remove(find(spec, term, &fields, table.name())?);
             }
             TableChange::ReplacePartitionField { field, with } => {
                 let spec = spec.as_mut().expect("read");
-                spec.remove(find(spec, field, &fields)?);
-                add(spec, resolve(&fields, with)?, &fields)?;
+                spec.remove(find(spec, field, &fields, table.name())?);
+                add(spec, resolve(&fields, table.name(), with)?, &fields, table.name())?;
             }
             TableChange::SetPartitioning(terms) => {
                 let spec = spec.as_mut().expect("read");
                 spec.clear();
                 for term in terms {
-                    add(spec, resolve(&fields, term)?, &fields)?;
+                    add(spec, resolve(&fields, table.name(), term)?, &fields, table.name())?;
                 }
             }
         }
@@ -245,12 +257,12 @@ where
 }
 
 /// The id of the column `name`.
-fn column(fields: &BTreeMap<i32, Field>, name: &str) -> Result<i32> {
+fn column(fields: &BTreeMap<i32, Field>, table: &str, name: &str) -> Result<i32> {
     fields
         .values()
         .find(|f| f.parent_field_id.is_none() && f.name == name)
         .map(|f| f.field_id)
-        .ok_or_else(|| Error::NotFound(format!("column {name}")))
+        .ok_or_else(|| Error::new(ColumnNotFound::new(name, table)))
 }
 
 /// A field of a partition spec (TBL-3), with its id once it has one.
@@ -264,11 +276,14 @@ struct SpecField {
 
 impl SpecField {
     fn of(value: &Value) -> Result<Self> {
-        let malformed = || Error::Schema(format!("a partition field the catalog holds is malformed: {value}"));
+        let malformed = || Error::new(InternalErrorLake::malformed_partition_field());
         let int = |v: &Value| v.as_i64().and_then(|v| i32::try_from(v).ok());
         Ok(Self {
             source_id: int(&value["source_ids"][0]).ok_or_else(malformed)?,
-            transform: Transform::parse(value["transform"].as_str().ok_or_else(malformed)?)?,
+            transform: Transform::parse(
+                value["transform"].as_str().ok_or_else(malformed)?,
+                value["name"].as_str().unwrap_or_default(),
+            )?,
             name: value["name"].as_str().ok_or_else(malformed)?.to_string(),
             field_id: Some(int(&value["field_id"]).ok_or_else(malformed)?),
         })
@@ -292,34 +307,47 @@ fn default_spec(table: &Table) -> Result<Vec<SpecField>> {
 }
 
 /// The partition field a term asks for, over the fields as the changes leave them, with no id yet.
-fn resolve(fields: &BTreeMap<i32, Field>, term: &PartitionTerm) -> Result<SpecField> {
+fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> Result<SpecField> {
     let source_id = match &term.source {
-        PartitionSource::Column(name) => column(fields, name)?,
+        PartitionSource::Column(name) => column(fields, table, name)?,
         PartitionSource::FieldId(id) if fields.contains_key(id) => *id,
-        PartitionSource::FieldId(id) => return Err(Error::NotFound(format!("field {id}"))),
+        PartitionSource::FieldId(id) => {
+            return Err(Error::new(ColumnNotFound::new(id.to_string(), table).field_id()));
+        }
     };
     let source = &fields[&source_id];
-    let transform = Transform::parse(&term.transform).map_err(|e| Error::Invalid(e.to_string()))?;
+    let transform =
+        Transform::parse(&term.transform, term.name.as_deref().unwrap_or(&term.transform)).map_err(|_| {
+            Error::new(
+                InvalidPartitionTransform::new(term.name.as_deref().unwrap_or(&term.transform)).value(&term.transform),
+            )
+        })?;
     if !usable_source(fields, source) {
-        return Err(Error::Invalid(format!(
-            "{}: a partition's source is a primitive field outside lists and maps (TBL-3)",
-            source.name
-        )));
+        return Err(Error::new(
+            InvalidPartitionField::new()
+                .partition_field((term.name.as_deref().unwrap_or(&term.transform)).to_string())
+                .column(source.name.to_string())
+                .source_not_primitive(),
+        ));
     }
     if !transform.applies(&source.ty) {
-        return Err(Error::Invalid(format!(
-            "{transform} does not apply to {}, of type {} (TBL-3)",
-            source.name, source.ty
-        )));
+        return Err(Error::new(
+            InvalidPartitionField::new()
+                .partition_field(transform.to_string())
+                .column(source.name.to_string())
+                .r#type(source.ty.to_string())
+                .transform_type_mismatch(),
+        ));
     }
     // A partition value keeps the source's type under identity and truncate (PAR-2): the Iceberg projection serves
     // these types of them, and a table it cannot serve would be closed to Iceberg's clients.
     let served = ["boolean", "int", "long", "float", "double", "string", "date"];
     let keeps_type = matches!(transform, Transform::Identity | Transform::Truncate(_));
     if keeps_type && !served.contains(&source.ty.as_str()) {
-        return Err(Error::Unsupported(format!(
-            "{transform} of {}, of type {}: a partition of that type is not served to Iceberg clients yet",
-            source.name, source.ty
+        return Err(Error::new(UnsupportedPartitionSourceType::new(
+            transform.to_string(),
+            source.name.to_string(),
+            source.ty.to_string(),
         )));
     }
     Ok(SpecField {
@@ -360,25 +388,27 @@ fn usable_source(fields: &BTreeMap<i32, Field>, field: &Field) -> bool {
 
 /// Adds a field to the spec, last, if Iceberg would: not one it has, by its term or its name; not a second time
 /// transform of one source; and not under the name of a column, unless it is that column's identity.
-fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>) -> Result<()> {
+fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>, table: &str) -> Result<()> {
     let source = &fields[&new.source_id];
     if let Some(same) = spec.iter().find(|f| f.same_term(&new)) {
-        return Err(Error::Invalid(format!(
-            "the partition spec has {}, {} of {}",
-            same.name, new.transform, source.name
+        return Err(Error::new(DuplicatePartitionField::new(
+            new.transform.to_string(),
+            same.name.to_string(),
         )));
     }
-    if let Some(other) = spec
+    if spec
         .iter()
-        .find(|f| f.source_id == new.source_id && f.transform.is_time() && new.transform.is_time())
+        .any(|f| f.source_id == new.source_id && f.transform.is_time() && new.transform.is_time())
     {
-        return Err(Error::Invalid(format!(
-            "{} of {} is redundant with {}, which is {}: a source has one time transform",
-            new.transform, source.name, other.name, other.transform
+        return Err(Error::new(DuplicateTimeTransform::new(
+            new.transform.to_string(),
+            source.name.to_string(),
         )));
     }
     if spec.iter().any(|f| f.name == new.name) {
-        return Err(Error::Invalid(format!("a partition field named {} exists", new.name)));
+        return Err(Error::new(
+            PartitionFieldAlreadyExists::new(&new.name, table).partition_field(),
+        ));
     }
     let own_identity = new.transform == Transform::Identity && source.name == new.name;
     if !own_identity
@@ -386,10 +416,9 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>)
             .values()
             .any(|f| f.parent_field_id.is_none() && f.name == new.name)
     {
-        return Err(Error::Invalid(format!(
-            "{} is a column's name, which a partition field takes only as that column's identity",
-            new.name
-        )));
+        return Err(Error::new(
+            PartitionFieldAlreadyExists::new(&new.name, table).column_name(),
+        ));
     }
     spec.push(new);
     Ok(())
@@ -397,20 +426,21 @@ fn add(spec: &mut Vec<SpecField>, new: SpecField, fields: &BTreeMap<i32, Field>)
 
 /// The position in the spec of the field a term names: by its name when the term is a bare column (`identity`, no
 /// name), as Iceberg's engines read one; else by its source and transform.
-fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>) -> Result<usize> {
+fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>, table: &str) -> Result<usize> {
     if let (PartitionSource::Column(name), "identity", None) = (&term.source, term.transform.as_str(), &term.name)
         && let Some(at) = spec.iter().position(|f| &f.name == name)
     {
         return Ok(at);
     }
+    // The term as parameters: its transform, and its source by name or by field id.
     let missing = || {
-        let source = match &term.source {
-            PartitionSource::Column(name) => name.clone(),
-            PartitionSource::FieldId(id) => format!("field {id}"),
-        };
-        Error::NotFound(format!("partition field {}({source})", term.transform))
+        let refused = PartitionFieldNotFound::new(&term.transform, table);
+        Error::new(match &term.source {
+            PartitionSource::Column(name) => refused.column(name.as_str()),
+            PartitionSource::FieldId(id) => refused.field(id.to_string()),
+        })
     };
-    let wanted = resolve(fields, term).map_err(|_| missing())?;
+    let wanted = resolve(fields, table, term).map_err(|_| missing())?;
     spec.iter().position(|f| f.same_term(&wanted)).ok_or_else(missing)
 }
 

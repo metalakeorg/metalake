@@ -13,7 +13,7 @@ use datafusion::arrow::array::{Array, ArrayRef, AsArray, BooleanArray, Int64Arra
 use datafusion::arrow::datatypes::{DataType, Field, Int64Type, Schema, SchemaRef, UInt64Type};
 use datafusion::common::config::ConfigOptions;
 use datafusion::common::tree_node::{Transformed, TreeNode, TreeNodeRecursion};
-use datafusion::common::{DFSchema, DFSchemaRef, DataFusionError, Result};
+use datafusion::common::{DFSchema, DFSchemaRef, Result};
 use datafusion::datasource::source_as_provider;
 use datafusion::execution::{SendableRecordBatchStream, TaskContext};
 use datafusion::logical_expr::dml::WriteOp;
@@ -24,6 +24,8 @@ use datafusion::physical_plan::stream::RecordBatchStreamAdapter;
 use datafusion::physical_plan::{DisplayAs, DisplayFormatType, ExecutionPlan, PlanProperties};
 use futures_util::StreamExt;
 use metalake::Outcome;
+use metalake_errors::InternalErrorClient;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::details::CommitDetails;
 use crate::table::MetaTable;
@@ -62,7 +64,7 @@ impl WrittenRow {
         let column = |name: &str| {
             batch
                 .column_by_name(name)
-                .ok_or_else(|| DataFusionError::Plan(format!("a write's answer has no column {name}")))
+                .ok_or_else(|| tunnel(Report::new(InternalErrorClient::unexpected_write_response())))
         };
         let commit = column("commit")?.as_primitive::<Int64Type>();
         let outcome = (!commit.is_null(0)).then(|| match column("applied").map(|a| a.as_boolean().value(0)) {

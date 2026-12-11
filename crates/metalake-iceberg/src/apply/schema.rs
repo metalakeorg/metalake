@@ -12,8 +12,8 @@ use serde_json::Value;
 use super::Refused;
 use super::create::schema_rows;
 
-fn refused<T>(message: impl Into<String>) -> Result<T, Refused> {
-    Err(Refused::Invalid(message.into()))
+fn refused<T>(condition: impl Into<metalake_errors::Error>) -> Result<T, Refused> {
+    Err(Refused::new(condition))
 }
 
 /// A field of the client's schema, as the catalog's rows hold it.
@@ -65,13 +65,27 @@ fn column_type(ty: &str, column: &str) -> Result<arrow_schema::DataType, Refused
     let arrow = arrow_type(ty)
         .ok()
         .filter(|arrow| spec_type(arrow).ok().as_deref() == Some(ty));
-    arrow.map_or_else(|| refused(format!("{column}: a column of type {ty} is not served")), Ok)
+    arrow.map_or_else(
+        || {
+            refused(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .feature("column-type")
+                    .column(column)
+                    .r#type(ty)
+                    .unsupported(),
+            )
+        },
+        Ok,
+    )
 }
 
 fn below_a_column<T>(name: &str) -> Result<T, Refused> {
-    refused(format!(
-        "{name}: a field below a column changes only through MetaLake; a table's columns change here"
-    ))
+    refused(
+        metalake_errors::IcebergRequestInvalid::new()
+            .part("nested-field")
+            .column(name)
+            .only_through_metalake(),
+    )
 }
 
 /// The renames that take each column from its name to the one asked, in an order where no name is taken while another
@@ -116,11 +130,22 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
         .as_array()
         .is_some_and(|ids| !ids.is_empty())
     {
-        return refused("identifier fields are not served");
+        return refused(
+            metalake_errors::IcebergRequestInvalid::new()
+                .feature("identifier-fields")
+                .unsupported(),
+        );
     }
     let mut wanted = BTreeMap::new();
     for row in schema_rows(schema)? {
-        let (id, row) = Row::of(&row).ok_or_else(|| Refused::Invalid(format!("a malformed field: {row}")))?;
+        let (id, row) = Row::of(&row).ok_or_else(|| {
+            Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("field")
+                    .value(row.to_string())
+                    .malformed(),
+            )
+        })?;
         wanted.insert(id, row);
     }
     let have: BTreeMap<i32, &Field> = fields.iter().map(|f| (f.field_id, f)).collect();
@@ -176,15 +201,23 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
     for (id, row) in &asked {
         let Some(field) = have.get(id) else {
             if matches!(row.ty.as_str(), "struct" | "list" | "map") {
-                return refused(format!("{}: a new column of type {} is not served", row.name, row.ty));
+                return refused(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .feature("column-type")
+                        .column(row.name.as_str())
+                        .r#type(row.ty.as_str())
+                        .unsupported(),
+                );
             }
             // A default is held only to its shape at commit (TYP-5), not to its type's range: it is added through
             // MetaLake, which takes it as a value of the column's type.
             if row.initial_default.is_some() || row.write_default.is_some() {
-                return refused(format!(
-                    "{}: a new column's default is added only through MetaLake",
-                    row.name
-                ));
+                return refused(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .part("new-column-default")
+                        .column(row.name.as_str())
+                        .only_through_metalake(),
+                );
             }
             added.push(TableChange::AddColumn {
                 name: row.name.clone(),
@@ -196,17 +229,28 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             continue;
         };
         if !added.is_empty() {
-            return refused(format!("{}: a new column goes last", row.name));
+            return refused(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .column(row.name.as_str())
+                    .new_column_not_last(),
+            );
         }
         order.push(*id);
         if row.doc != field.doc {
-            return refused(format!("{}: a column's doc changes only through MetaLake", field.name));
+            return refused(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("doc")
+                    .column(field.name.as_str())
+                    .only_through_metalake(),
+            );
         }
         if row.initial_default != field.initial_default || row.write_default != field.write_default {
-            return refused(format!(
-                "{}: a column's defaults change only through MetaLake",
-                field.name
-            ));
+            return refused(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("defaults")
+                    .column(field.name.as_str())
+                    .only_through_metalake(),
+            );
         }
         if row.name != field.name {
             renamed.push((*id, field.name.clone(), row.name.clone()));
@@ -226,10 +270,13 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
             _ => true,
         };
         if row.ty != field.ty && !keeps_value {
-            return refused(format!(
-                "{}: a {} column whose default the wider type would read otherwise is widened only through MetaLake",
-                field.name, field.ty
-            ));
+            return refused(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("widening")
+                    .column(field.name.as_str())
+                    .r#type(field.ty.as_str())
+                    .only_through_metalake(),
+            );
         }
         if row.ty != field.ty {
             in_place.push(TableChange::Widen {
@@ -239,17 +286,27 @@ pub fn schema_changes(fields: &[Field], schema: &Value) -> Result<Vec<TableChang
         }
         match (field.required, row.required) {
             (true, false) => in_place.push(TableChange::DropNotNull(row.name.clone())),
-            (false, true) => return refused(format!("{}: an optional column is not made required", row.name)),
+            (false, true) => {
+                return refused(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .column(row.name.as_str())
+                        .made_required(),
+                );
+            }
             _ => {}
         }
     }
     if order != kept {
-        return refused("the columns keep their order: a column is not moved");
+        return refused(metalake_errors::IcebergRequestInvalid::new().column_moved());
     }
     // TYP-2: siblings have distinct names, which the renames below rely on to end.
     let mut seen = BTreeSet::new();
     if let Some((_, row)) = asked.iter().find(|(_, row)| !seen.insert(row.name.as_str())) {
-        return refused(format!("a column named {} appears twice", row.name));
+        return refused(
+            metalake_errors::IcebergRequestInvalid::new()
+                .column(row.name.as_str())
+                .duplicate_column(),
+        );
     }
     let names = top
         .iter()
@@ -392,16 +449,19 @@ mod tests {
             "0.5 is the same double"
         );
         let cases = [
-            (json!([v, given]), "only through MetaLake"),
-            (json!([changed]), "defaults change"),
+            (json!([v, given]), "only through metalake"),
+            (json!([changed]), "part defaults"),
             (
                 json!([v, {"id": 2, "name": "v", "required": false, "type": "long"}]),
-                "appears twice",
+                "duplicate column",
             ),
         ];
         for (asked, says) in cases {
             match schema_changes(&fields, &schema(asked.clone())) {
-                Err(Refused::Invalid(message)) => assert!(message.contains(says), "{asked}: {message}"),
+                Err(e) => {
+                    let message = e.condition().message();
+                    assert!(message.contains(says), "{asked}: {message}")
+                }
                 other => panic!("{asked}: {other:?}"),
             }
         }
@@ -455,7 +515,7 @@ mod tests {
         let k = json!({"id": 1, "name": "k", "required": true, "type": "long"});
         let s = json!({"id": 2, "name": "s", "required": false, "type": "string"});
         let cases = [
-            (json!([s, k, p()]), "order"),
+            (json!([s, k, p()]), "column moved"),
             (
                 json!([{"id": 9, "name": "n", "required": false, "type": "int"}, k, s, p()]),
                 "last",
@@ -472,28 +532,31 @@ mod tests {
                 json!([k, s, {"id": 3, "name": "p", "required": false, "type": {"type": "struct", "fields": [
                     {"id": 4, "name": "z", "required": false, "type": "int"},
                     {"id": 5, "name": "y", "required": false, "type": "int"}]}}]),
-                "below a column",
+                "nested-field",
             ),
             (
                 json!([k, s, {"id": 3, "name": "p", "required": false, "type": {"type": "struct", "fields": [
                     {"id": 5, "name": "y", "required": false, "type": "int"},
                     {"id": 4, "name": "x", "required": false, "type": "int"}]}}]),
-                "below a column",
+                "nested-field",
             ),
             (
                 json!([k, s, p(), {"id": 9, "name": "q", "required": false,
                                    "type": {"type": "list", "element-id": 10, "element": "int", "element-required": false}}]),
-                "below a column",
+                "nested-field",
             ),
             (
                 json!([k, s, p(), {"id": 9, "name": "n", "required": false, "type": "int",
                                    "initial-default": 1, "write-default": 2}]),
-                "only through MetaLake",
+                "only through metalake",
             ),
         ];
         for (fields, says) in cases {
             match schema_changes(&table(), &schema(fields.clone())) {
-                Err(Refused::Invalid(message)) => assert!(message.contains(says), "{fields}: {message}"),
+                Err(e) => {
+                    let message = e.condition().message();
+                    assert!(message.contains(says), "{fields}: {message}")
+                }
                 other => panic!("{fields}: {other:?}"),
             }
         }

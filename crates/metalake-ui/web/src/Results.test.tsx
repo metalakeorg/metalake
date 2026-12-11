@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Step } from "./client";
 import { opened, PAGE, Results, type Run } from "./Results";
+import { problem } from "./test/problem";
 
 /** A read of `n` rows of one column. */
 function read(n: number, index = 0): Step {
@@ -26,7 +27,7 @@ const failed: Step = {
   sql: "select nope",
   state: "error",
   ms: 1,
-  fault: { kind: "usage", message: "no column nope", retryable: false },
+  fault: problem("COLUMN_NOT_FOUND", "usage", "no column nope"),
 };
 const skipped: Step = { index: 3, sql: "drop table t", state: "skipped" };
 

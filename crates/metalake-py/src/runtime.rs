@@ -13,6 +13,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use metalake_client::Error;
+use metalake_errors::{InternalErrorTask, UnsupportedFork};
 use pyo3::prelude::*;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::AbortHandle;
@@ -25,16 +26,20 @@ pub const PATIENCE: Duration = Duration::from_millis(100);
 /// The runtime, and the process it is for.
 static RUNTIME: Mutex<Option<(u32, &'static Runtime)>> = Mutex::new(None);
 
-fn runtime() -> &'static Runtime {
+fn runtime() -> Result<&'static Runtime, Error> {
     let mut current = RUNTIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let process = std::process::id();
     match *current {
-        Some((owner, runtime)) if owner == process => runtime,
+        Some((owner, runtime)) if owner == process => Ok(runtime),
         _ => {
-            let built = Builder::new_multi_thread().enable_all().build();
-            let runtime: &'static Runtime = Box::leak(Box::new(built.expect("a runtime starts")));
+            let built = Builder::new_multi_thread().enable_all().build().map_err(|e| {
+                Error::new(metalake_errors::InternalErrorClient::runtime_start_failed(
+                    metalake_errors::Cause::of(e),
+                ))
+            })?;
+            let runtime: &'static Runtime = Box::leak(Box::new(built));
             *current = Some((process, runtime));
-            runtime
+            Ok(runtime)
         }
     }
 }
@@ -45,12 +50,12 @@ fn forked() -> bool {
     current.is_some_and(|(owner, _)| owner != std::process::id())
 }
 
-/// Runs `future` on the runtime, and answers how to end it.
-pub fn spawn<F>(future: F) -> AbortHandle
+/// Runs `future` on the runtime, and answers how to end it; INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED if there is none.
+pub fn spawn<F>(future: F) -> Result<AbortHandle, Error>
 where
     F: Future<Output = ()> + Send + 'static,
 {
-    runtime().spawn(future).abort_handle()
+    Ok(runtime()?.spawn(future).abort_handle())
 }
 
 /// Runs `future` to its end with the GIL released, so that the rest of a Python program goes on. An interrupt ends it. A
@@ -61,13 +66,13 @@ where
     F::Output: Send + 'static,
 {
     if cfg!(target_os = "macos") && forked() {
-        let message = "a process forked from one that used metalake cannot connect on macOS: start it with `spawn`";
-        return Err(to_python(py, Error::usage(message)));
+        return Err(to_python(py, Error::new(UnsupportedFork::new())));
     }
     let (sender, mut receiver) = channel();
     let task = spawn(async move {
         let _ = sender.send(future.await);
-    });
+    })
+    .map_err(|e| to_python(py, e))?;
     loop {
         let waited = &mut receiver;
         match py.detach(move || waited.recv_timeout(PATIENCE)) {
@@ -80,10 +85,7 @@ where
             }
             // A panic ends its task, and an `except Exception` must see it, which a panic that reached Python would pass.
             Err(RecvTimeoutError::Disconnected) => {
-                return Err(to_python(
-                    py,
-                    Error::failed("a task of metalake panicked: this is a bug"),
-                ));
+                return Err(to_python(py, Error::new(InternalErrorTask::background())));
             }
         }
     }

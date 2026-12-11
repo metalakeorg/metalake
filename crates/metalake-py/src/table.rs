@@ -8,6 +8,7 @@ use datafusion::arrow::array::{RecordBatch, RecordBatchReader};
 use datafusion::arrow::datatypes::SchemaRef;
 use futures_util::{Stream, stream};
 use metalake_client::{Details, Error, Lake, Mode, Session, StartAt, TablePath, WriterOptions, Written};
+use metalake_errors::{InvalidChangeFeedRange, InvalidChangeFeedStart, InvalidDuration};
 use pyo3::prelude::*;
 use pyo3::types::PyCapsule;
 use pyo3_arrow::ffi::to_schema_pycapsule;
@@ -32,7 +33,12 @@ fn batches_of(
     let (sender, mut receiver) = mpsc::channel(AHEAD);
     thread::spawn(move || {
         for batch in reader {
-            if sender.blocking_send(batch.map_err(Error::from)).is_err() {
+            if sender
+                .blocking_send(
+                    batch.map_err(|e| Error::new(metalake_errors::ArrowReadFailed::new(metalake_errors::Cause::of(e)))),
+                )
+                .is_err()
+            {
                 break;
             }
         }
@@ -91,7 +97,7 @@ pub struct PyTable {
 impl PyTable {
     /// The table named, which must exist.
     pub fn open(py: Python<'_>, owner: Owner, lake: Arc<Lake>, session: Arc<Session>, name: &str) -> PyResult<Self> {
-        let path = TablePath::parse_on(name, &session.current_ref()).map_err(|e| to_python(py, e.into()))?;
+        let path = TablePath::parse_on(name, &session.current_ref()).map_err(|e| to_python(py, e))?;
         let (reached, wanted) = (lake.clone(), path.clone());
         wait(py, async move { reached.table(&wanted).await.map(|_| ()) })?.map_err(|e| to_python(py, e))?;
         Ok(Self {
@@ -226,10 +232,7 @@ impl PyTable {
         if let Some(until) = until.filter(|until| *until < after) {
             return Err(to_python(
                 py,
-                Error::usage(format!(
-                    "changes of {} after {after} up to {until}: the end comes before the start",
-                    self.path
-                )),
+                Error::new(InvalidChangeFeedRange::new(self.path.to_string(), after, until).python()),
             ));
         }
         let name = self.path.to_string().replace('\'', "''");
@@ -260,18 +263,34 @@ impl PyTable {
         let start = match (start, after, since) {
             (_, Some(after), None) => StartAt::After(after),
             (_, None, Some(since)) => StartAt::Time(since),
-            (_, Some(_), Some(_)) => return Err(to_python(py, Error::usage("follow takes after or since, not both"))),
+            (_, Some(_), Some(_)) => {
+                return Err(to_python(
+                    py,
+                    Error::new(InvalidChangeFeedStart::new(self.path.to_string()).ambiguous()),
+                ));
+            }
             ("snapshot", None, None) => StartAt::Snapshot,
             ("latest", None, None) => StartAt::Latest,
             (other, None, None) => {
-                let message = format!("follow starts at \"snapshot\" or \"latest\", not {other:?}");
-                return Err(to_python(py, Error::usage(message)));
+                return Err(to_python(
+                    py,
+                    Error::new(
+                        InvalidChangeFeedStart::new(self.path.to_string())
+                            .value(other)
+                            .unsupported_value(),
+                    ),
+                ));
             }
         };
         let interval = Duration::try_from_secs_f64(interval)
             .ok()
             .filter(|i| !i.is_zero())
-            .ok_or_else(|| to_python(py, Error::usage("the interval is a number of seconds above 0")))?;
+            .ok_or_else(|| {
+                to_python(
+                    py,
+                    Error::new(InvalidDuration::new(self.path.to_string()).argument("interval")),
+                )
+            })?;
         let (lake, path) = (self.lake.clone(), self.path.clone());
         let follower = wait(py, async move { lake.follow(&path, start).await })?;
         let follower = follower.map_err(|e| to_python(py, e))?;
@@ -295,8 +314,12 @@ impl PyTable {
         message: Option<String>,
     ) -> PyResult<PyWriter> {
         self.owner.check(py, "Table")?;
-        let commit_every = Duration::try_from_secs_f64(commit_every)
-            .map_err(|_| to_python(py, Error::usage("commit_every is a number of seconds")))?;
+        let commit_every = Duration::try_from_secs_f64(commit_every).map_err(|_| {
+            to_python(
+                py,
+                Error::new(InvalidDuration::new(self.path.to_string()).argument("commit_every")),
+            )
+        })?;
         let options = WriterOptions {
             app_id,
             mode: upsert_on.map_or(Mode::Append, Mode::Upsert),
@@ -308,7 +331,7 @@ impl PyTable {
         let (lake, path) = (self.lake.clone(), self.path.clone());
         let writer = wait(py, async move { lake.writer(&path, options).await })?;
         let writer = writer.map_err(|e| to_python(py, e))?;
-        Ok(PyWriter::new(self.owner.clone(), writer))
+        Ok(PyWriter::new(self.owner.clone(), writer, &self.path.to_string()))
     }
 
     fn __arrow_c_schema__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyCapsule>> {

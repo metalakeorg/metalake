@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use metalake_client::Error;
+use metalake_errors::{Cause, InternalErrorClient};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Format {
@@ -45,7 +46,8 @@ impl Out {
     /// What a verb answers: one object per line in `json`, its text otherwise.
     pub fn value<T: Serialize + Display>(&self, value: &T) -> Result<(), Error> {
         let mut text = match self.format {
-            Format::Json => serde_json::to_string(value).map_err(|e| Error::failed(e.to_string()))?,
+            Format::Json => serde_json::to_string(value)
+                .map_err(|e| Error::new(InternalErrorClient::json_output_serialize_failed(Cause::of(e))))?,
             Format::Table | Format::Csv => value.to_string(),
         };
         text.push('\n');
@@ -55,7 +57,10 @@ impl Out {
     /// A list of what a verb answers, under `columns`: as its own values in `json`, and otherwise through what prints a
     /// statement's rows, so that there is one way to print a table.
     pub async fn records<T: Serialize>(&self, columns: &[&str], rows: &[T]) -> Result<(), Error> {
-        let to_value = |row| serde_json::to_value(row).map_err(|e| Error::failed(e.to_string()));
+        let to_value = |row| {
+            serde_json::to_value(row)
+                .map_err(|e| Error::new(InternalErrorClient::json_output_serialize_failed(Cause::of(e))))
+        };
         let values = rows.iter().map(to_value).collect::<Result<Vec<Value>, Error>>()?;
         if self.format == Format::Json {
             let lines: Vec<String> = values.iter().map(|v| format!("{v}\n")).collect();
@@ -65,7 +70,11 @@ impl Out {
         let schema = Arc::new(Schema::new(fields));
         let cells = |column: &&str| values.iter().map(|v| cell(&v[*column])).collect::<StringArray>();
         let arrays: Vec<ArrayRef> = columns.iter().map(|c| Arc::new(cells(c)) as ArrayRef).collect();
-        let batch = RecordBatch::try_new(schema.clone(), arrays)?;
+        let batch = RecordBatch::try_new(schema.clone(), arrays).map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::ArrowBatchBuildFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?;
         let batches = stream::iter([Ok(batch)]);
         self.rows(Box::pin(RecordBatchStreamAdapter::new(schema, batches)))
             .await
@@ -76,13 +85,23 @@ impl Out {
     pub async fn rows(&self, stream: SendableRecordBatchStream) -> Result<(), Error> {
         let schema = stream.schema();
         if schema.fields().is_empty() {
-            let _: Vec<RecordBatch> = stream.try_collect().await?;
+            let _: Vec<RecordBatch> = stream
+                .try_collect()
+                .await
+                .map_err(metalake_errors_transport::codec::datafusion::report)?;
             return Ok(());
         }
         match self.format {
             Format::Table => {
-                let batches: Vec<RecordBatch> = stream.try_collect().await?;
-                let text = pretty_format_batches_with_schema(schema, &batches)?;
+                let batches: Vec<RecordBatch> = stream
+                    .try_collect()
+                    .await
+                    .map_err(metalake_errors_transport::codec::datafusion::report)?;
+                let text = pretty_format_batches_with_schema(schema, &batches).map_err(|e| {
+                    metalake_errors_transport::report::Report::new(metalake_errors::CliOutputWriteFailed::new(
+                        metalake_errors::Cause::of(e),
+                    ))
+                })?;
                 write(format!("{text}\n").as_bytes())
             }
             Format::Csv => {
@@ -118,7 +137,11 @@ async fn each<W>(
     mut writer: W,
     write: impl Fn(&mut W, &RecordBatch) -> Result<(), ArrowError>,
 ) -> Result<(), Error> {
-    while let Some(batch) = stream.try_next().await? {
+    while let Some(batch) = stream
+        .try_next()
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::report)?
+    {
         ignoring_a_gone_reader(write(&mut writer, &batch))?;
     }
     Ok(())
@@ -127,7 +150,11 @@ async fn each<W>(
 fn ignoring_a_gone_reader(done: Result<(), ArrowError>) -> Result<(), Error> {
     match done {
         Err(ArrowError::IoError(_, e)) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
-        done => Ok(done?),
+        done => Ok(done.map_err(|e| {
+            metalake_errors_transport::report::Report::new(metalake_errors::CliOutputWriteFailed::new(
+                metalake_errors::Cause::of(e),
+            ))
+        })?),
     }
 }
 
@@ -135,7 +162,9 @@ fn ignoring_a_gone_reader(done: Result<(), ArrowError>) -> Result<(), Error> {
 fn write(bytes: &[u8]) -> Result<(), Error> {
     let mut stdout = io::stdout().lock();
     match stdout.write_all(bytes).and_then(|()| stdout.flush()) {
-        Err(e) if e.kind() != io::ErrorKind::BrokenPipe => Err(e.into()),
+        Err(e) if e.kind() != io::ErrorKind::BrokenPipe => Err(metalake_errors_transport::report::Report::new(
+            metalake_errors::CliOutputWriteFailed::new(metalake_errors::Cause::of(e)),
+        )),
         _ => Ok(()),
     }
 }

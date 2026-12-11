@@ -36,16 +36,14 @@ struct Worker {
 
 impl Worker {
     fn start(module: &str) -> Result<Worker, LocalFailure> {
-        let python = PYTHON
-            .get()
-            .ok_or_else(|| LocalFailure::Failed("no Python to run the engine in".into()))?;
+        let python = PYTHON.get().ok_or(LocalFailure::NoPython)?;
         let mut child = Command::new(python)
             .args(["-m", module])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .map_err(|e| LocalFailure::Failed(format!("cannot start the engine's process: {e}")))?;
+            .map_err(|e| LocalFailure::NotStarted(e.to_string()))?;
         let requests = child.stdin.take().expect("piped");
         let answers = BufReader::new(child.stdout.take().expect("piped"));
         Ok(Worker {
@@ -68,6 +66,30 @@ impl Worker {
         let header: serde_json::Value =
             serde_json::from_str(&header).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         if let Some(kind) = header.get("error").and_then(|k| k.as_str()) {
+            // A condition the worker raised, its name and its parameters in their wire form: decoded whole.
+            if kind == "condition" {
+                let raw = metalake_errors::Raw {
+                    name: header
+                        .get("condition")
+                        .and_then(|c| c.as_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                    params: header
+                        .get("params")
+                        .and_then(|p| p.as_object())
+                        .map(|p| {
+                            p.iter()
+                                .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                };
+                let condition = metalake_errors::Error::decode(&raw)
+                    .unwrap_or_else(|_| metalake_errors_transport::codec::entrada::unknown(&raw));
+                return Ok(Answer::Refused(LocalFailure::Raised(
+                    metalake_errors_transport::report::Report::new(condition),
+                )));
+            }
             let message = header
                 .get("message")
                 .and_then(|m| m.as_str())

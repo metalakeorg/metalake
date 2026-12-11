@@ -19,6 +19,19 @@ pub fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake bash sql/test.sh")
 }
 
+/// The full name (`NAME` or `NAME.REASON`) of the condition an error was raised as, if it was raised as one.
+pub fn condition(e: &metalake::Error) -> Option<String> {
+    Some(&e).map(|r| r.condition().name())
+}
+
+/// The full name of the condition a refused call was raised as; a call that was not refused fails the test.
+pub fn refused_as<T>(result: metalake::Result<T>) -> Option<String> {
+    match result {
+        Ok(_) => panic!("not refused"),
+        Err(e) => condition(&e),
+    }
+}
+
 pub fn fresh_schema() -> String {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     format!("core_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))

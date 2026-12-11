@@ -27,7 +27,8 @@ pub fn sequence_out_of_range() -> Report {
 
 /// A table that does not exist, with an optional parameter and a subcondition, an operation and a span.
 pub fn table_not_found() -> Report {
-    let condition = TableNotFound::new("demo.missing", "main")
+    let condition = TableNotFound::new("demo.missing")
+        .r#ref("main")
         .namespace("demo")
         .at_statement_start();
     Report::decoded(
@@ -53,7 +54,7 @@ pub fn table_not_found() -> Report {
 pub fn chained() -> Report {
     let below = sequence_out_of_range();
     Report::decoded(
-        StorageListFailed::new(Cause::from("the bucket said 503")).into(),
+        StorageListFailed::new(Cause::foreign("the bucket said 503")).into(),
         vec![],
         Some(below),
         Instance::parse("fedcba9876543210fedcba9876543210").expect("an instance"),

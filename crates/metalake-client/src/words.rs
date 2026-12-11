@@ -3,11 +3,13 @@
 
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer, Whitespace};
+use metalake_errors::InvalidClauseSyntax;
 
 use crate::{Error, Result};
 
 /// The tokens of a statement, past whitespace and comments.
 pub(crate) struct Words {
+    text: String,
     tokens: Vec<Token>,
     at: usize,
 }
@@ -16,7 +18,16 @@ impl Words {
     /// The words of `text`, or none if the tokenizer cannot read it: DataFusion then says what is wrong with it.
     pub(crate) fn of(text: &str) -> Option<Self> {
         let tokens = Tokenizer::new(&GenericDialect {}, text).tokenize().ok()?;
-        Some(Self { tokens, at: 0 })
+        Some(Self {
+            text: text.to_string(),
+            tokens,
+            at: 0,
+        })
+    }
+
+    /// The statement these are the words of, as written: what a refusal of its syntax names.
+    pub(crate) fn text(&self) -> &str {
+        &self.text
     }
 
     fn skip(&mut self) {
@@ -64,7 +75,9 @@ impl Words {
         match self.next() {
             Some(Token::Word(w)) if w.quote_style.is_none() => Ok(w.value.to_ascii_lowercase()),
             Some(Token::Word(w)) => Ok(w.value),
-            _ => Err(Error::usage(format!("{what}'s name is missing"))),
+            _ => Err(Error::new(
+                InvalidClauseSyntax::new(self.text()).clause(what).missing_name(),
+            )),
         }
     }
 
@@ -85,13 +98,20 @@ impl Words {
     /// A whole number, after the clause `what`.
     pub(crate) fn number(&mut self, what: &str) -> Result<i64> {
         match self.next() {
-            Some(Token::Number(n, _)) => n
-                .parse()
-                .map_err(|_| Error::usage(format!("{what} takes a whole number, not {n}"))),
-            other => Err(Error::usage(format!(
-                "{what} takes a whole number, not {}",
-                other.map_or("nothing".to_string(), |t| t.to_string())
-            ))),
+            Some(Token::Number(n, _)) => n.parse().map_err(|_| {
+                Error::new(
+                    InvalidClauseSyntax::new(self.text())
+                        .clause(what)
+                        .value(n)
+                        .expected_integer(),
+                )
+            }),
+            other => Err(Error::new(
+                InvalidClauseSyntax::new(self.text())
+                    .clause(what)
+                    .value((format!("{other:?}")).to_string())
+                    .expected_integer(),
+            )),
         }
     }
 
@@ -99,7 +119,9 @@ impl Words {
     pub(crate) fn string(&mut self, what: &str) -> Result<String> {
         match self.next() {
             Some(Token::SingleQuotedString(s)) => Ok(s),
-            _ => Err(Error::usage(format!("{what} takes a string, '…'"))),
+            _ => Err(Error::new(
+                InvalidClauseSyntax::new(self.text()).clause(what).expected_string(),
+            )),
         }
     }
 
@@ -129,7 +151,13 @@ impl Words {
                 None => return Ok(()),
                 Some(Token::SemiColon) => continue,
                 Some(Token::Whitespace(Whitespace::Newline)) => continue,
-                Some(other) => return Err(Error::usage(format!("{other} where the statement ends"))),
+                Some(other) => {
+                    return Err(Error::new(
+                        InvalidClauseSyntax::new(self.text())
+                            .value(other.to_string())
+                            .trailing_text(),
+                    ));
+                }
             }
         }
     }
@@ -157,10 +185,10 @@ mod tests {
         let mut words = Words::of("drop branch").unwrap();
         words.keyword();
         words.keyword();
-        assert_eq!(
-            words.name("a branch").unwrap_err().message,
-            "a branch's name is missing"
-        );
+        let missing = words.name("a branch").unwrap_err();
+        let r = &missing;
+        assert_eq!(r.condition().name(), "INVALID_CLAUSE_SYNTAX.MISSING_NAME");
+        assert_eq!(r.param("clause").as_deref(), Some("a branch"));
     }
 
     #[test]

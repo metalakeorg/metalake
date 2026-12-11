@@ -1,6 +1,6 @@
 [package]
 name = "metalake-client"
-version = "0.10.3"
+version = "0.11.0"
 description = "What MetaLake's faces share: reaching a lake, and every verb as a call that answers values"
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
 metalake = { workspace = true, features = ["s3", "gcs", "azure", "hdfs"] }
 metalake-pg.workspace = true
 metalake-datafusion = { path = "../metalake-datafusion" }

@@ -32,6 +32,20 @@ pub fn decode(error: DataFusionError) -> Result<Inbound, Undecoded> {
     own(&error)
 }
 
+/// A failure of DataFusion back into a report, whatever it is: what [`decode`] gives, or, should it not decode, the
+/// reserve condition of DataFusion's own errors with DataFusion's text as the cause. What a `?` or a `map_err` on a
+/// DataFusion error passes to the capsule.
+#[must_use]
+pub fn report(error: DataFusionError) -> Report {
+    let text = error.to_string();
+    match decode(error) {
+        Ok(Inbound::Report(report)) => report,
+        _ => Report::new(metalake_errors::DatafusionError::new(metalake_errors::Cause::foreign(
+            text,
+        ))),
+    }
+}
+
 /// The report a tunnel carried, by value: the one place that unwraps DataFusion's containers.
 fn take(error: DataFusionError) -> Result<Report, Undecoded> {
     match error {

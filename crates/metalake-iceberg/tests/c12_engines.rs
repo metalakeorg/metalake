@@ -163,7 +163,11 @@ async fn trino_lifecycle() -> Result<(), Failure> {
     assert_eq!(said["pruned"], json!([10, 11, 12]));
     assert_eq!(said["inserted"], json!([0, 2, 3, 4, 10, 11, 12, 30, 31]));
     let refused = said["row_delete"].as_str().unwrap_or_default();
-    assert!(refused.contains("copy-on-write"), "the limit is named: {refused}");
+    // ICEBERG_REQUEST_INVALID.UNSUPPORTED, as Trino relays it: the feature the server does not take.
+    assert!(
+        refused.contains("feature delete-files"),
+        "the limit is named: {refused}"
+    );
     assert_eq!(
         said["after_delete"], said["inserted"],
         "a refused delete changes nothing"

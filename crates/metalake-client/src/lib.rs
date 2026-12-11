@@ -30,11 +30,11 @@ pub const MAIN: &str = "main";
 
 pub use details::{Column, RefDetails, SchemaDetails, SchemaSummary, Size, TableDetails, TableSize, TableSummary};
 pub use engine::{
-    CATALOG, Checked, EngineConfig, EngineKind, Engines, Flink, LOCAL, LocalFailure, LocalRunner, OWN, Remote,
-    RuntimeMode, Spark, Trino, Using, UsingOf, check_engine_name, engine_rows, how_it_ended, set_local_runner,
+    CATALOG, Checked, EngineConfig, EngineKind, Engines, Flink, LOCAL, Link, LocalFailure, LocalRunner, NotAsked, OWN,
+    Remote, RuntimeMode, Spark, Trino, Using, UsingOf, check_engine_name, engine_rows, how_it_ended, set_local_runner,
     sql_on_engine, using_of,
 };
-pub use error::{Error, Kind, Result};
+pub use error::{Error, Result};
 pub use follow::{Changes, Follower, StartAt};
 pub use history::duration;
 pub use iceberg::{

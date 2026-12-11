@@ -14,7 +14,8 @@ begin
   level := 0; ref_id := r; seq := s;
   loop
     if ref_id = any (seen) then
-      raise exception 'metalake corrupt: the chain of ref % at % reaches itself', r, s using errcode = 'XX000';
+      raise exception 'metalake corrupt: the chain of ref % at % reaches itself', r, s using errcode = 'XX000',
+        detail = jsonb_build_object('condition', 'LAKE_CORRUPTED.REF_PARENT_CYCLE', 'params', jsonb_build_object('seq', s::text))::text;
     end if;
     seen := seen || ref_id;
     select b.parent_ref_id, b.fork_seq, b.begin_seq into parent, fork, since

@@ -9,6 +9,7 @@ use apache_avro::{Codec, DeflateSettings, Reader, Schema, Writer};
 use bytes::Bytes;
 use metalake::partition::{Scalar, Transform};
 use metalake::{Error, ListedFile, Result};
+use metalake_errors::{InternalErrorIcebergServer, UnsupportedProjectedPartitionType};
 use serde_json::{Value as Json, json};
 
 use super::avro;
@@ -63,8 +64,8 @@ fn codec() -> Codec {
     Codec::Deflate(DeflateSettings::default())
 }
 
-fn avro_failed(error: apache_avro::Error) -> Error {
-    Error::Corrupt(format!("a manifest could not be written: {error}"))
+fn avro_failed(_error: apache_avro::Error) -> Error {
+    Error::new(InternalErrorIcebergServer::malformed_manifest())
 }
 
 fn some(value: Value) -> Value {
@@ -115,7 +116,9 @@ pub(crate) fn result_type<'a>(field: &Json, types: &'a HashMap<i32, String>) -> 
         let source = field["source_ids"][0].as_i64().unwrap_or(0) as i32;
         return match types.get(&source) {
             Some(ty) => Ok(ty),
-            None => Err(Error::Corrupt(format!("partition field over unknown field {source}"))),
+            None => Err(Error::new(InternalErrorIcebergServer::partition_source_not_found(
+                source.to_string(),
+            ))),
         };
     }
     Ok(if transform == "day" { "date" } else { "int" })
@@ -131,9 +134,9 @@ fn partition_schema(ty: &str) -> Result<Schema> {
         "string" => Schema::String,
         "date" => Schema::Date,
         other => {
-            return Err(Error::Unsupported(format!(
-                "a partition of type {other} is not served yet"
-            )));
+            return Err(Error::new(
+                UnsupportedProjectedPartitionType::new(other, other).r#type(ty),
+            ));
         }
     })
 }
@@ -187,7 +190,11 @@ fn partition(file: &ListedFile, context: &Context<'_>) -> Result<Value> {
             Json::Null => none(),
             held => {
                 let ty = result_type(field, context.types)?;
-                let bad = || Error::Corrupt(format!("partition value {held} of file {}", file.file_id));
+                let bad = || {
+                    Error::new(InternalErrorIcebergServer::partition_value_type_mismatch(
+                        file.file_id.to_string(),
+                    ))
+                };
                 some(partition_value(ty, held).ok_or_else(bad)?)
             }
         };
@@ -330,7 +337,7 @@ pub struct Inherited {
 
 impl Inherited {
     fn of(row: Value) -> Result<Self> {
-        let corrupt = |name: &str| Error::Corrupt(format!("a manifest list has no {name}"));
+        let corrupt = |_name: &str| Error::new(InternalErrorIcebergServer::malformed_manifest());
         let Value::Record(fields) = &row else {
             return Err(corrupt("record"));
         };
@@ -383,15 +390,15 @@ pub fn manifest_files(bytes: &[u8]) -> Result<Vec<String>> {
     let mut paths = Vec::new();
     for entry in Reader::new(bytes).map_err(avro_failed)? {
         let Value::Record(fields) = entry.map_err(avro_failed)? else {
-            return Err(Error::Corrupt("a manifest entry is not a record".into()));
+            return Err(Error::new(InternalErrorIcebergServer::malformed_manifest()));
         };
         let file = fields.into_iter().find(|(name, _)| name == "data_file");
         let Some((_, Value::Record(file))) = file else {
-            return Err(Error::Corrupt("a manifest entry has no data_file".into()));
+            return Err(Error::new(InternalErrorIcebergServer::malformed_manifest()));
         };
         match file.into_iter().find(|(name, _)| name == "file_path") {
             Some((_, Value::String(path))) => paths.push(path),
-            _ => return Err(Error::Corrupt("a manifest entry has no file_path".into())),
+            _ => return Err(Error::new(InternalErrorIcebergServer::malformed_manifest())),
         }
     }
     Ok(paths)
@@ -427,7 +434,7 @@ pub fn rolled_manifest(parts: &[Bytes], context: &Context<'_>) -> Result<Vec<u8>
     for part in parts {
         for entry in Reader::new(&part[..]).map_err(avro_failed)? {
             let Value::Record(mut fields) = entry.map_err(avro_failed)? else {
-                return Err(Error::Corrupt("a manifest entry is not a record".into()));
+                return Err(Error::new(InternalErrorIcebergServer::malformed_manifest()));
             };
             for (name, value) in &mut fields {
                 if name == "status" {

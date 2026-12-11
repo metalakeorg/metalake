@@ -40,21 +40,21 @@ def test_retain_policy(lake):
 
 
 def test_retain_requires_policy(lake):
-    with pytest.raises(metalake.UsageError, match="what to keep"):
+    with pytest.raises(metalake.UsageError, match="missing retention criterion"):
         lake.retain("kept")
 
 
 def test_invalid_age_raises(lake):
-    with pytest.raises(metalake.UsageError, match="a number and"):
+    with pytest.raises(metalake.UsageError, match="malformed duration: value soon"):
         lake.retain("kept", max_age="soon")
-    with pytest.raises(metalake.UsageError, match="a number and"):
+    with pytest.raises(metalake.UsageError, match="malformed duration"):
         lake.grace("é")
     with pytest.raises(TypeError):
         lake.retain("kept", max_age=3)
 
 
 def test_missing_ref_raises(lake):
-    with pytest.raises(metalake.MetaLakeError, match="no ref nobody"):
+    with pytest.raises(metalake.MetaLakeError, match="ref nobody not found"):
         lake.retain("nobody", max_age="1d")
 
 

@@ -13,11 +13,14 @@ use std::time::{Duration, Instant};
 use deadpool_postgres::{ClientWrapper, Connect, Hook, HookError, Manager, ManagerConfig, RecyclingMethod, Runtime};
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
+use metalake_errors::{
+    Cause, InvalidConnectionString, PostgresConnectFailed, PostgresConnectionStringParseFailed, PostgresPoolTimeout,
+};
 use tokio::sync::{Mutex, mpsc};
 use tokio_postgres::{AsyncMessage, Client};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-use crate::{Error, ErrorKind, Result, tls};
+use crate::{Error, Result, tls};
 
 /// How long a caller waits for a connection when all are taken.
 const WAIT: Duration = Duration::from_secs(60);
@@ -122,7 +125,7 @@ impl Target {
         let config: tokio_postgres::Config = tls
             .driver_string(&rest)
             .parse()
-            .map_err(|e: tokio_postgres::Error| Error::new(ErrorKind::Postgres, e.to_string()))?;
+            .map_err(|e: tokio_postgres::Error| Error::new(PostgresConnectionStringParseFailed::new(Cause::of(e))))?;
         // A socket is a host only on Unix, so that elsewhere every host is one by name or address.
         #[allow(clippy::unnecessary_find_map)]
         let host = config.get_hosts().iter().find_map(|host| match host {
@@ -130,10 +133,22 @@ impl Target {
             #[cfg(unix)]
             tokio_postgres::config::Host::Unix(_) => None,
         });
-        let host = host.ok_or_else(|| Error::new(ErrorKind::Postgres, "the connection string names no host"))?;
+        let host = host.ok_or_else(|| {
+            Error::new(
+                InvalidConnectionString::new(crate::tls::redacted(url))
+                    .part("host")
+                    .missing_part(),
+            )
+        })?;
         let user = config
             .get_user()
-            .ok_or_else(|| Error::new(ErrorKind::Postgres, "the connection string names no user"))?
+            .ok_or_else(|| {
+                Error::new(
+                    InvalidConnectionString::new(crate::tls::redacted(url))
+                        .part("user")
+                        .missing_part(),
+                )
+            })?
             .to_string();
         let port = config.get_ports().first().copied().unwrap_or(5432);
         Ok(Self { host, port, user })
@@ -174,7 +189,7 @@ impl Pool {
         let config: tokio_postgres::Config = tls
             .driver_string(&rest)
             .parse()
-            .map_err(|e: tokio_postgres::Error| Error::new(ErrorKind::Postgres, e.to_string()))?;
+            .map_err(|e: tokio_postgres::Error| Error::new(PostgresConnectionStringParseFailed::new(Cause::of(e))))?;
         let settings = ManagerConfig {
             recycling_method: RecyclingMethod::Fast,
         };
@@ -206,7 +221,7 @@ impl Pool {
             }))
             .wait_timeout(Some(wait))
             .build()
-            .map_err(|e| Error::new(ErrorKind::Postgres, e.to_string()))?;
+            .map_err(|e| Error::new(PostgresConnectFailed::new(Cause::of(e))))?;
         Ok(Self(pool, wait, fresh, opener))
     }
 
@@ -215,14 +230,16 @@ impl Pool {
     pub async fn listen(&self, channel: &str) -> Result<Listener> {
         let mut config = self.3.config.clone();
         if let Some(fresh) = &self.2 {
-            config.password(
-                fresh
-                    .password()
-                    .await
-                    .map_err(|e| e.context("the catalog's credential"))?,
-            );
+            config.password(fresh.password().await.map_err(|e| {
+                e.attach(metalake_errors_transport::report::FrameKind::operation(
+                    "the catalog's credential",
+                ))
+            })?);
         }
-        let (client, mut connection) = config.connect(self.3.tls.clone()).await?;
+        let (client, mut connection) = config
+            .connect(self.3.tls.clone())
+            .await
+            .map_err(crate::entrada::postgres)?;
         let (send, receive) = mpsc::unbounded_channel();
         // The connection is driven here, so that its notifications are read: they come between answers.
         tokio::spawn(async move {
@@ -237,7 +254,8 @@ impl Pool {
         });
         client
             .batch_execute(&format!("listen {}", crate::quote_ident(channel)))
-            .await?;
+            .await
+            .map_err(crate::entrada::postgres)?;
         Ok(Listener {
             _client: client,
             receive,
@@ -258,24 +276,41 @@ impl Pool {
             None => None,
         };
         self.0.get().await.map_err(|e| match (e, unrefreshed) {
-            (deadpool_postgres::PoolError::Backend(_), Some(credential)) => {
-                credential.context("the catalog's credential")
-            }
+            (deadpool_postgres::PoolError::Backend(_), Some(credential)) => credential.attach(
+                metalake_errors_transport::report::FrameKind::operation("the catalog's credential"),
+            ),
             (e, _) => self.failure(e),
         })
     }
 
+    /// The Postgres the pool connects to, as an error names it: its user, first host and port, and database; never a
+    /// password.
+    fn postgres(&self) -> String {
+        let config = &self.3.config;
+        let host = match config.get_hosts().first() {
+            Some(tokio_postgres::config::Host::Tcp(name)) => name.clone(),
+            #[cfg(unix)]
+            Some(tokio_postgres::config::Host::Unix(path)) => path.display().to_string(),
+            None => String::new(),
+        };
+        let port = config.get_ports().first().copied().unwrap_or(5432);
+        let user = config.get_user().map(|u| format!("{u}@")).unwrap_or_default();
+        let database = config.get_dbname().unwrap_or_default();
+        format!("postgres://{user}{host}:{port}/{database}")
+    }
+
     fn failure(&self, e: deadpool_postgres::PoolError) -> Error {
         match e {
-            deadpool_postgres::PoolError::Backend(e) => Error::from(e),
+            deadpool_postgres::PoolError::Backend(e) => crate::entrada::postgres(e),
             deadpool_postgres::PoolError::Timeout(_) => {
-                let (wait, size) = (self.1.as_secs_f64(), self.0.status().max_size);
-                Error::new(
-                    ErrorKind::Postgres,
-                    format!("no connection of {size} came free in {wait}s"),
-                )
+                let size = self.0.status().max_size;
+                Error::new(PostgresPoolTimeout::new(
+                    self.postgres(),
+                    i64::try_from(size).unwrap_or(i64::MAX),
+                    self.1,
+                ))
             }
-            e => Error::new(ErrorKind::Unknown, e.to_string()),
+            e => Error::new(PostgresConnectFailed::new(Cause::of(e))),
         }
     }
 }

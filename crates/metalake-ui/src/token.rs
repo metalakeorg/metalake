@@ -15,17 +15,8 @@ pub const MIN_LENGTH: usize = 32;
 #[derive(Clone)]
 pub struct Token(String);
 
-/// A token given that is too short, or holds what a header or a URL's fragment cannot carry as it is.
-#[derive(Debug)]
-pub struct Refused(pub String);
-
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for Refused {}
+/// The capsule: what carries an error between layers.
+pub type Refused = metalake_errors_transport::report::Report;
 
 impl Token {
     /// A new token, from the system's source of randomness.
@@ -43,24 +34,31 @@ impl Token {
     /// characters, each a letter, a digit, `-` or `_`.
     pub fn given(text: String) -> Result<Self, Refused> {
         if text.len() < MIN_LENGTH {
-            return Err(Refused(format!("a UI token has at least {MIN_LENGTH} characters")));
+            let least = i64::try_from(MIN_LENGTH).unwrap_or(i64::MAX);
+            return Err(Refused::new(
+                metalake_errors::InvalidUiToken::new().count(least).too_short(),
+            ));
         }
         if !text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         {
-            return Err(Refused("a UI token holds letters, digits, `-` and `_` alone".into()));
+            return Err(Refused::new(
+                metalake_errors::InvalidUiToken::new().invalid_characters(),
+            ));
         }
         Ok(Token(text))
     }
 
     /// The token [`ENVIRONMENT`] gives, or a new one.
-    pub fn from_environment() -> std::io::Result<Self> {
+    pub fn from_environment() -> Result<Self, Refused> {
         match std::env::var(ENVIRONMENT) {
-            Ok(text) if !text.is_empty() => {
-                Token::given(text).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))
-            }
-            _ => Token::generate(),
+            Ok(text) if !text.is_empty() => Token::given(text),
+            _ => Token::generate().map_err(|e| {
+                metalake_errors_transport::report::Report::new(metalake_errors::UiCredentialReadFailed::new(
+                    metalake_errors::Cause::of(e),
+                ))
+            }),
         }
     }
 

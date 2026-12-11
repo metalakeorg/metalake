@@ -30,6 +30,7 @@ use datafusion_proto::logical_plan::DefaultLogicalExtensionCodec;
 use datafusion_proto::physical_plan::DefaultPhysicalExtensionCodec;
 use metalake::{Catalog, CatalogConfig, NewTable, Storage, TableWriter, WriteOptions};
 use metalake_datafusion::{MetaLake, MetaLakePhysicalCodec, written_schema};
+use metalake_errors_transport::report::Report;
 use metalake_pg::{Commit, Pool, Protocol};
 use serde_json::json;
 
@@ -270,7 +271,9 @@ async fn encode_writes() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(plan.children()[0].name(), "DataSinkExec", "{sql}");
         let bytes = physical_plan_to_bytes_with_extension_codec(plan, &codec)?;
         let refused = physical_plan_from_bytes_with_extension_codec(&bytes, &task, &reader).unwrap_err();
-        assert!(refused.to_string().contains("no catalog"), "{sql}: {refused}");
+        let r = Report::downcast(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+        assert_eq!(r.condition().name(), "ENGINE_LAKE_NOT_CONFIGURED", "{sql}");
+        assert_eq!(r.param("engine").as_deref(), Some("datafusion"), "{sql}");
         // Around its sink, the write's row, which crosses with it.
         let decoded = physical_plan_from_bytes_with_extension_codec(&bytes, &task, &writer)?;
         assert_eq!(

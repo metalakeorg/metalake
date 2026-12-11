@@ -1,9 +1,10 @@
 //! What a catalog says of itself in `meta` (LAY-2): its versions, whether this SDK may read or write it (LAY-3,
 //! LAY-5), and its warehouse.
 
+use metalake_errors::{ProtocolVersionMismatch, UnsupportedFormatVersion};
 use tokio_postgres::GenericClient;
 
-use crate::{Error, ErrorKind, Result, Session, quote_ident};
+use crate::{Error, Result, Session, quote_ident};
 
 /// The format a catalog this SDK creates starts at.
 pub const FORMAT_VERSION: &str = "0";
@@ -37,7 +38,8 @@ pub async fn versions(session: &impl Session, schema: &str) -> Result<Versions> 
     let row = session
         .client()
         .query_one(&format!("select * from {}.versions()", quote_ident(schema)), &[])
-        .await?;
+        .await
+        .map_err(crate::entrada::postgres)?;
     Ok(Versions {
         format_version: row.get("format_version"),
         writer_version: row.get("writer_version"),
@@ -54,7 +56,11 @@ pub(crate) fn newer(protocol: Option<&str>) -> bool {
 /// Where the catalog in `schema` puts the files of a table that names no location (LAY-2), if it says.
 pub async fn warehouse(session: &impl Session, schema: &str) -> Result<Option<String>> {
     let select = format!("select value from {}.meta where key = 'warehouse'", quote_ident(schema));
-    let row = session.client().query_opt(&select, &[]).await?;
+    let row = session
+        .client()
+        .query_opt(&select, &[])
+        .await
+        .map_err(crate::entrada::postgres)?;
     Ok(row.map(|r| r.get(0)))
 }
 
@@ -64,12 +70,9 @@ pub async fn check_versions(session: &impl Session, schema: &str) -> Result<Vers
     let found = versions(session, schema).await?;
     if !FORMAT_VERSIONS.contains(&found.format_version.as_str()) {
         return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "format_version {} is none of {}",
-                found.format_version,
-                FORMAT_VERSIONS.join(", ")
-            ),
+            UnsupportedFormatVersion::new(schema)
+                .format_version(&found.format_version)
+                .known(FORMAT_VERSIONS.iter().map(|v| (*v).to_owned()).collect::<Vec<_>>()),
         ));
     }
     if found.protocol_version.as_deref() != Some(PROTOCOL_VERSION) {
@@ -78,11 +81,8 @@ pub async fn check_versions(session: &impl Session, schema: &str) -> Result<Vers
             false => "run `metalake migrate`",
         };
         return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "protocol_version {:?} is not {PROTOCOL_VERSION}: {action}",
-                found.protocol_version
-            ),
+            ProtocolVersionMismatch::new(action, found.protocol_version.clone().unwrap_or_default())
+                .protocol_version(PROTOCOL_VERSION),
         ));
     }
     Ok(found)

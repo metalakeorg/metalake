@@ -21,6 +21,13 @@ use datafusion::prelude::SessionContext;
 use datafusion::sql::parser::{DFParser, Statement};
 use futures_util::{StreamExt, TryStreamExt};
 use metalake_datafusion::{MetaLake, MetaLakeOptions, Source, WrittenRow};
+#[cfg(not(feature = "distributed"))]
+use metalake_errors::BuildFeatureNotEnabled;
+use metalake_errors::{
+    CannotDropSessionRef, Cause, ChangeFeedRowsNotAvailable, InternalErrorClient, InternalErrorPlan,
+    InvalidDeleteFilter, MissingStatement, RefNotFound, SessionPointReadOnly,
+};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 use crate::write::{Details, TablePath, Written};
 use crate::{Error, Lake, Result};
@@ -127,14 +134,17 @@ fn is_read(plan: &LogicalPlan) -> bool {
 /// A session of `engine` that reaches the scheduler at `url`, its router over this process and the cluster.
 #[cfg(feature = "distributed")]
 async fn distributed(engine: &MetaLake, url: &str) -> Result<SessionContext> {
-    Ok(metalake_ballista::session(engine, url).await?)
+    // DataFusion's error, back into its report: the condition it tunnels, or DATAFUSION_ERROR.
+    metalake_ballista::session(engine, url)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::report)
 }
 
 #[cfg(not(feature = "distributed"))]
 async fn distributed(_: &MetaLake, url: &str) -> Result<SessionContext> {
-    Err(Error::usage(format!(
-        "{url}: this build runs statements in its own process only, without the `distributed` feature"
-    )))
+    Err(Error::new(
+        BuildFeatureNotEnabled::new("distributed").path(url).distributed(),
+    ))
 }
 
 /// A statement ready to read: a read at the point it was prepared, or what a statement that already ran answered.
@@ -152,7 +162,8 @@ impl Prepared {
             schema: schema.clone(),
             rows: std::sync::Mutex::new(Some(rows)),
         });
-        let plan = StreamingTableExec::try_new(schema, vec![once], None, Vec::<LexOrdering>::new(), false, None)?;
+        let plan = StreamingTableExec::try_new(schema, vec![once], None, Vec::<LexOrdering>::new(), false, None)
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         Ok(Self {
             plan: Arc::new(plan),
             task: Arc::new(TaskContext::default()),
@@ -162,7 +173,8 @@ impl Prepared {
 
     /// Rows already read, as what a statement that already ran answers: a step a follower took, read as a result is.
     pub fn from_batches(schema: SchemaRef, batches: Vec<RecordBatch>) -> Result<Self> {
-        let plan = MemorySourceConfig::try_new_exec(&[batches], schema, None)?;
+        let plan = MemorySourceConfig::try_new_exec(&[batches], schema, None)
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         Ok(Self {
             plan,
             task: Arc::new(TaskContext::default()),
@@ -183,8 +195,9 @@ impl Prepared {
     /// Its rows, from the same files each time. A plan keeps the state of a run, so each read has a clean one. It must
     /// be called on a runtime.
     pub fn read(&self) -> Result<SendableRecordBatchStream> {
-        let plan = reset_plan_states(self.plan.clone())?;
-        Ok(execute_stream(plan, self.task.clone())?)
+        let plan =
+            reset_plan_states(self.plan.clone()).map_err(metalake_errors_transport::codec::datafusion::report)?;
+        execute_stream(plan, self.task.clone()).map_err(metalake_errors_transport::codec::datafusion::report)
     }
 }
 
@@ -194,7 +207,9 @@ impl Session {
         // With a scheduler, the session's router chooses where each statement runs; without, all run here.
         let context = match lake.scheduler() {
             Some(url) => distributed(&engine, &url).await?,
-            None => engine.context()?,
+            None => engine
+                .context()
+                .map_err(metalake_errors_transport::codec::datafusion::report)?,
         };
         Ok(Self {
             engine,
@@ -227,10 +242,10 @@ impl Session {
         if self.current_ref() == self.current_ref_name() {
             return Ok(());
         }
-        Err(Error::usage(format!(
-            "{what} is on a branch as it is now, and this session reads {} at a point: USE BRANCH {} first",
+        Err(Error::new(SessionPointReadOnly::new(
+            self.current_ref(),
+            what,
             self.current_ref_name(),
-            self.current_ref_name()
         )))
     }
 
@@ -242,9 +257,9 @@ impl Session {
 
     /// The statements of a text, in order. A text with none is a wrong use.
     pub fn parse(text: &str) -> Result<Vec<Statement>> {
-        let statements = DFParser::parse_sql(text)?;
+        let statements = DFParser::parse_sql(text).map_err(metalake_errors_transport::codec::datafusion::report)?;
         if statements.is_empty() {
-            return Err(Error::usage("no statement to run"));
+            return Err(Error::new(MissingStatement::new().empty_text()));
         }
         Ok(statements.into())
     }
@@ -255,7 +270,10 @@ impl Session {
         if self.current_ref() == on {
             return Ok(self.context.clone());
         }
-        let context = self.engine.context()?;
+        let context = self
+            .engine
+            .context()
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         MetaLake::on_ref(&context, on);
         Ok(context)
     }
@@ -268,21 +286,31 @@ impl Session {
     /// Prepares one statement of text on the ref `on`, whatever ref the session is on: a table's own reads.
     pub async fn prepare_on(&self, text: &str, on: &str) -> Result<Prepared> {
         let [statement] = <[Statement; 1]>::try_from(Self::parse(text)?)
-            .map_err(|_| Error::failed("one statement is prepared on a ref"))?;
+            .map_err(|_| Error::new(InternalErrorPlan::generated_statement_mismatch()))?;
         self.prepare_in(&self.context_on(on)?, statement).await
     }
 
     async fn prepare_in(&self, context: &SessionContext, statement: Statement) -> Result<Prepared> {
-        let frame = self.engine.execute(context, statement).await?;
+        let frame = self
+            .engine
+            .execute(context, statement)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         let task = Arc::new(frame.task_ctx());
         let read = is_read(frame.logical_plan());
-        let plan = frame.create_physical_plan().await?;
+        let plan = frame
+            .create_physical_plan()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         if read {
             return Ok(Prepared { plan, task, read });
         }
         let schema = plan.schema();
-        let answer = collect(plan, task.clone()).await?;
-        let plan = MemorySourceConfig::try_new_exec(&[answer], schema, None)?;
+        let answer = collect(plan, task.clone())
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
+        let plan = MemorySourceConfig::try_new_exec(&[answer], schema, None)
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         Ok(Prepared { plan, task, read })
     }
 
@@ -290,15 +318,20 @@ impl Session {
     /// makes is looked at and not its text: one `delete`, of this table, and nothing else.
     pub async fn delete(&self, path: &TablePath, filter: &str, details: Details) -> Result<Written> {
         let text = format!("delete from {} where {filter}", path.quoted());
-        let statements = Self::parse(&text).map_err(|e| Error::usage(format!("{filter}: {e}")))?;
+        let statements = Self::parse(&text)
+            .map_err(|e| Error::new(InvalidDeleteFilter::new(filter).cause(Cause::of(e)).malformed()))?;
         let [statement] = <[Statement; 1]>::try_from(statements)
-            .map_err(|_| Error::usage(format!("{filter}: a filter is one expression")))?;
-        let frame = self.engine.execute(&self.context_on(&path.on)?, statement).await?;
+            .map_err(|_| Error::new(InvalidDeleteFilter::new(filter).not_single_delete()))?;
+        let frame = self
+            .engine
+            .execute(&self.context_on(&path.on)?, statement)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         let LogicalPlan::Dml(delete) = frame.logical_plan() else {
-            return Err(Error::usage(format!("{filter}: a filter is one expression")));
+            return Err(Error::new(InvalidDeleteFilter::new(filter).not_single_delete()));
         };
         if delete.op != WriteOp::Delete || delete.table_name.table() != path.name {
-            return Err(Error::usage(format!("{filter}: a filter is one expression")));
+            return Err(Error::new(InvalidDeleteFilter::new(filter).not_single_delete()));
         }
         let row = self.run_with(frame, details).await?;
         Ok(Written::of_statement(row.outcome, row.count))
@@ -311,31 +344,52 @@ impl Session {
         let (author, message, idempotent) = details.asked();
         let config = MetaLakeOptions::commit(task.session_config().clone(), author, message, idempotent);
         let task = Arc::new(task.with_session_config(config));
-        let plan = frame.create_physical_plan().await?;
-        let batches = collect(plan, task).await?;
+        let plan = frame
+            .create_physical_plan()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
+        let batches = collect(plan, task)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         let batch = batches
             .iter()
             .find(|b| b.num_rows() > 0)
-            .ok_or_else(|| Error::failed("a write answered no row"))?;
-        Ok(WrittenRow::of(batch)?)
+            .ok_or_else(|| Error::new(InternalErrorClient::unexpected_write_response()))?;
+        WrittenRow::of(batch).map_err(metalake_errors_transport::codec::datafusion::report)
     }
 
     /// Rows in memory that statements can read as long as what this answers lives.
     pub(crate) fn source(&self, schema: SchemaRef, batches: Vec<RecordBatch>) -> Result<Source> {
-        Ok(self.engine.source(Arc::new(MemTable::try_new(schema, vec![batches])?)))
+        Ok(self.engine.source(Arc::new(
+            MemTable::try_new(schema, vec![batches]).map_err(metalake_errors_transport::codec::datafusion::report)?,
+        )))
     }
 
     /// Whether a query has a row.
     pub(crate) async fn has_rows(&self, text: &str) -> Result<bool> {
-        let frame = self.context.sql(text).await?;
-        Ok(frame.limit(0, Some(1))?.count().await? > 0)
+        let frame = self
+            .context
+            .sql(text)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
+        Ok(frame
+            .limit(0, Some(1))
+            .map_err(metalake_errors_transport::codec::datafusion::report)?
+            .count()
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?
+            > 0)
     }
 
     /// Runs one `merge into` on the ref `on`, and says how many rows it inserted and updated.
     pub(crate) async fn merge(&self, text: &str, on: &str, details: Details) -> Result<Written> {
-        let [statement] =
-            <[Statement; 1]>::try_from(Self::parse(text)?).map_err(|_| Error::failed("a merge is one statement"))?;
-        let frame = self.engine.execute(&self.context_on(on)?, statement).await?;
+        let [statement] = <[Statement; 1]>::try_from(Self::parse(text)?)
+            .map_err(|_| Error::new(InternalErrorPlan::generated_statement_mismatch()))?;
+        let frame = self
+            .engine
+            .execute(&self.context_on(on)?, statement)
+            .await
+            .map_err(metalake_errors_transport::codec::datafusion::report)?;
         let row = self.run_with(frame, details).await?;
         Ok(Written::of_statement(row.outcome, row.count).merged(row.inserted, row.updated))
     }
@@ -449,11 +503,13 @@ impl Session {
                     .sql_parser
                     .enable_ident_normalization;
                 let name = datafusion::sql::sqlparser::ast::ObjectName::from(verb.table.clone());
-                let name = datafusion::sql::planner::object_name_to_table_reference(name, normalize)?;
+                let name = datafusion::sql::planner::object_name_to_table_reference(name, normalize)
+                    .map_err(metalake_errors_transport::codec::datafusion::report)?;
                 let change = verb.change(normalize);
                 self.engine
                     .alter_partitioning(&self.context, name, std::slice::from_ref(&change))
-                    .await?;
+                    .await
+                    .map_err(metalake_errors_transport::codec::datafusion::report)?;
                 Prepared::from_batches(Arc::new(datafusion::arrow::datatypes::Schema::empty()), Vec::new())
             }
             Step::Using(using) => {
@@ -490,9 +546,7 @@ impl Session {
             }
             RefVerb::Drop { kind, name, if_exists } => {
                 if name == self.current_ref_name() {
-                    return Err(Error::usage(format!(
-                        "{name} is the ref this session is on: USE another before dropping it"
-                    )));
+                    return Err(Error::new(CannotDropSessionRef::new(name)));
                 }
                 if if_exists && named(lake.refs(Some(kind)).await?, &name).is_empty() {
                     return dropped_rows(None);
@@ -520,7 +574,7 @@ impl Session {
                         crate::refs::RefKind::Branch => "branch",
                         crate::refs::RefKind::Tag => "tag",
                     };
-                    return Err(Error::usage(format!("no {kind} {name}")));
+                    return Err(Error::new(RefNotFound::new(name).kind(kind).session()));
                 }
                 // At a point, the ref is read as it was then: `name@point`, as the engine finds it.
                 match at {
@@ -550,13 +604,13 @@ impl Session {
         for step in Self::steps(text)? {
             last = Some(self.step(step).await?);
         }
-        last.ok_or_else(|| Error::usage("no statement to run"))
+        last.ok_or_else(|| Error::new(MissingStatement::new().empty_text()))
     }
 
     /// Takes a new picture of what `information_schema` shows, for what others changed. A table or a ref named in a
     /// statement is found without it.
     pub async fn refresh(&self) -> Result<()> {
-        Ok(self.engine.refresh().await?)
+        self.engine.refresh().await
     }
 }
 
@@ -581,10 +635,8 @@ impl PartitionStream for Once {
         let rows = self.rows.lock().expect("rows are only taken").take();
         let rows: futures_util::stream::BoxStream<'static, datafusion::error::Result<RecordBatch>> = match rows {
             Some(rows) => rows.map_err(|e| DataFusionError::External(Box::new(e))).boxed(),
-            None => futures_util::stream::once(async {
-                Err(DataFusionError::Execution("the rows of a step are read once".into()))
-            })
-            .boxed(),
+            None => futures_util::stream::once(async { Err(tunnel(Report::new(ChangeFeedRowsNotAvailable::new(0)))) })
+                .boxed(),
         };
         Box::pin(RecordBatchStreamAdapter::new(self.schema.clone(), rows))
     }

@@ -97,10 +97,56 @@ impl Report {
         self.0.condition.condition()
     }
 
+    /// Whether it is the condition `name`: `NAME` matches the condition and each of its reasons, `NAME.REASON` that
+    /// reason alone. What code that decides by an error asks.
+    #[must_use]
+    pub fn is(&self, name: &str) -> bool {
+        let raised = self.condition().name();
+        raised == name || raised.strip_prefix(name).is_some_and(|rest| rest.starts_with('.'))
+    }
+
+    /// The wire form of one parameter of its condition, if it has a value: with [`Condition::name`], what a test
+    /// checks to know which condition was raised, and on what.
+    #[must_use]
+    pub fn param(&self, name: &str) -> Option<String> {
+        self.condition()
+            .params()
+            .into_iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v)
+    }
+
     /// The condition as the enum of the catalog, to match on.
     #[must_use]
     pub fn error(&self) -> &Error {
         &self.0.condition
+    }
+
+    /// The value of the first object frame of `concept`: what a layer said of the failure, as `RULE CMT-7` or
+    /// `SQLSTATE 40001`, which a boundary's codec adds beside the condition.
+    #[must_use]
+    pub fn object(&self, concept: Concept) -> Option<&str> {
+        self.object_of(concept)
+    }
+
+    /// The rule of the specification a refusal of the protocol applies, as the wire says it (its RULE frame).
+    #[must_use]
+    pub fn rule(&self) -> Option<&str> {
+        self.object_of(Concept::Rule)
+    }
+
+    /// The SQLSTATE a refusal came with on the wire, the specification's (its SQLSTATE frame), which a condition's own
+    /// SQLSTATE need not be.
+    #[must_use]
+    pub fn wire_sqlstate(&self) -> Option<&str> {
+        self.object_of(Concept::Sqlstate)
+    }
+
+    fn object_of(&self, concept: Concept) -> Option<&str> {
+        self.frames().iter().find_map(|f| match f.kind() {
+            FrameKind::Object { concept: c, value } if *c == concept => Some(value.as_str()),
+            _ => None,
+        })
     }
 
     /// The frames, in the order they were attached.

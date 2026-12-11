@@ -25,6 +25,10 @@ mod fake;
 mod protocol_tests;
 mod wire;
 
+use metalake_errors::{
+    Cause, EngineAccessDenied, EngineCredentialNotFound, EngineSessionExpired, EngineStatementFailed,
+    EngineTlsSetupFailed, EngineUnavailable, InternalErrorEngine, InvalidEngineHeaderValue, UnsupportedStreamingSelect,
+};
 use wire::{Column, Fetched, Opened, ResultType, Row, Submitted};
 
 /// How long one fetch may wait: the Gateway holds a fetch until it has rows, so a quiet query is asked again then.
@@ -83,17 +87,17 @@ impl Flink {
     pub fn new(name: &str, config: &EngineConfig) -> Result<Self> {
         let mut headers = HeaderMap::new();
         if let Some(variable) = &config.token_env {
-            let token = std::env::var(variable)
-                .map_err(|_| Error::usage(format!("the engine `{name}` signs in by ${variable}, which is not set")))?;
+            let token =
+                std::env::var(variable).map_err(|_| Error::new(EngineCredentialNotFound::new(name, variable)))?;
             let value = HeaderValue::from_str(&format!("Bearer {token}"))
-                .map_err(|_| Error::usage(format!("the engine `{name}`: its token is not a header's value")))?;
+                .map_err(|_| Error::new(InvalidEngineHeaderValue::new(name)))?;
             headers.insert(AUTHORIZATION, value);
         }
         let http = reqwest::Client::builder()
             .default_headers(headers)
             .timeout(FETCH)
             .build()
-            .map_err(|e| Error::failed(format!("a client of Flink: {e}")))?;
+            .map_err(|e| Error::new(EngineTlsSetupFailed::new(Cause::of(e))))?;
         Ok(Self {
             inner: Arc::new(Inner {
                 url: config.url.trim_end_matches('/').to_string(),
@@ -129,18 +133,16 @@ impl Flink {
             Err(Failed::Error(e)) => Err(e),
             Err(Failed::SessionGone) => {
                 self.forget(on);
-                eprintln!(
-                    "metalake: flink at {} had closed this session's, idle; it is opened again, and what SET had \
-                     set on it is not",
-                    self.inner.url
+                metalake_errors_transport::warning::warn(
+                    "metalake",
+                    "flink session reopened",
+                    &[("url", self.inner.url.to_string())],
+                    None,
                 );
                 match self.attempt(on, catalogs, text).await {
                     Ok(rows) => Ok(rows),
                     Err(Failed::Error(e)) => Err(e),
-                    Err(Failed::SessionGone) => Err(Error::failed(format!(
-                        "flink at {}: a session opened is gone at once",
-                        self.inner.url
-                    ))),
+                    Err(Failed::SessionGone) => Err(Error::new(EngineSessionExpired::new("flink", &self.inner.url))),
                 }
             }
         }
@@ -273,7 +275,7 @@ impl Flink {
             let fetched: Fetched = match self.call(reqwest::Method::GET, &uri, None).await {
                 Ok(fetched) => fetched,
                 // A fetch the Gateway held past the client's wait: the same page is asked again.
-                Err(Failed::Error(e)) if e.retryable => {
+                Err(Failed::Error(e)) if e.is("ENGINE_UNAVAILABLE.TIMEOUT") => {
                     next = Some(uri);
                     continue;
                 }
@@ -283,11 +285,7 @@ impl Flink {
             // A query in streaming does not end: its rows would never all be there to answer. Its operation is closed
             // as this returns, which ends its job; rows answered as they come are a step of their own.
             if query && streaming {
-                return Err(Error::usage(format!(
-                    "flink at {}: a SELECT in streaming does not end, and USING answers a statement's rows once it                      ended: run it in batch, `SET 'execution.runtime-mode' = 'batch'` in the USING block or                      `mode = \"batch\"` in the engine's entry",
-                    self.inner.url
-                ))
-                .into());
+                return Err(Error::new(UnsupportedStreamingSelect::new(text.to_string(), &self.inner.url)).into());
             }
             if let Some(results) = fetched.results {
                 if columns.is_none() && !results.columns.is_empty() {
@@ -334,12 +332,15 @@ impl Flink {
             let answer = match request.send().await {
                 Ok(answer) => answer,
                 Err(e) if e.is_timeout() => {
-                    let mut error = Error::failed(format!("flink at {}: no answer in time", self.inner.url));
-                    error.retryable = true;
-                    return Err(error.into());
+                    return Err(Error::new(EngineUnavailable::new("flink", &self.inner.url).timeout()).into());
                 }
                 Err(e) => {
-                    return Err(Error::failed(format!("flink at {} is not reached: {e}", self.inner.url)).into());
+                    return Err(Error::new(
+                        EngineUnavailable::new("flink", &self.inner.url)
+                            .cause(Cause::of(e))
+                            .connection_failed(),
+                    )
+                    .into());
                 }
             };
             let status = answer.status();
@@ -348,33 +349,36 @@ impl Flink {
                 wait *= 4;
                 continue;
             }
-            let text = answer
-                .text()
-                .await
-                .map_err(|e| Error::failed(format!("flink at {}: {e}", self.inner.url)))?;
+            let text = answer.text().await.map_err(|e| {
+                Error::new(
+                    EngineUnavailable::new("flink", &self.inner.url)
+                        .cause(Cause::of(e))
+                        .truncated_response(),
+                )
+            })?;
             if status.is_success() {
                 return serde_json::from_str(&text).map_err(|e| {
-                    Error::failed(format!(
-                        "flink at {}: an answer not as the Gateway writes one: {e}",
-                        self.inner.url
-                    ))
-                    .into()
+                    Error::new(InternalErrorEngine::malformed_response_with(|s| s.cause(Cause::of(e)))).into()
                 });
             }
             if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
-                return Err(Error::usage(format!(
-                    "flink at {} does not let this side in: {status}",
-                    self.inner.url
-                ))
+                return Err(Error::new(
+                    EngineAccessDenied::new("flink", &self.inner.url).status(i64::from(status.as_u16())),
+                )
                 .into());
             }
             let cause = wire::cause(&text);
             if cause.contains("Session '") && cause.contains("does not exist") {
                 return Err(Failed::SessionGone);
             }
-            return Err(Error::failed(format!("flink at {}: {cause}", self.inner.url)).into());
+            return Err(Error::new(
+                EngineStatementFailed::new(metalake_errors::Cause::foreign(cause.to_string()))
+                    .engine("flink")
+                    .url(&self.inner.url),
+            )
+            .into());
         }
-        Err(Error::failed(format!("flink at {} is not available", self.inner.url)).into())
+        Err(Error::new(EngineUnavailable::new("flink", &self.inner.url).busy()).into())
     }
 }
 
@@ -509,7 +513,9 @@ mod tests {
             lake_url: None,
             mode: None,
         };
-        let error = Flink::new("f", &config).unwrap_err().to_string();
-        assert!(error.contains("$METALAKE_TEST_FLINK_TOKEN_UNSET"), "{error}");
+        let error = Flink::new("f", &config).unwrap_err();
+        let r = &error;
+        assert_eq!(r.condition().name(), "ENGINE_CREDENTIAL_NOT_FOUND");
+        assert_eq!(r.param("variable").as_deref(), Some("METALAKE_TEST_FLINK_TOKEN_UNSET"));
     }
 }

@@ -17,12 +17,10 @@
 use datafusion::sql::sqlparser::ast::Ident;
 use datafusion::sql::sqlparser::tokenizer::Token;
 use metalake::{PartitionTerm, TableChange};
+use metalake_errors::{Cause, InvalidPartitionFieldSyntax, InvalidPartitionTransform};
 
 use crate::words::Words;
 use crate::{Error, Result};
-
-const GRAMMAR: &str = "ALTER TABLE name ADD PARTITION FIELD term [AS name], DROP PARTITION FIELD term, or \
-                       REPLACE PARTITION FIELD term WITH term [AS name]";
 
 /// A change of a table's partitioning, as a statement says it, with its names as written.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,33 +101,47 @@ pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
         _ => {
             let field = term(&mut words)?;
             if !words.take("WITH") {
-                return Err(Error::usage(GRAMMAR));
+                return Err(Error::new(
+                    InvalidPartitionFieldSyntax::new().partition_field(text).found(text),
+                ));
             }
             Action::Replace(field, named(&mut words)?)
         }
     };
-    words.end().map_err(|e| Error::usage(format!("{e}: {GRAMMAR}")))?;
+    words.end().map_err(|e| {
+        Error::new(
+            InvalidPartitionFieldSyntax::new()
+                .partition_field(text)
+                .found(text)
+                .cause(Cause::of(e)),
+        )
+    })?;
     Ok(Some(PartitionVerb { table, action }))
 }
 
 /// The next word as an identifier, as written.
-fn ident(words: &mut Words, what: &str) -> Result<Ident> {
+fn ident(words: &mut Words, part: &str) -> Result<Ident> {
     match words.next() {
         Some(Token::Word(w)) => Ok(Ident {
             value: w.value,
             quote_style: w.quote_style,
             span: datafusion::sql::sqlparser::tokenizer::Span::empty(),
         }),
-        _ => Err(Error::usage(format!("{what}'s name is missing"))),
+        found => Err(Error::new(
+            metalake_errors::InvalidPartitionFieldSyntax::new()
+                .part(part)
+                .found(found.map(|t| t.to_string()).unwrap_or_default())
+                .expected_name(),
+        )),
     }
 }
 
 /// A name of parts joined by `.`.
 fn parts(words: &mut Words) -> Result<Vec<Ident>> {
-    let mut parts = vec![ident(words, "the table")?];
+    let mut parts = vec![ident(words, "table")?];
     while words.peek() == Some(Token::Period) {
         words.next();
-        parts.push(ident(words, "the table")?);
+        parts.push(ident(words, "table")?);
     }
     Ok(parts)
 }
@@ -138,18 +150,20 @@ fn parts(words: &mut Words) -> Result<Vec<Ident>> {
 fn named(words: &mut Words) -> Result<Term> {
     let mut term = term(words)?;
     if words.take("AS") {
-        term.name = Some(ident(words, "the partition field")?);
+        term.name = Some(ident(words, "partition_field")?);
     }
     Ok(term)
 }
 
 /// A column, or a transform of one: `bucket(16, id)`, `days(ts)`.
 fn term(words: &mut Words) -> Result<Term> {
-    let first = ident(words, "the partition field's column")?;
+    let first = ident(words, "column")?;
     if words.peek() == Some(Token::Period) {
-        return Err(Error::usage(format!(
-            "{first}.…: a partition field's source is a column of the table"
-        )));
+        return Err(Error::new(
+            InvalidPartitionFieldSyntax::new()
+                .partition_field(first.to_string())
+                .found(first.to_string()),
+        ));
     }
     if words.peek() != Some(Token::LParen) {
         return Ok(Term {
@@ -160,7 +174,13 @@ fn term(words: &mut Words) -> Result<Term> {
     }
     words.next();
     let function = first.value.to_ascii_lowercase();
-    let usage = || Error::usage(format!("{function}(…) takes a column{}", arity(&function)));
+    let usage = || {
+        Error::new(
+            InvalidPartitionFieldSyntax::new()
+                .partition_field(function.to_string())
+                .function(function.to_string()),
+        )
+    };
     let (mut column, mut width) = (None, None);
     loop {
         match words.peek() {
@@ -187,9 +207,9 @@ fn term(words: &mut Words) -> Result<Term> {
             _,
         ) => return Err(usage()),
         (other, _) => {
-            return Err(Error::usage(format!(
-                "{other} is not a partition transform: bucket, truncate, years, months, days or hours"
-            )));
+            return Err(Error::new(
+                InvalidPartitionTransform::new(function.to_string()).value(other),
+            ));
         }
     };
     Ok(Term {
@@ -197,15 +217,6 @@ fn term(words: &mut Words) -> Result<Term> {
         transform,
         name: None,
     })
-}
-
-/// What a transform takes besides its column.
-fn arity(transform: &str) -> &'static str {
-    match transform {
-        "bucket" => " and a number of buckets, bucket(16, id)",
-        "truncate" => " and a width, truncate(4, name)",
-        _ => " alone",
-    }
 }
 
 #[cfg(test)]

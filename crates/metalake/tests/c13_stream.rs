@@ -435,7 +435,7 @@ async fn restore_after_intent_expired() -> Result<(), Box<dyn std::error::Error>
         .commit()
         .await;
     let refused = refused.expect_err("its intent expired");
-    assert!(refused.to_string().contains("RET-7"), "{refused}");
+    assert!(matches!(&refused, e if e.rule() == Some("RET-7")), "{refused}");
 
     main.restore_prepared("job", 1, &files, &storage, Duration::from_secs(3600))
         .await?;
@@ -463,7 +463,7 @@ async fn cmt10_restore_collected_file_refused() -> Result<(), Box<dyn std::error
         .restore_prepared("job", 1, &files, &storage, hour)
         .await
         .expect_err("its object went");
-    assert!(matches!(gone, Error::NotFound(_)), "{gone}");
+    assert!(gone.is("EPOCH_FILE_NOT_FOUND"), "{gone}");
     Ok(())
 }
 
@@ -572,7 +572,11 @@ async fn chg5_start_from_time() -> Result<(), Box<dyn std::error::Error>> {
 
     // A reader from a cursor goes on from it, and is given no time.
     let cursor = read.cursor;
-    assert!(on.stream(&t, Start::Cursor(cursor)).await.is_err());
+    let refused = on.stream(&t, Start::Cursor(cursor)).await.unwrap_err();
+    assert_eq!(
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
+        Some("AMBIGUOUS_CHANGE_FEED_START")
+    );
     Ok(())
 }
 
@@ -604,7 +608,9 @@ async fn chg4_follow_behind_retention_refused() -> Result<(), Box<dyn std::error
     catalog.maintenance().expire().await?;
     settle().await;
     let late = stream.next().await.expect_err("it fell behind");
-    assert!(late.to_string().contains("keeps from"), "{late}");
+    let report = &late;
+    assert_eq!(report.condition().name(), "POINT_EXPIRED.CURSOR");
+    assert_eq!(report.param("ref").as_deref(), Some("main"));
     Ok(())
 }
 
@@ -619,11 +625,24 @@ async fn chg3_follow_unsupported_refs_refused() -> Result<(), Box<dyn std::error
         .stream(&on_dev, Start::Snapshot)
         .await
         .expect_err("a merge would go unsaid");
-    assert!(matches!(branch, Error::Unsupported(_)), "{branch}");
-    let tag = main.create_tag("v1").await?;
-    assert!(tag.stream(&t, Start::Snapshot).await.is_err(), "a tag takes no commits");
     assert!(
-        main.at(seq).stream(&t, Start::Snapshot).await.is_err(),
+        Some(&branch).is_some_and(|r| r
+            .condition()
+            .name()
+            .starts_with("UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH")),
+        "{branch}"
+    );
+    let tag = main.create_tag("v1").await?;
+    let refused = tag.stream(&t, Start::Snapshot).await.unwrap_err();
+    assert_eq!(
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
+        Some("REF_READ_ONLY.TAG"),
+        "a tag takes no commits"
+    );
+    let refused = main.at(seq).stream(&t, Start::Snapshot).await.unwrap_err();
+    assert_eq!(
+        Some(&refused).map(|r| r.condition().name()).as_deref(),
+        Some("REF_READ_ONLY.PAST_POINT"),
         "nor does the past"
     );
     Ok(())
@@ -655,7 +674,13 @@ async fn follow_definition_change_refused() -> Result<(), Box<dyn std::error::Er
     let later = main.transaction().append(writer.finish().await?).commit().await?.seq();
     settle().await;
     let changed = stream.next().await.expect_err("its schema is not the table's");
-    assert!(matches!(changed, Error::Unsupported(_)), "{changed}");
+    assert!(
+        Some(&changed).is_some_and(|r| r
+            .condition()
+            .name()
+            .starts_with("UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE")),
+        "{changed}"
+    );
 
     // A stream of the table as it is now goes on from where that one was.
     let now = main.table(&["db"], "t").await?;
@@ -774,16 +799,25 @@ async fn follow_after_refusals() -> Result<(), Box<dyn std::error::Error>> {
 
     // A sequence the catalog has not drawn would leave out commits still to come.
     let ahead = main.stream(&t, Start::After(made + 1000)).await.unwrap_err();
-    assert!(matches!(ahead, Error::Invalid(_)), "{ahead}");
+    assert!(
+        Some(&ahead).is_some_and(|r| r.condition().name().starts_with("SEQUENCE_OUT_OF_RANGE")),
+        "{ahead}"
+    );
 
     // Before the table existed there is no read to follow from.
     let before = main.stream(&t, Start::After(0)).await.unwrap_err();
-    assert!(matches!(before, Error::Invalid(_)), "{before}");
+    assert!(
+        Some(&before).is_some_and(|r| r.condition().name().starts_with("TABLE_SNAPSHOT_NOT_FOUND")),
+        "{before}"
+    );
 
     // A commit is a place in the feed, not a time.
     let then = main.as_of(std::time::SystemTime::now());
     let timed = then.stream(&t, Start::After(made)).await.unwrap_err();
-    assert!(matches!(timed, Error::Invalid(_)), "{timed}");
+    assert!(
+        Some(&timed).is_some_and(|r| r.condition().name().starts_with("AMBIGUOUS_CHANGE_FEED_START")),
+        "{timed}"
+    );
 
     // After its last commit, nothing until the next one.
     let mut after = main.stream(&t, Start::After(made)).await?;

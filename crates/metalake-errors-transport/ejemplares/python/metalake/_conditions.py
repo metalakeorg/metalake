@@ -64,6 +64,7 @@ class FieldTypeConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
 class InternalErrorCommit(MetaLakeError):
@@ -191,18 +192,19 @@ class StorageListFailed(MetaLakeError):
 class TableAlreadyExists(UsageError):
     """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
 
-    SQLSTATE 42P07 · usage · never retried · HTTP 400.
+    SQLSTATE 42P07 · usage · never retried · HTTP 409.
     """
 
     name: ClassVar[str] = "TABLE_ALREADY_EXISTS"
     sqlstate: ClassVar[str] = "42P07"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 400
+    http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("TBL-1",)
 
 
 class TableNotFound(UsageError):
-    """TABLE_NOT_FOUND: table <table> not found: ref <ref>[, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
+    """TABLE_NOT_FOUND: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>]
 
     SQLSTATE 42P01 · usage · never retried · HTTP 404.
     Subconditions: AT_SEQUENCE, IN_ANY_BRANCH, AT_STATEMENT_START, IN_TABLE_LIST.
@@ -226,6 +228,7 @@ class TableSnapshotConflict(ConflictError):
     retry: ClassVar[str] = "transaction"
     http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("CMT-6",)
 
 
 CONDITIONS: dict[str, type[MetaLakeError]] = {
