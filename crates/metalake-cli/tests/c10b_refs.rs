@@ -103,9 +103,13 @@ fn ref_from_sequence() {
     // A time has no one sequence, and a name that is nothing is nothing.
     let time = run(&dir, &["branch", "create", "x", "--from", "main@2026-01-01"]);
     assert_eq!(time.status.code(), Some(2));
-    assert!(text(&time.stderr).contains("metalake log"), "{}", text(&time.stderr));
+    assert!(
+        text(&time.stderr).contains("INVALID_REF_START"),
+        "{}",
+        text(&time.stderr)
+    );
     let none = run(&dir, &["branch", "create", "x", "--from", "nothing"]);
-    assert_eq!(none.status.code(), Some(1));
+    assert_eq!(none.status.code(), Some(2));
 }
 
 #[test]
@@ -123,7 +127,7 @@ fn ref_delete_requires_confirmation() {
     assert_eq!(objects(&dir, &["branch", "list"]).len(), 2);
 
     // A verb of one kind does not reach the other.
-    assert_eq!(run(&dir, &["tag", "delete", "dev", "--yes"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["tag", "delete", "dev", "--yes"]).status.code(), Some(2));
     assert_eq!(objects(&dir, &["branch", "list"]).len(), 2);
 
     assert_eq!(
@@ -137,7 +141,7 @@ fn ref_delete_requires_confirmation() {
         Some(1),
         "a name is not reused"
     );
-    assert_eq!(run(&dir, &["branch", "delete", "main", "--yes"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["branch", "delete", "main", "--yes"]).status.code(), Some(2));
 }
 
 #[test]

@@ -118,7 +118,7 @@ def test_forked_children_write(lake, directory):
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="only macOS refuses a forked child")
 def test_macos_fork_raises_spawn_hint(lake, directory):
-    assert "spawn" in in_children(connect_refused, (directory,))[0]
+    assert "unsupported fork" in in_children(connect_refused, (directory,))[0]
 
 
 def test_spawned_child_connect(lake, directory):
