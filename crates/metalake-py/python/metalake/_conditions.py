@@ -2805,9 +2805,10 @@ class PipelineAlreadyExists(UsageError):
 
 
 class PipelineEngineFailed(MetaLakeError):
-    """PIPELINE_ENGINE_FAILED: pipeline engine failed: <cause>
+    """PIPELINE_ENGINE_FAILED: pipeline engine failed[, part <part>][, column <column>][, type <type>][: <cause>]
 
     SQLSTATE 58M05 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: CONTROLLER_GONE, MISSING_COLUMN, NO_START_TIME, UNEXPECTED_SCHEMA.
     """
 
     name: ClassVar[str] = "PIPELINE_ENGINE_FAILED"

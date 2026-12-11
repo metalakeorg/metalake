@@ -5122,13 +5122,74 @@ const CASES: &[Case] = &[
     ),
     (
         "PIPELINE_ENGINE_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "pipeline engine failed: connection reset: retried, gave up",
+        &[
+            ("part", "amount"),
+            ("column", "amount"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "pipeline engine failed: part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    ("PIPELINE_ENGINE_FAILED", &[], "pipeline engine failed"),
+    (
+        "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE",
+        &[
+            ("part", "amount"),
+            ("column", "amount"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "pipeline engine failed (controller gone): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
     ),
     (
-        "PIPELINE_ENGINE_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "pipeline engine failed: connection reset: retried, gave up",
+        "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE",
+        &[],
+        "pipeline engine failed (controller gone)",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED.MISSING_COLUMN",
+        &[
+            ("part", "amount"),
+            ("column", "amount"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "pipeline engine failed (missing column): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED.MISSING_COLUMN",
+        &[],
+        "pipeline engine failed (missing column)",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED.NO_START_TIME",
+        &[
+            ("part", "amount"),
+            ("column", "amount"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "pipeline engine failed (no start time): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED.NO_START_TIME",
+        &[],
+        "pipeline engine failed (no start time)",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA",
+        &[
+            ("part", "amount"),
+            ("column", "amount"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "pipeline engine failed (unexpected schema): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA",
+        &[],
+        "pipeline engine failed (unexpected schema)",
     ),
     (
         "PIPELINE_HOST_MISMATCH",

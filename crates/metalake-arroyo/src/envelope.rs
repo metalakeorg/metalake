@@ -24,11 +24,35 @@ pub type EnvelopeError = Report;
 /// `before` and `after`, structs of the declared columns, `op`, and the row's time.
 pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema, table: &str) -> Result<RecordBatch, EnvelopeError> {
     let seqs = core_column(batch, COMMIT_SEQ)?.as_primitive_opt::<Int64Type>();
-    let seqs = seqs.ok_or_else(|| internal(format!("{COMMIT_SEQ} is not Int64")))?;
+    let seqs = seqs.ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("core-rows")
+                .column(COMMIT_SEQ)
+                .r#type("Int64")
+                .unexpected_schema(),
+        )
+    })?;
     let changes = core_column(batch, CHANGE_TYPE)?.as_string_opt::<i32>();
-    let changes = changes.ok_or_else(|| internal(format!("{CHANGE_TYPE} is not Utf8")))?;
+    let changes = changes.ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("core-rows")
+                .column(CHANGE_TYPE)
+                .r#type("Utf8")
+                .unexpected_schema(),
+        )
+    })?;
     let times = core_column(batch, COMMIT_TIMESTAMP)?.as_primitive_opt::<TimestampMicrosecondType>();
-    let times = times.ok_or_else(|| internal(format!("{COMMIT_TIMESTAMP} is not in microseconds")))?;
+    let times = times.ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("core-rows")
+                .column(COMMIT_TIMESTAMP)
+                .r#type("Timestamp(Microsecond)")
+                .unexpected_schema(),
+        )
+    })?;
 
     let mut ops = Vec::with_capacity(batch.num_rows());
     for (i, change) in changes.iter().enumerate() {
@@ -119,7 +143,14 @@ pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema, table: &str) -> Result<
                 "after" => after.clone(),
                 "op" => op.clone(),
                 TIMESTAMP_FIELD => time.clone(),
-                other => return Err(internal(format!("an updating source has no column '{other}'"))),
+                other => {
+                    return Err(internal(
+                        metalake_errors::PipelineEngineFailed::new()
+                            .part("source-schema")
+                            .column(other)
+                            .missing_column(),
+                    ));
+                }
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -134,18 +165,29 @@ pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema, table: &str) -> Result<
 pub(crate) fn declared(out: &ArroyoSchema) -> Result<Fields, EnvelopeError> {
     match out.schema.field_with_name("after").map(|f| f.data_type()) {
         Ok(DataType::Struct(fields)) => Ok(fields.clone()),
-        _ => Err(internal("the source's schema is not an updating table's".to_string())),
+        _ => Err(internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("source-schema")
+                .column("after")
+                .r#type("struct")
+                .unexpected_schema(),
+        )),
     }
 }
 
 fn core_column<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, EnvelopeError> {
-    batch
-        .column_by_name(name)
-        .ok_or_else(|| internal(format!("the core's rows have no {name}")))
+    batch.column_by_name(name).ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("core-rows")
+                .column(name)
+                .missing_column(),
+        )
+    })
 }
 
-fn internal(message: String) -> EnvelopeError {
-    Report::new(metalake_errors::PipelineEngineFailed::new(message))
+fn internal(condition: metalake_errors::PipelineEngineFailed) -> EnvelopeError {
+    Report::new(condition)
 }
 
 #[cfg(test)]

@@ -3739,11 +3739,29 @@ sqlstate = "58M05"
 kind = "failed"
 retry = "never"
 http = 500
-message = "pipeline engine failed: <cause>"
+message = "pipeline engine failed[, part <part>][, column <column>][, type <type>][: <cause>]"
 params = [
-  { name = "cause", type = "cause" },
+  { name = "part", type = "identifier", optional = true },
+  { name = "column", type = "identifier", optional = true },
+  { name = "type", type = "type_name", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.PIPELINE_ENGINE_FAILED.sub.CONTROLLER_GONE]
+message = "pipeline engine failed (controller gone)[, part <part>][, column <column>][, type <type>][: <cause>]"
+params = []
+
+[conditions.PIPELINE_ENGINE_FAILED.sub.MISSING_COLUMN]
+message = "pipeline engine failed (missing column)[, part <part>][, column <column>][, type <type>][: <cause>]"
+params = []
+
+[conditions.PIPELINE_ENGINE_FAILED.sub.NO_START_TIME]
+message = "pipeline engine failed (no start time)[, part <part>][, column <column>][, type <type>][: <cause>]"
+params = []
+
+[conditions.PIPELINE_ENGINE_FAILED.sub.UNEXPECTED_SCHEMA]
+message = "pipeline engine failed (unexpected schema)[, part <part>][, column <column>][, type <type>][: <cause>]"
+params = []
 [conditions.PIPELINE_HOST_MISMATCH]
 class = "condition"
 area = "pipelines"

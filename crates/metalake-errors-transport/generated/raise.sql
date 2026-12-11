@@ -4332,16 +4332,36 @@ begin
     )::text;
 end $$;
 
--- PIPELINE_ENGINE_FAILED: SQLSTATE 58M05 · failed · never.
-create or replace function @schema@.raise_pipeline_engine_failed(cause text) returns void
+-- PIPELINE_ENGINE_FAILED: SQLSTATE 58M05 · failed · never. Optional: part, column, type, cause. Subconditions, by
+-- `reason`: CONTROLLER_GONE, MISSING_COLUMN, NO_START_TIME, UNEXPECTED_SCHEMA.
+create or replace function @schema@.raise_pipeline_engine_failed(
+  part text default null,
+  "column" text default null,
+  type text default null,
+  cause text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'CONTROLLER_GONE' then 'pipeline engine failed (controller gone)[, part <part>][, column <column>][, type <type>][: <cause>]'
+    when 'MISSING_COLUMN' then 'pipeline engine failed (missing column)[, part <part>][, column <column>][, type <type>][: <cause>]'
+    when 'NO_START_TIME' then 'pipeline engine failed (no start time)[, part <part>][, column <column>][, type <type>][: <cause>]'
+    when 'UNEXPECTED_SCHEMA' then 'pipeline engine failed (unexpected schema)[, part <part>][, column <column>][, type <type>][: <cause>]'
+    else 'pipeline engine failed[, part <part>][, column <column>][, type <type>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('CONTROLLER_GONE', 'MISSING_COLUMN', 'NO_START_TIME', 'UNEXPECTED_SCHEMA') then
+    raise exception 'PIPELINE_ENGINE_FAILED has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '58M05',
-    message = @schema@.render('pipeline engine failed: <cause>', jsonb_build_object('cause', cause)),
+    message = @schema@.render(template, jsonb_build_object(
+      'part', part, 'column', "column", 'type', type, 'cause', cause
+    )),
     detail = jsonb_build_object(
-      'condition', 'PIPELINE_ENGINE_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+      'condition', case when reason is null then 'PIPELINE_ENGINE_FAILED' else 'PIPELINE_ENGINE_FAILED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('part', part, 'column', "column", 'type', type, 'cause', cause))
     )::text;
 end $$;
 

@@ -365,7 +365,7 @@ impl ArrowOperator for MetaLakeSinkFunc {
             .map_err(|_| {
                 core(
                     &self.table.qualified_name(),
-                    metalake::Error::new(metalake_errors::PipelineEngineFailed::new("the controller is gone")),
+                    metalake::Error::new(metalake_errors::PipelineEngineFailed::new().controller_gone()),
                 )
             })
     }

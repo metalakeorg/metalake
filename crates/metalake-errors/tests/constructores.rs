@@ -5271,14 +5271,83 @@ fn every_constructor_builds_its_condition() {
             "pipeline amount already exists",
         ),
         (
-            PipelineEngineFailed::new("connection reset: retried, gave up").into(),
+            PipelineEngineFailed::new()
+                .part("amount")
+                .column("amount")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .into(),
             "PIPELINE_ENGINE_FAILED",
-            "pipeline engine failed: connection reset: retried, gave up",
+            "pipeline engine failed: part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
         ),
         (
-            PipelineEngineFailed::new("connection reset: retried, gave up").into(),
+            PipelineEngineFailed::new().into(),
             "PIPELINE_ENGINE_FAILED",
-            "pipeline engine failed: connection reset: retried, gave up",
+            "pipeline engine failed",
+        ),
+        (
+            PipelineEngineFailed::new()
+                .part("amount")
+                .column("amount")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .controller_gone()
+                .into(),
+            "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE",
+            "pipeline engine failed (controller gone): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            PipelineEngineFailed::new().controller_gone().into(),
+            "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE",
+            "pipeline engine failed (controller gone)",
+        ),
+        (
+            PipelineEngineFailed::new()
+                .part("amount")
+                .column("amount")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .missing_column()
+                .into(),
+            "PIPELINE_ENGINE_FAILED.MISSING_COLUMN",
+            "pipeline engine failed (missing column): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            PipelineEngineFailed::new().missing_column().into(),
+            "PIPELINE_ENGINE_FAILED.MISSING_COLUMN",
+            "pipeline engine failed (missing column)",
+        ),
+        (
+            PipelineEngineFailed::new()
+                .part("amount")
+                .column("amount")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .no_start_time()
+                .into(),
+            "PIPELINE_ENGINE_FAILED.NO_START_TIME",
+            "pipeline engine failed (no start time): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            PipelineEngineFailed::new().no_start_time().into(),
+            "PIPELINE_ENGINE_FAILED.NO_START_TIME",
+            "pipeline engine failed (no start time)",
+        ),
+        (
+            PipelineEngineFailed::new()
+                .part("amount")
+                .column("amount")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .unexpected_schema()
+                .into(),
+            "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA",
+            "pipeline engine failed (unexpected schema): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            PipelineEngineFailed::new().unexpected_schema().into(),
+            "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA",
+            "pipeline engine failed (unexpected schema)",
         ),
         (
             PipelineHostMismatch::new("amount", "amount", "x, y: z").into(),

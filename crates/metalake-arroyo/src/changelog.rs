@@ -24,16 +24,28 @@ pub enum Run {
 pub fn declared(schema: &Schema) -> Result<Fields, ChangelogError> {
     match schema.field_with_name("after").map(|f| f.data_type()) {
         Ok(DataType::Struct(fields)) => Ok(fields.clone()),
-        _ => Err(internal("the sink's input is not an updating table's")),
+        _ => Err(internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column("after")
+                .r#type("struct")
+                .unexpected_schema(),
+        )),
     }
 }
 
 /// `batch`, in Debezium's envelope, as runs in its order: an insert is its `after`, a delete its `before`, and an
 /// update a delete of the one then an insert of the other.
 pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
-    let op = column(batch, "op")?
-        .as_string_opt::<i32>()
-        .ok_or_else(|| internal("op is not Utf8"))?;
+    let op = column(batch, "op")?.as_string_opt::<i32>().ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column("op")
+                .r#type("Utf8")
+                .unexpected_schema(),
+        )
+    })?;
     let mut kinds: Vec<(bool, u32)> = Vec::with_capacity(op.len());
     for (row, change) in op.iter().enumerate() {
         let row = row as u32;
@@ -62,9 +74,15 @@ pub fn runs(batch: &RecordBatch) -> Result<Vec<Run>, ChangelogError> {
 }
 
 fn side<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a StructArray, ChangelogError> {
-    column(batch, name)?
-        .as_struct_opt()
-        .ok_or_else(|| internal("before and after are not structs"))
+    column(batch, name)?.as_struct_opt().ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column(name)
+                .r#type("struct")
+                .unexpected_schema(),
+        )
+    })
 }
 
 /// The rows of `side`, a struct of the declared columns, at `indices`.
@@ -90,13 +108,18 @@ fn rows(side: &StructArray, indices: &UInt32Array) -> Result<RecordBatch, Change
 }
 
 fn column<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, ChangelogError> {
-    batch
-        .column_by_name(name)
-        .ok_or_else(|| internal(&format!("the sink's input has no {name}")))
+    batch.column_by_name(name).ok_or_else(|| {
+        internal(
+            metalake_errors::PipelineEngineFailed::new()
+                .part("sink-input")
+                .column(name)
+                .missing_column(),
+        )
+    })
 }
 
-fn internal(message: &str) -> ChangelogError {
-    Report::new(metalake_errors::PipelineEngineFailed::new(message))
+fn internal(condition: metalake_errors::PipelineEngineFailed) -> ChangelogError {
+    Report::new(condition)
 }
 
 #[cfg(test)]

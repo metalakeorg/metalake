@@ -110,7 +110,7 @@ impl MetaLakeSourceFunc {
                 let from = from.ok_or_else(|| {
                     core(
                         &name,
-                        metalake::Error::new(metalake_errors::PipelineEngineFailed::new("planned with no start time")),
+                        metalake::Error::new(metalake_errors::PipelineEngineFailed::new().no_start_time()),
                     )
                 })?;
                 let start = match self.source.start {

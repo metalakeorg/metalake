@@ -6040,6 +6040,34 @@
    },
    "firma_provisional": true
   },
+  "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
+  "PIPELINE_ENGINE_FAILED.MISSING_COLUMN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
+  "PIPELINE_ENGINE_FAILED.NO_START_TIME": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
+  "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58M05",
+   "estado": "activo"
+  },
   "PIPELINE_HOST_MISMATCH": {
    "tipo": "condicion",
    "claves": [

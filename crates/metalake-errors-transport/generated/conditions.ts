@@ -1484,10 +1484,15 @@ export interface PipelineAlreadyExists {
   params: { pipeline: string };
 }
 
-/** `PIPELINE_ENGINE_FAILED`: pipeline engine failed: <cause> */
+/** `PIPELINE_ENGINE_FAILED`: pipeline engine failed[, part <part>][, column <column>][, type <type>][: <cause>] */
 export interface PipelineEngineFailed {
-  condition: 'PIPELINE_ENGINE_FAILED';
-  params: { cause: string };
+  condition:
+    | 'PIPELINE_ENGINE_FAILED'
+    | 'PIPELINE_ENGINE_FAILED.CONTROLLER_GONE'
+    | 'PIPELINE_ENGINE_FAILED.MISSING_COLUMN'
+    | 'PIPELINE_ENGINE_FAILED.NO_START_TIME'
+    | 'PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA';
+  params: { part?: string; column?: string; type?: string; cause?: string };
 }
 
 /** `PIPELINE_HOST_MISMATCH`: pipeline <pipeline> host mismatch: host <host>, expected <expected> */
