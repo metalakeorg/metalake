@@ -432,9 +432,13 @@ mod tests {
     #[test]
     fn repeatable_conditions() {
         use metalake_errors::{Cause, PostgresConnectionLost, PostgresError, PostgresSerializationFailed};
+        use metalake_errors_transport::generado::concept::Concept;
+        use metalake_errors_transport::report::FrameKind;
         let serialization = Error::new(PostgresSerializationFailed::new("40001", Cause::from("x")));
         assert!(repeatable(&serialization, false));
-        let refused = Error::new(PostgresSerializationFailed::new("40001", Cause::from("x")).rule("DV-4"));
+        // A refusal of the protocol carries its rule as the wire says it, a RULE frame.
+        let refused = Error::new(PostgresSerializationFailed::new("40001", Cause::from("x")))
+            .attach(FrameKind::object(Concept::Rule, "DV-4"));
         assert!(!repeatable(&refused, true));
         let lost = Error::new(PostgresConnectionLost::new(Cause::from("x")));
         assert!(repeatable(&lost, true));
