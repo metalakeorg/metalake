@@ -72,7 +72,7 @@ impl SchedulerSettings {
                 tunnel(Report::new(
                     MissingEngineVariable::new(("ballista").to_string())
                         .variable(environment::POSTGRES)
-                        .usage("the scheduler plans with the catalog"),
+                        .usage("scheduler"),
                 ))
             })?,
             bind,
@@ -106,7 +106,7 @@ impl ExecutorSettings {
             tunnel(Report::new(
                 MissingEngineVariable::new("ballista")
                     .variable(SCHEDULER)
-                    .usage("an executor registers with the scheduler"),
+                    .usage("executor"),
             ))
         })?;
         let catalog = catalog();
@@ -115,7 +115,7 @@ impl ExecutorSettings {
             return Err(tunnel(Report::new(
                 MissingEngineVariable::new("ballista")
                     .variable(WAREHOUSE)
-                    .usage("an executor without Postgres reads the warehouse it names"),
+                    .usage("executor"),
             )));
         }
         let number = |name: &str, default: usize| match var(name) {

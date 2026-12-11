@@ -142,9 +142,9 @@ impl Cluster {
             .stderr(Stdio::null())
             .status()
             .map_err(|e| {
-                metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
-                    metalake_errors::Cause::of(e),
-                ))
+                metalake_errors_transport::report::Report::new(
+                    metalake_errors::PostgresBinaryRunFailed::new().cause(metalake_errors::Cause::of(e)),
+                )
             })?;
         Ok(status.success())
     }
@@ -177,10 +177,8 @@ impl Cluster {
             thread::sleep(READY_POLL);
         }
         Err(self.with_log(
-            Error::new(PostgresBinaryRunFailed::new(Cause::from(format!(
-                "not ready after {READY_WAIT:?}"
-            ))))
-            .attach(FrameKind::operation("starting the lake's Postgres")),
+            Error::new(PostgresBinaryRunFailed::new().wait(READY_WAIT).timeout())
+                .attach(FrameKind::operation("starting the lake's Postgres")),
         ))
     }
 
@@ -265,7 +263,7 @@ impl Cluster {
         if code == 0 {
             return Ok(());
         }
-        let failure = Error::new(PostgresBinaryRunFailed::new(Cause::from(format!("exit code {code}"))))
+        let failure = Error::new(PostgresBinaryRunFailed::new().exit_code(code).exited())
             .attach(FrameKind::operation("starting the lake's Postgres"));
         Err(self.with_log(failure))
     }
@@ -313,7 +311,7 @@ impl Cluster {
         })?;
         let port = pid.lines().nth(3).map(str::trim).filter(|p| !p.is_empty());
         port.map(str::to_string).ok_or_else(|| {
-            Error::new(PostgresBinaryRunFailed::new(Cause::from("its PID file has no port")))
+            Error::new(PostgresBinaryRunFailed::new().malformed_pid_file())
                 .attach(FrameKind::operation("reading the lake's Postgres"))
         })
     }
@@ -452,9 +450,8 @@ fn run_inheriting_nothing(program: &Path, args: &[&OsStr]) -> Result<i32> {
         );
         if created == 0 {
             return Err(metalake_errors_transport::report::Report::new(
-                metalake_errors::PostgresBinaryRunFailed::new(metalake_errors::Cause::of(
-                    std::io::Error::last_os_error(),
-                )),
+                metalake_errors::PostgresBinaryRunFailed::new()
+                    .cause(metalake_errors::Cause::of(std::io::Error::last_os_error())),
             ));
         }
         WaitForSingleObject(process.process, INFINITE);
@@ -486,31 +483,30 @@ fn quoted(value: &str) -> String {
 fn run(what: &str, command: &mut Command) -> Result<()> {
     let output = env::temp_dir().join(format!("metalake-{}.out", Uuid::new_v4().simple()));
     let file = File::create(&output).map_err(|e| {
-        metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
-            metalake_errors::Cause::of(e),
-        ))
+        metalake_errors_transport::report::Report::new(
+            metalake_errors::PostgresBinaryRunFailed::new().cause(metalake_errors::Cause::of(e)),
+        )
     })?;
     let status = command
         .stdin(Stdio::null())
         .stdout(file.try_clone().map_err(|e| {
-            metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
-                metalake_errors::Cause::of(e),
-            ))
+            metalake_errors_transport::report::Report::new(
+                metalake_errors::PostgresBinaryRunFailed::new().cause(metalake_errors::Cause::of(e)),
+            )
         })?)
         .stderr(file)
         .status();
     let said = fs::read_to_string(&output).unwrap_or_default();
     let _ = fs::remove_file(&output);
     match status.map_err(|e| {
-        metalake_errors_transport::report::Report::new(metalake_errors::PostgresBinaryRunFailed::new(
-            metalake_errors::Cause::of(e),
-        ))
+        metalake_errors_transport::report::Report::new(
+            metalake_errors::PostgresBinaryRunFailed::new().cause(metalake_errors::Cause::of(e)),
+        )
     })? {
         status if status.success() => Ok(()),
-        status => Err(Error::new(PostgresBinaryRunFailed::new(Cause::from(format!(
-            "{status}: {}",
-            said.trim()
-        ))))
+        status => Err(Error::new(
+            PostgresBinaryRunFailed::new().cause(Cause::from(format!("{status}: {}", said.trim()))),
+        )
         .attach(FrameKind::operation(what))),
     }
 }

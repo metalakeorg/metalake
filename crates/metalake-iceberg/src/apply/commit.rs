@@ -202,9 +202,16 @@ async fn prepare(
                 false => on.files_at_paths(table, &paths, &ids).await?,
             };
             let conflict = || {
-                Refused::new(metalake_errors::IcebergCommitConflict::new(Into::<String>::into(
-                    "a file the commit removes is not visible on the ref",
-                )))
+                let gone = paths
+                    .iter()
+                    .find(|p| !found.iter().any(|(f, _)| f.as_deref() == Some(p.as_str())))
+                    .cloned()
+                    .or_else(|| {
+                        ids.iter()
+                            .find(|id| !found.iter().any(|(_, f)| f == *id))
+                            .map(i64::to_string)
+                    });
+                Refused::new(metalake_errors::ConcurrentFileRemove::new(gone.unwrap_or_default()).table(table.name()))
             };
             removed = resolved(&paths, &ids, &found).ok_or_else(conflict)?;
         } else if !proposed.removed.is_empty() {

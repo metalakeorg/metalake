@@ -89,7 +89,7 @@ impl Gcp {
                 })
                 .and_then(|json| read(&json, &path))
                 .map(Some),
-            (None, None) => Ok(gcloud_default().and_then(|json| read(&json, "gcloud's default").ok())),
+            (None, None) => Ok(gcloud_default().and_then(|(path, json)| read(&json, &path).ok())),
         };
         let metadata = var("GCE_METADATA_HOST").map_or_else(|| METADATA.to_string(), |host| format!("http://{host}"));
         Self { identity, metadata }
@@ -163,9 +163,11 @@ fn read(json: &str, from: &str) -> metalake_pg::Result<Identity> {
     })
 }
 
-/// gcloud's application default credentials, where it writes them.
-fn gcloud_default() -> Option<String> {
-    std::fs::read_to_string(default_file()?).ok()
+/// gcloud's application default credentials: the file where it writes them, and what it holds.
+fn gcloud_default() -> Option<(String, String)> {
+    let file = default_file()?;
+    let json = std::fs::read_to_string(&file).ok()?;
+    Some((file.display().to_string(), json))
 }
 
 /// The file of gcloud's application default credentials, if this machine has one.

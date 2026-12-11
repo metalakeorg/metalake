@@ -9,7 +9,7 @@ use arroyo_rpc::var_str::VarStr;
 use arroyo_rpc::{ConnectorOptions, FromOpts};
 use chrono::{DateTime, SecondsFormat, Utc};
 use datafusion::error::DataFusionError;
-use metalake_errors::{Cause, InvalidConnectorOption};
+use metalake_errors::{Cause, InvalidConnectorOption, InvalidNamespace};
 use metalake_errors_transport::report::Report;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -190,7 +190,8 @@ impl FromStr for StartMode {
             _ => Err(Report::new(
                 InvalidConnectorOption::new("source.start")
                     .value(s)
-                    .cause("one of 'snapshot' or 'latest'"),
+                    .expected("snapshot, latest")
+                    .unsupported_value(),
             )),
         }
     }
@@ -244,7 +245,7 @@ impl FromOpts for MetaLakeSink {
 /// A namespace as SQL writes it: levels separated by dots, a level in double quotes when it holds a dot or a quote, and
 /// a quote in it doubled. A level is any non-empty string (NS-1), so the quotes are what tells `"a.b"` from `a.b`.
 pub fn parse_namespace(text: &str) -> Result<Vec<String>, Report> {
-    let malformed = |why: &str| Report::new(InvalidConnectorOption::new("namespace").value(text).cause(why));
+    let malformed = |namespace: InvalidNamespace| Report::new(namespace);
     let mut levels = Vec::new();
     let mut chars = text.chars().peekable();
     loop {
@@ -259,24 +260,24 @@ pub fn parse_namespace(text: &str) -> Result<Vec<String>, Report> {
                     }
                     Some('"') => break,
                     Some(c) => level.push(c),
-                    None => return Err(malformed("a quote is not closed")),
+                    None => return Err(malformed(InvalidNamespace::new(text).unclosed_quote())),
                 }
             }
             if !matches!(chars.peek(), None | Some('.')) {
-                return Err(malformed("a quoted level is followed by more than a dot"));
+                return Err(malformed(InvalidNamespace::new(text).text_after_quote()));
             }
         } else {
             while let Some(&c) = chars.peek() {
                 match c {
                     '.' => break,
-                    '"' => return Err(malformed("a quote inside a level that isn't quoted")),
+                    '"' => return Err(malformed(InvalidNamespace::new(text).quote_in_level())),
                     _ => level.push(c),
                 }
                 chars.next();
             }
         }
         if level.is_empty() {
-            return Err(malformed("a level is empty"));
+            return Err(malformed(InvalidNamespace::new(text).empty_part()));
         }
         levels.push(level);
         if chars.next().is_none() {

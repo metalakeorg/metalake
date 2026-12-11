@@ -464,12 +464,9 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
         let Some((first, _)) = relative.split_once('/') else {
             if !(relative.starts_with('_') || relative.starts_with('.')) {
                 return Err(Error::new(
-                    InvalidRegisterSchemaSource::new(
-                        r.namespace.join("."),
-                        source.to_string(),
-                        "it holds files of its own: it is a table, which REGISTER TABLE takes",
-                    )
-                    .path(relative),
+                    InvalidRegisterSchemaSource::new(r.namespace.join("."), source.to_string())
+                        .path(relative)
+                        .files_at_root(),
                 ));
             }
             continue;
@@ -479,12 +476,9 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
         }
         if first.contains('=') {
             return Err(Error::new(
-                InvalidRegisterSchemaSource::new(
-                    r.namespace.join("."),
-                    source.to_string(),
-                    "it is partitioned: it is a table, which REGISTER TABLE takes",
-                )
-                .path(first),
+                InvalidRegisterSchemaSource::new(r.namespace.join("."), source.to_string())
+                    .path(first)
+                    .partitioned(),
             ));
         }
         names.push(first.to_string());
@@ -498,12 +492,9 @@ pub async fn register_schema(on: &Ref, storage: &Storage, r: &RegisterSchema<'_>
     for name in names {
         let outcome = if name.ends_with(".db") {
             Err(Error::new(
-                InvalidRegisterSchemaSource::new(
-                    r.namespace.join("."),
-                    source.to_string(),
-                    "a Hive database's directory: register it as a schema of its own",
-                )
-                .path(name.as_str()),
+                InvalidRegisterSchemaSource::new(r.namespace.join("."), source.to_string())
+                    .path(name.as_str())
+                    .hive_database(),
             ))
         } else {
             let table = Register {

@@ -482,6 +482,9 @@ params = []
 message = "certificate <certificate> not found (root file)[, file <file>][: <cause>]"
 params = []
 
+[conditions.CERTIFICATE_NOT_FOUND.sub.NO_CERTIFICATE]
+message = "certificate <certificate> not found (no certificate)[, file <file>][: <cause>]"
+params = []
 [conditions.CHANGE_FEED_ROWS_NOT_AVAILABLE]
 class = "condition"
 area = "sql_session"
@@ -1344,20 +1347,19 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "idempotency version mismatch: value <value>, expected <expected>"
+message = "idempotency version mismatch: value <value>[, expected <expected>]"
 params = [
   { name = "value", type = "value" },
-  { name = "expected", type = "value" },
+  { name = "expected", type = "value", optional = true },
 ]
 
 [conditions.IDEMPOTENCY_VERSION_MISMATCH.sub.MISSING_VERSION]
-message = "idempotency version mismatch (missing version): value <value>, expected <expected>"
+message = "idempotency version mismatch (missing version): value <value>[, expected <expected>]"
 params = []
 
 [conditions.IDEMPOTENCY_VERSION_MISMATCH.sub.UNEXPECTED_VERSION]
-message = "idempotency version mismatch (unexpected version): value <value>, expected <expected>"
+message = "idempotency version mismatch (unexpected version): value <value>[, expected <expected>]"
 params = []
-
 [conditions.INGEST_INPUT_READ_FAILED]
 class = "boundary"
 area = "io"
@@ -1637,8 +1639,9 @@ message = "internal error (lake): new ref not found"
 params = []
 
 [conditions.INTERNAL_ERROR_LAKE.sub.MALFORMED_TABLE_DEFINITION]
-message = "internal error (lake): malformed table definition[: <cause>]"
+message = "internal error (lake): malformed table definition[, part <part>][: <cause>]"
 params = [
+  { name = "part", type = "identifier", optional = true },
   { name = "cause", type = "cause", optional = true },
 ]
 
@@ -1887,14 +1890,32 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid change feed arguments: statement <statement>[, function <function>][, expected <expected>]: <cause>"
+message = "invalid change feed arguments: statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]"
 params = [
   { name = "statement", type = "sql" },
   { name = "function", type = "identifier", optional = true },
+  { name = "argument", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "count", type = "number", optional = true },
   { name = "expected", type = "value", optional = true },
-  { name = "cause", type = "cause" },
+  { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.INVALID_CHANGE_FEED_ARGUMENTS.sub.NOT_LITERALS]
+message = "invalid change feed arguments (not literals): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]"
+params = []
+
+[conditions.INVALID_CHANGE_FEED_ARGUMENTS.sub.NOT_A_SEQUENCE]
+message = "invalid change feed arguments (not a sequence): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]"
+params = []
+
+[conditions.INVALID_CHANGE_FEED_ARGUMENTS.sub.ARGUMENT_COUNT]
+message = "invalid change feed arguments (argument count): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]"
+params = []
+
+[conditions.INVALID_CHANGE_FEED_ARGUMENTS.sub.TABLE_NOT_STRING]
+message = "invalid change feed arguments (table not string): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]"
+params = []
 [conditions.INVALID_CHANGE_FEED_RANGE]
 class = "condition"
 area = "change_feed"
@@ -2074,25 +2095,29 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid connector option <option>[, value <value>][: <cause>]"
+message = "invalid connector option <option>[, value <value>][, expected <expected>][: <cause>]"
 params = [
   { name = "option", type = "identifier" },
   { name = "value", type = "value", optional = true },
+  { name = "expected", type = "value", optional = true },
   { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.INVALID_CONNECTOR_OPTION.sub.INVALID_ROLE]
-message = "invalid connector option <option> (invalid role)[, value <value>][: <cause>]"
+message = "invalid connector option <option> (invalid role)[, value <value>][, expected <expected>][: <cause>]"
 params = []
 
 [conditions.INVALID_CONNECTOR_OPTION.sub.MALFORMED_TIME]
-message = "invalid connector option <option> (malformed time)[, value <value>][: <cause>]"
+message = "invalid connector option <option> (malformed time)[, value <value>][, expected <expected>][: <cause>]"
 params = []
 
 [conditions.INVALID_CONNECTOR_OPTION.sub.INTENT_TTL_OUT_OF_RANGE]
-message = "invalid connector option <option> (intent ttl out of range)[, value <value>][: <cause>]"
+message = "invalid connector option <option> (intent ttl out of range)[, value <value>][, expected <expected>][: <cause>]"
 params = []
 
+[conditions.INVALID_CONNECTOR_OPTION.sub.UNSUPPORTED_VALUE]
+message = "invalid connector option <option> (unsupported value)[, value <value>][, expected <expected>][: <cause>]"
+params = []
 [conditions.INVALID_CREDENTIAL_METHOD]
 class = "condition"
 area = "lake_connection"
@@ -2465,6 +2490,17 @@ params = []
 message = "invalid namespace <namespace> (empty part)"
 params = []
 
+[conditions.INVALID_NAMESPACE.sub.UNCLOSED_QUOTE]
+message = "invalid namespace <namespace> (unclosed quote)"
+params = []
+
+[conditions.INVALID_NAMESPACE.sub.TEXT_AFTER_QUOTE]
+message = "invalid namespace <namespace> (text after quote)"
+params = []
+
+[conditions.INVALID_NAMESPACE.sub.QUOTE_IN_LEVEL]
+message = "invalid namespace <namespace> (quote in level)"
+params = []
 [conditions.INVALID_NAME_MAPPING]
 class = "condition"
 area = "core"
@@ -2568,15 +2604,19 @@ sqlstate = "42602"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>]"
+message = "invalid partition field syntax[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>]"
 params = [
-  { name = "partition_field", type = "identifier" },
+  { name = "partition_field", type = "identifier", optional = true },
+  { name = "part", type = "identifier", optional = true },
   { name = "found", type = "sql", optional = true },
   { name = "expected", type = "value", optional = true },
   { name = "function", type = "identifier", optional = true },
   { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.INVALID_PARTITION_FIELD_SYNTAX.sub.EXPECTED_NAME]
+message = "invalid partition field syntax (expected name)[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>]"
+params = []
 [conditions.INVALID_PARTITION_TRANSFORM]
 class = "condition"
 area = "partitions"
@@ -2689,15 +2729,26 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>]: <cause>"
+message = "invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>][: <cause>]"
 params = [
   { name = "schema", type = "qualified_name" },
   { name = "value", type = "value" },
   { name = "path", type = "path", optional = true },
   { name = "expected", type = "value", optional = true },
-  { name = "cause", type = "cause" },
+  { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.INVALID_REGISTER_SCHEMA_SOURCE.sub.FILES_AT_ROOT]
+message = "invalid register schema <schema> source (files at root): value <value>[, path <path>][, expected <expected>][: <cause>]"
+params = []
+
+[conditions.INVALID_REGISTER_SCHEMA_SOURCE.sub.PARTITIONED]
+message = "invalid register schema <schema> source (partitioned): value <value>[, path <path>][, expected <expected>][: <cause>]"
+params = []
+
+[conditions.INVALID_REGISTER_SCHEMA_SOURCE.sub.HIVE_DATABASE]
+message = "invalid register schema <schema> source (hive database): value <value>[, path <path>][, expected <expected>][: <cause>]"
+params = []
 [conditions.INVALID_REGISTER_SYNTAX]
 class = "condition"
 area = "register"
@@ -2832,6 +2883,9 @@ params = []
 message = "invalid statement <statement> syntax (pipeline options)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
 params = []
 
+[conditions.INVALID_STATEMENT_SYNTAX.sub.MISSING_OPTION_VALUE]
+message = "invalid statement <statement> syntax (missing option value)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+params = []
 [conditions.INVALID_TABLE_PATH]
 class = "condition"
 area = "core"
@@ -2872,11 +2926,18 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid ui token: <reason>"
+message = "invalid ui token[, count <count>]"
 params = [
-  { name = "reason", type = "value" },
+  { name = "count", type = "number", optional = true },
 ]
 
+[conditions.INVALID_UI_TOKEN.sub.TOO_SHORT]
+message = "invalid ui token (too short)[, count <count>]"
+params = []
+
+[conditions.INVALID_UI_TOKEN.sub.INVALID_CHARACTERS]
+message = "invalid ui token (invalid characters)[, count <count>]"
+params = []
 [conditions.INVALID_USING_SYNTAX]
 class = "condition"
 area = "engines"
@@ -3094,12 +3155,15 @@ sqlstate = "22P02"
 kind = "failed"
 retry = "never"
 http = 500
-message = "malformed connection string tls: value <value>: <cause>"
+message = "malformed connection string tls[, value <value>]: <cause>"
 params = [
-  { name = "value", type = "value" },
+  { name = "value", type = "value", optional = true },
   { name = "cause", type = "cause" },
 ]
 
+[conditions.MALFORMED_CONNECTION_STRING_TLS.sub.CATALOG]
+message = "malformed connection string tls (catalog)[, value <value>]: <cause>"
+params = []
 [conditions.MALFORMED_CURSOR_FILE]
 class = "condition"
 area = "change_feed"
@@ -3603,11 +3667,32 @@ sqlstate = "58000"
 kind = "failed"
 retry = "never"
 http = 500
-message = "notebook start failed: <cause>"
+message = "notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>]"
 params = [
-  { name = "cause", type = "cause" },
+  { name = "exit_code", type = "number", optional = true },
+  { name = "wait", type = "duration", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.NOTEBOOK_START_FAILED.sub.PYTHON_NOT_FOUND]
+message = "notebook start failed (python not found)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
+
+[conditions.NOTEBOOK_START_FAILED.sub.SPAWN_FAILED]
+message = "notebook start failed (spawn failed)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
+
+[conditions.NOTEBOOK_START_FAILED.sub.UI_ENDING]
+message = "notebook start failed (ui ending)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
+
+[conditions.NOTEBOOK_START_FAILED.sub.EXITED]
+message = "notebook start failed (exited)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
+
+[conditions.NOTEBOOK_START_FAILED.sub.TIMEOUT]
+message = "notebook start failed (timeout)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
 [conditions.NOTEBOOK_UNAVAILABLE]
 class = "boundary"
 area = "jupyterlab"
@@ -3783,12 +3868,12 @@ sqlstate = "55P03"
 kind = "usage"
 retry = "call"
 http = 409
-message = "pipeline <pipeline> lock not available: <cause>"
+message = "pipeline <pipeline> lock not available[, host <host>][: <cause>]"
 params = [
   { name = "pipeline", type = "identifier" },
-  { name = "cause", type = "cause" },
+  { name = "host", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
-
 [conditions.PIPELINE_NOT_FOUND]
 class = "condition"
 area = "pipelines"
@@ -3947,11 +4032,24 @@ sqlstate = "58030"
 kind = "failed"
 retry = "never"
 http = 500
-message = "postgres binary run failed: <cause>"
+message = "postgres binary run failed[, exit code <exit_code>][, wait <wait>][: <cause>]"
 params = [
-  { name = "cause", type = "cause" },
+  { name = "exit_code", type = "number", optional = true },
+  { name = "wait", type = "duration", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.POSTGRES_BINARY_RUN_FAILED.sub.TIMEOUT]
+message = "postgres binary run failed (timeout)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
+
+[conditions.POSTGRES_BINARY_RUN_FAILED.sub.EXITED]
+message = "postgres binary run failed (exited)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
+
+[conditions.POSTGRES_BINARY_RUN_FAILED.sub.MALFORMED_PID_FILE]
+message = "postgres binary run failed (malformed pid file)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+params = []
 [conditions.POSTGRES_BINARY_VERSION_MISMATCH]
 class = "condition"
 area = "local"
@@ -4793,11 +4891,10 @@ sqlstate = "0A000"
 kind = "usage"
 retry = "never"
 http = 400
-message = "unsupported distributed row positions: statement <statement>"
+message = "unsupported distributed row positions[, statement <statement>]"
 params = [
-  { name = "statement", type = "sql" },
+  { name = "statement", type = "sql", optional = true },
 ]
-
 [conditions.UNSUPPORTED_ENGINE_POINT]
 class = "condition"
 area = "engines"

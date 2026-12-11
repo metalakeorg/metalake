@@ -136,12 +136,12 @@ impl Writer {
         match (&self.options.app_id, version) {
             (Some(_), None) => {
                 return Err(Error::new(
-                    IdempotencyVersionMismatch::new(format!("{version:?}"), "a version").missing_version(),
+                    IdempotencyVersionMismatch::new(format!("{version:?}")).missing_version(),
                 ));
             }
             (None, Some(_)) => {
                 return Err(Error::new(
-                    IdempotencyVersionMismatch::new(format!("{version:?}"), "no version").unexpected_version(),
+                    IdempotencyVersionMismatch::new(format!("{version:?}")).unexpected_version(),
                 ));
             }
             (Some(_), Some(v)) if self.version.is_some_and(|stored| v <= stored) => return Ok(Wrote::Skipped),

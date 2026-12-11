@@ -542,7 +542,7 @@ begin
 end $$;
 
 -- CERTIFICATE_NOT_FOUND: SQLSTATE 08001 · failed · never. Optional: file, cause. Subconditions, by `reason`:
--- SYSTEM_ROOTS, ROOT_FILE.
+-- SYSTEM_ROOTS, ROOT_FILE, NO_CERTIFICATE.
 create or replace function @schema@.raise_certificate_not_found(
   certificate text,
   file text default null,
@@ -554,10 +554,11 @@ declare
   template text := case reason
     when 'SYSTEM_ROOTS' then 'certificate <certificate> not found (system roots)[, file <file>][: <cause>]'
     when 'ROOT_FILE' then 'certificate <certificate> not found (root file)[, file <file>][: <cause>]'
+    when 'NO_CERTIFICATE' then 'certificate <certificate> not found (no certificate)[, file <file>][: <cause>]'
     else 'certificate <certificate> not found[, file <file>][: <cause>]'
   end;
 begin
-  if reason is not null and reason not in ('SYSTEM_ROOTS', 'ROOT_FILE') then
+  if reason is not null and reason not in ('SYSTEM_ROOTS', 'ROOT_FILE', 'NO_CERTIFICATE') then
     raise exception 'CERTIFICATE_NOT_FOUND has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using
@@ -1567,19 +1568,19 @@ begin
     )::text;
 end $$;
 
--- IDEMPOTENCY_VERSION_MISMATCH: SQLSTATE 22023 · usage · never. Subconditions, by `reason`: MISSING_VERSION,
--- UNEXPECTED_VERSION.
+-- IDEMPOTENCY_VERSION_MISMATCH: SQLSTATE 22023 · usage · never. Optional: expected. Subconditions, by `reason`:
+-- MISSING_VERSION, UNEXPECTED_VERSION.
 create or replace function @schema@.raise_idempotency_version_mismatch(
   value text,
-  expected text,
+  expected text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'MISSING_VERSION' then 'idempotency version mismatch (missing version): value <value>, expected <expected>'
-    when 'UNEXPECTED_VERSION' then 'idempotency version mismatch (unexpected version): value <value>, expected <expected>'
-    else 'idempotency version mismatch: value <value>, expected <expected>'
+    when 'MISSING_VERSION' then 'idempotency version mismatch (missing version): value <value>[, expected <expected>]'
+    when 'UNEXPECTED_VERSION' then 'idempotency version mismatch (unexpected version): value <value>[, expected <expected>]'
+    else 'idempotency version mismatch: value <value>[, expected <expected>]'
   end;
 begin
   if reason is not null and reason not in ('MISSING_VERSION', 'UNEXPECTED_VERSION') then
@@ -1764,7 +1765,7 @@ begin
 end $$;
 
 -- INTERNAL_ERROR_LAKE: SQLSTATE XX000 · failed · never. Optional: value, field, engine_type, key, point, seq, table,
--- snapshot, cause. Subconditions, by `reason`: MALFORMED_PARTITION_FIELD, PARTITION_SOURCE_NOT_FOUND,
+-- snapshot, part, cause. Subconditions, by `reason`: MALFORMED_PARTITION_FIELD, PARTITION_SOURCE_NOT_FOUND,
 -- MISSING_NESTED_FIELD, MALFORMED_COMMIT_CHANGE, COMMIT_TIME_OUT_OF_RANGE, TABLE_SNAPSHOT_NOT_FOUND,
 -- TABLE_DEFINITION_NOT_FOUND, NEW_REF_NOT_FOUND, MALFORMED_TABLE_DEFINITION.
 create or replace function @schema@.raise_internal_error_lake(
@@ -1776,6 +1777,7 @@ create or replace function @schema@.raise_internal_error_lake(
   seq bigint default null,
   "table" text default null,
   snapshot bigint default null,
+  part text default null,
   cause text default null,
   reason text default null
 ) returns void
@@ -1790,7 +1792,7 @@ declare
     when 'TABLE_SNAPSHOT_NOT_FOUND' then 'internal error (lake): table snapshot not found: table <table>, snapshot <snapshot>'
     when 'TABLE_DEFINITION_NOT_FOUND' then 'internal error (lake): table definition not found'
     when 'NEW_REF_NOT_FOUND' then 'internal error (lake): new ref not found'
-    when 'MALFORMED_TABLE_DEFINITION' then 'internal error (lake): malformed table definition[: <cause>]'
+    when 'MALFORMED_TABLE_DEFINITION' then 'internal error (lake): malformed table definition[, part <part>][: <cause>]'
     else 'internal error (lake)'
   end;
 begin
@@ -1801,13 +1803,13 @@ begin
     errcode = 'XX000',
     message = @schema@.render(template, jsonb_build_object(
       'value', value, 'field', field, 'engine_type', engine_type, 'key', array_to_string(key, ', '), 'point', point,
-      'seq', seq::text, 'table', "table", 'snapshot', snapshot::text, 'cause', cause
+      'seq', seq::text, 'table', "table", 'snapshot', snapshot::text, 'part', part, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'INTERNAL_ERROR_LAKE' else 'INTERNAL_ERROR_LAKE.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object(
         'value', value, 'field', field, 'engine_type', engine_type, 'key', to_jsonb(key)::text, 'point', point,
-        'seq', seq::text, 'table', "table", 'snapshot', snapshot::text, 'cause', cause
+        'seq', seq::text, 'table', "table", 'snapshot', snapshot::text, 'part', part, 'cause', cause
       ))
     )::text;
 end $$;
@@ -2035,24 +2037,42 @@ begin
     )::text;
 end $$;
 
--- INVALID_CHANGE_FEED_ARGUMENTS: SQLSTATE 22023 · usage · never. Optional: function, expected.
+-- INVALID_CHANGE_FEED_ARGUMENTS: SQLSTATE 22023 · usage · never. Optional: function, argument, value, count, expected,
+-- cause. Subconditions, by `reason`: NOT_LITERALS, NOT_A_SEQUENCE, ARGUMENT_COUNT, TABLE_NOT_STRING.
 create or replace function @schema@.raise_invalid_change_feed_arguments(
   statement text,
-  cause text,
   function text default null,
-  expected text default null
+  argument text default null,
+  value text default null,
+  count bigint default null,
+  expected text default null,
+  cause text default null,
+  reason text default null
 ) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'NOT_LITERALS' then 'invalid change feed arguments (not literals): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]'
+    when 'NOT_A_SEQUENCE' then 'invalid change feed arguments (not a sequence): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]'
+    when 'ARGUMENT_COUNT' then 'invalid change feed arguments (argument count): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]'
+    when 'TABLE_NOT_STRING' then 'invalid change feed arguments (table not string): statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]'
+    else 'invalid change feed arguments: statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('NOT_LITERALS', 'NOT_A_SEQUENCE', 'ARGUMENT_COUNT', 'TABLE_NOT_STRING') then
+    raise exception 'INVALID_CHANGE_FEED_ARGUMENTS has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '22023',
-    message = @schema@.render('invalid change feed arguments: statement <statement>[, function <function>][, expected <expected>]: <cause>', jsonb_build_object(
-      'statement', statement, 'function', function, 'expected', expected, 'cause', cause
+    message = @schema@.render(template, jsonb_build_object(
+      'statement', statement, 'function', function, 'argument', argument, 'value', value, 'count', count::text,
+      'expected', expected, 'cause', cause
     )),
     detail = jsonb_build_object(
-      'condition', 'INVALID_CHANGE_FEED_ARGUMENTS',
+      'condition', case when reason is null then 'INVALID_CHANGE_FEED_ARGUMENTS' else 'INVALID_CHANGE_FEED_ARGUMENTS.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object(
-        'statement', statement, 'function', function, 'expected', expected, 'cause', cause
+        'statement', statement, 'function', function, 'argument', argument, 'value', value, 'count', count::text,
+        'expected', expected, 'cause', cause
       ))
     )::text;
 end $$;
@@ -2271,32 +2291,38 @@ begin
     )::text;
 end $$;
 
--- INVALID_CONNECTOR_OPTION: SQLSTATE 22023 · usage · never. Optional: value, cause. Subconditions, by `reason`:
--- INVALID_ROLE, MALFORMED_TIME, INTENT_TTL_OUT_OF_RANGE.
+-- INVALID_CONNECTOR_OPTION: SQLSTATE 22023 · usage · never. Optional: value, expected, cause. Subconditions, by
+-- `reason`: INVALID_ROLE, MALFORMED_TIME, INTENT_TTL_OUT_OF_RANGE, UNSUPPORTED_VALUE.
 create or replace function @schema@.raise_invalid_connector_option(
   option text,
   value text default null,
+  expected text default null,
   cause text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'INVALID_ROLE' then 'invalid connector option <option> (invalid role)[, value <value>][: <cause>]'
-    when 'MALFORMED_TIME' then 'invalid connector option <option> (malformed time)[, value <value>][: <cause>]'
-    when 'INTENT_TTL_OUT_OF_RANGE' then 'invalid connector option <option> (intent ttl out of range)[, value <value>][: <cause>]'
-    else 'invalid connector option <option>[, value <value>][: <cause>]'
+    when 'INVALID_ROLE' then 'invalid connector option <option> (invalid role)[, value <value>][, expected <expected>][: <cause>]'
+    when 'MALFORMED_TIME' then 'invalid connector option <option> (malformed time)[, value <value>][, expected <expected>][: <cause>]'
+    when 'INTENT_TTL_OUT_OF_RANGE' then 'invalid connector option <option> (intent ttl out of range)[, value <value>][, expected <expected>][: <cause>]'
+    when 'UNSUPPORTED_VALUE' then 'invalid connector option <option> (unsupported value)[, value <value>][, expected <expected>][: <cause>]'
+    else 'invalid connector option <option>[, value <value>][, expected <expected>][: <cause>]'
   end;
 begin
-  if reason is not null and reason not in ('INVALID_ROLE', 'MALFORMED_TIME', 'INTENT_TTL_OUT_OF_RANGE') then
+  if reason is not null and reason not in ('INVALID_ROLE', 'MALFORMED_TIME', 'INTENT_TTL_OUT_OF_RANGE', 'UNSUPPORTED_VALUE') then
     raise exception 'INVALID_CONNECTOR_OPTION has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using
     errcode = '22023',
-    message = @schema@.render(template, jsonb_build_object('option', option, 'value', value, 'cause', cause)),
+    message = @schema@.render(template, jsonb_build_object(
+      'option', option, 'value', value, 'expected', expected, 'cause', cause
+    )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'INVALID_CONNECTOR_OPTION' else 'INVALID_CONNECTOR_OPTION.' || reason end,
-      'params', jsonb_strip_nulls(jsonb_build_object('option', option, 'value', value, 'cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'option', option, 'value', value, 'expected', expected, 'cause', cause
+      ))
     )::text;
 end $$;
 
@@ -2748,7 +2774,8 @@ begin
     )::text;
 end $$;
 
--- INVALID_NAMESPACE: SQLSTATE 42602 · usage · never. Subconditions, by `reason`: DUPLICATE, EMPTY_PART.
+-- INVALID_NAMESPACE: SQLSTATE 42602 · usage · never. Subconditions, by `reason`: DUPLICATE, EMPTY_PART, UNCLOSED_QUOTE,
+-- TEXT_AFTER_QUOTE, QUOTE_IN_LEVEL.
 create or replace function @schema@.raise_invalid_namespace(
   namespace text,
   reason text default null
@@ -2758,10 +2785,13 @@ declare
   template text := case reason
     when 'DUPLICATE' then 'invalid namespace <namespace> (duplicate)'
     when 'EMPTY_PART' then 'invalid namespace <namespace> (empty part)'
+    when 'UNCLOSED_QUOTE' then 'invalid namespace <namespace> (unclosed quote)'
+    when 'TEXT_AFTER_QUOTE' then 'invalid namespace <namespace> (text after quote)'
+    when 'QUOTE_IN_LEVEL' then 'invalid namespace <namespace> (quote in level)'
     else 'invalid namespace <namespace>'
   end;
 begin
-  if reason is not null and reason not in ('DUPLICATE', 'EMPTY_PART') then
+  if reason is not null and reason not in ('DUPLICATE', 'EMPTY_PART', 'UNCLOSED_QUOTE', 'TEXT_AFTER_QUOTE', 'QUOTE_IN_LEVEL') then
     raise exception 'INVALID_NAMESPACE has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using
@@ -2885,25 +2915,38 @@ begin
     )::text;
 end $$;
 
--- INVALID_PARTITION_FIELD_SYNTAX: SQLSTATE 42602 · usage · never. Optional: found, expected, function, cause.
+-- INVALID_PARTITION_FIELD_SYNTAX: SQLSTATE 42602 · usage · never. Optional: partition_field, part, found, expected,
+-- function, cause. Subconditions, by `reason`: EXPECTED_NAME.
 create or replace function @schema@.raise_invalid_partition_field_syntax(
-  partition_field text,
+  partition_field text default null,
+  part text default null,
   found text default null,
   expected text default null,
   function text default null,
-  cause text default null
+  cause text default null,
+  reason text default null
 ) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'EXPECTED_NAME' then 'invalid partition field syntax (expected name)[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>]'
+    else 'invalid partition field syntax[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('EXPECTED_NAME') then
+    raise exception 'INVALID_PARTITION_FIELD_SYNTAX has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '42602',
-    message = @schema@.render('invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>]', jsonb_build_object(
-      'partition_field', partition_field, 'found', found, 'expected', expected, 'function', function, 'cause', cause
+    message = @schema@.render(template, jsonb_build_object(
+      'partition_field', partition_field, 'part', part, 'found', found, 'expected', expected, 'function', function,
+      'cause', cause
     )),
     detail = jsonb_build_object(
-      'condition', 'INVALID_PARTITION_FIELD_SYNTAX',
+      'condition', case when reason is null then 'INVALID_PARTITION_FIELD_SYNTAX' else 'INVALID_PARTITION_FIELD_SYNTAX.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object(
-        'partition_field', partition_field, 'found', found, 'expected', expected, 'function', function, 'cause', cause
+        'partition_field', partition_field, 'part', part, 'found', found, 'expected', expected, 'function', function,
+        'cause', cause
       ))
     )::text;
 end $$;
@@ -3044,23 +3087,35 @@ begin
     )::text;
 end $$;
 
--- INVALID_REGISTER_SCHEMA_SOURCE: SQLSTATE 22023 · usage · never. Optional: path, expected.
+-- INVALID_REGISTER_SCHEMA_SOURCE: SQLSTATE 22023 · usage · never. Optional: path, expected, cause. Subconditions, by
+-- `reason`: FILES_AT_ROOT, PARTITIONED, HIVE_DATABASE.
 create or replace function @schema@.raise_invalid_register_schema_source(
   schema text,
   value text,
-  cause text,
   path text default null,
-  expected text default null
+  expected text default null,
+  cause text default null,
+  reason text default null
 ) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'FILES_AT_ROOT' then 'invalid register schema <schema> source (files at root): value <value>[, path <path>][, expected <expected>][: <cause>]'
+    when 'PARTITIONED' then 'invalid register schema <schema> source (partitioned): value <value>[, path <path>][, expected <expected>][: <cause>]'
+    when 'HIVE_DATABASE' then 'invalid register schema <schema> source (hive database): value <value>[, path <path>][, expected <expected>][: <cause>]'
+    else 'invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('FILES_AT_ROOT', 'PARTITIONED', 'HIVE_DATABASE') then
+    raise exception 'INVALID_REGISTER_SCHEMA_SOURCE has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '22023',
-    message = @schema@.render('invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>]: <cause>', jsonb_build_object(
+    message = @schema@.render(template, jsonb_build_object(
       'schema', schema, 'value', value, 'path', path, 'expected', expected, 'cause', cause
     )),
     detail = jsonb_build_object(
-      'condition', 'INVALID_REGISTER_SCHEMA_SOURCE',
+      'condition', case when reason is null then 'INVALID_REGISTER_SCHEMA_SOURCE' else 'INVALID_REGISTER_SCHEMA_SOURCE.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object(
         'schema', schema, 'value', value, 'path', path, 'expected', expected, 'cause', cause
       ))
@@ -3204,7 +3259,7 @@ begin
 end $$;
 
 -- INVALID_STATEMENT_SYNTAX: SQLSTATE 42601 · usage · never. Optional: clause, expected, kind, key. Subconditions, by
--- `reason`: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS.
+-- `reason`: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS, MISSING_OPTION_VALUE.
 create or replace function @schema@.raise_invalid_statement_syntax(
   statement text,
   clause text default null,
@@ -3219,10 +3274,11 @@ declare
     when 'PIPELINE' then 'invalid statement <statement> syntax (pipeline)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
     when 'PIPELINE_VERB' then 'invalid statement <statement> syntax (pipeline verb)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
     when 'PIPELINE_OPTIONS' then 'invalid statement <statement> syntax (pipeline options)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
+    when 'MISSING_OPTION_VALUE' then 'invalid statement <statement> syntax (missing option value)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
     else 'invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
   end;
 begin
-  if reason is not null and reason not in ('PIPELINE', 'PIPELINE_VERB', 'PIPELINE_OPTIONS') then
+  if reason is not null and reason not in ('PIPELINE', 'PIPELINE_VERB', 'PIPELINE_OPTIONS', 'MISSING_OPTION_VALUE') then
     raise exception 'INVALID_STATEMENT_SYNTAX has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using
@@ -3277,16 +3333,29 @@ begin
     )::text;
 end $$;
 
--- INVALID_UI_TOKEN: SQLSTATE 22023 · usage · never.
-create or replace function @schema@.raise_invalid_ui_token(reason text) returns void
+-- INVALID_UI_TOKEN: SQLSTATE 22023 · usage · never. Optional: count. Subconditions, by `reason`: TOO_SHORT,
+-- INVALID_CHARACTERS.
+create or replace function @schema@.raise_invalid_ui_token(
+  count bigint default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'TOO_SHORT' then 'invalid ui token (too short)[, count <count>]'
+    when 'INVALID_CHARACTERS' then 'invalid ui token (invalid characters)[, count <count>]'
+    else 'invalid ui token[, count <count>]'
+  end;
 begin
+  if reason is not null and reason not in ('TOO_SHORT', 'INVALID_CHARACTERS') then
+    raise exception 'INVALID_UI_TOKEN has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '22023',
-    message = @schema@.render('invalid ui token: <reason>', jsonb_build_object('reason', reason)),
+    message = @schema@.render(template, jsonb_build_object('count', count::text)),
     detail = jsonb_build_object(
-      'condition', 'INVALID_UI_TOKEN',
-      'params', jsonb_strip_nulls(jsonb_build_object('reason', reason))
+      'condition', case when reason is null then 'INVALID_UI_TOKEN' else 'INVALID_UI_TOKEN.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('count', count::text))
     )::text;
 end $$;
 
@@ -3553,17 +3622,28 @@ begin
     )::text;
 end $$;
 
--- MALFORMED_CONNECTION_STRING_TLS: SQLSTATE 22P02 · failed · never.
-create or replace function @schema@.raise_malformed_connection_string_tls(value text, cause text) returns void
+-- MALFORMED_CONNECTION_STRING_TLS: SQLSTATE 22P02 · failed · never. Optional: value. Subconditions, by `reason`:
+-- CATALOG.
+create or replace function @schema@.raise_malformed_connection_string_tls(
+  cause text,
+  value text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'CATALOG' then 'malformed connection string tls (catalog)[, value <value>]: <cause>'
+    else 'malformed connection string tls[, value <value>]: <cause>'
+  end;
 begin
+  if reason is not null and reason not in ('CATALOG') then
+    raise exception 'MALFORMED_CONNECTION_STRING_TLS has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '22P02',
-    message = @schema@.render('malformed connection string tls: value <value>: <cause>', jsonb_build_object(
-      'value', value, 'cause', cause
-    )),
+    message = @schema@.render(template, jsonb_build_object('value', value, 'cause', cause)),
     detail = jsonb_build_object(
-      'condition', 'MALFORMED_CONNECTION_STRING_TLS',
+      'condition', case when reason is null then 'MALFORMED_CONNECTION_STRING_TLS' else 'MALFORMED_CONNECTION_STRING_TLS.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object('value', value, 'cause', cause))
     )::text;
 end $$;
@@ -4169,16 +4249,34 @@ begin
     )::text;
 end $$;
 
--- NOTEBOOK_START_FAILED: SQLSTATE 58000 · failed · never.
-create or replace function @schema@.raise_notebook_start_failed(cause text) returns void
+-- NOTEBOOK_START_FAILED: SQLSTATE 58000 · failed · never. Optional: exit_code, wait, cause. Subconditions, by `reason`:
+-- PYTHON_NOT_FOUND, SPAWN_FAILED, UI_ENDING, EXITED, TIMEOUT.
+create or replace function @schema@.raise_notebook_start_failed(
+  exit_code bigint default null,
+  wait text default null,
+  cause text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'PYTHON_NOT_FOUND' then 'notebook start failed (python not found)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'SPAWN_FAILED' then 'notebook start failed (spawn failed)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'UI_ENDING' then 'notebook start failed (ui ending)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'EXITED' then 'notebook start failed (exited)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'TIMEOUT' then 'notebook start failed (timeout)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    else 'notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('PYTHON_NOT_FOUND', 'SPAWN_FAILED', 'UI_ENDING', 'EXITED', 'TIMEOUT') then
+    raise exception 'NOTEBOOK_START_FAILED has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '58000',
-    message = @schema@.render('notebook start failed: <cause>', jsonb_build_object('cause', cause)),
+    message = @schema@.render(template, jsonb_build_object('exit_code', exit_code::text, 'wait', wait, 'cause', cause)),
     detail = jsonb_build_object(
-      'condition', 'NOTEBOOK_START_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+      'condition', case when reason is null then 'NOTEBOOK_START_FAILED' else 'NOTEBOOK_START_FAILED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('exit_code', exit_code::text, 'wait', wait, 'cause', cause))
     )::text;
 end $$;
 
@@ -4380,18 +4478,22 @@ begin
     )::text;
 end $$;
 
--- PIPELINE_LOCK_NOT_AVAILABLE: SQLSTATE 55P03 · usage · call.
-create or replace function @schema@.raise_pipeline_lock_not_available(pipeline text, cause text) returns void
+-- PIPELINE_LOCK_NOT_AVAILABLE: SQLSTATE 55P03 · usage · call. Optional: host, cause.
+create or replace function @schema@.raise_pipeline_lock_not_available(
+  pipeline text,
+  host text default null,
+  cause text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '55P03',
-    message = @schema@.render('pipeline <pipeline> lock not available: <cause>', jsonb_build_object(
-      'pipeline', pipeline, 'cause', cause
+    message = @schema@.render('pipeline <pipeline> lock not available[, host <host>][: <cause>]', jsonb_build_object(
+      'pipeline', pipeline, 'host', host, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', 'PIPELINE_LOCK_NOT_AVAILABLE',
-      'params', jsonb_strip_nulls(jsonb_build_object('pipeline', pipeline, 'cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object('pipeline', pipeline, 'host', host, 'cause', cause))
     )::text;
 end $$;
 
@@ -4567,16 +4669,32 @@ begin
     )::text;
 end $$;
 
--- POSTGRES_BINARY_RUN_FAILED: SQLSTATE 58030 · failed · never.
-create or replace function @schema@.raise_postgres_binary_run_failed(cause text) returns void
+-- POSTGRES_BINARY_RUN_FAILED: SQLSTATE 58030 · failed · never. Optional: exit_code, wait, cause. Subconditions, by
+-- `reason`: TIMEOUT, EXITED, MALFORMED_PID_FILE.
+create or replace function @schema@.raise_postgres_binary_run_failed(
+  exit_code bigint default null,
+  wait text default null,
+  cause text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'TIMEOUT' then 'postgres binary run failed (timeout)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'EXITED' then 'postgres binary run failed (exited)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'MALFORMED_PID_FILE' then 'postgres binary run failed (malformed pid file)[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    else 'postgres binary run failed[, exit code <exit_code>][, wait <wait>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('TIMEOUT', 'EXITED', 'MALFORMED_PID_FILE') then
+    raise exception 'POSTGRES_BINARY_RUN_FAILED has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '58030',
-    message = @schema@.render('postgres binary run failed: <cause>', jsonb_build_object('cause', cause)),
+    message = @schema@.render(template, jsonb_build_object('exit_code', exit_code::text, 'wait', wait, 'cause', cause)),
     detail = jsonb_build_object(
-      'condition', 'POSTGRES_BINARY_RUN_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+      'condition', case when reason is null then 'POSTGRES_BINARY_RUN_FAILED' else 'POSTGRES_BINARY_RUN_FAILED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('exit_code', exit_code::text, 'wait', wait, 'cause', cause))
     )::text;
 end $$;
 
@@ -5607,13 +5725,15 @@ begin
     )::text;
 end $$;
 
--- UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: SQLSTATE 0A000 · usage · never.
-create or replace function @schema@.raise_unsupported_distributed_row_positions(statement text) returns void
+-- UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: SQLSTATE 0A000 · usage · never. Optional: statement.
+create or replace function @schema@.raise_unsupported_distributed_row_positions(
+  statement text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '0A000',
-    message = @schema@.render('unsupported distributed row positions: statement <statement>', jsonb_build_object(
+    message = @schema@.render('unsupported distributed row positions[, statement <statement>]', jsonb_build_object(
       'statement', statement
     )),
     detail = jsonb_build_object(

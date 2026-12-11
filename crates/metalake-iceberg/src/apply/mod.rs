@@ -14,10 +14,7 @@ pub type Refused = Report;
 /// That `on` takes commits: a branch does, a tag does not.
 pub fn writable(on: &metalake::Ref) -> Result<(), Refused> {
     match on.kind() {
-        "tag" => Err(Refused::new(metalake_errors::IcebergRefReadOnly::new(format!(
-            "{} is a tag, which no commit moves: connect to a branch to write",
-            on.name()
-        )))),
+        "tag" => Err(Refused::new(metalake_errors::IcebergRefReadOnly::new(on.name()))),
         _ => Ok(()),
     }
 }

@@ -78,7 +78,7 @@ export type InternalErrorLake =
   | { condition: 'INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND'; params: { table: string; snapshot: string } }
   | { condition: 'INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND'; params: Record<string, never> }
-  | { condition: 'INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION'; params: { cause?: string } };
+  | { condition: 'INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION'; params: { part?: string; cause?: string } };
 
 /** `INVALID_ENGINE_TYPE`: invalid engine type <engine_type>: known <known> */
 export interface InvalidEngineType {

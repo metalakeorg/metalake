@@ -34,17 +34,18 @@ impl Token {
     /// characters, each a letter, a digit, `-` or `_`.
     pub fn given(text: String) -> Result<Self, Refused> {
         if text.len() < MIN_LENGTH {
-            return Err(Refused::new(metalake_errors::InvalidUiToken::new(format!(
-                "a UI token has at least {MIN_LENGTH} characters"
-            ))));
+            let least = i64::try_from(MIN_LENGTH).unwrap_or(i64::MAX);
+            return Err(Refused::new(
+                metalake_errors::InvalidUiToken::new().count(least).too_short(),
+            ));
         }
         if !text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         {
-            return Err(Refused::new(metalake_errors::InvalidUiToken::new(
-                "a UI token holds letters, digits, `-` and `_` alone",
-            )));
+            return Err(Refused::new(
+                metalake_errors::InvalidUiToken::new().invalid_characters(),
+            ));
         }
         Ok(Token(text))
     }

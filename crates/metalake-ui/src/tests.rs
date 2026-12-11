@@ -1497,7 +1497,13 @@ mod jupyter {
     #[tokio::test]
     async fn without_python_said() {
         let notebook = Notebook::default();
-        assert!(notebook.start().await.unwrap_err().contains("without Python"));
+        assert!(
+            notebook
+                .start()
+                .await
+                .unwrap_err()
+                .is("NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND")
+        );
     }
 }
 

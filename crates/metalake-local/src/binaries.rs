@@ -75,7 +75,7 @@ impl Binaries {
             .tool("pg_ctl")
             .arg("--version")
             .output()
-            .map_err(|e| Error::new(PostgresBinaryRunFailed::new(Cause::of(e))))?;
+            .map_err(|e| Error::new(PostgresBinaryRunFailed::new().cause(Cause::of(e))))?;
         let version = String::from_utf8_lossy(&output.stdout);
         let major = version
             .split_whitespace()

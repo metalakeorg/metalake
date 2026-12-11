@@ -440,12 +440,7 @@ const ROOTS: &str = "root.crt";
 /// The catalog's connection string as a pipeline is given it: roots that are a file of this machine, which a container
 /// does not see, copied into its home, and named where the pipeline sees that home, `seen`.
 fn rooted(postgres: &str, home: &Path, seen: &str) -> Result<String> {
-    let invalid = |e: metalake_pg::Error| {
-        Error::new(MalformedConnectionStringTls::new(
-            "the catalog's connection string",
-            Cause::of(e),
-        ))
-    };
+    let invalid = |e: metalake_pg::Error| Error::new(MalformedConnectionStringTls::new(Cause::of(e)).catalog());
     let (rest, mut tls) = metalake_pg::tls::split(postgres).map_err(invalid)?;
     let metalake_pg::tls::Roots::File(file) = &tls.roots else {
         return Ok(postgres.to_string());

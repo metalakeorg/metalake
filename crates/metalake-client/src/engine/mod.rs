@@ -308,10 +308,14 @@ impl EngineConfig {
                             .unsupported_scheme(),
                     ));
                 }
-                if !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
+                let given = [
+                    ("user", !url.username().is_empty()),
+                    ("password", url.password().is_some()),
+                    ("query", url.query().is_some()),
+                ];
+                if let Some(part) = given.into_iter().find_map(|(part, given)| given.then_some(part)) {
                     return Err(Error::new(
-                        UnexpectedEngineUrlPart::new("user, password or query")
-                            .engine_type(format!("{:?}", self.kind).to_lowercase()),
+                        UnexpectedEngineUrlPart::new(part).engine_type(format!("{:?}", self.kind).to_lowercase()),
                     ));
                 }
                 let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));

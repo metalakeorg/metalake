@@ -215,7 +215,8 @@ export interface CertificateNotFound {
   condition:
     | 'CERTIFICATE_NOT_FOUND'
     | 'CERTIFICATE_NOT_FOUND.SYSTEM_ROOTS'
-    | 'CERTIFICATE_NOT_FOUND.ROOT_FILE';
+    | 'CERTIFICATE_NOT_FOUND.ROOT_FILE'
+    | 'CERTIFICATE_NOT_FOUND.NO_CERTIFICATE';
   params: { certificate: string; file?: string; cause?: string };
 }
 
@@ -564,13 +565,13 @@ export interface IdempotencyKeyTaken {
   params: { key: string; table: string };
 }
 
-/** `IDEMPOTENCY_VERSION_MISMATCH`: idempotency version mismatch: value <value>, expected <expected> */
+/** `IDEMPOTENCY_VERSION_MISMATCH`: idempotency version mismatch: value <value>[, expected <expected>] */
 export interface IdempotencyVersionMismatch {
   condition:
     | 'IDEMPOTENCY_VERSION_MISMATCH'
     | 'IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION'
     | 'IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION';
-  params: { value: string; expected: string };
+  params: { value: string; expected?: string };
 }
 
 /** `INGEST_INPUT_READ_FAILED`: ingest input read failed: <cause> */
@@ -629,7 +630,7 @@ export type InternalErrorLake =
   | { condition: 'INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND'; params: { table: string; snapshot: string } }
   | { condition: 'INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND'; params: Record<string, never> }
   | { condition: 'INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND'; params: Record<string, never> }
-  | { condition: 'INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION'; params: { cause?: string } };
+  | { condition: 'INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION'; params: { part?: string; cause?: string } };
 
 /** `INTERNAL_ERROR_PIPELINE`: internal error (pipeline) */
 export type InternalErrorPipeline =
@@ -692,10 +693,15 @@ export interface InvalidCatalogName {
   params: { catalog: string; namespace?: string };
 }
 
-/** `INVALID_CHANGE_FEED_ARGUMENTS`: invalid change feed arguments: statement <statement>[, function <function>][, expected <expected>]: <cause> */
+/** `INVALID_CHANGE_FEED_ARGUMENTS`: invalid change feed arguments: statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>] */
 export interface InvalidChangeFeedArguments {
-  condition: 'INVALID_CHANGE_FEED_ARGUMENTS';
-  params: { statement: string; function?: string; expected?: string; cause: string };
+  condition:
+    | 'INVALID_CHANGE_FEED_ARGUMENTS'
+    | 'INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS'
+    | 'INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE'
+    | 'INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT'
+    | 'INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING';
+  params: { statement: string; function?: string; argument?: string; value?: string; count?: string; expected?: string; cause?: string };
 }
 
 /** `INVALID_CHANGE_FEED_RANGE`: invalid change feed range: table <table>, after <after>, until <until>[, path <path>] */
@@ -767,14 +773,15 @@ export interface InvalidConnectorColumns {
   params: { column?: string; table?: string; cause?: string };
 }
 
-/** `INVALID_CONNECTOR_OPTION`: invalid connector option <option>[, value <value>][: <cause>] */
+/** `INVALID_CONNECTOR_OPTION`: invalid connector option <option>[, value <value>][, expected <expected>][: <cause>] */
 export interface InvalidConnectorOption {
   condition:
     | 'INVALID_CONNECTOR_OPTION'
     | 'INVALID_CONNECTOR_OPTION.INVALID_ROLE'
     | 'INVALID_CONNECTOR_OPTION.MALFORMED_TIME'
-    | 'INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE';
-  params: { option: string; value?: string; cause?: string };
+    | 'INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE'
+    | 'INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE';
+  params: { option: string; value?: string; expected?: string; cause?: string };
 }
 
 /** `INVALID_CREDENTIAL_METHOD`: invalid credential <credential> method: value <value>[, known <known>] */
@@ -931,7 +938,10 @@ export interface InvalidNamespace {
   condition:
     | 'INVALID_NAMESPACE'
     | 'INVALID_NAMESPACE.DUPLICATE'
-    | 'INVALID_NAMESPACE.EMPTY_PART';
+    | 'INVALID_NAMESPACE.EMPTY_PART'
+    | 'INVALID_NAMESPACE.UNCLOSED_QUOTE'
+    | 'INVALID_NAMESPACE.TEXT_AFTER_QUOTE'
+    | 'INVALID_NAMESPACE.QUOTE_IN_LEVEL';
   params: { namespace: string };
 }
 
@@ -974,10 +984,12 @@ export interface InvalidPartitionField {
   params: { partition_field?: string; column?: string; type?: string; partition_spec?: string };
 }
 
-/** `INVALID_PARTITION_FIELD_SYNTAX`: invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>] */
+/** `INVALID_PARTITION_FIELD_SYNTAX`: invalid partition field syntax[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>] */
 export interface InvalidPartitionFieldSyntax {
-  condition: 'INVALID_PARTITION_FIELD_SYNTAX';
-  params: { partition_field: string; found?: string; expected?: string; function?: string; cause?: string };
+  condition:
+    | 'INVALID_PARTITION_FIELD_SYNTAX'
+    | 'INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME';
+  params: { partition_field?: string; part?: string; found?: string; expected?: string; function?: string; cause?: string };
 }
 
 /** `INVALID_PARTITION_TRANSFORM`: invalid partition transform: partition field <partition_field>[, value <value>] */
@@ -1025,10 +1037,14 @@ export interface InvalidRegisterPartitionField {
   params: { partition_field: string; column?: string; type?: string; value?: string };
 }
 
-/** `INVALID_REGISTER_SCHEMA_SOURCE`: invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>]: <cause> */
+/** `INVALID_REGISTER_SCHEMA_SOURCE`: invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>][: <cause>] */
 export interface InvalidRegisterSchemaSource {
-  condition: 'INVALID_REGISTER_SCHEMA_SOURCE';
-  params: { schema: string; value: string; path?: string; expected?: string; cause: string };
+  condition:
+    | 'INVALID_REGISTER_SCHEMA_SOURCE'
+    | 'INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT'
+    | 'INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED'
+    | 'INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE';
+  params: { schema: string; value: string; path?: string; expected?: string; cause?: string };
 }
 
 /** `INVALID_REGISTER_SYNTAX`: invalid register syntax: statement <statement>[, clause <clause>] */
@@ -1080,7 +1096,8 @@ export interface InvalidStatementSyntax {
     | 'INVALID_STATEMENT_SYNTAX'
     | 'INVALID_STATEMENT_SYNTAX.PIPELINE'
     | 'INVALID_STATEMENT_SYNTAX.PIPELINE_VERB'
-    | 'INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS';
+    | 'INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS'
+    | 'INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE';
   params: { statement: string; clause?: string; expected?: string; kind?: string; key?: string };
 }
 
@@ -1099,10 +1116,13 @@ export interface InvalidTypeParameter {
   params: { type: string; value: string };
 }
 
-/** `INVALID_UI_TOKEN`: invalid ui token: <reason> */
+/** `INVALID_UI_TOKEN`: invalid ui token[, count <count>] */
 export interface InvalidUiToken {
-  condition: 'INVALID_UI_TOKEN';
-  params: { reason: string };
+  condition:
+    | 'INVALID_UI_TOKEN'
+    | 'INVALID_UI_TOKEN.TOO_SHORT'
+    | 'INVALID_UI_TOKEN.INVALID_CHARACTERS';
+  params: { count?: string };
 }
 
 /** `INVALID_USING_SYNTAX`: invalid using syntax: statement <statement> */
@@ -1199,10 +1219,12 @@ export interface LocalPostgresSetupFailed {
   params: { lake?: string; cause: string };
 }
 
-/** `MALFORMED_CONNECTION_STRING_TLS`: malformed connection string tls: value <value>: <cause> */
+/** `MALFORMED_CONNECTION_STRING_TLS`: malformed connection string tls[, value <value>]: <cause> */
 export interface MalformedConnectionStringTls {
-  condition: 'MALFORMED_CONNECTION_STRING_TLS';
-  params: { value: string; cause: string };
+  condition:
+    | 'MALFORMED_CONNECTION_STRING_TLS'
+    | 'MALFORMED_CONNECTION_STRING_TLS.CATALOG';
+  params: { value?: string; cause: string };
 }
 
 /** `MALFORMED_CURSOR_FILE`: malformed cursor file: path <path>, value <value> */
@@ -1423,10 +1445,16 @@ export interface NameMappingNotFound {
   params: { table: string; ref: string };
 }
 
-/** `NOTEBOOK_START_FAILED`: notebook start failed: <cause> */
+/** `NOTEBOOK_START_FAILED`: notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>] */
 export interface NotebookStartFailed {
-  condition: 'NOTEBOOK_START_FAILED';
-  params: { cause: string };
+  condition:
+    | 'NOTEBOOK_START_FAILED'
+    | 'NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND'
+    | 'NOTEBOOK_START_FAILED.SPAWN_FAILED'
+    | 'NOTEBOOK_START_FAILED.UI_ENDING'
+    | 'NOTEBOOK_START_FAILED.EXITED'
+    | 'NOTEBOOK_START_FAILED.TIMEOUT';
+  params: { exit_code?: string; wait?: string; cause?: string };
 }
 
 /** `NOTEBOOK_UNAVAILABLE`: notebook unavailable[: <cause>] */
@@ -1501,10 +1529,10 @@ export interface PipelineHostMismatch {
   params: { pipeline: string; host: string; expected: string };
 }
 
-/** `PIPELINE_LOCK_NOT_AVAILABLE`: pipeline <pipeline> lock not available: <cause> */
+/** `PIPELINE_LOCK_NOT_AVAILABLE`: pipeline <pipeline> lock not available[, host <host>][: <cause>] */
 export interface PipelineLockNotAvailable {
   condition: 'PIPELINE_LOCK_NOT_AVAILABLE';
-  params: { pipeline: string; cause: string };
+  params: { pipeline: string; host?: string; cause?: string };
 }
 
 /** `PIPELINE_NOT_FOUND`: pipeline <pipeline> not found */
@@ -1567,10 +1595,14 @@ export interface PointExpired {
   params: { ref: string; point?: string; table?: string; position?: string; expected?: string; after?: string; until?: string; seq?: string };
 }
 
-/** `POSTGRES_BINARY_RUN_FAILED`: postgres binary run failed: <cause> */
+/** `POSTGRES_BINARY_RUN_FAILED`: postgres binary run failed[, exit code <exit_code>][, wait <wait>][: <cause>] */
 export interface PostgresBinaryRunFailed {
-  condition: 'POSTGRES_BINARY_RUN_FAILED';
-  params: { cause: string };
+  condition:
+    | 'POSTGRES_BINARY_RUN_FAILED'
+    | 'POSTGRES_BINARY_RUN_FAILED.TIMEOUT'
+    | 'POSTGRES_BINARY_RUN_FAILED.EXITED'
+    | 'POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE';
+  params: { exit_code?: string; wait?: string; cause?: string };
 }
 
 /** `POSTGRES_BINARY_VERSION_MISMATCH`: postgres binary version mismatch: path <path>, found <found>, expected <expected> */
@@ -1935,10 +1967,10 @@ export interface UnsupportedChangeFeedOnChildBranch {
   params: { ref: string };
 }
 
-/** `UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS`: unsupported distributed row positions: statement <statement> */
+/** `UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS`: unsupported distributed row positions[, statement <statement>] */
 export interface UnsupportedDistributedRowPositions {
   condition: 'UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS';
-  params: { statement: string };
+  params: { statement?: string };
 }
 
 /** `UNSUPPORTED_ENGINE_POINT`: unsupported engine point: engine <engine>, ref <ref> */

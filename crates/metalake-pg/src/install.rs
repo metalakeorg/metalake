@@ -87,11 +87,8 @@ pub async fn migrate(client: &mut Client, schema: &str) -> Result<Option<i64>> {
     let protocol = meta("protocol_version").await?;
     if newer(protocol.as_deref()) {
         return Err(Error::new(
-            ProtocolVersionMismatch::new(
-                "the catalog is ahead of this client: upgrade it",
-                protocol.unwrap_or_default(),
-            )
-            .protocol_version(crate::version::PROTOCOL_VERSION),
+            ProtocolVersionMismatch::new("upgrade-client", protocol.unwrap_or_default())
+                .protocol_version(crate::version::PROTOCOL_VERSION),
         ));
     }
 

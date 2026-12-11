@@ -487,6 +487,20 @@ const CASES: &[Case] = &[
         "certificate s3://lake/t/f.parquet not found (root file)",
     ),
     (
+        "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE",
+        &[
+            ("certificate", "s3://lake/t/f.parquet"),
+            ("file", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "certificate s3://lake/t/f.parquet not found (no certificate): file s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    (
+        "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE",
+        &[("certificate", "s3://lake/t/f.parquet")],
+        "certificate s3://lake/t/f.parquet not found (no certificate)",
+    ),
+    (
         "CHANGE_FEED_ROWS_NOT_AVAILABLE",
         &[("row", "3")],
         "change feed rows not available: row 3",
@@ -1995,8 +2009,8 @@ const CASES: &[Case] = &[
     ),
     (
         "IDEMPOTENCY_VERSION_MISMATCH",
-        &[("value", "x, y: z"), ("expected", "x, y: z")],
-        "idempotency version mismatch: value x, y: z, expected x, y: z",
+        &[("value", "x, y: z")],
+        "idempotency version mismatch: value x, y: z",
     ),
     (
         "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION",
@@ -2005,8 +2019,8 @@ const CASES: &[Case] = &[
     ),
     (
         "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION",
-        &[("value", "x, y: z"), ("expected", "x, y: z")],
-        "idempotency version mismatch (missing version): value x, y: z, expected x, y: z",
+        &[("value", "x, y: z")],
+        "idempotency version mismatch (missing version): value x, y: z",
     ),
     (
         "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION",
@@ -2015,8 +2029,8 @@ const CASES: &[Case] = &[
     ),
     (
         "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION",
-        &[("value", "x, y: z"), ("expected", "x, y: z")],
-        "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z",
+        &[("value", "x, y: z")],
+        "idempotency version mismatch (unexpected version): value x, y: z",
     ),
     (
         "INGEST_INPUT_READ_FAILED",
@@ -2407,8 +2421,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION",
-        &[("cause", "connection reset: retried, gave up")],
-        "internal error (lake): malformed table definition: connection reset: retried, gave up",
+        &[("part", "amount"), ("cause", "connection reset: retried, gave up")],
+        "internal error (lake): malformed table definition, part amount: connection reset: retried, gave up",
     ),
     (
         "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION",
@@ -2734,18 +2748,90 @@ const CASES: &[Case] = &[
         &[
             ("statement", "select 1"),
             ("function", "amount"),
+            ("argument", "amount"),
+            ("value", "x, y: z"),
+            ("count", "3"),
             ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid change feed arguments: statement select 1, function amount, expected x, y: z: connection reset: retried, gave up",
+        "invalid change feed arguments: statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
     ),
     (
         "INVALID_CHANGE_FEED_ARGUMENTS",
+        &[("statement", "select 1")],
+        "invalid change feed arguments: statement select 1",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS",
         &[
             ("statement", "select 1"),
+            ("function", "amount"),
+            ("argument", "amount"),
+            ("value", "x, y: z"),
+            ("count", "3"),
+            ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid change feed arguments: statement select 1: connection reset: retried, gave up",
+        "invalid change feed arguments (not literals): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS",
+        &[("statement", "select 1")],
+        "invalid change feed arguments (not literals): statement select 1",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE",
+        &[
+            ("statement", "select 1"),
+            ("function", "amount"),
+            ("argument", "amount"),
+            ("value", "x, y: z"),
+            ("count", "3"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid change feed arguments (not a sequence): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE",
+        &[("statement", "select 1")],
+        "invalid change feed arguments (not a sequence): statement select 1",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT",
+        &[
+            ("statement", "select 1"),
+            ("function", "amount"),
+            ("argument", "amount"),
+            ("value", "x, y: z"),
+            ("count", "3"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid change feed arguments (argument count): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT",
+        &[("statement", "select 1")],
+        "invalid change feed arguments (argument count): statement select 1",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING",
+        &[
+            ("statement", "select 1"),
+            ("function", "amount"),
+            ("argument", "amount"),
+            ("value", "x, y: z"),
+            ("count", "3"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid change feed arguments (table not string): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING",
+        &[("statement", "select 1")],
+        "invalid change feed arguments (table not string): statement select 1",
     ),
     (
         "INVALID_CHANGE_FEED_RANGE",
@@ -3051,9 +3137,10 @@ const CASES: &[Case] = &[
         &[
             ("option", "amount"),
             ("value", "x, y: z"),
+            ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid connector option amount: value x, y: z: connection reset: retried, gave up",
+        "invalid connector option amount: value x, y: z, expected x, y: z: connection reset: retried, gave up",
     ),
     (
         "INVALID_CONNECTOR_OPTION",
@@ -3065,9 +3152,10 @@ const CASES: &[Case] = &[
         &[
             ("option", "amount"),
             ("value", "x, y: z"),
+            ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid connector option amount (invalid role): value x, y: z: connection reset: retried, gave up",
+        "invalid connector option amount (invalid role): value x, y: z, expected x, y: z: connection reset: retried, gave up",
     ),
     (
         "INVALID_CONNECTOR_OPTION.INVALID_ROLE",
@@ -3079,9 +3167,10 @@ const CASES: &[Case] = &[
         &[
             ("option", "amount"),
             ("value", "x, y: z"),
+            ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid connector option amount (malformed time): value x, y: z: connection reset: retried, gave up",
+        "invalid connector option amount (malformed time): value x, y: z, expected x, y: z: connection reset: retried, gave up",
     ),
     (
         "INVALID_CONNECTOR_OPTION.MALFORMED_TIME",
@@ -3093,14 +3182,30 @@ const CASES: &[Case] = &[
         &[
             ("option", "amount"),
             ("value", "x, y: z"),
+            ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid connector option amount (intent ttl out of range): value x, y: z: connection reset: retried, gave up",
+        "invalid connector option amount (intent ttl out of range): value x, y: z, expected x, y: z: connection reset: retried, gave up",
     ),
     (
         "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE",
         &[("option", "amount")],
         "invalid connector option amount (intent ttl out of range)",
+    ),
+    (
+        "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE",
+        &[
+            ("option", "amount"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid connector option amount (unsupported value): value x, y: z, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE",
+        &[("option", "amount")],
+        "invalid connector option amount (unsupported value)",
     ),
     (
         "INVALID_CREDENTIAL_METHOD",
@@ -3641,6 +3746,36 @@ const CASES: &[Case] = &[
         "invalid namespace test.default.orders (empty part)",
     ),
     (
+        "INVALID_NAMESPACE.UNCLOSED_QUOTE",
+        &[("namespace", "test.default.orders")],
+        "invalid namespace test.default.orders (unclosed quote)",
+    ),
+    (
+        "INVALID_NAMESPACE.UNCLOSED_QUOTE",
+        &[("namespace", "test.default.orders")],
+        "invalid namespace test.default.orders (unclosed quote)",
+    ),
+    (
+        "INVALID_NAMESPACE.TEXT_AFTER_QUOTE",
+        &[("namespace", "test.default.orders")],
+        "invalid namespace test.default.orders (text after quote)",
+    ),
+    (
+        "INVALID_NAMESPACE.TEXT_AFTER_QUOTE",
+        &[("namespace", "test.default.orders")],
+        "invalid namespace test.default.orders (text after quote)",
+    ),
+    (
+        "INVALID_NAMESPACE.QUOTE_IN_LEVEL",
+        &[("namespace", "test.default.orders")],
+        "invalid namespace test.default.orders (quote in level)",
+    ),
+    (
+        "INVALID_NAMESPACE.QUOTE_IN_LEVEL",
+        &[("namespace", "test.default.orders")],
+        "invalid namespace test.default.orders (quote in level)",
+    ),
+    (
         "INVALID_NAME_MAPPING",
         &[
             ("table", "test.default.orders"),
@@ -3811,17 +3946,31 @@ const CASES: &[Case] = &[
         "INVALID_PARTITION_FIELD_SYNTAX",
         &[
             ("partition_field", "amount"),
+            ("part", "amount"),
             ("found", "select 1"),
             ("expected", "x, y: z"),
             ("function", "amount"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid partition field amount syntax: found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
+        "invalid partition field syntax: partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
+    ),
+    ("INVALID_PARTITION_FIELD_SYNTAX", &[], "invalid partition field syntax"),
+    (
+        "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME",
+        &[
+            ("partition_field", "amount"),
+            ("part", "amount"),
+            ("found", "select 1"),
+            ("expected", "x, y: z"),
+            ("function", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid partition field syntax (expected name): partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
     ),
     (
-        "INVALID_PARTITION_FIELD_SYNTAX",
-        &[("partition_field", "amount")],
-        "invalid partition field amount syntax",
+        "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME",
+        &[],
+        "invalid partition field syntax (expected name)",
     ),
     (
         "INVALID_PARTITION_TRANSFORM",
@@ -3964,12 +4113,56 @@ const CASES: &[Case] = &[
     ),
     (
         "INVALID_REGISTER_SCHEMA_SOURCE",
+        &[("schema", "test.default.orders"), ("value", "x, y: z")],
+        "invalid register schema test.default.orders source: value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT",
         &[
             ("schema", "test.default.orders"),
             ("value", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+            ("expected", "x, y: z"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid register schema test.default.orders source: value x, y: z: connection reset: retried, gave up",
+        "invalid register schema test.default.orders source (files at root): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT",
+        &[("schema", "test.default.orders"), ("value", "x, y: z")],
+        "invalid register schema test.default.orders source (files at root): value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED",
+        &[
+            ("schema", "test.default.orders"),
+            ("value", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid register schema test.default.orders source (partitioned): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED",
+        &[("schema", "test.default.orders"), ("value", "x, y: z")],
+        "invalid register schema test.default.orders source (partitioned): value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE",
+        &[
+            ("schema", "test.default.orders"),
+            ("value", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid register schema test.default.orders source (hive database): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE",
+        &[("schema", "test.default.orders"), ("value", "x, y: z")],
+        "invalid register schema test.default.orders source (hive database): value x, y: z",
     ),
     (
         "INVALID_REGISTER_SYNTAX",
@@ -4194,6 +4387,22 @@ const CASES: &[Case] = &[
         "invalid statement select 1 syntax (pipeline options)",
     ),
     (
+        "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
+        &[
+            ("statement", "select 1"),
+            ("clause", "select 1"),
+            ("expected", "x, y: z"),
+            ("kind", "amount"),
+            ("key", "[\"a\",\"b\"]"),
+        ],
+        "invalid statement select 1 syntax (missing option value): clause select 1, expected x, y: z, kind amount, key a, b",
+    ),
+    (
+        "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
+        &[("statement", "select 1")],
+        "invalid statement select 1 syntax (missing option value)",
+    ),
+    (
         "INVALID_TABLE_PATH",
         &[("path", "s3://lake/t/f.parquet")],
         "invalid table path s3://lake/t/f.parquet",
@@ -4233,15 +4442,23 @@ const CASES: &[Case] = &[
         &[("type", "decimal(10,2)"), ("value", "x, y: z")],
         "invalid type decimal(10,2) parameter (fixed length): value x, y: z",
     ),
+    ("INVALID_UI_TOKEN", &[("count", "3")], "invalid ui token: count 3"),
+    ("INVALID_UI_TOKEN", &[], "invalid ui token"),
     (
-        "INVALID_UI_TOKEN",
-        &[("reason", "x, y: z")],
-        "invalid ui token: x, y: z",
+        "INVALID_UI_TOKEN.TOO_SHORT",
+        &[("count", "3")],
+        "invalid ui token (too short): count 3",
+    ),
+    ("INVALID_UI_TOKEN.TOO_SHORT", &[], "invalid ui token (too short)"),
+    (
+        "INVALID_UI_TOKEN.INVALID_CHARACTERS",
+        &[("count", "3")],
+        "invalid ui token (invalid characters): count 3",
     ),
     (
-        "INVALID_UI_TOKEN",
-        &[("reason", "x, y: z")],
-        "invalid ui token: x, y: z",
+        "INVALID_UI_TOKEN.INVALID_CHARACTERS",
+        &[],
+        "invalid ui token (invalid characters)",
     ),
     (
         "INVALID_USING_SYNTAX",
@@ -4464,8 +4681,18 @@ const CASES: &[Case] = &[
     ),
     (
         "MALFORMED_CONNECTION_STRING_TLS",
+        &[("cause", "connection reset: retried, gave up")],
+        "malformed connection string tls: connection reset: retried, gave up",
+    ),
+    (
+        "MALFORMED_CONNECTION_STRING_TLS.CATALOG",
         &[("value", "x, y: z"), ("cause", "connection reset: retried, gave up")],
-        "malformed connection string tls: value x, y: z: connection reset: retried, gave up",
+        "malformed connection string tls (catalog): value x, y: z: connection reset: retried, gave up",
+    ),
+    (
+        "MALFORMED_CONNECTION_STRING_TLS.CATALOG",
+        &[("cause", "connection reset: retried, gave up")],
+        "malformed connection string tls (catalog): connection reset: retried, gave up",
     ),
     (
         "MALFORMED_CURSOR_FILE",
@@ -4977,14 +5204,76 @@ const CASES: &[Case] = &[
     ),
     (
         "NOTEBOOK_START_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "notebook start failed: connection reset: retried, gave up",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "notebook start failed: exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    ("NOTEBOOK_START_FAILED", &[], "notebook start failed"),
+    (
+        "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "notebook start failed (python not found): exit code 3, wait 30s: connection reset: retried, gave up",
     ),
     (
-        "NOTEBOOK_START_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "notebook start failed: connection reset: retried, gave up",
+        "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
+        &[],
+        "notebook start failed (python not found)",
     ),
+    (
+        "NOTEBOOK_START_FAILED.SPAWN_FAILED",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "notebook start failed (spawn failed): exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    (
+        "NOTEBOOK_START_FAILED.SPAWN_FAILED",
+        &[],
+        "notebook start failed (spawn failed)",
+    ),
+    (
+        "NOTEBOOK_START_FAILED.UI_ENDING",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "notebook start failed (ui ending): exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    (
+        "NOTEBOOK_START_FAILED.UI_ENDING",
+        &[],
+        "notebook start failed (ui ending)",
+    ),
+    (
+        "NOTEBOOK_START_FAILED.EXITED",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "notebook start failed (exited): exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    ("NOTEBOOK_START_FAILED.EXITED", &[], "notebook start failed (exited)"),
+    (
+        "NOTEBOOK_START_FAILED.TIMEOUT",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "notebook start failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    ("NOTEBOOK_START_FAILED.TIMEOUT", &[], "notebook start failed (timeout)"),
     (
         "NOTEBOOK_UNAVAILABLE",
         &[("cause", "connection reset: retried, gave up")],
@@ -5203,13 +5492,17 @@ const CASES: &[Case] = &[
     ),
     (
         "PIPELINE_LOCK_NOT_AVAILABLE",
-        &[("pipeline", "amount"), ("cause", "connection reset: retried, gave up")],
-        "pipeline amount lock not available: connection reset: retried, gave up",
+        &[
+            ("pipeline", "amount"),
+            ("host", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "pipeline amount lock not available: host amount: connection reset: retried, gave up",
     ),
     (
         "PIPELINE_LOCK_NOT_AVAILABLE",
-        &[("pipeline", "amount"), ("cause", "connection reset: retried, gave up")],
-        "pipeline amount lock not available: connection reset: retried, gave up",
+        &[("pipeline", "amount")],
+        "pipeline amount lock not available",
     ),
     (
         "PIPELINE_NOT_FOUND",
@@ -5421,13 +5714,55 @@ const CASES: &[Case] = &[
     ),
     (
         "POSTGRES_BINARY_RUN_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "postgres binary run failed: connection reset: retried, gave up",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres binary run failed: exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    ("POSTGRES_BINARY_RUN_FAILED", &[], "postgres binary run failed"),
+    (
+        "POSTGRES_BINARY_RUN_FAILED.TIMEOUT",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres binary run failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up",
     ),
     (
-        "POSTGRES_BINARY_RUN_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "postgres binary run failed: connection reset: retried, gave up",
+        "POSTGRES_BINARY_RUN_FAILED.TIMEOUT",
+        &[],
+        "postgres binary run failed (timeout)",
+    ),
+    (
+        "POSTGRES_BINARY_RUN_FAILED.EXITED",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres binary run failed (exited): exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    (
+        "POSTGRES_BINARY_RUN_FAILED.EXITED",
+        &[],
+        "postgres binary run failed (exited)",
+    ),
+    (
+        "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE",
+        &[
+            ("exit_code", "3"),
+            ("wait", "30s"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "postgres binary run failed (malformed pid file): exit code 3, wait 30s: connection reset: retried, gave up",
+    ),
+    (
+        "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE",
+        &[],
+        "postgres binary run failed (malformed pid file)",
     ),
     (
         "POSTGRES_BINARY_VERSION_MISMATCH",
@@ -6444,8 +6779,8 @@ const CASES: &[Case] = &[
     ),
     (
         "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS",
-        &[("statement", "select 1")],
-        "unsupported distributed row positions: statement select 1",
+        &[],
+        "unsupported distributed row positions",
     ),
     (
         "UNSUPPORTED_ENGINE_POINT",

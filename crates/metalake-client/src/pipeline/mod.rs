@@ -388,7 +388,7 @@ fn here(handle: &Handle, name: &str) -> Result<()> {
     Err(Error::new(PipelineHostMismatch::new(
         name,
         handle.host.to_string(),
-        "this machine",
+        runner::host(),
     )))
 }
 

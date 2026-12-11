@@ -101,37 +101,47 @@ pub fn partition_verb_of(text: &str) -> Result<Option<PartitionVerb>> {
         _ => {
             let field = term(&mut words)?;
             if !words.take("WITH") {
-                return Err(Error::new(InvalidPartitionFieldSyntax::new(text).found(text)));
+                return Err(Error::new(
+                    InvalidPartitionFieldSyntax::new().partition_field(text).found(text),
+                ));
             }
             Action::Replace(field, named(&mut words)?)
         }
     };
-    words
-        .end()
-        .map_err(|e| Error::new(InvalidPartitionFieldSyntax::new(text).found(text).cause(Cause::of(e))))?;
+    words.end().map_err(|e| {
+        Error::new(
+            InvalidPartitionFieldSyntax::new()
+                .partition_field(text)
+                .found(text)
+                .cause(Cause::of(e)),
+        )
+    })?;
     Ok(Some(PartitionVerb { table, action }))
 }
 
 /// The next word as an identifier, as written.
-fn ident(words: &mut Words, what: &str) -> Result<Ident> {
+fn ident(words: &mut Words, part: &str) -> Result<Ident> {
     match words.next() {
         Some(Token::Word(w)) => Ok(Ident {
             value: w.value,
             quote_style: w.quote_style,
             span: datafusion::sql::sqlparser::tokenizer::Span::empty(),
         }),
-        _ => Err(Error::new(
-            metalake_errors::InvalidPartitionFieldSyntax::new(what).expected(format!("{what}'s name")),
+        found => Err(Error::new(
+            metalake_errors::InvalidPartitionFieldSyntax::new()
+                .part(part)
+                .found(found.map(|t| t.to_string()).unwrap_or_default())
+                .expected_name(),
         )),
     }
 }
 
 /// A name of parts joined by `.`.
 fn parts(words: &mut Words) -> Result<Vec<Ident>> {
-    let mut parts = vec![ident(words, "the table")?];
+    let mut parts = vec![ident(words, "table")?];
     while words.peek() == Some(Token::Period) {
         words.next();
-        parts.push(ident(words, "the table")?);
+        parts.push(ident(words, "table")?);
     }
     Ok(parts)
 }
@@ -140,17 +150,19 @@ fn parts(words: &mut Words) -> Result<Vec<Ident>> {
 fn named(words: &mut Words) -> Result<Term> {
     let mut term = term(words)?;
     if words.take("AS") {
-        term.name = Some(ident(words, "the partition field")?);
+        term.name = Some(ident(words, "partition_field")?);
     }
     Ok(term)
 }
 
 /// A column, or a transform of one: `bucket(16, id)`, `days(ts)`.
 fn term(words: &mut Words) -> Result<Term> {
-    let first = ident(words, "the partition field's column")?;
+    let first = ident(words, "column")?;
     if words.peek() == Some(Token::Period) {
         return Err(Error::new(
-            InvalidPartitionFieldSyntax::new(first.to_string()).found(first.to_string()),
+            InvalidPartitionFieldSyntax::new()
+                .partition_field(first.to_string())
+                .found(first.to_string()),
         ));
     }
     if words.peek() != Some(Token::LParen) {
@@ -162,7 +174,13 @@ fn term(words: &mut Words) -> Result<Term> {
     }
     words.next();
     let function = first.value.to_ascii_lowercase();
-    let usage = || Error::new(InvalidPartitionFieldSyntax::new(function.to_string()).function(function.to_string()));
+    let usage = || {
+        Error::new(
+            InvalidPartitionFieldSyntax::new()
+                .partition_field(function.to_string())
+                .function(function.to_string()),
+        )
+    };
     let (mut column, mut width) = (None, None);
     loop {
         match words.peek() {

@@ -25,8 +25,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::{Stream, StreamExt};
 use metalake_errors::{
-    Cause, HistoryLimitOutOfRange, MalformedUiRequest, MissingStatement, NotebookStartFailed, UiLakeNotConfigured,
-    UiQueryParseFailed, UiRouteNotFound,
+    Cause, HistoryLimitOutOfRange, MalformedUiRequest, MissingStatement, UiLakeNotConfigured, UiQueryParseFailed,
+    UiRouteNotFound,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
@@ -870,7 +870,7 @@ async fn notebook_state(State(notebook): State<Arc<Notebook>>) -> Response {
 async fn notebook_start(State(notebook): State<Arc<Notebook>>) -> Response {
     match notebook.start().await {
         Ok(()) => answer(Ok(said(&notebook).await)),
-        Err(why) => answer::<()>(Err(Fault::new(NotebookStartFailed::new(why.to_string())))),
+        Err(why) => answer::<()>(Err(why)),
     }
 }
 

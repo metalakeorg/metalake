@@ -63,16 +63,11 @@ pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), metalake::
             ));
         };
         if !compatible(column.data_type(), field.data_type()) {
-            return Err(metalake::Error::new(
-                metalake_errors::InvalidConnectorColumns::new()
-                    .column(field.name())
-                    .cause(format!(
-                        "{} in the table, and declared {}",
-                        column.data_type(),
-                        field.data_type()
-                    ))
-                    .columns_mismatch(),
-            ));
+            return Err(metalake::Error::new(metalake_errors::ColumnTypeMismatch::new(
+                field.name(),
+                column.data_type().to_string(),
+                field.data_type().to_string(),
+            )));
         }
     }
     Ok(())

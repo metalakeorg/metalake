@@ -732,9 +732,7 @@ impl MetaLakePhysicalCodec {
 
     fn encode_scan(&self, config: &FileScanConfig, scan: &MetaLakeSource, buf: &mut Vec<u8>) -> Result<()> {
         if scan.positions() {
-            return Err(tunnel(Report::new(UnsupportedDistributedRowPositions::new(
-                "a scan with row positions",
-            ))));
+            return Err(tunnel(Report::new(UnsupportedDistributedRowPositions::new())));
         }
         let mut seen = HashSet::new();
         let mut files = Vec::new();

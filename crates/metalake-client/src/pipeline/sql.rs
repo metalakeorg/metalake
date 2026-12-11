@@ -144,7 +144,7 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
         let key = words.keyword().ok_or_else(|| {
             Error::new(
                 metalake_errors::InvalidStatementSyntax::new(words.text())
-                    .expected("an option is `name = value`")
+                    .expected("name = value")
                     .pipeline_options(),
             )
         })?;
@@ -162,8 +162,8 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
             _ => {
                 return Err(Error::new(
                     metalake_errors::InvalidStatementSyntax::new(words.text())
-                        .expected(format!("{} has no value", key.to_ascii_lowercase()))
-                        .pipeline_options(),
+                        .key([key.to_ascii_lowercase()])
+                        .missing_option_value(),
                 ));
             }
         };
@@ -206,7 +206,7 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
             _ => {
                 return Err(Error::new(
                     metalake_errors::InvalidStatementSyntax::new(words.text())
-                        .expected("options are separated by `,` and closed by `)`")
+                        .expected(", or )")
                         .pipeline_options(),
                 ));
             }

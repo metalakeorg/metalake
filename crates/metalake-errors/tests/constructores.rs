@@ -490,6 +490,22 @@ fn every_constructor_builds_its_condition() {
             "certificate s3://lake/t/f.parquet not found (root file)",
         ),
         (
+            CertificateNotFound::new("s3://lake/t/f.parquet")
+                .file("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .no_certificate()
+                .into(),
+            "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE",
+            "certificate s3://lake/t/f.parquet not found (no certificate): file s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            CertificateNotFound::new("s3://lake/t/f.parquet")
+                .no_certificate()
+                .into(),
+            "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE",
+            "certificate s3://lake/t/f.parquet not found (no certificate)",
+        ),
+        (
             ChangeFeedRowsNotAvailable::new(3).into(),
             "CHANGE_FEED_ROWS_NOT_AVAILABLE",
             "change feed rows not available: row 3",
@@ -1999,42 +2015,40 @@ fn every_constructor_builds_its_condition() {
             "idempotency key a, b taken: table test.default.orders",
         ),
         (
-            IdempotencyVersionMismatch::new("x, y: z", "x, y: z").into(),
+            IdempotencyVersionMismatch::new("x, y: z").expected("x, y: z").into(),
             "IDEMPOTENCY_VERSION_MISMATCH",
             "idempotency version mismatch: value x, y: z, expected x, y: z",
         ),
         (
-            IdempotencyVersionMismatch::new("x, y: z", "x, y: z").into(),
+            IdempotencyVersionMismatch::new("x, y: z").into(),
             "IDEMPOTENCY_VERSION_MISMATCH",
-            "idempotency version mismatch: value x, y: z, expected x, y: z",
+            "idempotency version mismatch: value x, y: z",
         ),
         (
-            IdempotencyVersionMismatch::new("x, y: z", "x, y: z")
+            IdempotencyVersionMismatch::new("x, y: z")
+                .expected("x, y: z")
                 .missing_version()
                 .into(),
             "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION",
             "idempotency version mismatch (missing version): value x, y: z, expected x, y: z",
         ),
         (
-            IdempotencyVersionMismatch::new("x, y: z", "x, y: z")
-                .missing_version()
-                .into(),
+            IdempotencyVersionMismatch::new("x, y: z").missing_version().into(),
             "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION",
-            "idempotency version mismatch (missing version): value x, y: z, expected x, y: z",
+            "idempotency version mismatch (missing version): value x, y: z",
         ),
         (
-            IdempotencyVersionMismatch::new("x, y: z", "x, y: z")
+            IdempotencyVersionMismatch::new("x, y: z")
+                .expected("x, y: z")
                 .unexpected_version()
                 .into(),
             "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION",
             "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z",
         ),
         (
-            IdempotencyVersionMismatch::new("x, y: z", "x, y: z")
-                .unexpected_version()
-                .into(),
+            IdempotencyVersionMismatch::new("x, y: z").unexpected_version().into(),
             "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION",
-            "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z",
+            "idempotency version mismatch (unexpected version): value x, y: z",
         ),
         (
             IngestInputReadFailed::new("connection reset: retried, gave up").into(),
@@ -2429,10 +2443,12 @@ fn every_constructor_builds_its_condition() {
             "internal error (lake): new ref not found",
         ),
         (
-            InternalErrorLake::malformed_table_definition_with(|s| s.cause("connection reset: retried, gave up"))
-                .into(),
+            InternalErrorLake::malformed_table_definition_with(|s| {
+                s.part("amount").cause("connection reset: retried, gave up")
+            })
+            .into(),
             "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION",
-            "internal error (lake): malformed table definition: connection reset: retried, gave up",
+            "internal error (lake): malformed table definition, part amount: connection reset: retried, gave up",
         ),
         (
             InternalErrorLake::malformed_table_definition_with(|s| s).into(),
@@ -2763,17 +2779,93 @@ fn every_constructor_builds_its_condition() {
             "invalid catalog amount name (in schema name)",
         ),
         (
-            InvalidChangeFeedArguments::new("select 1", "connection reset: retried, gave up")
+            InvalidChangeFeedArguments::new("select 1")
                 .function("amount")
+                .argument("amount")
+                .value("x, y: z")
+                .count(3)
                 .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
                 .into(),
             "INVALID_CHANGE_FEED_ARGUMENTS",
-            "invalid change feed arguments: statement select 1, function amount, expected x, y: z: connection reset: retried, gave up",
+            "invalid change feed arguments: statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
         ),
         (
-            InvalidChangeFeedArguments::new("select 1", "connection reset: retried, gave up").into(),
+            InvalidChangeFeedArguments::new("select 1").into(),
             "INVALID_CHANGE_FEED_ARGUMENTS",
-            "invalid change feed arguments: statement select 1: connection reset: retried, gave up",
+            "invalid change feed arguments: statement select 1",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1")
+                .function("amount")
+                .argument("amount")
+                .value("x, y: z")
+                .count(3)
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .not_literals()
+                .into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS",
+            "invalid change feed arguments (not literals): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1").not_literals().into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS",
+            "invalid change feed arguments (not literals): statement select 1",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1")
+                .function("amount")
+                .argument("amount")
+                .value("x, y: z")
+                .count(3)
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .not_a_sequence()
+                .into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE",
+            "invalid change feed arguments (not a sequence): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1").not_a_sequence().into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE",
+            "invalid change feed arguments (not a sequence): statement select 1",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1")
+                .function("amount")
+                .argument("amount")
+                .value("x, y: z")
+                .count(3)
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .argument_count()
+                .into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT",
+            "invalid change feed arguments (argument count): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1").argument_count().into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT",
+            "invalid change feed arguments (argument count): statement select 1",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1")
+                .function("amount")
+                .argument("amount")
+                .value("x, y: z")
+                .count(3)
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .table_not_string()
+                .into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING",
+            "invalid change feed arguments (table not string): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidChangeFeedArguments::new("select 1").table_not_string().into(),
+            "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING",
+            "invalid change feed arguments (table not string): statement select 1",
         ),
         (
             InvalidChangeFeedRange::new("test.default.orders", 42, 42)
@@ -3099,10 +3191,11 @@ fn every_constructor_builds_its_condition() {
         (
             InvalidConnectorOption::new("amount")
                 .value("x, y: z")
+                .expected("x, y: z")
                 .cause("connection reset: retried, gave up")
                 .into(),
             "INVALID_CONNECTOR_OPTION",
-            "invalid connector option amount: value x, y: z: connection reset: retried, gave up",
+            "invalid connector option amount: value x, y: z, expected x, y: z: connection reset: retried, gave up",
         ),
         (
             InvalidConnectorOption::new("amount").into(),
@@ -3112,11 +3205,12 @@ fn every_constructor_builds_its_condition() {
         (
             InvalidConnectorOption::new("amount")
                 .value("x, y: z")
+                .expected("x, y: z")
                 .cause("connection reset: retried, gave up")
                 .invalid_role()
                 .into(),
             "INVALID_CONNECTOR_OPTION.INVALID_ROLE",
-            "invalid connector option amount (invalid role): value x, y: z: connection reset: retried, gave up",
+            "invalid connector option amount (invalid role): value x, y: z, expected x, y: z: connection reset: retried, gave up",
         ),
         (
             InvalidConnectorOption::new("amount").invalid_role().into(),
@@ -3126,11 +3220,12 @@ fn every_constructor_builds_its_condition() {
         (
             InvalidConnectorOption::new("amount")
                 .value("x, y: z")
+                .expected("x, y: z")
                 .cause("connection reset: retried, gave up")
                 .malformed_time()
                 .into(),
             "INVALID_CONNECTOR_OPTION.MALFORMED_TIME",
-            "invalid connector option amount (malformed time): value x, y: z: connection reset: retried, gave up",
+            "invalid connector option amount (malformed time): value x, y: z, expected x, y: z: connection reset: retried, gave up",
         ),
         (
             InvalidConnectorOption::new("amount").malformed_time().into(),
@@ -3140,16 +3235,32 @@ fn every_constructor_builds_its_condition() {
         (
             InvalidConnectorOption::new("amount")
                 .value("x, y: z")
+                .expected("x, y: z")
                 .cause("connection reset: retried, gave up")
                 .intent_ttl_out_of_range()
                 .into(),
             "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE",
-            "invalid connector option amount (intent ttl out of range): value x, y: z: connection reset: retried, gave up",
+            "invalid connector option amount (intent ttl out of range): value x, y: z, expected x, y: z: connection reset: retried, gave up",
         ),
         (
             InvalidConnectorOption::new("amount").intent_ttl_out_of_range().into(),
             "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE",
             "invalid connector option amount (intent ttl out of range)",
+        ),
+        (
+            InvalidConnectorOption::new("amount")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .unsupported_value()
+                .into(),
+            "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE",
+            "invalid connector option amount (unsupported value): value x, y: z, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidConnectorOption::new("amount").unsupported_value().into(),
+            "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE",
+            "invalid connector option amount (unsupported value)",
         ),
         (
             InvalidCredentialMethod::new("amount", "x, y: z")
@@ -3687,6 +3798,36 @@ fn every_constructor_builds_its_condition() {
             "invalid namespace test.default.orders (empty part)",
         ),
         (
+            InvalidNamespace::new("test.default.orders").unclosed_quote().into(),
+            "INVALID_NAMESPACE.UNCLOSED_QUOTE",
+            "invalid namespace test.default.orders (unclosed quote)",
+        ),
+        (
+            InvalidNamespace::new("test.default.orders").unclosed_quote().into(),
+            "INVALID_NAMESPACE.UNCLOSED_QUOTE",
+            "invalid namespace test.default.orders (unclosed quote)",
+        ),
+        (
+            InvalidNamespace::new("test.default.orders").text_after_quote().into(),
+            "INVALID_NAMESPACE.TEXT_AFTER_QUOTE",
+            "invalid namespace test.default.orders (text after quote)",
+        ),
+        (
+            InvalidNamespace::new("test.default.orders").text_after_quote().into(),
+            "INVALID_NAMESPACE.TEXT_AFTER_QUOTE",
+            "invalid namespace test.default.orders (text after quote)",
+        ),
+        (
+            InvalidNamespace::new("test.default.orders").quote_in_level().into(),
+            "INVALID_NAMESPACE.QUOTE_IN_LEVEL",
+            "invalid namespace test.default.orders (quote in level)",
+        ),
+        (
+            InvalidNamespace::new("test.default.orders").quote_in_level().into(),
+            "INVALID_NAMESPACE.QUOTE_IN_LEVEL",
+            "invalid namespace test.default.orders (quote in level)",
+        ),
+        (
             InvalidNameMapping::new("test.default.orders", "connection reset: retried, gave up").into(),
             "INVALID_NAME_MAPPING",
             "invalid name mapping: table test.default.orders: connection reset: retried, gave up",
@@ -3859,19 +4000,39 @@ fn every_constructor_builds_its_condition() {
             "invalid partition field (transform type mismatch)",
         ),
         (
-            InvalidPartitionFieldSyntax::new("amount")
+            InvalidPartitionFieldSyntax::new()
+                .partition_field("amount")
+                .part("amount")
                 .found("select 1")
                 .expected("x, y: z")
                 .function("amount")
                 .cause("connection reset: retried, gave up")
                 .into(),
             "INVALID_PARTITION_FIELD_SYNTAX",
-            "invalid partition field amount syntax: found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
+            "invalid partition field syntax: partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
         ),
         (
-            InvalidPartitionFieldSyntax::new("amount").into(),
+            InvalidPartitionFieldSyntax::new().into(),
             "INVALID_PARTITION_FIELD_SYNTAX",
-            "invalid partition field amount syntax",
+            "invalid partition field syntax",
+        ),
+        (
+            InvalidPartitionFieldSyntax::new()
+                .partition_field("amount")
+                .part("amount")
+                .found("select 1")
+                .expected("x, y: z")
+                .function("amount")
+                .cause("connection reset: retried, gave up")
+                .expected_name()
+                .into(),
+            "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME",
+            "invalid partition field syntax (expected name): partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
+        ),
+        (
+            InvalidPartitionFieldSyntax::new().expected_name().into(),
+            "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME",
+            "invalid partition field syntax (expected name)",
         ),
         (
             InvalidPartitionTransform::new("amount").value("x, y: z").into(),
@@ -4024,18 +4185,69 @@ fn every_constructor_builds_its_condition() {
             "invalid register partition field amount (unsupported type)",
         ),
         (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z", "connection reset: retried, gave up")
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
                 .path("s3://lake/t/f.parquet")
                 .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
                 .into(),
             "INVALID_REGISTER_SCHEMA_SOURCE",
             "invalid register schema test.default.orders source: value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
         ),
         (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z", "connection reset: retried, gave up")
-                .into(),
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").into(),
             "INVALID_REGISTER_SCHEMA_SOURCE",
-            "invalid register schema test.default.orders source: value x, y: z: connection reset: retried, gave up",
+            "invalid register schema test.default.orders source: value x, y: z",
+        ),
+        (
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .files_at_root()
+                .into(),
+            "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT",
+            "invalid register schema test.default.orders source (files at root): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
+                .files_at_root()
+                .into(),
+            "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT",
+            "invalid register schema test.default.orders source (files at root): value x, y: z",
+        ),
+        (
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .partitioned()
+                .into(),
+            "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED",
+            "invalid register schema test.default.orders source (partitioned): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
+                .partitioned()
+                .into(),
+            "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED",
+            "invalid register schema test.default.orders source (partitioned): value x, y: z",
+        ),
+        (
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .expected("x, y: z")
+                .cause("connection reset: retried, gave up")
+                .hive_database()
+                .into(),
+            "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE",
+            "invalid register schema test.default.orders source (hive database): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
+                .hive_database()
+                .into(),
+            "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE",
+            "invalid register schema test.default.orders source (hive database): value x, y: z",
         ),
         (
             InvalidRegisterSyntax::new("select 1").clause("select 1").into(),
@@ -4290,6 +4502,22 @@ fn every_constructor_builds_its_condition() {
             "invalid statement select 1 syntax (pipeline options)",
         ),
         (
+            InvalidStatementSyntax::new("select 1")
+                .clause("select 1")
+                .expected("x, y: z")
+                .kind("amount")
+                .key(["a", "b"])
+                .missing_option_value()
+                .into(),
+            "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
+            "invalid statement select 1 syntax (missing option value): clause select 1, expected x, y: z, kind amount, key a, b",
+        ),
+        (
+            InvalidStatementSyntax::new("select 1").missing_option_value().into(),
+            "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
+            "invalid statement select 1 syntax (missing option value)",
+        ),
+        (
             InvalidTablePath::new("s3://lake/t/f.parquet").into(),
             "INVALID_TABLE_PATH",
             "invalid table path s3://lake/t/f.parquet",
@@ -4338,14 +4566,30 @@ fn every_constructor_builds_its_condition() {
             "invalid type decimal(10,2) parameter (fixed length): value x, y: z",
         ),
         (
-            InvalidUiToken::new("x, y: z").into(),
+            InvalidUiToken::new().count(3).into(),
             "INVALID_UI_TOKEN",
-            "invalid ui token: x, y: z",
+            "invalid ui token: count 3",
+        ),
+        (InvalidUiToken::new().into(), "INVALID_UI_TOKEN", "invalid ui token"),
+        (
+            InvalidUiToken::new().count(3).too_short().into(),
+            "INVALID_UI_TOKEN.TOO_SHORT",
+            "invalid ui token (too short): count 3",
         ),
         (
-            InvalidUiToken::new("x, y: z").into(),
-            "INVALID_UI_TOKEN",
-            "invalid ui token: x, y: z",
+            InvalidUiToken::new().too_short().into(),
+            "INVALID_UI_TOKEN.TOO_SHORT",
+            "invalid ui token (too short)",
+        ),
+        (
+            InvalidUiToken::new().count(3).invalid_characters().into(),
+            "INVALID_UI_TOKEN.INVALID_CHARACTERS",
+            "invalid ui token (invalid characters): count 3",
+        ),
+        (
+            InvalidUiToken::new().invalid_characters().into(),
+            "INVALID_UI_TOKEN.INVALID_CHARACTERS",
+            "invalid ui token (invalid characters)",
         ),
         (
             InvalidUsingSyntax::new("select 1").into(),
@@ -4550,14 +4794,31 @@ fn every_constructor_builds_its_condition() {
             "local postgres setup failed: connection reset: retried, gave up",
         ),
         (
-            MalformedConnectionStringTls::new("x, y: z", "connection reset: retried, gave up").into(),
+            MalformedConnectionStringTls::new("connection reset: retried, gave up")
+                .value("x, y: z")
+                .into(),
             "MALFORMED_CONNECTION_STRING_TLS",
             "malformed connection string tls: value x, y: z: connection reset: retried, gave up",
         ),
         (
-            MalformedConnectionStringTls::new("x, y: z", "connection reset: retried, gave up").into(),
+            MalformedConnectionStringTls::new("connection reset: retried, gave up").into(),
             "MALFORMED_CONNECTION_STRING_TLS",
-            "malformed connection string tls: value x, y: z: connection reset: retried, gave up",
+            "malformed connection string tls: connection reset: retried, gave up",
+        ),
+        (
+            MalformedConnectionStringTls::new("connection reset: retried, gave up")
+                .value("x, y: z")
+                .catalog()
+                .into(),
+            "MALFORMED_CONNECTION_STRING_TLS.CATALOG",
+            "malformed connection string tls (catalog): value x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            MalformedConnectionStringTls::new("connection reset: retried, gave up")
+                .catalog()
+                .into(),
+            "MALFORMED_CONNECTION_STRING_TLS.CATALOG",
+            "malformed connection string tls (catalog): connection reset: retried, gave up",
         ),
         (
             MalformedCursorFile::new("s3://lake/t/f.parquet", "x, y: z").into(),
@@ -5108,14 +5369,93 @@ fn every_constructor_builds_its_condition() {
             "name mapping not found: table test.default.orders, ref main",
         ),
         (
-            NotebookStartFailed::new("connection reset: retried, gave up").into(),
+            NotebookStartFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .into(),
             "NOTEBOOK_START_FAILED",
-            "notebook start failed: connection reset: retried, gave up",
+            "notebook start failed: exit code 3, wait 30s: connection reset: retried, gave up",
         ),
         (
-            NotebookStartFailed::new("connection reset: retried, gave up").into(),
+            NotebookStartFailed::new().into(),
             "NOTEBOOK_START_FAILED",
-            "notebook start failed: connection reset: retried, gave up",
+            "notebook start failed",
+        ),
+        (
+            NotebookStartFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .python_not_found()
+                .into(),
+            "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
+            "notebook start failed (python not found): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            NotebookStartFailed::new().python_not_found().into(),
+            "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
+            "notebook start failed (python not found)",
+        ),
+        (
+            NotebookStartFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .spawn_failed()
+                .into(),
+            "NOTEBOOK_START_FAILED.SPAWN_FAILED",
+            "notebook start failed (spawn failed): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            NotebookStartFailed::new().spawn_failed().into(),
+            "NOTEBOOK_START_FAILED.SPAWN_FAILED",
+            "notebook start failed (spawn failed)",
+        ),
+        (
+            NotebookStartFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .ui_ending()
+                .into(),
+            "NOTEBOOK_START_FAILED.UI_ENDING",
+            "notebook start failed (ui ending): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            NotebookStartFailed::new().ui_ending().into(),
+            "NOTEBOOK_START_FAILED.UI_ENDING",
+            "notebook start failed (ui ending)",
+        ),
+        (
+            NotebookStartFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .exited()
+                .into(),
+            "NOTEBOOK_START_FAILED.EXITED",
+            "notebook start failed (exited): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            NotebookStartFailed::new().exited().into(),
+            "NOTEBOOK_START_FAILED.EXITED",
+            "notebook start failed (exited)",
+        ),
+        (
+            NotebookStartFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .timeout()
+                .into(),
+            "NOTEBOOK_START_FAILED.TIMEOUT",
+            "notebook start failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            NotebookStartFailed::new().timeout().into(),
+            "NOTEBOOK_START_FAILED.TIMEOUT",
+            "notebook start failed (timeout)",
         ),
         (
             NotebookUnavailable::new()
@@ -5360,14 +5700,17 @@ fn every_constructor_builds_its_condition() {
             "pipeline amount host mismatch: host amount, expected x, y: z",
         ),
         (
-            PipelineLockNotAvailable::new("amount", "connection reset: retried, gave up").into(),
+            PipelineLockNotAvailable::new("amount")
+                .host("amount")
+                .cause("connection reset: retried, gave up")
+                .into(),
             "PIPELINE_LOCK_NOT_AVAILABLE",
-            "pipeline amount lock not available: connection reset: retried, gave up",
+            "pipeline amount lock not available: host amount: connection reset: retried, gave up",
         ),
         (
-            PipelineLockNotAvailable::new("amount", "connection reset: retried, gave up").into(),
+            PipelineLockNotAvailable::new("amount").into(),
             "PIPELINE_LOCK_NOT_AVAILABLE",
-            "pipeline amount lock not available: connection reset: retried, gave up",
+            "pipeline amount lock not available",
         ),
         (
             PipelineNotFound::new("amount").into(),
@@ -5587,14 +5930,63 @@ fn every_constructor_builds_its_condition() {
             "point expired (change feed range): ref main",
         ),
         (
-            PostgresBinaryRunFailed::new("connection reset: retried, gave up").into(),
+            PostgresBinaryRunFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .into(),
             "POSTGRES_BINARY_RUN_FAILED",
-            "postgres binary run failed: connection reset: retried, gave up",
+            "postgres binary run failed: exit code 3, wait 30s: connection reset: retried, gave up",
         ),
         (
-            PostgresBinaryRunFailed::new("connection reset: retried, gave up").into(),
+            PostgresBinaryRunFailed::new().into(),
             "POSTGRES_BINARY_RUN_FAILED",
-            "postgres binary run failed: connection reset: retried, gave up",
+            "postgres binary run failed",
+        ),
+        (
+            PostgresBinaryRunFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .timeout()
+                .into(),
+            "POSTGRES_BINARY_RUN_FAILED.TIMEOUT",
+            "postgres binary run failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            PostgresBinaryRunFailed::new().timeout().into(),
+            "POSTGRES_BINARY_RUN_FAILED.TIMEOUT",
+            "postgres binary run failed (timeout)",
+        ),
+        (
+            PostgresBinaryRunFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .exited()
+                .into(),
+            "POSTGRES_BINARY_RUN_FAILED.EXITED",
+            "postgres binary run failed (exited): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            PostgresBinaryRunFailed::new().exited().into(),
+            "POSTGRES_BINARY_RUN_FAILED.EXITED",
+            "postgres binary run failed (exited)",
+        ),
+        (
+            PostgresBinaryRunFailed::new()
+                .exit_code(3)
+                .wait(std::time::Duration::from_secs(30))
+                .cause("connection reset: retried, gave up")
+                .malformed_pid_file()
+                .into(),
+            "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE",
+            "postgres binary run failed (malformed pid file): exit code 3, wait 30s: connection reset: retried, gave up",
+        ),
+        (
+            PostgresBinaryRunFailed::new().malformed_pid_file().into(),
+            "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE",
+            "postgres binary run failed (malformed pid file)",
         ),
         (
             PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").into(),
@@ -6546,14 +6938,14 @@ fn every_constructor_builds_its_condition() {
             "unsupported change feed on child branch: ref main",
         ),
         (
-            UnsupportedDistributedRowPositions::new("select 1").into(),
+            UnsupportedDistributedRowPositions::new().statement("select 1").into(),
             "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS",
             "unsupported distributed row positions: statement select 1",
         ),
         (
-            UnsupportedDistributedRowPositions::new("select 1").into(),
+            UnsupportedDistributedRowPositions::new().into(),
             "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS",
-            "unsupported distributed row positions: statement select 1",
+            "unsupported distributed row positions",
         ),
         (
             UnsupportedEnginePoint::new("main", "amount").into(),

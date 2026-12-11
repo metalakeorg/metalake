@@ -2,7 +2,7 @@
 //! IPv6 host in brackets (`df://[::1]:50050`). Ballista's port when it names none.
 
 use datafusion::error::Result;
-use metalake_errors::InvalidEngineVariable;
+use metalake_errors::InvalidEngineUrl;
 use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
 
 /// Ballista's scheduler port.
@@ -17,18 +17,14 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
         Some(inside) => {
             let (address, after) = inside.split_once(']').ok_or_else(|| {
                 tunnel(Report::new(
-                    InvalidEngineVariable::new("ballista")
-                        .value(url)
-                        .cause("an IPv6 host without its closing bracket"),
+                    InvalidEngineUrl::new("ballista").url(url).part("host").malformed(),
                 ))
             })?;
             let port = match after {
                 "" => None,
                 after => Some(after.strip_prefix(':').ok_or_else(|| {
                     tunnel(Report::new(
-                        InvalidEngineVariable::new("ballista")
-                            .value(url)
-                            .cause("text after the IPv6 host"),
+                        InvalidEngineUrl::new("ballista").url(url).part("host").malformed(),
                     ))
                 })?),
             };
@@ -41,15 +37,18 @@ pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
     };
     if host.is_empty() || host == "[]" {
         return Err(tunnel(Report::new(
-            InvalidEngineVariable::new("ballista").value(url).cause("no host"),
+            InvalidEngineUrl::new("ballista").url(url).missing_host(),
         )));
     }
     let port = match port {
         Some(port) => port.parse().map_err(|e| {
             tunnel(Report::new(
-                InvalidEngineVariable::new("ballista")
-                    .value(url)
-                    .cause(format!("port {port}: {e}")),
+                InvalidEngineUrl::new("ballista")
+                    .url(url)
+                    .part("port")
+                    .value(port)
+                    .cause(metalake_errors::Cause::of(e))
+                    .malformed(),
             ))
         })?,
         None => DEFAULT_PORT,

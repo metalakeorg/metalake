@@ -215,16 +215,13 @@ impl Records {
         let busy = |held: &str| {
             // `token host time`, or `host time` as a lock was first written.
             let parts: Vec<&str> = held.split(' ').collect();
-            let host = match parts.as_slice() {
-                [_, host, _] | [host, _] if !host.is_empty() => host,
-                _ => "another caller",
-            };
-            Error::new(metalake_errors::PipelineLockNotAvailable::new(
-                name,
-                format!("being changed by {host}: try again once it is done"),
-            ))
+            let unavailable = metalake_errors::PipelineLockNotAvailable::new(name);
+            Error::new(match parts.as_slice() {
+                [_, host, _] | [host, _] if !host.is_empty() => unavailable.host(*host),
+                _ => unavailable,
+            })
         };
-        let failed = |e: object_store::Error| Error::new(PipelineLockNotAvailable::new(name, Cause::of(e)));
+        let failed = |e: object_store::Error| Error::new(PipelineLockNotAvailable::new(name).cause(Cause::of(e)));
         let lock = Lock {
             store: store.clone(),
             path: path.clone(),

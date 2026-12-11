@@ -202,7 +202,9 @@ impl Tls {
                         .map_err(|e| unreadable(&e))?;
                 }
                 if store.is_empty() {
-                    return Err(unreadable(&"it holds no certificate"));
+                    return Err(Error::new(
+                        CertificateNotFound::new(path.display().to_string()).no_certificate(),
+                    ));
                 }
             }
         }
@@ -654,8 +656,8 @@ mod tests {
             .err()
             .unwrap();
         let report = &error;
-        assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.ROOT_FILE");
-        assert_eq!(report.param("cause").as_deref(), Some("it holds no certificate"));
+        assert_eq!(report.condition().name(), "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE");
+        assert_eq!(report.param("cause"), None);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

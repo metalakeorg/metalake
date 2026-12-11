@@ -2222,15 +2222,24 @@ pub mod internal_error_lake {
         pub snapshot: CommitSeq,
     }
 
-    /// `INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION`: `internal error (lake): malformed table definition[: <cause>]`
+    /// `INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION`: `internal error (lake): malformed table definition[, part <part>][: <cause>]`
     #[derive(Debug, Clone, PartialEq)]
     #[non_exhaustive]
     pub struct MalformedTableDefinition {
+        /// `part`: `identifier` (optional).
+        pub part: Option<Identifier>,
         /// `cause`: `cause` (optional).
         pub cause: Option<Cause>,
     }
 
     impl MalformedTableDefinition {
+        /// Sets `part`.
+        #[must_use]
+        pub fn part(mut self, part: impl Into<Identifier>) -> Self {
+            self.part = Some(part.into());
+            self
+        }
+
         /// Sets `cause`, which is also the error's `source()`.
         #[must_use]
         pub fn cause(mut self, cause: impl Into<Cause>) -> Self {
@@ -2378,13 +2387,21 @@ impl InternalErrorLake {
                 name: "MALFORMED_TABLE_DEFINITION",
                 message: &[
                     Lit("internal error (lake): malformed table definition"),
-                    Opt(&[Lit(": "), Mark(0)]),
+                    Opt(&[Lit(", part "), Mark(0)]),
+                    Opt(&[Lit(": "), Mark(1)]),
                 ],
-                params: &[ParamSpec {
-                    name: "cause",
-                    ty: "cause",
-                    optional: true,
-                }],
+                params: &[
+                    ParamSpec {
+                        name: "part",
+                        ty: "identifier",
+                        optional: true,
+                    },
+                    ParamSpec {
+                        name: "cause",
+                        ty: "cause",
+                        optional: true,
+                    },
+                ],
             },
         ],
     };
@@ -2507,7 +2524,10 @@ impl InternalErrorLake {
         f: impl FnOnce(internal_error_lake::MalformedTableDefinition) -> internal_error_lake::MalformedTableDefinition,
     ) -> Self {
         Self::of(InternalErrorLakeSub::MalformedTableDefinition(f(
-            internal_error_lake::MalformedTableDefinition { cause: None },
+            internal_error_lake::MalformedTableDefinition {
+                part: None,
+                cause: None,
+            },
         )))
     }
 
@@ -2549,6 +2569,7 @@ impl InternalErrorLake {
             "NEW_REF_NOT_FOUND" => InternalErrorLakeSub::NewRefNotFound,
             "MALFORMED_TABLE_DEFINITION" => {
                 InternalErrorLakeSub::MalformedTableDefinition(internal_error_lake::MalformedTableDefinition {
+                    part: p.take("part")?,
                     cause: p.take("cause")?,
                 })
             }
@@ -2590,7 +2611,10 @@ impl Condition for InternalErrorLake {
             ],
             InternalErrorLakeSub::CommitTimeOutOfRange(s) => vec![Some(s.seq.encode())],
             InternalErrorLakeSub::TableSnapshotNotFound(s) => vec![Some(s.table.encode()), Some(s.snapshot.encode())],
-            InternalErrorLakeSub::MalformedTableDefinition(s) => vec![s.cause.as_ref().map(ParamValue::encode)],
+            InternalErrorLakeSub::MalformedTableDefinition(s) => vec![
+                s.part.as_ref().map(ParamValue::encode),
+                s.cause.as_ref().map(ParamValue::encode),
+            ],
         }
     }
     fn caused_by(&self) -> Option<&Cause> {

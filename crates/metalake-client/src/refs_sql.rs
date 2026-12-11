@@ -205,7 +205,7 @@ fn days(n: i64) -> Result<u64> {
     u64::try_from(n)
         .ok()
         .and_then(|n| n.checked_mul(86_400))
-        .ok_or_else(|| Error::new(RetentionOutOfRange::new(n.to_string(), "a number of days", n)))
+        .ok_or_else(|| Error::new(RetentionOutOfRange::new(n.to_string(), "0..=213503982334601", n).kind("days")))
 }
 
 fn usage_create(kind: RefKind) -> Error {

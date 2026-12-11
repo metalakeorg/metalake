@@ -439,7 +439,7 @@ class CertificateNotFound(MetaLakeError):
     """CERTIFICATE_NOT_FOUND: certificate <certificate> not found[, file <file>][: <cause>]
 
     SQLSTATE 08001 · failed · never retried · HTTP 500.
-    Subconditions: SYSTEM_ROOTS, ROOT_FILE.
+    Subconditions: SYSTEM_ROOTS, ROOT_FILE, NO_CERTIFICATE.
     """
 
     name: ClassVar[str] = "CERTIFICATE_NOT_FOUND"
@@ -1095,7 +1095,7 @@ class IdempotencyKeyTaken(ConflictError):
 
 
 class IdempotencyVersionMismatch(UsageError):
-    """IDEMPOTENCY_VERSION_MISMATCH: idempotency version mismatch: value <value>, expected <expected>
+    """IDEMPOTENCY_VERSION_MISMATCH: idempotency version mismatch: value <value>[, expected <expected>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: MISSING_VERSION, UNEXPECTED_VERSION.
@@ -1302,9 +1302,10 @@ class InvalidCatalogName(UsageError):
 
 
 class InvalidChangeFeedArguments(UsageError):
-    """INVALID_CHANGE_FEED_ARGUMENTS: invalid change feed arguments: statement <statement>[, function <function>][, expected <expected>]: <cause>
+    """INVALID_CHANGE_FEED_ARGUMENTS: invalid change feed arguments: statement <statement>[, function <function>][, argument <argument>][, value <value>][, count <count>][, expected <expected>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: NOT_LITERALS, NOT_A_SEQUENCE, ARGUMENT_COUNT, TABLE_NOT_STRING.
     """
 
     name: ClassVar[str] = "INVALID_CHANGE_FEED_ARGUMENTS"
@@ -1427,10 +1428,10 @@ class InvalidConnectorColumns(UsageError):
 
 
 class InvalidConnectorOption(UsageError):
-    """INVALID_CONNECTOR_OPTION: invalid connector option <option>[, value <value>][: <cause>]
+    """INVALID_CONNECTOR_OPTION: invalid connector option <option>[, value <value>][, expected <expected>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
-    Subconditions: INVALID_ROLE, MALFORMED_TIME, INTENT_TTL_OUT_OF_RANGE.
+    Subconditions: INVALID_ROLE, MALFORMED_TIME, INTENT_TTL_OUT_OF_RANGE, UNSUPPORTED_VALUE.
     """
 
     name: ClassVar[str] = "INVALID_CONNECTOR_OPTION"
@@ -1715,7 +1716,7 @@ class InvalidNamespace(UsageError):
     """INVALID_NAMESPACE: invalid namespace <namespace>
 
     SQLSTATE 42602 · usage · never retried · HTTP 400.
-    Subconditions: DUPLICATE, EMPTY_PART.
+    Subconditions: DUPLICATE, EMPTY_PART, UNCLOSED_QUOTE, TEXT_AFTER_QUOTE, QUOTE_IN_LEVEL.
     """
 
     name: ClassVar[str] = "INVALID_NAMESPACE"
@@ -1795,9 +1796,10 @@ class InvalidPartitionField(UsageError):
 
 
 class InvalidPartitionFieldSyntax(UsageError):
-    """INVALID_PARTITION_FIELD_SYNTAX: invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>]
+    """INVALID_PARTITION_FIELD_SYNTAX: invalid partition field syntax[, partition field <partition_field>][, part <part>][, found <found>][, expected <expected>][, function <function>][: <cause>]
 
     SQLSTATE 42602 · usage · never retried · HTTP 400.
+    Subconditions: EXPECTED_NAME.
     """
 
     name: ClassVar[str] = "INVALID_PARTITION_FIELD_SYNTAX"
@@ -1890,9 +1892,10 @@ class InvalidRegisterPartitionField(UsageError):
 
 
 class InvalidRegisterSchemaSource(UsageError):
-    """INVALID_REGISTER_SCHEMA_SOURCE: invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>]: <cause>
+    """INVALID_REGISTER_SCHEMA_SOURCE: invalid register schema <schema> source: value <value>[, path <path>][, expected <expected>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: FILES_AT_ROOT, PARTITIONED, HIVE_DATABASE.
     """
 
     name: ClassVar[str] = "INVALID_REGISTER_SCHEMA_SOURCE"
@@ -1977,7 +1980,7 @@ class InvalidStatementSyntax(UsageError):
     """INVALID_STATEMENT_SYNTAX: invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]
 
     SQLSTATE 42601 · usage · never retried · HTTP 400.
-    Subconditions: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS.
+    Subconditions: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS, MISSING_OPTION_VALUE.
     """
 
     name: ClassVar[str] = "INVALID_STATEMENT_SYNTAX"
@@ -2015,9 +2018,10 @@ class InvalidTypeParameter(UsageError):
 
 
 class InvalidUiToken(UsageError):
-    """INVALID_UI_TOKEN: invalid ui token: <reason>
+    """INVALID_UI_TOKEN: invalid ui token[, count <count>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: TOO_SHORT, INVALID_CHARACTERS.
     """
 
     name: ClassVar[str] = "INVALID_UI_TOKEN"
@@ -2226,9 +2230,10 @@ class LocalPostgresSetupFailed(MetaLakeError):
 
 
 class MalformedConnectionStringTls(MetaLakeError):
-    """MALFORMED_CONNECTION_STRING_TLS: malformed connection string tls: value <value>: <cause>
+    """MALFORMED_CONNECTION_STRING_TLS: malformed connection string tls[, value <value>]: <cause>
 
     SQLSTATE 22P02 · failed · never retried · HTTP 500.
+    Subconditions: CATALOG.
     """
 
     name: ClassVar[str] = "MALFORMED_CONNECTION_STRING_TLS"
@@ -2685,9 +2690,10 @@ class NameMappingNotFound(UsageError):
 
 
 class NotebookStartFailed(MetaLakeError):
-    """NOTEBOOK_START_FAILED: notebook start failed: <cause>
+    """NOTEBOOK_START_FAILED: notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>]
 
     SQLSTATE 58000 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: PYTHON_NOT_FOUND, SPAWN_FAILED, UI_ENDING, EXITED, TIMEOUT.
     """
 
     name: ClassVar[str] = "NOTEBOOK_START_FAILED"
@@ -2832,7 +2838,7 @@ class PipelineHostMismatch(UsageError):
 
 
 class PipelineLockNotAvailable(UsageError):
-    """PIPELINE_LOCK_NOT_AVAILABLE: pipeline <pipeline> lock not available: <cause>
+    """PIPELINE_LOCK_NOT_AVAILABLE: pipeline <pipeline> lock not available[, host <host>][: <cause>]
 
     SQLSTATE 55P03 · usage · retry the call · HTTP 409.
     """
@@ -2965,9 +2971,10 @@ class PointExpired(UsageError):
 
 
 class PostgresBinaryRunFailed(MetaLakeError):
-    """POSTGRES_BINARY_RUN_FAILED: postgres binary run failed: <cause>
+    """POSTGRES_BINARY_RUN_FAILED: postgres binary run failed[, exit code <exit_code>][, wait <wait>][: <cause>]
 
     SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: TIMEOUT, EXITED, MALFORMED_PID_FILE.
     """
 
     name: ClassVar[str] = "POSTGRES_BINARY_RUN_FAILED"
@@ -3698,7 +3705,7 @@ class UnsupportedChangeFeedOnChildBranch(UsageError):
 
 
 class UnsupportedDistributedRowPositions(UsageError):
-    """UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: unsupported distributed row positions: statement <statement>
+    """UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: unsupported distributed row positions[, statement <statement>]
 
     SQLSTATE 0A000 · usage · never retried · HTTP 400.
     """
