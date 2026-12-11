@@ -7,6 +7,8 @@ __pycache__/
 /docs/
 /research/
 /README.md
+/crates/metalake-errors/CANON.md
+/crates/metalake-errors-transport/README.md
 
 # What a wheel is built from and into.
 /dist/

@@ -1,4 +1,4 @@
-// Generated from conditions.toml by metalake-errors-gen: do not edit. The canon is ejemplares/conditions.rs and CANON.md.
+// Generated from conditions.toml by metalake-errors-gen: do not edit. The canon is ejemplares/conditions.rs.
 
 // ── BUILD_FEATURE_NOT_ENABLED ────────────────────────────────────────────────────────────────────────────────
 

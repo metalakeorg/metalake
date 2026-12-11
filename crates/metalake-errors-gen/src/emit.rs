@@ -11,7 +11,7 @@ use crate::template::Seg;
 const HEADER_WIDTH: usize = 112;
 
 /// The first line of the generated file.
-pub const HEADER: &str = "// Generated from conditions.toml by metalake-errors-gen: do not edit. The canon is ejemplares/conditions.rs and CANON.md.";
+pub const HEADER: &str = "// Generated from conditions.toml by metalake-errors-gen: do not edit. The canon is ejemplares/conditions.rs.";
 
 fn section(title: &str) -> String {
     let head = format!("// ── {title} ");

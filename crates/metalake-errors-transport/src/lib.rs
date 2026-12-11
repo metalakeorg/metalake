@@ -1,4 +1,4 @@
-//! The canonical exemplars of MetaLake's transport of conditions (`CANON.md`).
+//! The canonical exemplars of MetaLake's transport of conditions.
 //!
 //! - [`report`]: the core, written by hand: the capsule, its frames, its instance, and the downcast that finds it in
 //!   any tunnel.
