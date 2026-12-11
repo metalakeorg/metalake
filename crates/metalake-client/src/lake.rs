@@ -11,7 +11,7 @@ use metalake::environment::{self, has_password, storage_options, without_passwor
 use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE};
 use metalake::{Auth, Catalog, CatalogConfig, Storage};
 use metalake_errors::{
-    AmbiguousPostgresCredential, CannotUseCloudCredentialOnLocalPostgres, Cause, EngineAlreadyExists, EngineNotFound,
+    AmbiguousPostgresCredential, CannotUseCloudCredentialOnLocalPostgres, Cause, EngineAlreadyExists,
     InternalErrorClient, InvalidLakeFile, InvalidLakePath, InvalidWarehousePath, LakeFileAlreadyExists,
     LakeFileNotFound, LakeFileParseFailed, LakeFileReadFailed, LakeFileWriteFailed, LakeNotFound,
     LocalPostgresNotFound, MissingWarehouse, UnexpectedConnectionStringCredential, WarehouseNotConfigured,
@@ -334,9 +334,12 @@ impl LakeFile {
 
 /// One engine of `engines`, or why there is none.
 pub(crate) fn named_engine(mut engines: Engines, name: &str) -> Result<EngineConfig> {
-    engines
-        .remove(name)
-        .ok_or_else(|| Error::new(EngineNotFound::new(name).engines(engines.keys().map(|name| name.to_string()))))
+    engines.remove(name).ok_or_else(|| {
+        Error::new(crate::engine::engine_not_found(
+            name,
+            engines.keys().map(|name| name.to_string()).collect(),
+        ))
+    })
 }
 
 fn add_engine_in(file: &Path, name: &str, config: &EngineConfig, replace: bool) -> Result<()> {
@@ -354,9 +357,10 @@ fn add_engine_in(file: &Path, name: &str, config: &EngineConfig, replace: bool) 
 fn remove_engine_in(file: &Path, name: &str) -> Result<()> {
     edit_engines(file, |engines| match engines.remove(name) {
         Some(_) => Ok(()),
-        None => Err(Error::new(
-            EngineNotFound::new(name).engines(engines.iter().map(|(name, _)| name.to_string())),
-        )),
+        None => Err(Error::new(crate::engine::engine_not_found(
+            name,
+            engines.iter().map(|(name, _)| name.to_string()).collect(),
+        ))),
     })
 }
 

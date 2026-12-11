@@ -115,9 +115,9 @@ def test_missing_or_extra_column_raises(lake, table, directory):
     before = parquet(directory)
     with pytest.raises(metalake.UsageError, match="write columns mismatch"):
         lake.table(table).append(pl.DataFrame({"k": [1]}))
-    with pytest.raises(metalake.UsageError, match="extra"):
+    with pytest.raises(metalake.UsageError, match=r'write columns mismatch: value \["z"\]'):
         lake.table(table).append(pl.DataFrame({"k": [1], "s": ["a"], "z": [1]}))
-    with pytest.raises(metalake.UsageError, match="double"):
+    with pytest.raises(metalake.UsageError, match="column k type mismatch: given type Float64"):
         lake.table(table).append(pl.DataFrame({"k": [1.5], "s": ["a"]}))
     assert parquet(directory) == before
     assert rows(lake, table) == []

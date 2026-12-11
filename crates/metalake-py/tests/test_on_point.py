@@ -121,7 +121,7 @@ def test_a_ref_named_with_at_is_refused(lake):
 def test_a_point_that_is_none_changes_nothing(lake):
     with pytest.raises(metalake.UsageError, match=r"malformed point \(ref point\): value soon"):
         lake.on("main@soon")
-    with pytest.raises(metalake.UsageError, match="no ref nothing@1"):
+    with pytest.raises(metalake.UsageError, match="ref nothing@1 not found"):
         lake.on("nothing@1")
     assert lake.ref == "main"
 

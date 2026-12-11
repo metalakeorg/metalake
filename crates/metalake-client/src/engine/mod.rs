@@ -450,6 +450,16 @@ impl EngineConfig {
     }
 }
 
+/// ENGINE_NOT_FOUND for `name`, with the engines the lake's file names when it names any.
+pub(crate) fn engine_not_found(name: &str, names: Vec<String>) -> EngineNotFound {
+    let missing = EngineNotFound::new(name.to_string());
+    if names.is_empty() {
+        missing
+    } else {
+        missing.engines(names)
+    }
+}
+
 /// Refuses a lake server's url that is not http or https.
 fn lake_url(lake_url: Option<&str>) -> Result<()> {
     let Some(lake_url) = lake_url else {
@@ -491,14 +501,9 @@ pub(crate) async fn run_using(
     }
     let engines = lake.engines()?;
     let Some(config) = engines.get(&using.engine) else {
-        // The engines the lake's file names, when it names any.
-        let missing = EngineNotFound::new(using.engine.to_string());
-        let missing = if engines.is_empty() {
-            missing
-        } else {
-            missing.engines(engines.keys().cloned())
-        };
-        return Err(Error::new(missing.using()));
+        return Err(Error::new(
+            engine_not_found(&using.engine, engines.keys().cloned().collect()).using(),
+        ));
     };
     let remote = {
         let mut held = remotes.lock().unwrap_or_else(|e| e.into_inner());

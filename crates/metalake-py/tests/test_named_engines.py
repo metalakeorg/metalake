@@ -47,7 +47,7 @@ def test_named_listed_found_and_forgotten(lake, directory):
 
     lake.remove_engine("trino_prod")
     assert lake.engines() == []
-    with pytest.raises(metalake.UsageError, match="no engine"):
+    with pytest.raises(metalake.UsageError, match="engine trino_prod not found"):
         lake.engine("trino_prod")
 
 

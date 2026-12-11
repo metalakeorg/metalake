@@ -113,7 +113,12 @@ impl Lake {
     ) -> Result<Pipeline> {
         check_name(name)?;
         if options.parallelism == 0 {
-            return Err(Error::new(InvalidPipelineOption::new(name).invalid_value()));
+            return Err(Error::new(
+                InvalidPipelineOption::new(name)
+                    .option("parallelism")
+                    .value("0")
+                    .invalid_value(),
+            ));
         }
         let records = self.records()?;
         // Its name first: a taken one is the answer, whatever else the query says.
