@@ -1,0 +1,139 @@
+# Pre-registration of experiment Q5. Frozen in git before the measured run; a deviation is reported with the results.
+# Q5 measures one commit that changes many tables at once. Contention, aborts and serializability under load are
+# out of this file (see [scope]); Q3 measured the commit ceiling of one table per commit.
+
+[meta]
+id = "q5"
+title = "Multi-table commit latency against the number of tables"
+question = "How long does one atomic commit of one file to each of k tables take, from k = 1 to 1,000, in MetaLake and in Iceberg on Apache Polaris?"
+status = "draft"                     # draft | frozen
+registered = "2026-12-11"
+metalake = "0.10.3"
+polaris = "1.9.1"                    # its multi-table commit at tag apache-polaris-1.9.1: IcebergCatalogHandler.commitTransaction
+iceberg = "1.12.0"                   # Polaris 1.9.1's Iceberg; the client's RESTCatalog.commitTransaction
+harness_commit = ""                  # the harness frozen with this file
+study = "research/multi-table-commits.md: the Götz et al. paper (PVLDB 19(11), Fig. 12) and Polaris's code, read before this file"
+
+[[hypothesis]]
+id = "H1"
+name = "atomic at every k"
+claim = "Every commit of both systems makes its k files visible in all k tables, or in none."
+measure = ["visible_files"]
+pass = "after each block, every table of the block holds exactly one file per acknowledged commit that named it, in both systems"
+refuted_by = "a table of a block missing a file of an acknowledged commit, or holding a file of a failed one"
+
+[[hypothesis]]
+id = "H2"
+name = "metalake commits faster"
+claim = "At every k, MetaLake commits k tables faster than Iceberg on Polaris."
+measure = ["t_commit_ms"]
+pass = "at every k, median(P) / median(M) > 1 and the lower end of its 95 % bootstrap CI > 1"
+refuted_by = "a ratio at or below 1, or a CI that holds 1, at any k"
+
+[[hypothesis]]
+id = "H3"
+name = "the gap grows with k"
+claim = "Iceberg on Polaris pays object-storage requests for each table it commits, MetaLake rows in one transaction: the ratio of their latencies grows with k."
+measure = ["t_commit_ms"]
+pass = "median(P) / median(M) at k = 1,000 > the same ratio at k = 1, and the lower end of the 95 % bootstrap CI of their quotient > 1"
+refuted_by = "a quotient at or below 1, or a CI that holds 1"
+note = "The shape of each curve (constant, linear) is not predicted; both are reported with their slopes."
+
+[design]
+independent = "tables per commit, k"
+levels = [1, 10, 100, 1000]
+seed = 20261211
+writers = 1                          # one client, one commit in flight: no contention
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8" }
+file = { rows = 1000000, bytes = 100000000 }
+statistics = "the same in both systems: row count, null counts (0) and the minimum and maximum of every column, as Q2's"
+data_objects = "none: both systems describe files whose objects do not exist; a commit registers metadata alone"
+partitioning = "none"
+tables = "a fresh set of k tables per system and level, created before its block: 1,111 tables per system"
+
+[[design.case]]
+id = "M"
+name = "metalake"
+client = "MetaLake's Rust client at tag v0.10.3"
+commit = "main.transaction().append(k files, one per table, each carrying its table's id).commit(): one call of the protocol's commit() in PostgreSQL"
+work = "one PostgreSQL transaction locks the k heads, writes k data_file rows and k snapshots, moves the k heads"
+
+[[design.case]]
+id = "P"
+name = "polaris"
+client = "Iceberg Java 1.12.0, RESTCatalog against Polaris 1.9.1"
+commit = "per table, a fast append of its file staged in that table's transaction; then one RESTCatalog.commitTransaction of the k table commits: POST /v1/{prefix}/transactions/commit"
+work = "the client writes a manifest and a manifest list per table to S3; Polaris, per table, reads the entity, reads the current metadata.json from S3 and writes a new one; then one PostgreSQL transaction updates the k entities if their versions are unchanged"
+persistence = "relational-jdbc on PostgreSQL; polaris_schema created before bootstrap"
+server = "Polaris on its own host, as a catalog service is deployed"
+
+[design.timing]
+boundary = "t_commit_ms from the start of the commit to its acknowledgement in the client: M, from calling commit() to its result; P, from staging the first table's append to commitTransaction's answer (HTTP 204). Everything that makes k files visible counts, in both"
+before_clock = "both clients hold the k tables before the clock starts, as an engine holds the tables it writes: M their ids, P their loaded metadata, reloaded after each commit outside the clock"
+client = "warm: pools and connections open, and P's JVM past its warm-up commits"
+breakdown = "P's time split into staging (client writes to S3) and the request (Polaris); M's into the client and PostgreSQL's execution"
+
+[procedure]
+seeding = [
+  "for each system and level, k tables created in their own namespace (M: lake schema bench_k<k>; P: Polaris catalog namespace bench_k<k>)",
+  "each table empty, with the design's columns",
+]
+seeding_check = "every table of both systems exists and holds no file; otherwise abort"
+warmup_commits = 20                  # per system and level, discarded
+commits = 200                        # per system and level, measured
+order = "blocks of (system, level) shuffled with the design seed; within a block, commits one after another"
+run_timeout_minutes = 360            # per block
+
+[measures]
+t_commit_ms = "per commit, by the boundary; median, p95, p99 and max per system and level"
+t_stage_ms = "P: the part of t_commit_ms spent staging appends in the client"
+visible_files = "after each block, files per table: M through plan(), P through a loaded table's current snapshot"
+s3_requests = "PUT, GET, HEAD and LIST per commit: the client's, counted by a layer around its object store or FileIO; Polaris's, by its host's TCP bytes on port 443"
+pg_calls = "statements per commit of each system's role (pg_stat_statements, track = top, its role alone)"
+pg_exec_ms = "execution time inside PostgreSQL per commit for each system's role"
+pg_bytes = "TCP bytes on port 5432 per commit, on the host that talks to PostgreSQL (M: the client's; P: Polaris's)"
+drift = "t_commit_ms against the commit's index in its block: P's metadata.json gains a snapshot at every commit"
+
+[validity]
+invalid_commit = "a commit that fails; it is recorded, not retried, and counted against H1"
+invalid_block = "more than 1 % of a block's commits failed; the block is repeated once on fresh tables, then reported incomplete"
+exclusions = "none beyond invalid blocks; no outlier removal"
+deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"
+
+[analysis]
+statistic = "median per system and level, with the 95 % CI of the median from order statistics; p99 with its own order-statistic interval"
+ratio_interval = "95 % bootstrap CI of median(P) / median(M) at every level, and of the quotient of those ratios between k = 1,000 and k = 1: 10,000 resamples, design seed"
+slope = "per system, the least-squares slope of median t_commit_ms against k: milliseconds per table"
+verdict = "each hypothesis passes or fails by its rule; all three are reported"
+figures = [
+  "F1: commit latency (ms) against tables per commit, p50 and p99, M and P, log-log",
+  "F2: P's latency split into staging and request, M's into client and PostgreSQL, at each level",
+]
+
+[scope]
+out = [
+  "several writers, contention, conflicts and aborts: a later file",
+  "serializability checked under load (Elle) and the Hermitage anomalies: a later file",
+  "Delta Lake: it has no atomic commit across tables",
+  "Polaris on DynamoDB (100 tables per transaction at most) or MongoDB (beta)",
+  "more than one file per table per commit, and partitioned tables",
+  "other instance sizes",
+]
+
+[open]
+# Settled by a pilot before the file is frozen; each answer is written here.
+items = [
+  "Polaris's storage credentials: whether its own FileIO vends subscoped credentials per table per commit, and the configuration that fixes it; recorded",
+  "the commits per block at k = 1,000 for P, if a block exceeds run_timeout_minutes",
+  "Polaris's relational-jdbc max-retries, kept at its default and recorded",
+  "the exception Polaris answers for a failed multi-table commit (409 expected), read from its mapper",
+]
+
+[environment]
+region = "us-east-1, one availability zone"
+client_host = "EC2 i3.2xlarge, Amazon Linux 2023: both clients, one at a time"
+service_host = "EC2 i3.2xlarge, Amazon Linux 2023: Polaris, alone"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ: one instance, a database per system"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, through a gateway endpoint; one bucket, a prefix per system"
+software = "metalake 0.10.3 (tag v0.10.3); Polaris 1.9.1; Iceberg Java 1.12.0; the harness image pinned by its archive's SHA-256, recorded with every block"
