@@ -57,7 +57,7 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
                     UnsupportedPipelineStatement::new(statement.to_string()).table_declaration(),
                 ));
             }
-            other => {
+            _ => {
                 return Err(Error::new(
                     UnsupportedPipelineStatement::new(statement.to_string()).not_insert(),
                 ));

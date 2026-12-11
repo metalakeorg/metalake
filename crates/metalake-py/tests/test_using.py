@@ -52,18 +52,23 @@ def test_what_duckdb_refuses_is_said_in_its_words(lake):
 
 
 def test_an_engine_that_does_not_run_here_is_refused(lake):
-    with pytest.raises(metalake.UsageError, match="no such engine; duckdb run here, and metalake.toml names none"):
+    with pytest.raises(metalake.UsageError) as refused:
         lake.sql("using spark select 1")
+    assert refused.value.condition == "ENGINE_NOT_FOUND.USING"
+    assert refused.value.params["engine"] == "spark"
 
 
 def test_an_engine_the_lakes_file_names_is_sent_the_statement(lake):
     """Named, an engine elsewhere is sent what `USING` gives it: here a Trino that is not there, which says so."""
     lake.add_engine("trino_test", url="http://127.0.0.1:1", user="ana")
     try:
-        with pytest.raises(metalake.MetaLakeError, match="trino at http://127.0.0.1:1"):
+        with pytest.raises(metalake.MetaLakeError) as down:
             lake.sql("using trino_test select 1")
-        with pytest.raises(metalake.UsageError, match="metalake.toml names trino_test"):
+        assert down.value.condition.startswith("ENGINE_UNAVAILABLE"), down.value
+        assert down.value.params["url"] == "http://127.0.0.1:1"
+        with pytest.raises(metalake.UsageError, match="engines trino_test") as unknown:
             lake.sql("using nope select 1")
+        assert unknown.value.condition == "ENGINE_NOT_FOUND.USING"
     finally:
         lake.remove_engine("trino_test")
 
@@ -83,8 +88,10 @@ def worker(tmp_path, monkeypatch):
 
 def test_a_missing_duckdb_says_what_to_install(lake, worker):
     worker("no_duckdb", "import sys\nsys.modules['duckdb'] = None\nfrom metalake._worker import main\nmain()\n")
-    with pytest.raises(metalake.UsageError, match=r'pip install "metalake\[duckdb\]"'):
+    with pytest.raises(metalake.MetaLakeError) as missing:
         lake.sql("using duckdb select 1")
+    assert missing.value.condition == "PYTHON_LIBRARY_NOT_INSTALLED.MISSING", missing.value
+    assert missing.value.params["extra"] == "duckdb"
 
 
 # A worker that ends as one does on an instruction its processor lacks: by that code on Windows, that signal elsewhere.
@@ -100,8 +107,9 @@ def test_an_engine_that_fails_as_native_code_fails_ends_its_process_not_this_one
     """DuckDB runs in a process of its own: one that dies as native code dies fails its statement, saying how it
     ended, and the next `USING duckdb` starts another."""
     worker("dies", ILLEGAL_INSTRUCTION)
-    with pytest.raises(metalake.MetaLakeError, match=r"duckdb stopped: illegal instruction .*starts it again"):
+    with pytest.raises(metalake.MetaLakeError, match="illegal instruction") as stopped:
         lake.sql("using duckdb select 1")
+    assert stopped.value.condition == "LOCAL_ENGINE_PROCESS_FAILED", stopped.value
     monkeypatch.delenv("METALAKE_LOCAL_WORKER")
     assert one(lake.sql("using duckdb select count(*) as n from demo.t")) == {"n": 3}
 
@@ -141,7 +149,8 @@ def test_using_on_a_tag_reads_it_and_writes_nothing(lake):
     try:
         frozen = one(lake.sql("select count(*) as n from demo.t"))["n"]
         assert one(lake.sql("using duckdb select count(*) as n from demo.t"))["n"] == frozen
-        with pytest.raises(metalake.MetaLakeError, match="tag"):
+        # The lake's Iceberg server refuses the write (ICEBERG_REF_READ_ONLY), as DuckDB relays it.
+        with pytest.raises(metalake.MetaLakeError, match="read only"):
             lake.sql("using duckdb insert into demo.t values (99)")
     finally:
         lake.on("main")
@@ -195,7 +204,9 @@ def test_an_engine_the_lakes_file_names_is_refused_on_another_ref(on_a_branch):
     lake = on_a_branch
     lake.add_engine("trino_test", url="http://127.0.0.1:1", user="ana")
     try:
-        with pytest.raises(metalake.UsageError, match=r"metalake iceberg connect <engine> --ref ventas"):
+        with pytest.raises(metalake.UsageError) as elsewhere:
             lake.sql("using trino_test select 1")
+        assert elsewhere.value.condition == "ENGINE_REF_MISMATCH", elsewhere.value
+        assert (elsewhere.value.params["value"], elsewhere.value.params["expected"]) == ("ventas", "main")
     finally:
         lake.remove_engine("trino_test")

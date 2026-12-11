@@ -21,8 +21,10 @@ use crate::{Error, Lake, Prepared, Result};
 pub const LOCAL: [&str; 1] = ["duckdb"];
 
 /// Why a local engine did not answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum LocalFailure {
+    /// A condition of MetaLake the worker raised (a library missing or too old): whole, as it raised it.
+    Raised(Error),
     /// The engine is not installed in this Python: what to install says how.
     Missing(String),
     /// The engine refused the statement, in its words.
@@ -121,6 +123,7 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
         .await
         .map_err(|e| Error::new(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
     let (schema, batches) = answered.map_err(|failure| match failure {
+        LocalFailure::Raised(raised) => raised,
         LocalFailure::Missing(_) => Error::new(LocalEngineNotFound::new(using.engine.to_string()).package_not_found()),
         LocalFailure::Failed(said) => Error::new(
             EngineStatementFailed::new(metalake_errors::Cause::foreign(said.to_string())).engine(&using.engine),

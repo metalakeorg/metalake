@@ -26,8 +26,6 @@ use crate::assets::{File, Files, INDEX};
 /// The page served when the frontend was not built before the crate was compiled.
 const UNBUILT: &str = include_str!("unbuilt.html");
 
-/// The answer to a path under `/api` that no route of the API has, in the shape of the client's errors.
-
 /// The path the API's routes are under.
 const API: &str = "/api";
 

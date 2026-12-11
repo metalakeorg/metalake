@@ -77,7 +77,8 @@ def test_vended_refused_without_token(lake):
     catalog_module = pytest.importorskip("pyiceberg.catalog")
     # The lake's server, reached with no token: asking for credentials, as PyIceberg does, is refused.
     catalog = catalog_module.load_catalog("bare", type="rest", uri=lake.iceberg.uri)
-    with pytest.raises(Exception, match="token"):
+    # ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED, in Iceberg's type: no credentials without the lake's token.
+    with pytest.raises(Exception, match=r"ForbiddenException: iceberg access denied \(credentials refused\)"):
         catalog.load_table("default.t")
 
 

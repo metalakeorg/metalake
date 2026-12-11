@@ -491,11 +491,14 @@ pub(crate) async fn run_using(
     }
     let engines = lake.engines()?;
     let Some(config) = engines.get(&using.engine) else {
-        return Err(Error::new(
-            EngineNotFound::new(using.engine.to_string())
-                .engines(engines.keys().cloned())
-                .using(),
-        ));
+        // The engines the lake's file names, when it names any.
+        let missing = EngineNotFound::new(using.engine.to_string());
+        let missing = if engines.is_empty() {
+            missing
+        } else {
+            missing.engines(engines.keys().cloned())
+        };
+        return Err(Error::new(missing.using()));
     };
     let remote = {
         let mut held = remotes.lock().unwrap_or_else(|e| e.into_inner());

@@ -335,7 +335,7 @@ impl Jupyter {
         for sub in ["runtime", "config", "settings", "workspaces"] {
             std::fs::create_dir_all(dir.join(sub)).map_err(|e| failed(&e, Some(&dir)))?;
         }
-        std::fs::create_dir_all(root).map_err(|e| failed(&e, Some(&root)))?;
+        std::fs::create_dir_all(root).map_err(|e| failed(&e, Some(root)))?;
         // Jupyter's news never fetched, and never asked about: answered in the run's own settings.
         let notification = dir.join("settings").join("@jupyterlab").join("apputils-extension");
         std::fs::create_dir_all(&notification).map_err(|e| failed(&e, None))?;
