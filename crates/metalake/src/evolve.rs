@@ -107,11 +107,26 @@ impl Evolve {
         let in_partition = id(field).and_then(|i| Some((self.fields.get(&i), partition.get(&i)?)));
         let column = match (file, in_partition) {
             (None, Some((_, Value::Null))) => Ok(new_null_array(field.data_type(), rows)),
-            (None, Some((Some(spec), value))) => constant(&spec.ty, field.data_type(), value, rows)
-                .ok_or_else(|| ArrowError::SchemaError(format!("its partition value {value} is not a {}", spec.ty))),
+            (None, Some((Some(spec), value))) => constant(&spec.ty, field.data_type(), value, rows).ok_or_else(|| {
+                refused(
+                    ArrowCastFailed::new(field.name())
+                        .value(value.to_string())
+                        .r#type(spec.ty.clone())
+                        .partition_value_type(),
+                )
+            }),
             _ => self.of(field, file, rows),
         };
-        column.map_err(|e| Error::new(ArrowCastFailed::new(field.name(), Cause::of(e))))
+        // A reason of the read's own comes as it was raised; Arrow's own error is the cause.
+        column.map_err(|e| match e {
+            ArrowError::ExternalError(inner) => match inner.downcast::<Error>() {
+                Ok(raised) => *raised,
+                Err(other) => {
+                    Error::new(ArrowCastFailed::new(field.name()).cause(Cause::of(ArrowError::ExternalError(other))))
+                }
+            },
+            e => Error::new(ArrowCastFailed::new(field.name()).cause(Cause::of(e))),
+        })
     }
 
     fn of(&self, field: &ArrowField, file: Option<&ArrayRef>, rows: usize) -> Arrow<ArrayRef> {
@@ -156,7 +171,7 @@ impl Evolve {
                     *sorted,
                 )?)
             }
-            (from, to) => promote(array, from, to)?,
+            (from, to) => promote(field.name(), array, from, to)?,
         })
     }
 
@@ -172,14 +187,20 @@ impl Evolve {
                     .collect::<Arrow<Vec<_>>>()?;
                 Ok(Arc::new(StructArray::try_new(children.clone(), columns, None)?))
             }
-            (DataType::List(_) | DataType::Map(_, _), Some(_), _) => Err(ArrowError::NotYetImplemented(
-                "the core does not read the initial default of a list or a map yet".into(),
+            (ty @ (DataType::List(_) | DataType::Map(_, _)), Some(_), _) => Err(refused(
+                ArrowCastFailed::new(field.name())
+                    .r#type(ty.to_string())
+                    .unsupported_default_type(),
             )),
-            (ty, Some(v), Some(spec)) => constant(&spec.ty, ty, v, rows)
-                .ok_or_else(|| ArrowError::SchemaError(format!("its initial default {v} is not a {}", spec.ty))),
-            _ if !field.is_nullable() => Err(ArrowError::SchemaError(
-                "required, in no column of the file and without an initial default".into(),
-            )),
+            (ty, Some(v), Some(spec)) => constant(&spec.ty, ty, v, rows).ok_or_else(|| {
+                refused(
+                    ArrowCastFailed::new(field.name())
+                        .value(v.to_string())
+                        .r#type(spec.ty.clone())
+                        .default_type(),
+                )
+            }),
+            _ if !field.is_nullable() => Err(refused(ArrowCastFailed::new(field.name()).required_missing())),
             (ty, _, _) => Ok(new_null_array(ty, rows)),
         }
     }
@@ -190,12 +211,12 @@ fn id(f: &ArrowField) -> Option<i32> {
 }
 
 /// A column of a primitive type, under the type it was promoted to (TYP-3), or the same.
-fn promote(array: &ArrayRef, from: &DataType, to: &DataType) -> Arrow<ArrayRef> {
+fn promote(name: &str, array: &ArrayRef, from: &DataType, to: &DataType) -> Arrow<ArrayRef> {
     let days = |per_day: i64| {
         move |d: i32| {
             i64::from(d)
                 .checked_mul(per_day)
-                .ok_or_else(|| ArrowError::ComputeError(format!("the date {d} is past the timestamps")))
+                .ok_or_else(|| refused(ArrowCastFailed::new(name).value(d.to_string()).overflow()))
         }
     };
     Ok(match (from, to) {
@@ -225,6 +246,11 @@ fn promote(array: &ArrayRef, from: &DataType, to: &DataType) -> Arrow<ArrayRef> 
         ),
         _ => schema::retype(array, to)?,
     })
+}
+
+/// A column the read refuses for a reason of ARROW_CAST_FAILED, carried through Arrow's errors to `column_in`.
+fn refused(condition: ArrowCastFailed) -> ArrowError {
+    ArrowError::ExternalError(Box::new(Error::new(condition)))
 }
 
 /// `rows` copies of a value in Iceberg's JSON single-value serialization, of the specification's type `ty`.
@@ -406,31 +432,36 @@ mod tests {
         let nulls = evolve.column(&arrow(&fields[0], DataType::Int64), None, 3).unwrap();
         assert_eq!(nulls.null_count(), 3);
         let required = evolve.column(&arrow(&fields[1], DataType::Int64), None, 3);
-        let cast_failed = |e: Error, field: &str| {
+        let cast_failed = |e: Error, field: &str, reason: &str| {
             let report = &e;
-            assert_eq!(report.condition().name(), "ARROW_CAST_FAILED", "{field}");
+            assert_eq!(
+                report.condition().name(),
+                format!("ARROW_CAST_FAILED.{reason}"),
+                "{field}"
+            );
             assert_eq!(report.param("field").as_deref(), Some(field));
         };
-        cast_failed(required.unwrap_err(), "c2");
+        cast_failed(required.unwrap_err(), "c2", "REQUIRED_MISSING");
         let dates = evolve.column(&arrow(&fields[2], DataType::Date32), None, 2).unwrap();
         assert_eq!(dates.as_primitive::<Date32Type>().values(), &[17_486, 17_486]);
         let wrong = evolve.column(&arrow(&fields[3], DataType::Date32), None, 2);
-        cast_failed(wrong.unwrap_err(), "c4");
+        cast_failed(wrong.unwrap_err(), "c4", "DEFAULT_TYPE");
         let element = Arc::new(ArrowField::new("element", DataType::Int64, true));
         let list = evolve.column(&arrow(&fields[4], DataType::List(element)), None, 2);
-        cast_failed(list.unwrap_err(), "c5");
+        cast_failed(list.unwrap_err(), "c5", "UNSUPPORTED_DEFAULT_TYPE");
     }
 
     #[test]
     fn typ3_promotion_preserves_nulls() {
         let ints: ArrayRef = Arc::new(Int32Array::from(vec![Some(-1), None, Some(i32::MAX)]));
-        let longs = promote(&ints, &DataType::Int32, &DataType::Int64).unwrap();
+        let longs = promote("c", &ints, &DataType::Int32, &DataType::Int64).unwrap();
         assert_eq!(
             longs.as_primitive::<Int64Type>(),
             &Int64Array::from(vec![Some(-1), None, Some(2_147_483_647)])
         );
         let dates: ArrayRef = Arc::new(Date32Array::from(vec![1, -1]));
         let micros = promote(
+            "c",
             &dates,
             &DataType::Date32,
             &DataType::Timestamp(TimeUnit::Microsecond, None),
@@ -441,6 +472,7 @@ mod tests {
             &[MICROS_PER_DAY, -MICROS_PER_DAY]
         );
         let nanos = promote(
+            "c",
             &dates,
             &DataType::Date32,
             &DataType::Timestamp(TimeUnit::Nanosecond, None),
@@ -453,12 +485,13 @@ mod tests {
         let far: ArrayRef = Arc::new(Date32Array::from(vec![i32::MAX]));
         assert!(
             promote(
+                "c",
                 &far,
                 &DataType::Date32,
                 &DataType::Timestamp(TimeUnit::Nanosecond, None)
             )
             .is_err()
         );
-        assert!(promote(&ints, &DataType::Int32, &DataType::Utf8).is_err());
+        assert!(promote("c", &ints, &DataType::Int32, &DataType::Utf8).is_err());
     }
 }

@@ -242,6 +242,14 @@ async fn create_schema_if_not_exists_passes_over_one_there() -> Result<(), Box<d
 
     // Without it, one that is there is still refused.
     assert!(lake.execute("create schema ventas.eu").await.is_err());
+
+    // A catalog alone is not made: it comes with its first schema.
+    for sql in ["create database compras", "create database if not exists ventas"] {
+        let refused = lake.execute(sql).await.expect_err(sql);
+        let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
+        assert_eq!(r.condition().name(), "UNSUPPORTED_CREATE_CATALOG", "{sql}");
+    }
+    assert_eq!(namespaces().await?, made);
     Ok(())
 }
 

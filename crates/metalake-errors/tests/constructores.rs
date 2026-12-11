@@ -63,14 +63,93 @@ fn every_constructor_builds_its_condition() {
             "arrow batch build failed: connection reset: retried, gave up",
         ),
         (
-            ArrowCastFailed::new("amount", "connection reset: retried, gave up").into(),
+            ArrowCastFailed::new("amount")
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .into(),
             "ARROW_CAST_FAILED",
-            "arrow cast failed: field amount: connection reset: retried, gave up",
+            "arrow cast failed: field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
         ),
         (
-            ArrowCastFailed::new("amount", "connection reset: retried, gave up").into(),
+            ArrowCastFailed::new("amount").into(),
             "ARROW_CAST_FAILED",
-            "arrow cast failed: field amount: connection reset: retried, gave up",
+            "arrow cast failed: field amount",
+        ),
+        (
+            ArrowCastFailed::new("amount")
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .partition_value_type()
+                .into(),
+            "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE",
+            "arrow cast failed (partition value type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            ArrowCastFailed::new("amount").partition_value_type().into(),
+            "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE",
+            "arrow cast failed (partition value type): field amount",
+        ),
+        (
+            ArrowCastFailed::new("amount")
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .default_type()
+                .into(),
+            "ARROW_CAST_FAILED.DEFAULT_TYPE",
+            "arrow cast failed (default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            ArrowCastFailed::new("amount").default_type().into(),
+            "ARROW_CAST_FAILED.DEFAULT_TYPE",
+            "arrow cast failed (default type): field amount",
+        ),
+        (
+            ArrowCastFailed::new("amount")
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .unsupported_default_type()
+                .into(),
+            "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE",
+            "arrow cast failed (unsupported default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            ArrowCastFailed::new("amount").unsupported_default_type().into(),
+            "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE",
+            "arrow cast failed (unsupported default type): field amount",
+        ),
+        (
+            ArrowCastFailed::new("amount")
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .required_missing()
+                .into(),
+            "ARROW_CAST_FAILED.REQUIRED_MISSING",
+            "arrow cast failed (required missing): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            ArrowCastFailed::new("amount").required_missing().into(),
+            "ARROW_CAST_FAILED.REQUIRED_MISSING",
+            "arrow cast failed (required missing): field amount",
+        ),
+        (
+            ArrowCastFailed::new("amount")
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause("connection reset: retried, gave up")
+                .overflow()
+                .into(),
+            "ARROW_CAST_FAILED.OVERFLOW",
+            "arrow cast failed (overflow): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (
+            ArrowCastFailed::new("amount").overflow().into(),
+            "ARROW_CAST_FAILED.OVERFLOW",
+            "arrow cast failed (overflow): field amount",
         ),
         (
             ArrowReadFailed::new("connection reset: retried, gave up").into(),
@@ -6966,6 +7045,16 @@ fn every_constructor_builds_its_condition() {
             UnsupportedChangeFeedOnChildBranch::new("main").into(),
             "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH",
             "unsupported change feed on child branch: ref main",
+        ),
+        (
+            UnsupportedCreateCatalog::new("amount").into(),
+            "UNSUPPORTED_CREATE_CATALOG",
+            "unsupported create catalog amount",
+        ),
+        (
+            UnsupportedCreateCatalog::new("amount").into(),
+            "UNSUPPORTED_CREATE_CATALOG",
+            "unsupported create catalog amount",
         ),
         (
             UnsupportedDistributedRowPositions::new().statement("select 1").into(),

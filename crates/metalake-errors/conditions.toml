@@ -73,11 +73,33 @@ sqlstate = "XX001"
 kind = "failed"
 retry = "never"
 http = 500
-message = "arrow cast failed: field <field>: <cause>"
+message = "arrow cast failed: field <field>[, value <value>][, type <type>][: <cause>]"
 params = [
   { name = "field", type = "identifier" },
-  { name = "cause", type = "cause" },
+  { name = "value", type = "value", optional = true },
+  { name = "type", type = "type_name", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
+
+[conditions.ARROW_CAST_FAILED.sub.PARTITION_VALUE_TYPE]
+message = "arrow cast failed (partition value type): field <field>[, value <value>][, type <type>][: <cause>]"
+params = []
+
+[conditions.ARROW_CAST_FAILED.sub.DEFAULT_TYPE]
+message = "arrow cast failed (default type): field <field>[, value <value>][, type <type>][: <cause>]"
+params = []
+
+[conditions.ARROW_CAST_FAILED.sub.UNSUPPORTED_DEFAULT_TYPE]
+message = "arrow cast failed (unsupported default type): field <field>[, value <value>][, type <type>][: <cause>]"
+params = []
+
+[conditions.ARROW_CAST_FAILED.sub.REQUIRED_MISSING]
+message = "arrow cast failed (required missing): field <field>[, value <value>][, type <type>][: <cause>]"
+params = []
+
+[conditions.ARROW_CAST_FAILED.sub.OVERFLOW]
+message = "arrow cast failed (overflow): field <field>[, value <value>][, type <type>][: <cause>]"
+params = []
 
 [conditions.ARROW_READ_FAILED]
 class = "boundary"
@@ -4900,6 +4922,18 @@ http = 400
 message = "unsupported change feed on child branch: ref <ref>"
 params = [
   { name = "ref", type = "ref_name" },
+]
+
+[conditions.UNSUPPORTED_CREATE_CATALOG]
+class = "condition"
+area = "sql_session"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported create catalog <catalog>"
+params = [
+  { name = "catalog", type = "identifier" },
 ]
 
 [conditions.UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS]

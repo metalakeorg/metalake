@@ -37,10 +37,16 @@ export interface ArrowBatchBuildFailed {
   params: { cause: string };
 }
 
-/** `ARROW_CAST_FAILED`: arrow cast failed: field <field>: <cause> */
+/** `ARROW_CAST_FAILED`: arrow cast failed: field <field>[, value <value>][, type <type>][: <cause>] */
 export interface ArrowCastFailed {
-  condition: 'ARROW_CAST_FAILED';
-  params: { field: string; cause: string };
+  condition:
+    | 'ARROW_CAST_FAILED'
+    | 'ARROW_CAST_FAILED.PARTITION_VALUE_TYPE'
+    | 'ARROW_CAST_FAILED.DEFAULT_TYPE'
+    | 'ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE'
+    | 'ARROW_CAST_FAILED.REQUIRED_MISSING'
+    | 'ARROW_CAST_FAILED.OVERFLOW';
+  params: { field: string; value?: string; type?: string; cause?: string };
 }
 
 /** `ARROW_READ_FAILED`: arrow read failed: <cause> */
@@ -1975,6 +1981,12 @@ export interface UnsupportedChangeFeedOnChildBranch {
   params: { ref: string };
 }
 
+/** `UNSUPPORTED_CREATE_CATALOG`: unsupported create catalog <catalog> */
+export interface UnsupportedCreateCatalog {
+  condition: 'UNSUPPORTED_CREATE_CATALOG';
+  params: { catalog: string };
+}
+
 /** `UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS`: unsupported distributed row positions[, statement <statement>] */
 export interface UnsupportedDistributedRowPositions {
   condition: 'UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS';
@@ -2447,6 +2459,7 @@ export type Condition =
   | UnsupportedArrowType
   | UnsupportedChangeFeedColumnChange
   | UnsupportedChangeFeedOnChildBranch
+  | UnsupportedCreateCatalog
   | UnsupportedDistributedRowPositions
   | UnsupportedEnginePoint
   | UnsupportedEngineStorage
@@ -2756,6 +2769,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'UNSUPPORTED_ARROW_TYPE',
   'UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE',
   'UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH',
+  'UNSUPPORTED_CREATE_CATALOG',
   'UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS',
   'UNSUPPORTED_ENGINE_POINT',
   'UNSUPPORTED_ENGINE_STORAGE',

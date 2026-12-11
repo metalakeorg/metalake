@@ -79,10 +79,9 @@ fn cases() -> Vec<(u64, Report)> {
     got.push((6, report(datafusion::decode(through))));
     got.push((
         8,
-        Report::new(metalake_errors::ArrowCastFailed::new(
-            "amount",
-            Cause::from("Cannot cast string 'x' to Int64"),
-        )),
+        Report::new(
+            metalake_errors::ArrowCastFailed::new("amount").cause(Cause::from("Cannot cast string 'x' to Int64")),
+        ),
     ));
     // the protocol: the ErrorResponse a raise_<condition> gives
     let drop = d("CANNOT_DROP_REF", &[("ref", "main")]);

@@ -58,13 +58,93 @@ const CASES: &[Case] = &[
     ),
     (
         "ARROW_CAST_FAILED",
-        &[("field", "amount"), ("cause", "connection reset: retried, gave up")],
-        "arrow cast failed: field amount: connection reset: retried, gave up",
+        &[
+            ("field", "amount"),
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "arrow cast failed: field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
     ),
     (
         "ARROW_CAST_FAILED",
-        &[("field", "amount"), ("cause", "connection reset: retried, gave up")],
-        "arrow cast failed: field amount: connection reset: retried, gave up",
+        &[("field", "amount")],
+        "arrow cast failed: field amount",
+    ),
+    (
+        "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE",
+        &[
+            ("field", "amount"),
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "arrow cast failed (partition value type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE",
+        &[("field", "amount")],
+        "arrow cast failed (partition value type): field amount",
+    ),
+    (
+        "ARROW_CAST_FAILED.DEFAULT_TYPE",
+        &[
+            ("field", "amount"),
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "arrow cast failed (default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "ARROW_CAST_FAILED.DEFAULT_TYPE",
+        &[("field", "amount")],
+        "arrow cast failed (default type): field amount",
+    ),
+    (
+        "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE",
+        &[
+            ("field", "amount"),
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "arrow cast failed (unsupported default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE",
+        &[("field", "amount")],
+        "arrow cast failed (unsupported default type): field amount",
+    ),
+    (
+        "ARROW_CAST_FAILED.REQUIRED_MISSING",
+        &[
+            ("field", "amount"),
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "arrow cast failed (required missing): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "ARROW_CAST_FAILED.REQUIRED_MISSING",
+        &[("field", "amount")],
+        "arrow cast failed (required missing): field amount",
+    ),
+    (
+        "ARROW_CAST_FAILED.OVERFLOW",
+        &[
+            ("field", "amount"),
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "arrow cast failed (overflow): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    (
+        "ARROW_CAST_FAILED.OVERFLOW",
+        &[("field", "amount")],
+        "arrow cast failed (overflow): field amount",
     ),
     (
         "ARROW_READ_FAILED",
@@ -6795,6 +6875,16 @@ const CASES: &[Case] = &[
         "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH",
         &[("ref", "main")],
         "unsupported change feed on child branch: ref main",
+    ),
+    (
+        "UNSUPPORTED_CREATE_CATALOG",
+        &[("catalog", "amount")],
+        "unsupported create catalog amount",
+    ),
+    (
+        "UNSUPPORTED_CREATE_CATALOG",
+        &[("catalog", "amount")],
+        "unsupported create catalog amount",
     ),
     (
         "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS",

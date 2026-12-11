@@ -89,6 +89,41 @@
    },
    "firma_provisional": true
   },
+  "ARROW_CAST_FAILED.DEFAULT_TYPE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.OVERFLOW": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.REQUIRED_MISSING": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
+  "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "XX001",
+   "estado": "activo"
+  },
   "ARROW_READ_FAILED": {
    "tipo": "frontera",
    "claves": [
@@ -7722,6 +7757,16 @@
    "estado": "activo",
    "firma": {
     "ref": "ref_name!"
+   }
+  },
+  "UNSUPPORTED_CREATE_CATALOG": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "0A000",
+   "estado": "activo",
+   "firma": {
+    "catalog": "identifier!"
    }
   },
   "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS": {

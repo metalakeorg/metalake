@@ -66,18 +66,37 @@ begin
     )::text;
 end $$;
 
--- ARROW_CAST_FAILED: SQLSTATE XX001 · failed · never.
-create or replace function @schema@.raise_arrow_cast_failed(field text, cause text) returns void
+-- ARROW_CAST_FAILED: SQLSTATE XX001 · failed · never. Optional: value, type, cause. Subconditions, by `reason`:
+-- PARTITION_VALUE_TYPE, DEFAULT_TYPE, UNSUPPORTED_DEFAULT_TYPE, REQUIRED_MISSING, OVERFLOW.
+create or replace function @schema@.raise_arrow_cast_failed(
+  field text,
+  value text default null,
+  type text default null,
+  cause text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'PARTITION_VALUE_TYPE' then 'arrow cast failed (partition value type): field <field>[, value <value>][, type <type>][: <cause>]'
+    when 'DEFAULT_TYPE' then 'arrow cast failed (default type): field <field>[, value <value>][, type <type>][: <cause>]'
+    when 'UNSUPPORTED_DEFAULT_TYPE' then 'arrow cast failed (unsupported default type): field <field>[, value <value>][, type <type>][: <cause>]'
+    when 'REQUIRED_MISSING' then 'arrow cast failed (required missing): field <field>[, value <value>][, type <type>][: <cause>]'
+    when 'OVERFLOW' then 'arrow cast failed (overflow): field <field>[, value <value>][, type <type>][: <cause>]'
+    else 'arrow cast failed: field <field>[, value <value>][, type <type>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('PARTITION_VALUE_TYPE', 'DEFAULT_TYPE', 'UNSUPPORTED_DEFAULT_TYPE', 'REQUIRED_MISSING', 'OVERFLOW') then
+    raise exception 'ARROW_CAST_FAILED has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = 'XX001',
-    message = @schema@.render('arrow cast failed: field <field>: <cause>', jsonb_build_object(
-      'field', field, 'cause', cause
+    message = @schema@.render(template, jsonb_build_object(
+      'field', field, 'value', value, 'type', type, 'cause', cause
     )),
     detail = jsonb_build_object(
-      'condition', 'ARROW_CAST_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('field', field, 'cause', cause))
+      'condition', case when reason is null then 'ARROW_CAST_FAILED' else 'ARROW_CAST_FAILED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('field', field, 'value', value, 'type', type, 'cause', cause))
     )::text;
 end $$;
 
@@ -5752,6 +5771,19 @@ begin
     detail = jsonb_build_object(
       'condition', 'UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH',
       'params', jsonb_strip_nulls(jsonb_build_object('ref', ref))
+    )::text;
+end $$;
+
+-- UNSUPPORTED_CREATE_CATALOG: SQLSTATE 0A000 · usage · never.
+create or replace function @schema@.raise_unsupported_create_catalog(catalog text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '0A000',
+    message = @schema@.render('unsupported create catalog <catalog>', jsonb_build_object('catalog', catalog)),
+    detail = jsonb_build_object(
+      'condition', 'UNSUPPORTED_CREATE_CATALOG',
+      'params', jsonb_strip_nulls(jsonb_build_object('catalog', catalog))
     )::text;
 end $$;
 

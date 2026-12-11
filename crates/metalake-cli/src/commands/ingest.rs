@@ -218,10 +218,9 @@ fn versions(batch: &RecordBatch, column: &str, table: &str) -> Result<Int64Array
         .column_by_name(column)
         .ok_or_else(|| Error::new(WriterColumnNotFound::new(column, table)))?;
     let values = cast(values, &DataType::Int64).map_err(|e| {
-        metalake_errors_transport::report::Report::new(metalake_errors::ArrowCastFailed::new(
-            column,
-            metalake_errors::Cause::of(e),
-        ))
+        metalake_errors_transport::report::Report::new(
+            metalake_errors::ArrowCastFailed::new(column).cause(metalake_errors::Cause::of(e)),
+        )
     })?;
     let values = values
         .as_any()

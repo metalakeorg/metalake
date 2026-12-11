@@ -79,10 +79,10 @@ pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema, table: &str) -> Result<
                 column.clone()
             } else if compatible(column.data_type(), field.data_type()) {
                 arrow_cast::cast(column, field.data_type()).map_err(|e| {
-                    metalake_errors_transport::report::Report::new(metalake_errors::ArrowCastFailed::new(
-                        field.name().clone(),
-                        metalake_errors::Cause::of(e),
-                    ))
+                    metalake_errors_transport::report::Report::new(
+                        metalake_errors::ArrowCastFailed::new(field.name().clone())
+                            .cause(metalake_errors::Cause::of(e)),
+                    )
                 })?
             } else {
                 return Err(Report::new(metalake_errors::ColumnTypeMismatch::new(

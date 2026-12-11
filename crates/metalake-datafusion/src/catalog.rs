@@ -23,7 +23,7 @@ use datafusion::sql::planner::object_name_to_table_reference;
 use datafusion::sql::sqlparser::ast::Statement as SqlStatement;
 use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE, MAIN, NAMESPACE_SEPARATOR, levels, split_point};
 use metalake::{Catalog, Error, Ref, Result, Storage, TableChange, TablePath};
-use metalake_errors::{InvalidCatalogName, RefNotFound};
+use metalake_errors::{InvalidCatalogName, RefNotFound, UnsupportedCreateCatalog};
 
 use crate::options::MetaLakeOptions;
 use crate::point::{self, OnePoint};
@@ -252,6 +252,13 @@ impl MetaLake {
                 }
                 let on = self.shared.named(&on).await?;
                 ddl::create_schema(&on, &namespace, create.if_not_exists).await?;
+            }
+            // A catalog is made with its first schema (`create schema ventas.eu`): there is no empty one to make, and
+            // DataFusion's own would be one the session's catalogs do not hold.
+            LogicalPlan::Ddl(DdlStatement::CreateCatalog(create)) => {
+                return Err(external(Error::new(UnsupportedCreateCatalog::new(
+                    &create.catalog_name,
+                ))));
             }
             LogicalPlan::Ddl(DdlStatement::CreateMemoryTable(create)) => {
                 let name = create

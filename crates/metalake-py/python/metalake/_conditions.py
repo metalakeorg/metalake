@@ -65,9 +65,10 @@ class ArrowBatchBuildFailed(MetaLakeError):
 
 
 class ArrowCastFailed(MetaLakeError):
-    """ARROW_CAST_FAILED: arrow cast failed: field <field>: <cause>
+    """ARROW_CAST_FAILED: arrow cast failed: field <field>[, value <value>][, type <type>][: <cause>]
 
     SQLSTATE XX001 · failed · never retried · HTTP 500 · boundary.
+    Subconditions: PARTITION_VALUE_TYPE, DEFAULT_TYPE, UNSUPPORTED_DEFAULT_TYPE, REQUIRED_MISSING, OVERFLOW.
     """
 
     name: ClassVar[str] = "ARROW_CAST_FAILED"
@@ -3718,6 +3719,19 @@ class UnsupportedChangeFeedOnChildBranch(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class UnsupportedCreateCatalog(UsageError):
+    """UNSUPPORTED_CREATE_CATALOG: unsupported create catalog <catalog>
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_CREATE_CATALOG"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class UnsupportedDistributedRowPositions(UsageError):
     """UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS: unsupported distributed row positions[, statement <statement>]
 
@@ -4402,6 +4416,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UNSUPPORTED_ARROW_TYPE": UnsupportedArrowType,
     "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE": UnsupportedChangeFeedColumnChange,
     "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH": UnsupportedChangeFeedOnChildBranch,
+    "UNSUPPORTED_CREATE_CATALOG": UnsupportedCreateCatalog,
     "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS": UnsupportedDistributedRowPositions,
     "UNSUPPORTED_ENGINE_POINT": UnsupportedEnginePoint,
     "UNSUPPORTED_ENGINE_STORAGE": UnsupportedEngineStorage,
@@ -4713,6 +4728,7 @@ __all__ = [
     "UnsupportedArrowType",
     "UnsupportedChangeFeedColumnChange",
     "UnsupportedChangeFeedOnChildBranch",
+    "UnsupportedCreateCatalog",
     "UnsupportedDistributedRowPositions",
     "UnsupportedEnginePoint",
     "UnsupportedEngineStorage",
