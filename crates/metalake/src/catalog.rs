@@ -322,11 +322,6 @@ impl Catalog {
         &self.inner.protocol
     }
 
-    /// The catalog's pool.
-    pub(crate) fn pool(&self) -> &Pool {
-        &self.inner.pool
-    }
-
     /// The catalog's schema, by its name: what names the catalog, in a condition that names one.
     pub fn schema_name(&self) -> &str {
         &self.inner.schema
