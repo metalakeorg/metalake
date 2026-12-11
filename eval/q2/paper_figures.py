@@ -56,7 +56,7 @@ def main(analysis: Path, out: Path) -> None:
                                                              ("S3", "PostgreSQL")):
         ax.plot(sizes, [c["median"] / 1e6 for c in cells(case, measure)], marker=marker, color=color,
                 label=f"{label}, {source}")
-    ax.set(xscale="log", yscale="log", xlabel="Number of files", ylabel="Metadata read (MB)")
+    ax.set(xscale="log", yscale="log", xlabel="Number of files", ylabel="Bytes read (MB)")
     file_ticks(ax, sizes)
     ax.legend(frameon=False, loc="upper left")
     fig.tight_layout(pad=0.2)
