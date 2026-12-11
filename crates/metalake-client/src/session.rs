@@ -134,7 +134,10 @@ fn is_read(plan: &LogicalPlan) -> bool {
 /// A session of `engine` that reaches the scheduler at `url`, its router over this process and the cluster.
 #[cfg(feature = "distributed")]
 async fn distributed(engine: &MetaLake, url: &str) -> Result<SessionContext> {
-    Ok(metalake_ballista::session(engine, url).await?)
+    // DataFusion's error, back into its report: the condition it tunnels, or DATAFUSION_ERROR.
+    metalake_ballista::session(engine, url)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::report)
 }
 
 #[cfg(not(feature = "distributed"))]
