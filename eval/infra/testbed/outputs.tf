@@ -24,3 +24,13 @@ output "results_bucket" {
 output "region" {
   value = var.region
 }
+
+output "service_instance_id" {
+  description = "The service host, reached through SSM; null without one."
+  value       = var.service_host ? aws_instance.service[0].id : null
+}
+
+output "service_private_ip" {
+  description = "The service host's address, from the engine host; null without one."
+  value       = var.service_host ? aws_instance.service[0].private_ip : null
+}

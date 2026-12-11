@@ -83,3 +83,21 @@ variable "catalog_storage_gb" {
   type        = number
   default     = 50
 }
+
+variable "service_host" {
+  description = "A second host for a catalog service the experiment measures (Q5's Polaris); off for Q1 to Q4."
+  type        = bool
+  default     = false
+}
+
+variable "service_instance_type" {
+  description = "The service host (preregistration.toml [environment])."
+  type        = string
+  default     = "i3.2xlarge"
+}
+
+variable "service_ports" {
+  description = "The ports the service host takes from the engine host: Polaris's REST API and the counters sidecar."
+  type        = list(number)
+  default     = [8181, 9100]
+}

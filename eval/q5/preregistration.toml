@@ -8,7 +8,7 @@ title = "Multi-table commit latency against the number of tables"
 question = "How long does one atomic commit of one file to each of k tables take, from k = 1 to 1,000, in MetaLake and in Iceberg on Apache Polaris?"
 status = "draft"                     # draft | frozen
 registered = "2026-12-11"
-metalake = "0.10.3"
+metalake = "0.10.2"                  # PyPI's latest; 0.10.3 changed DuckDB alone and its release failed
 polaris = "1.9.1"                    # its multi-table commit at tag apache-polaris-1.9.1: IcebergCatalogHandler.commitTransaction
 iceberg = "1.12.0"                   # Polaris 1.9.1's Iceberg; the client's RESTCatalog.commitTransaction
 harness_commit = ""                  # the harness frozen with this file
@@ -54,7 +54,7 @@ tables = "a fresh set of k tables per system and level, created before its block
 [[design.case]]
 id = "M"
 name = "metalake"
-client = "MetaLake's Rust client at tag v0.10.3"
+client = "MetaLake's Rust client at tag v0.10.2"
 commit = "main.transaction().append(k files, one per table, each carrying its table's id).commit(): one call of the protocol's commit() in PostgreSQL"
 work = "one PostgreSQL transaction locks the k heads, writes k data_file rows and k snapshots, moves the k heads"
 
@@ -136,4 +136,4 @@ service_host = "EC2 i3.2xlarge, Amazon Linux 2023: Polaris, alone"
 catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ: one instance, a database per system"
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint; one bucket, a prefix per system"
-software = "metalake 0.10.3 (tag v0.10.3); Polaris 1.9.1; Iceberg Java 1.12.0; the harness image pinned by its archive's SHA-256, recorded with every block"
+software = "metalake 0.10.2 (tag v0.10.2, specification revision 0.8); Polaris 1.9.1; Iceberg Java 1.12.0; the harness image pinned by its archive's SHA-256, recorded with every block"

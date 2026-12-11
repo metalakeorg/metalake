@@ -1,0 +1,20 @@
+[package]
+name = "q5-commit-m"
+version = "0.1.0"
+description = "Q5, case M: seeds k tables in a fresh catalog schema and commits one file to each of them at once, timed"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+# A workspace of its own: the lake's workspace holds crates/* only.
+[workspace]
+
+# MetaLake's client at the tag PyPI's 0.10.2 is built from; no engine and no store: a commit registers metadata alone.
+[dependencies]
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.2" }
+metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.2" }
+arrow-schema = ">=58.4, <60"   # the one metalake resolves: NewTable takes its Schema
+futures = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

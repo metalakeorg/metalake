@@ -41,6 +41,16 @@ data "aws_iam_policy_document" "engine" {
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [aws_db_instance.catalog.master_user_secret[0].secret_arn]
   }
+
+  # The service's credentials, which the service host makes at its start and leaves here for the clients.
+  dynamic "statement" {
+    for_each = var.service_host ? [1] : []
+    content {
+      sid       = "ReadTheServiceCredentials"
+      actions   = ["ssm:GetParameter"]
+      resources = [local.service_parameters]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "engine" {
