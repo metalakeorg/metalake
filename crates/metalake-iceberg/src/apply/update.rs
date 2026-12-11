@@ -149,10 +149,8 @@ pub fn check_uuid(asserted: Option<&str>, table_id: &str) -> Result<(), Refused>
     }
 }
 
-fn invalid<T>(message: impl Into<String>) -> Result<T, Refused> {
-    Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
-        Into::<String>::into(message),
-    )))
+fn invalid<T>(condition: impl Into<metalake_errors::Error>) -> Result<T, Refused> {
+    Err(Refused::new(condition))
 }
 
 /// The requirements of a commit: whether it creates, its uuid, the ref it expects, with what it expects of it, and what
@@ -165,12 +163,22 @@ fn requirements(entries: Vec<Entry<Requirement>>) -> Result<Required, Refused> {
     for entry in entries {
         match entry.known {
             Requirement::AssertCreate if alone => creates = true,
-            Requirement::AssertCreate => return invalid("assert-create goes alone"),
+            Requirement::AssertCreate => {
+                return invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .action("assert-create")
+                        .not_alone(),
+                );
+            }
             Requirement::AssertTableUuid { uuid: wanted } => uuid = Some(wanted),
             Requirement::AssertRefSnapshotId { reference, snapshot_id } => {
                 let wanted = (reference, snapshot_id);
                 if expected.as_ref().is_some_and(|seen| seen != &wanted) {
-                    return invalid("assert-ref-snapshot-id may be asked of one ref, once");
+                    return invalid(
+                        metalake_errors::IcebergRequestInvalid::new()
+                            .action("assert-ref-snapshot-id")
+                            .sent_twice(),
+                    );
                 }
                 expected = Some(wanted);
             }
@@ -190,7 +198,13 @@ fn requirements(entries: Vec<Entry<Requirement>>) -> Result<Required, Refused> {
             Requirement::AssertDefaultSortOrderId { default_sort_order_id } => {
                 asserted.push(Asserted::DefaultSortOrderId(default_sort_order_id))
             }
-            Requirement::Other => return invalid(format!("{} is not served", entry.name)),
+            Requirement::Other => {
+                return invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .action(entry.name)
+                        .unsupported(),
+                );
+            }
         }
     }
     Ok((creates, uuid, expected, asserted))
@@ -208,16 +222,25 @@ struct Definition {
 
 impl Definition {
     fn creation(self) -> Result<Creation, Refused> {
-        let needs = |what: &str| format!("a commit that creates a table needs {what}");
         let (Some(table_id), Some(schema), Some(location)) = (self.uuid, self.schema, self.location) else {
-            return invalid(needs("assign-uuid, add-schema and set-location"));
+            return invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("create")
+                    .expected("assign-uuid, add-schema and set-location")
+                    .missing_part(),
+            );
         };
         Ok(Creation {
             table_id,
             schema,
-            spec: self
-                .spec
-                .ok_or_else(|| Refused::new(metalake_errors::IcebergRequestInvalid::new(needs("add-spec"))))?,
+            spec: self.spec.ok_or_else(|| {
+                Refused::new(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .part("create")
+                        .expected("add-spec")
+                        .missing_part(),
+                )
+            })?,
             sort_order: self.sort_order,
             location,
         })
@@ -235,14 +258,22 @@ struct Evolved {
 impl Evolved {
     fn add(&mut self, spec: Value) -> Result<(), Refused> {
         match self.added.replace(spec) {
-            Some(_) => invalid("add-spec is sent once"),
+            Some(_) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("add-spec")
+                    .sent_twice(),
+            ),
             None => Ok(()),
         }
     }
 
     fn set_default(&mut self, spec_id: i64) -> Result<(), Refused> {
         match self.default.replace(spec_id) {
-            Some(_) => invalid("set-default-spec is sent once"),
+            Some(_) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("set-default-spec")
+                    .sent_twice(),
+            ),
             None => Ok(()),
         }
     }
@@ -254,11 +285,19 @@ impl Evolved {
         match (self.added, self.default) {
             (None, None) => Ok(None),
             (Some(spec), Some(id)) if id == -1 || Some(id) == added_id => Ok(Some(DefaultSpec::Added(spec))),
-            (None, Some(-1)) => invalid("set-default-spec -1 names the spec the commit adds, and it adds none"),
+            (None, Some(-1)) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("set-default-spec")
+                    .partition_spec(-1)
+                    .wrong_target(),
+            ),
             (None, Some(id)) => Ok(Some(DefaultSpec::Existing(id))),
-            (Some(_), _) => {
-                invalid("add-spec is served with set-default-spec to it: a table's specs are its default's history")
-            }
+            (Some(_), _) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("add-spec")
+                    .expected("set-default-spec")
+                    .without_companion(),
+            ),
         }
     }
 }
@@ -275,14 +314,22 @@ struct EvolvedSchema {
 impl EvolvedSchema {
     fn add(&mut self, schema: Value) -> Result<(), Refused> {
         match self.added.replace(schema) {
-            Some(_) => invalid("add-schema is sent once"),
+            Some(_) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("add-schema")
+                    .sent_twice(),
+            ),
             None => Ok(()),
         }
     }
 
     fn set_current(&mut self, schema_id: i64) -> Result<(), Refused> {
         match self.current.replace(schema_id) {
-            Some(_) => invalid("set-current-schema is sent once"),
+            Some(_) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("set-current-schema")
+                    .sent_twice(),
+            ),
             None => Ok(()),
         }
     }
@@ -293,10 +340,17 @@ impl EvolvedSchema {
         match (self.added, self.current) {
             (None, None) => Ok(None),
             (Some(schema), Some(id)) if id == -1 || Some(id) == added_id => Ok(Some(schema)),
-            (None, Some(_)) => {
-                invalid("set-current-schema is served to the schema the commit adds, not to an earlier one")
-            }
-            (Some(_), _) => invalid("add-schema is served with set-current-schema to it"),
+            (None, Some(_)) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("set-current-schema")
+                    .wrong_target(),
+            ),
+            (Some(_), _) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("add-schema")
+                    .expected("set-current-schema")
+                    .without_companion(),
+            ),
         }
     }
 }
@@ -304,12 +358,14 @@ impl EvolvedSchema {
 /// One value of a definition, which a table has one of when it is created.
 fn set_once<T>(slot: &mut Option<T>, value: T, name: &str, creates: bool) -> Result<(), Refused> {
     if !creates {
-        return invalid(format!(
-            "{name} is not served: a definition changes only when a table is created"
-        ));
+        return invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .action(name)
+                .only_at_create(),
+        );
     }
     if slot.replace(value).is_some() {
-        return invalid(format!("{name} is sent once"));
+        return invalid(metalake_errors::IcebergRequestInvalid::new().action(name).sent_twice());
     }
     Ok(())
 }
@@ -322,10 +378,21 @@ fn is_reserved_property(key: &str) -> bool {
 /// REST-4 and REST-9: a property may be anything but another write mode, or a time to materialize that is none.
 pub(super) fn check_property(key: &str, value: &str) -> Result<(), Refused> {
     if is_reserved_property(key) && value != "copy-on-write" {
-        return invalid(format!("{key} is copy-on-write: Iceberg clients write no deletes here"));
+        return invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .property(key)
+                .expected("copy-on-write")
+                .server_property(),
+        );
     }
     if key == ICEBERG_METADATA && Materialize::named(value).is_none() {
-        return invalid(format!("{key} is on-load or on-commit, not {value}"));
+        return invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .property(key)
+                .value(value)
+                .expected("on-load or on-commit")
+                .server_property(),
+        );
     }
     Ok(())
 }
@@ -336,21 +403,35 @@ fn target_ref(snapshots: &[ProposedSnapshot], moves: &[(String, i64)]) -> Result
     let (Some((name, to)), Some(last)) = (moves.last(), snapshots.last()) else {
         return match (moves.is_empty(), snapshots.is_empty()) {
             (true, true) => Ok(None),
-            (true, false) => invalid("a snapshot that no ref is set to is not served"),
-            (false, _) => invalid("set-snapshot-ref is served only to a snapshot the commit adds"),
+            (true, false) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .feature("unreferenced-snapshot")
+                    .unsupported(),
+            ),
+            (false, _) => invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .action("set-snapshot-ref")
+                    .expected("new-snapshot")
+                    .wrong_target(),
+            ),
         };
     };
     if moves.iter().any(|(other, _)| other != name) {
-        return invalid("a commit moves one ref");
+        return invalid(metalake_errors::IcebergRequestInvalid::new().part("commit").many_refs());
     }
     if *to != last.snapshot_id {
-        return invalid("set-snapshot-ref is served only to the last snapshot the commit adds");
+        return invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .action("set-snapshot-ref")
+                .expected("last-new-snapshot")
+                .wrong_target(),
+        );
     }
     let chained = snapshots
         .windows(2)
         .all(|pair| pair[1].parent_snapshot_id == Some(pair[0].snapshot_id));
     if !chained {
-        return invalid("the snapshots of a commit are each the parent of the next");
+        return invalid(metalake_errors::IcebergRequestInvalid::new().snapshots_not_chained());
     }
     Ok(Some(name.clone()))
 }
@@ -376,7 +457,12 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
         match entry.known {
             Update::AssignUuid { uuid } => set_once(&mut definition.uuid, uuid, name, creates)?,
             Update::UpgradeFormatVersion { format_version } if !creates || format_version != FORMAT_VERSION => {
-                return invalid(format!("tables are served in format {FORMAT_VERSION}"));
+                return invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .feature("format-version")
+                        .format_version(FORMAT_VERSION.to_string())
+                        .unsupported(),
+                );
             }
             Update::UpgradeFormatVersion { .. } => {}
             Update::AddSchema { schema } if !creates => evolved_schema.add(schema)?,
@@ -391,9 +477,11 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             Update::SetDefaultSpec { spec_id } => evolved.set_default(spec_id)?,
             Update::SetCurrentSchema { schema_id } => evolved_schema.set_current(schema_id)?,
             Update::SetDefaultSortOrder {} => {
-                return invalid(format!(
-                    "{name} is not served: a definition changes only when a table is created"
-                ));
+                return invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .action(name)
+                        .only_at_create(),
+                );
             }
             Update::SetProperties { updates } => {
                 for (key, value) in updates {
@@ -404,7 +492,11 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             Update::RemoveProperties { removals } => {
                 for key in removals {
                     if is_reserved_property(&key) {
-                        return invalid(format!("{key} is the server's, and stays"));
+                        return invalid(
+                            metalake_errors::IcebergRequestInvalid::new()
+                                .property(key)
+                                .server_property(),
+                        );
                     }
                     properties.insert(key, None);
                 }
@@ -416,28 +508,38 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
             | Update::SetPartitionStatistics {}
             | Update::RemovePartitionStatistics {} => {}
             Update::SetSnapshotRef { kind, .. } if kind != "branch" => {
-                return invalid("a tag is not moved through Iceberg");
+                return invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .part("tag")
+                        .only_through_metalake(),
+                );
             }
             Update::SetSnapshotRef {
                 ref_name, snapshot_id, ..
             } => moves.push((ref_name, snapshot_id)),
-            Update::Other => return invalid(format!("{name} is not served")),
+            Update::Other => return invalid(metalake_errors::IcebergRequestInvalid::new().action(name).unsupported()),
         }
     }
     let default_spec = evolved.default_spec()?;
     if default_spec.is_some() && !snapshots.is_empty() {
         return invalid(
-            "a commit that evolves the partition spec adds no snapshot: files take the spec once it is the default",
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("partition-spec")
+                .evolution_with_snapshot(),
         );
     }
     let current_schema = evolved_schema.current_schema()?;
     if current_schema.is_some() && !snapshots.is_empty() {
-        return invalid("a commit that evolves the schema adds no snapshot: files take the schema once it is current");
+        return invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("schema")
+                .evolution_with_snapshot(),
+        );
     }
     let target = target_ref(&snapshots, &moves)?;
     let (expected_ref, expected) = expected.unzip();
     if target.is_some() && expected_ref.is_some() && target != expected_ref {
-        return invalid("a commit asserts the ref it moves");
+        return invalid(metalake_errors::IcebergRequestInvalid::new().unasserted_ref());
     }
     let ref_name = target.or(expected_ref).unwrap_or_else(|| "main".to_string());
     let creation = if creates { Some(definition.creation()?) } else { None };
@@ -457,10 +559,14 @@ pub fn change(request: CommitTableRequest) -> Result<Change, Refused> {
 /// REST-9: a commit of several tables is on one ref.
 pub fn one_ref<'a>(mut changes: impl Iterator<Item = &'a Change>) -> Result<&'a str, Refused> {
     let Some(first) = changes.next() else {
-        return invalid("a transaction changes a table");
+        return invalid(metalake_errors::IcebergRequestInvalid::new().no_table_change());
     };
     if changes.any(|c| c.ref_name != first.ref_name) {
-        return invalid("a transaction is on one ref");
+        return invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("transaction")
+                .many_refs(),
+        );
     }
     Ok(&first.ref_name)
 }
@@ -506,8 +612,8 @@ mod tests {
 
     fn refused(body: Value, says: &str) {
         match asked(body) {
-            Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
-                let message = e.param("reason").unwrap_or_default();
+            Err(e) => {
+                let message = e.condition().message();
                 assert!(message.contains(says), "{message}")
             }
             other => panic!("{other:?}"),
@@ -540,15 +646,15 @@ mod tests {
         assert_eq!(back.unwrap().default_spec, Some(DefaultSpec::Existing(0)));
         refused(
             evolve(json!([{"action": "add-spec", "spec": spec}])),
-            "add-spec is served with set-default-spec",
+            "expected set-default-spec",
         );
         refused(
             evolve(json!([{"action": "set-default-spec", "spec-id": -1}])),
-            "it adds none",
+            "partition spec -1",
         );
         let with_snapshot = json!([{"action": "add-spec", "spec": spec}, {"action": "set-default-spec", "spec-id": -1},
                                    snapshot(77, 5), set_ref("main", 77)]);
-        refused(evolve(with_snapshot), "adds no snapshot");
+        refused(evolve(with_snapshot), "evolution with snapshot");
     }
 
     #[test]
@@ -561,15 +667,15 @@ mod tests {
         assert_eq!(added.unwrap().current_schema, Some(schema.clone()));
         refused(
             evolve(json!([{"action": "set-current-schema", "schema-id": 0}])),
-            "not to an earlier one",
+            "wrong target",
         );
         refused(
             evolve(json!([{"action": "add-schema", "schema": schema}])),
-            "add-schema is served with set-current-schema",
+            "expected set-current-schema",
         );
         let with_snapshot = json!([{"action": "add-schema", "schema": schema},
                                    {"action": "set-current-schema", "schema-id": -1}, snapshot(77, 5), set_ref("main", 77)]);
-        refused(evolve(with_snapshot), "adds no snapshot");
+        refused(evolve(with_snapshot), "evolution with snapshot");
     }
 
     #[test]
@@ -659,7 +765,7 @@ mod tests {
         assert_eq!(change.app_id("u").as_deref(), Some("iceberg:u:8"));
 
         let unchained = json!([snapshot(7, 5), snapshot(8, 6), set_ref("main", 8)]);
-        refused(with_updates(append(), unchained), "parent");
+        refused(with_updates(append(), unchained), "snapshots not chained");
         refused(
             with_updates(append(), json!([snapshot(7, 5), snapshot(8, 7), set_ref("main", 7)])),
             "last",
@@ -668,15 +774,15 @@ mod tests {
 
     #[test]
     fn ice6_invalid_ref_updates_refused() {
-        refused(with_updates(append(), json!([snapshot(7, 5)])), "no ref");
-        refused(with_updates(append(), json!([set_ref("main", 7)])), "adds");
+        refused(with_updates(append(), json!([snapshot(7, 5)])), "unreferenced-snapshot");
+        refused(with_updates(append(), json!([set_ref("main", 7)])), "new-snapshot");
         refused(
             with_updates(append(), json!([snapshot(7, 5), set_ref("main", 7), set_ref("b", 7)])),
-            "one ref",
+            "many refs",
         );
         refused(
             with_updates(append(), json!([snapshot(7, 5), set_ref("b", 7)])),
-            "asserts",
+            "unasserted ref",
         );
         let tag = json!({"action": "set-snapshot-ref", "ref-name": "main", "type": "tag", "snapshot-id": 7});
         refused(with_updates(append(), json!([snapshot(7, 5), tag])), "tag");
@@ -708,13 +814,13 @@ mod tests {
             .as_array_mut()
             .unwrap()
             .push(json!({"action": "add-spec", "spec": {}}));
-        refused(body, "add-spec is sent once");
+        refused(body, "(sent twice): action add-spec");
         let mut body = create();
         body["updates"][1] = json!({"action": "upgrade-format-version", "format-version": 3});
-        refused(body, "format 2");
+        refused(body, "format version 2");
         let mut body = create();
         body["requirements"] = json!([{"type": "assert-create"}, {"type": "assert-table-uuid", "uuid": "u"}]);
-        refused(body, "alone");
+        refused(body, "not alone");
     }
 
     #[test]

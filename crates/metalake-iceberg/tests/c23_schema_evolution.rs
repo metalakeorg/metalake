@@ -118,7 +118,7 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let k = json!({"id": 1, "name": "k", "required": false, "type": "long"});
     let label = json!({"id": 2, "name": "label", "required": false, "type": "string"});
     for (fields, says) in [
-        (json!([label, k]), "order"),
+        (json!([label, k]), "column moved"),
         (
             json!([k, {"id": 2, "name": "label", "required": true, "type": "string"}]),
             "made required",
@@ -126,7 +126,7 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
         (
             json!([k, label, {"id": 3, "name": "s", "required": false,
                               "type": {"type": "struct", "fields": [{"id": 4, "name": "x", "required": false, "type": "int"}]}}]),
-            "below a column",
+            "nested-field",
         ),
     ] {
         let (status, answer) = request(&uri, "POST", TABLE, Some(evolve(&metadata, fields)))?;

@@ -29,10 +29,12 @@ fn file_adds(table_id: Uuid, definition: &Json, files: &[ManifestFile]) -> Resul
     let add = |file: &ManifestFile| {
         let spec = definition["specs"][file.spec_id.to_string()].as_array();
         let spec = spec.ok_or_else(|| {
-            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
-                "no partition spec {}",
-                file.spec_id
-            )))
+            Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("partition-spec")
+                    .partition_spec(file.spec_id)
+                    .not_found(),
+            )
         })?;
         files::file_add(table_id, file, spec, &types)
     };
@@ -110,7 +112,13 @@ struct Prepared {
 async fn resolve(on: &Ref, target: &Target) -> Result<(Uuid, Option<Table>), ApplyError> {
     if let Some(creation) = &target.change.creation {
         let id = Uuid::parse_str(&creation.table_id).map_err(|e| {
-            metalake_errors_transport::report::Report::new(metalake_errors::IcebergRequestInvalid::new(e.to_string()))
+            metalake_errors_transport::report::Report::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("table-uuid")
+                    .value(creation.table_id.as_str())
+                    .cause(metalake_errors::Cause::of(e))
+                    .malformed(),
+            )
         })?;
         return Ok((id, None));
     }
@@ -200,9 +208,9 @@ async fn prepare(
             };
             removed = resolved(&paths, &ids, &found).ok_or_else(conflict)?;
         } else if !proposed.removed.is_empty() {
-            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
-                Into::<String>::into("a commit that creates a table removes no files"),
-            )));
+            return Err(Refused::new(
+                metalake_errors::IcebergRequestInvalid::new().create_removes_files(),
+            ));
         }
         adds = file_adds(table_id, &described, &proposed.added)?;
     }
@@ -228,10 +236,9 @@ async fn prepare(
             PartitionSource::Column(_) => false,
         };
         if !columns.is_empty() && terms.iter().any(added) {
-            let message = "a partition field over a column the same commit adds: add the column, then evolve the spec";
-            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(
-                Into::<String>::into(message),
-            )));
+            return Err(Refused::new(
+                metalake_errors::IcebergRequestInvalid::new().partition_over_new_column(),
+            ));
         }
     }
     Ok(Prepared {
@@ -258,14 +265,20 @@ fn terms(fields: &[Json]) -> Result<Vec<PartitionTerm>, Refused> {
             .or_else(|| field["source_ids"][0].as_i64());
         let (Some(source), Some(transform), Some(name)) = (source, field["transform"].as_str(), field["name"].as_str())
         else {
-            return Err(Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
-                "a partition field names its source, transform and name: {field}"
-            ))));
+            return Err(Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("partition-field")
+                    .value(field.to_string())
+                    .missing_part(),
+            ));
         };
         let source = i32::try_from(source).map_err(|_| {
-            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
-                "no field {source}"
-            )))
+            Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("field")
+                    .field(source.to_string())
+                    .not_found(),
+            )
         })?;
         Ok(PartitionTerm {
             source: PartitionSource::FieldId(source),
@@ -284,10 +297,12 @@ fn evolved_spec(table: &Table, spec: &DefaultSpec) -> Result<Option<Vec<Partitio
         let id = i32::try_from(id).ok();
         let fields = id.and_then(|id| table.specs().get(&id)).and_then(Json::as_array);
         fields.ok_or_else(|| {
-            Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
-                "the table has no partition spec {}",
-                id.unwrap_or(-1)
-            )))
+            Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("partition-spec")
+                    .partition_spec(id.unwrap_or(-1))
+                    .not_found(),
+            )
         })
     };
     let wanted = match spec {
@@ -296,9 +311,12 @@ fn evolved_spec(table: &Table, spec: &DefaultSpec) -> Result<Option<Vec<Partitio
         DefaultSpec::Added(spec) => {
             let fields = spec["fields"].as_array();
             terms(fields.ok_or_else(|| {
-                Refused::new(metalake_errors::IcebergRequestInvalid::new(Into::<String>::into(
-                    "add-spec names its fields",
-                )))
+                Refused::new(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .action("add-spec")
+                        .part("fields")
+                        .missing_part(),
+                )
             })?)?
         }
     };
@@ -326,9 +344,9 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
     let on = match ref_name {
         "main" => served.clone(),
         other => state.named(other).await.map_err(|e| match e {
-            e if e.is("REF_NOT_FOUND") => ApplyError::from(Refused::new(metalake_errors::IcebergRequestInvalid::new(
-                format!("no ref {other}"),
-            ))),
+            e if e.is("REF_NOT_FOUND") => ApplyError::from(Refused::new(
+                metalake_errors::RefNotFound::new(other.to_string()).iceberg_server(),
+            )),
             other => other,
         })?,
     };

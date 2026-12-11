@@ -127,7 +127,7 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
         ),
         (
             json!([{"action": "set-default-spec", "spec-id": 9}]),
-            "no partition spec 9",
+            "partition spec 9",
         ),
     ] {
         let body = json!({"requirements": asserted(&loaded["metadata"]), "updates": updates});

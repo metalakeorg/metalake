@@ -492,10 +492,34 @@ export interface IcebergRefReadOnly {
   params: { ref: string };
 }
 
-/** `ICEBERG_REQUEST_INVALID`: iceberg request invalid: <reason> */
+/** `ICEBERG_REQUEST_INVALID`: iceberg request invalid[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>] */
 export interface IcebergRequestInvalid {
-  condition: 'ICEBERG_REQUEST_INVALID';
-  params: { reason: string };
+  condition:
+    | 'ICEBERG_REQUEST_INVALID'
+    | 'ICEBERG_REQUEST_INVALID.COLUMN_MOVED'
+    | 'ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES'
+    | 'ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN'
+    | 'ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT'
+    | 'ICEBERG_REQUEST_INVALID.MADE_REQUIRED'
+    | 'ICEBERG_REQUEST_INVALID.MALFORMED'
+    | 'ICEBERG_REQUEST_INVALID.MANY_REFS'
+    | 'ICEBERG_REQUEST_INVALID.MISSING_PART'
+    | 'ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST'
+    | 'ICEBERG_REQUEST_INVALID.NOT_ALONE'
+    | 'ICEBERG_REQUEST_INVALID.NOT_FOUND'
+    | 'ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE'
+    | 'ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE'
+    | 'ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE'
+    | 'ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN'
+    | 'ICEBERG_REQUEST_INVALID.SENT_TWICE'
+    | 'ICEBERG_REQUEST_INVALID.SERVER_PROPERTY'
+    | 'ICEBERG_REQUEST_INVALID.SET_AND_REMOVED'
+    | 'ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED'
+    | 'ICEBERG_REQUEST_INVALID.UNASSERTED_REF'
+    | 'ICEBERG_REQUEST_INVALID.UNSUPPORTED'
+    | 'ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION'
+    | 'ICEBERG_REQUEST_INVALID.WRONG_TARGET';
+  params: { action?: string; feature?: string; part?: string; property?: string; column?: string; field?: string; type?: string; value?: string; expected?: string; partition_spec?: string; format_version?: string; path?: string; cause?: string };
 }
 
 /** `ICEBERG_ROUTE_NOT_FOUND`: iceberg route not found: path <path> */

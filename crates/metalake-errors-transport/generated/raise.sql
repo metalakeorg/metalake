@@ -1364,16 +1364,74 @@ begin
     )::text;
 end $$;
 
--- ICEBERG_REQUEST_INVALID: SQLSTATE 22023 · usage · never.
-create or replace function @schema@.raise_iceberg_request_invalid(reason text) returns void
+-- ICEBERG_REQUEST_INVALID: SQLSTATE 22023 · usage · never. Optional: action, feature, part, property, column, field,
+-- type, value, expected, partition_spec, format_version, path, cause. Subconditions, by `reason`: COLUMN_MOVED,
+-- CREATE_REMOVES_FILES, DUPLICATE_COLUMN, EVOLUTION_WITH_SNAPSHOT, MADE_REQUIRED, MALFORMED, MANY_REFS, MISSING_PART,
+-- NEW_COLUMN_NOT_LAST, NOT_ALONE, NOT_FOUND, NO_TABLE_CHANGE, ONLY_AT_CREATE, ONLY_THROUGH_METALAKE,
+-- PARTITION_OVER_NEW_COLUMN, SENT_TWICE, SERVER_PROPERTY, SET_AND_REMOVED, SNAPSHOTS_NOT_CHAINED, UNASSERTED_REF,
+-- UNSUPPORTED, WITHOUT_COMPANION, WRONG_TARGET.
+create or replace function @schema@.raise_iceberg_request_invalid(
+  action text default null,
+  feature text default null,
+  part text default null,
+  property text default null,
+  "column" text default null,
+  field text default null,
+  type text default null,
+  value text default null,
+  expected text default null,
+  partition_spec bigint default null,
+  format_version text default null,
+  path text default null,
+  cause text default null,
+  reason text default null
+) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'COLUMN_MOVED' then 'iceberg request invalid (column moved)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'CREATE_REMOVES_FILES' then 'iceberg request invalid (create removes files)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'DUPLICATE_COLUMN' then 'iceberg request invalid (duplicate column)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'EVOLUTION_WITH_SNAPSHOT' then 'iceberg request invalid (evolution with snapshot)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'MADE_REQUIRED' then 'iceberg request invalid (made required)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'MALFORMED' then 'iceberg request invalid (malformed)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'MANY_REFS' then 'iceberg request invalid (many refs)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'MISSING_PART' then 'iceberg request invalid (missing part)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'NEW_COLUMN_NOT_LAST' then 'iceberg request invalid (new column not last)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'NOT_ALONE' then 'iceberg request invalid (not alone)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'NOT_FOUND' then 'iceberg request invalid (not found)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'NO_TABLE_CHANGE' then 'iceberg request invalid (no table change)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'ONLY_AT_CREATE' then 'iceberg request invalid (only at create)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'ONLY_THROUGH_METALAKE' then 'iceberg request invalid (only through metalake)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'PARTITION_OVER_NEW_COLUMN' then 'iceberg request invalid (partition over new column)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'SENT_TWICE' then 'iceberg request invalid (sent twice)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'SERVER_PROPERTY' then 'iceberg request invalid (server property)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'SET_AND_REMOVED' then 'iceberg request invalid (set and removed)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'SNAPSHOTS_NOT_CHAINED' then 'iceberg request invalid (snapshots not chained)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'UNASSERTED_REF' then 'iceberg request invalid (unasserted ref)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'UNSUPPORTED' then 'iceberg request invalid (unsupported)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'WITHOUT_COMPANION' then 'iceberg request invalid (without companion)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    when 'WRONG_TARGET' then 'iceberg request invalid (wrong target)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+    else 'iceberg request invalid[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]'
+  end;
 begin
+  if reason is not null and reason not in ('COLUMN_MOVED', 'CREATE_REMOVES_FILES', 'DUPLICATE_COLUMN', 'EVOLUTION_WITH_SNAPSHOT', 'MADE_REQUIRED', 'MALFORMED', 'MANY_REFS', 'MISSING_PART', 'NEW_COLUMN_NOT_LAST', 'NOT_ALONE', 'NOT_FOUND', 'NO_TABLE_CHANGE', 'ONLY_AT_CREATE', 'ONLY_THROUGH_METALAKE', 'PARTITION_OVER_NEW_COLUMN', 'SENT_TWICE', 'SERVER_PROPERTY', 'SET_AND_REMOVED', 'SNAPSHOTS_NOT_CHAINED', 'UNASSERTED_REF', 'UNSUPPORTED', 'WITHOUT_COMPANION', 'WRONG_TARGET') then
+    raise exception 'ICEBERG_REQUEST_INVALID has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '22023',
-    message = @schema@.render('iceberg request invalid: <reason>', jsonb_build_object('reason', reason)),
+    message = @schema@.render(template, jsonb_build_object(
+      'action', action, 'feature', feature, 'part', part, 'property', property, 'column', "column", 'field', field,
+      'type', type, 'value', value, 'expected', expected, 'partition_spec', partition_spec::text,
+      'format_version', format_version, 'path', path, 'cause', cause
+    )),
     detail = jsonb_build_object(
-      'condition', 'ICEBERG_REQUEST_INVALID',
-      'params', jsonb_strip_nulls(jsonb_build_object('reason', reason))
+      'condition', case when reason is null then 'ICEBERG_REQUEST_INVALID' else 'ICEBERG_REQUEST_INVALID.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'action', action, 'feature', feature, 'part', part, 'property', property, 'column', "column", 'field', field,
+        'type', type, 'value', value, 'expected', expected, 'partition_spec', partition_spec::text,
+        'format_version', format_version, 'path', path, 'cause', cause
+      ))
     )::text;
 end $$;
 

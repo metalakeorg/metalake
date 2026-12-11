@@ -160,7 +160,7 @@ mod tests {
                 "CommitFailedException",
             ),
             (
-                Report::new(IcebergRequestInvalid::new("no")),
+                Report::new(IcebergRequestInvalid::new().malformed()),
                 400,
                 "BadRequestException",
             ),

@@ -52,10 +52,8 @@ pub struct ProposedFiles {
     pub removed: Vec<String>,
 }
 
-fn invalid(message: impl Into<String>) -> Refused {
-    Refused::new(metalake_errors::IcebergRequestInvalid::new(Into::<String>::into(
-        message,
-    )))
+fn invalid(condition: impl Into<metalake_errors::Error>) -> Refused {
+    Refused::new(condition)
 }
 
 fn unwrapped(value: &Value) -> &Value {
@@ -79,27 +77,50 @@ fn long(value: &Value) -> Option<i64> {
 }
 
 fn required_long(record: &[(String, Value)], name: &str) -> Result<i64, Refused> {
-    field(record, name)
-        .and_then(long)
-        .ok_or_else(|| invalid(format!("a manifest has no {name}")))
+    field(record, name).and_then(long).ok_or_else(|| {
+        invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("manifest")
+                .field(name)
+                .missing_part(),
+        )
+    })
 }
 
 fn required_string<'a>(record: &'a [(String, Value)], name: &str) -> Result<&'a str, Refused> {
     match field(record, name) {
         Some(Value::String(text)) => Ok(text),
-        _ => Err(invalid(format!("a manifest has no {name}"))),
+        _ => Err(invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("manifest")
+                .field(name)
+                .missing_part(),
+        )),
     }
 }
 
 /// The records of an Avro file.
 fn records(bytes: &[u8]) -> Result<Vec<Vec<(String, Value)>>, Refused> {
-    let unreadable = |e: apache_avro::Error| invalid(format!("an unreadable manifest: {e}"));
+    let unreadable = |e: apache_avro::Error| {
+        invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("manifest")
+                .cause(metalake_errors::Cause::of(e))
+                .malformed(),
+        )
+    };
     let reader = Reader::new(bytes).map_err(unreadable)?;
     let mut found = Vec::new();
     for value in reader {
         match value.map_err(unreadable)? {
             Value::Record(record) => found.push(record),
-            _ => return Err(invalid("a manifest entry is not a record")),
+            _ => {
+                return Err(invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .part("manifest-entry")
+                        .malformed(),
+                ));
+            }
         }
     }
     Ok(found)
@@ -162,18 +183,31 @@ fn entries(bytes: &[u8], spec_id: i32) -> Result<Vec<(i32, ManifestFile)>, Refus
     for record in records(bytes)? {
         let status = required_long(&record, "status")? as i32;
         let Some(Value::Record(data_file)) = field(&record, "data_file") else {
-            return Err(invalid("a manifest entry has no data_file"));
+            return Err(invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("data_file")
+                    .missing_part(),
+            ));
         };
         if required_long(data_file, "content")? != i64::from(DATA) {
             if status == ADDED {
-                return Err(invalid("delete files are not served: tables are copy-on-write"));
+                return Err(invalid(
+                    metalake_errors::IcebergRequestInvalid::new()
+                        .feature("delete-files")
+                        .unsupported(),
+                ));
             }
             // A vector goes with its data file, so a client's removal of its delete file says nothing more.
             continue;
         }
         let path = required_string(data_file, "file_path")?;
         if status != EXISTING && !required_string(data_file, "file_format")?.eq_ignore_ascii_case("parquet") {
-            return Err(invalid(format!("{path} is not Parquet")));
+            return Err(invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("data-file")
+                    .path(path)
+                    .malformed(),
+            ));
         }
         let file = ManifestFile {
             path: path.to_string(),
@@ -218,7 +252,7 @@ fn folded(entries: impl IntoIterator<Item = (i32, ManifestFile)>) -> ProposedFil
 async fn client_object(storage: &Storage, url: &str) -> Result<Bytes, ApplyError> {
     storage.get(url).await.map_err(|e| {
         if e.is("STORAGE_OBJECT_NOT_FOUND") {
-            invalid(format!("{url} is not there"))
+            invalid(metalake_errors::StorageObjectNotFound::new(url.to_string()))
         } else {
             e
         }
@@ -247,17 +281,44 @@ pub async fn proposed(storage: &Storage, snapshots: &[ProposedSnapshot]) -> Resu
 /// The partition of a file as the catalog holds it, one value per field of its spec.
 fn partition(file: &ManifestFile, spec: &[Json], types: &HashMap<i32, String>) -> Result<Json, Refused> {
     let Value::Record(values) = unwrapped(&file.partition) else {
-        return Err(invalid(format!("{} has no partition record", file.path)));
+        return Err(invalid(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("partition")
+                .path(file.path.clone())
+                .missing_part(),
+        ));
     };
     let mut held = Vec::with_capacity(spec.len());
     for spec_field in spec {
         let name = spec_field["name"].as_str().unwrap_or_default();
         let value = values.iter().find(|(key, _)| key == name);
-        let value = value.ok_or_else(|| invalid(format!("{} has no partition {name}", file.path)))?;
-        let unknown = |_| invalid(format!("the partition {name} is over an unknown field"));
+        let value = value.ok_or_else(|| {
+            invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("partition")
+                    .path(file.path.clone())
+                    .field(name)
+                    .missing_part(),
+            )
+        })?;
+        let unknown = |_| {
+            invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("partition-source")
+                    .field(name)
+                    .not_found(),
+            )
+        };
         let ty = result_type(spec_field, types).map_err(unknown)?;
         let converted = partition_json(ty, spec_field, &value.1);
-        held.push(converted.ok_or_else(|| invalid(format!("a partition of type {ty} is not served yet")))?);
+        held.push(converted.ok_or_else(|| {
+            invalid(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .feature("partition-type")
+                    .r#type(ty)
+                    .unsupported(),
+            )
+        })?);
     }
     Ok(Json::Array(held))
 }
@@ -410,8 +471,8 @@ mod tests {
 
     fn refused<T: std::fmt::Debug>(answer: Result<T, Refused>, says: &str) {
         match answer {
-            Err(e) if e.is("ICEBERG_REQUEST_INVALID") => {
-                let message = e.param("reason").unwrap_or_default();
+            Err(e) => {
+                let message = e.condition().message();
                 assert!(message.contains(says), "{message}")
             }
             other => panic!("{other:?}"),
@@ -428,7 +489,7 @@ mod tests {
     fn rest4_added_delete_file_refused() {
         refused(
             entries(&manifest(vec![entry(ADDED, data_file("d", 1, "PARQUET"))]), 0),
-            "copy-on-write",
+            "delete-files",
         );
     }
 
@@ -441,7 +502,7 @@ mod tests {
     fn ice6_data_file_format_validated() {
         refused(
             entries(&manifest(vec![entry(ADDED, data_file("a.orc", 0, "ORC"))]), 0),
-            "not Parquet",
+            "part data-file",
         );
     }
 
@@ -464,7 +525,7 @@ mod tests {
 
     #[test]
     fn unreadable_manifest_refused() {
-        refused(entries(b"not avro", 0), "unreadable");
+        refused(entries(b"not avro", 0), "part manifest");
     }
 
     #[test]
@@ -539,7 +600,7 @@ mod tests {
         let snapshots = [snapshot(7, "memory:///t/l1"), snapshot(8, "memory:///t/l2")];
         let files = proposed(&storage, &snapshots).await.unwrap();
         let gone = proposed(&storage, &[snapshot(9, "memory:///t/none")]).await;
-        assert!(matches!(&gone, Err(e) if e.is("ICEBERG_REQUEST_INVALID")), "{gone:?}");
+        assert!(matches!(&gone, Err(e) if e.is("STORAGE_OBJECT_NOT_FOUND")), "{gone:?}");
         let added: Vec<&str> = files.added.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(added, ["memory:///t/b"]);
         assert_eq!(files.removed, Vec::<String>::new());
@@ -603,11 +664,11 @@ mod tests {
             json!([3, 19_782, "2024-02-29", null])
         );
         let missing = record(vec![("k_bucket", some(Value::Int(3)))]);
-        refused(partition(&file(missing), &spec, &types), "no partition d_day");
+        refused(partition(&file(missing), &spec, &types), "field d_day");
 
         let uuid = HashMap::from([(1, "uuid".to_string())]);
         let spec = [json!({"name": "u", "transform": "identity", "source_ids": [1]})];
         let values = record(vec![("u", some(Value::Bytes(vec![0; 16])))]);
-        refused(partition(&file(values), &spec, &uuid), "not served yet");
+        refused(partition(&file(values), &spec, &uuid), "partition-type");
     }
 }

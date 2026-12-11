@@ -1430,8 +1430,181 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "reason": "value!"
+    "action": "identifier",
+    "feature": "identifier",
+    "part": "identifier",
+    "property": "identifier",
+    "column": "identifier",
+    "field": "identifier",
+    "type": "type_name",
+    "value": "value",
+    "expected": "value",
+    "partition_spec": "number",
+    "format_version": "version",
+    "path": "path",
+    "cause": "cause"
    }
+  },
+  "ICEBERG_REQUEST_INVALID.COLUMN_MOVED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MADE_REQUIRED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MALFORMED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MANY_REFS": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.MISSING_PART": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NOT_ALONE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NOT_FOUND": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SENT_TWICE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.UNASSERTED_REF": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.UNSUPPORTED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "ICEBERG_REQUEST_INVALID.WRONG_TARGET": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
   },
   "ICEBERG_ROUTE_NOT_FOUND": {
    "tipo": "condicion",

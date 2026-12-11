@@ -1014,9 +1014,10 @@ class IcebergRefReadOnly(UsageError):
 
 
 class IcebergRequestInvalid(UsageError):
-    """ICEBERG_REQUEST_INVALID: iceberg request invalid: <reason>
+    """ICEBERG_REQUEST_INVALID: iceberg request invalid[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: COLUMN_MOVED, CREATE_REMOVES_FILES, DUPLICATE_COLUMN, EVOLUTION_WITH_SNAPSHOT, MADE_REQUIRED, MALFORMED, MANY_REFS, MISSING_PART, NEW_COLUMN_NOT_LAST, NOT_ALONE, NOT_FOUND, NO_TABLE_CHANGE, ONLY_AT_CREATE, ONLY_THROUGH_METALAKE, PARTITION_OVER_NEW_COLUMN, SENT_TWICE, SERVER_PROPERTY, SET_AND_REMOVED, SNAPSHOTS_NOT_CHAINED, UNASSERTED_REF, UNSUPPORTED, WITHOUT_COMPANION, WRONG_TARGET.
     """
 
     name: ClassVar[str] = "ICEBERG_REQUEST_INVALID"

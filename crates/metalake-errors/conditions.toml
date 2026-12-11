@@ -1113,11 +1113,114 @@ sqlstate = "22023"
 kind = "usage"
 retry = "never"
 http = 400
-message = "iceberg request invalid: <reason>"
+message = "iceberg request invalid[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
 params = [
-  { name = "reason", type = "value" },
+  { name = "action", type = "identifier", optional = true },
+  { name = "feature", type = "identifier", optional = true },
+  { name = "part", type = "identifier", optional = true },
+  { name = "property", type = "identifier", optional = true },
+  { name = "column", type = "identifier", optional = true },
+  { name = "field", type = "identifier", optional = true },
+  { name = "type", type = "type_name", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "partition_spec", type = "number", optional = true },
+  { name = "format_version", type = "version", optional = true },
+  { name = "path", type = "path", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.ICEBERG_REQUEST_INVALID.sub.COLUMN_MOVED]
+message = "iceberg request invalid (column moved)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.CREATE_REMOVES_FILES]
+message = "iceberg request invalid (create removes files)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.DUPLICATE_COLUMN]
+message = "iceberg request invalid (duplicate column)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.EVOLUTION_WITH_SNAPSHOT]
+message = "iceberg request invalid (evolution with snapshot)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.MADE_REQUIRED]
+message = "iceberg request invalid (made required)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.MALFORMED]
+message = "iceberg request invalid (malformed)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.MANY_REFS]
+message = "iceberg request invalid (many refs)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.MISSING_PART]
+message = "iceberg request invalid (missing part)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.NEW_COLUMN_NOT_LAST]
+message = "iceberg request invalid (new column not last)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.NOT_ALONE]
+message = "iceberg request invalid (not alone)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.NOT_FOUND]
+message = "iceberg request invalid (not found)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.NO_TABLE_CHANGE]
+message = "iceberg request invalid (no table change)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.ONLY_AT_CREATE]
+message = "iceberg request invalid (only at create)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.ONLY_THROUGH_METALAKE]
+message = "iceberg request invalid (only through metalake)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.PARTITION_OVER_NEW_COLUMN]
+message = "iceberg request invalid (partition over new column)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.SENT_TWICE]
+message = "iceberg request invalid (sent twice)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.SERVER_PROPERTY]
+message = "iceberg request invalid (server property)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.SET_AND_REMOVED]
+message = "iceberg request invalid (set and removed)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.SNAPSHOTS_NOT_CHAINED]
+message = "iceberg request invalid (snapshots not chained)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.UNASSERTED_REF]
+message = "iceberg request invalid (unasserted ref)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.UNSUPPORTED]
+message = "iceberg request invalid (unsupported)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.WITHOUT_COMPANION]
+message = "iceberg request invalid (without companion)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
+
+[conditions.ICEBERG_REQUEST_INVALID.sub.WRONG_TARGET]
+message = "iceberg request invalid (wrong target)[, action <action>][, feature <feature>][, part <part>][, property <property>][, column <column>][, field <field>][, type <type>][, value <value>][, expected <expected>][, partition spec <partition_spec>][, format version <format_version>][, path <path>][: <cause>]"
+params = []
 [conditions.ICEBERG_ROUTE_NOT_FOUND]
 class = "condition"
 area = "iceberg"

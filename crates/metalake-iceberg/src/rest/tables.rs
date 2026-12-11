@@ -125,9 +125,12 @@ async fn found(on: &Ref, namespace: &[&str], name: &str) -> Result<Table, Failur
 
 pub(super) fn decoded<T: DeserializeOwned>(body: &Bytes) -> Result<T, Failure> {
     let malformed = |e: serde_json::Error| {
-        Refused::new(metalake_errors::IcebergRequestInvalid::new(format!(
-            "a malformed request: {e}"
-        )))
+        Refused::new(
+            metalake_errors::IcebergRequestInvalid::new()
+                .part("request")
+                .cause(metalake_errors::Cause::of(e))
+                .malformed(),
+        )
     };
     Ok(serde_json::from_slice(body).map_err(malformed)?)
 }
@@ -291,9 +294,11 @@ pub(crate) async fn commit_transaction(
     for mut entry in request.table_changes {
         let identifier = entry.identifier.take();
         let identifier = identifier.ok_or_else(|| {
-            Refused::new(metalake_errors::IcebergRequestInvalid::new(Into::<String>::into(
-                "a table change names no table",
-            )))
+            Refused::new(
+                metalake_errors::IcebergRequestInvalid::new()
+                    .part("table")
+                    .missing_part(),
+            )
         })?;
         let namespace = catalog.inside(&identifier.namespace);
         let change = checked(&on, &namespace, &identifier.name, entry).await?;

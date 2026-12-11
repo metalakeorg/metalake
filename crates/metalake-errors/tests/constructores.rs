@@ -1134,14 +1134,603 @@ fn every_constructor_builds_its_condition() {
             "iceberg ref main read only",
         ),
         (
-            IcebergRequestInvalid::new("x, y: z").into(),
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .into(),
             "ICEBERG_REQUEST_INVALID",
-            "iceberg request invalid: x, y: z",
+            "iceberg request invalid: action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
         ),
         (
-            IcebergRequestInvalid::new("x, y: z").into(),
+            IcebergRequestInvalid::new().into(),
             "ICEBERG_REQUEST_INVALID",
-            "iceberg request invalid: x, y: z",
+            "iceberg request invalid",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .column_moved()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.COLUMN_MOVED",
+            "iceberg request invalid (column moved): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().column_moved().into(),
+            "ICEBERG_REQUEST_INVALID.COLUMN_MOVED",
+            "iceberg request invalid (column moved)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .create_removes_files()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES",
+            "iceberg request invalid (create removes files): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().create_removes_files().into(),
+            "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES",
+            "iceberg request invalid (create removes files)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .duplicate_column()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN",
+            "iceberg request invalid (duplicate column): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().duplicate_column().into(),
+            "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN",
+            "iceberg request invalid (duplicate column)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .evolution_with_snapshot()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT",
+            "iceberg request invalid (evolution with snapshot): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().evolution_with_snapshot().into(),
+            "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT",
+            "iceberg request invalid (evolution with snapshot)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .made_required()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.MADE_REQUIRED",
+            "iceberg request invalid (made required): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().made_required().into(),
+            "ICEBERG_REQUEST_INVALID.MADE_REQUIRED",
+            "iceberg request invalid (made required)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .malformed()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.MALFORMED",
+            "iceberg request invalid (malformed): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().malformed().into(),
+            "ICEBERG_REQUEST_INVALID.MALFORMED",
+            "iceberg request invalid (malformed)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .many_refs()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.MANY_REFS",
+            "iceberg request invalid (many refs): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().many_refs().into(),
+            "ICEBERG_REQUEST_INVALID.MANY_REFS",
+            "iceberg request invalid (many refs)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .missing_part()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.MISSING_PART",
+            "iceberg request invalid (missing part): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().missing_part().into(),
+            "ICEBERG_REQUEST_INVALID.MISSING_PART",
+            "iceberg request invalid (missing part)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .new_column_not_last()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST",
+            "iceberg request invalid (new column not last): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().new_column_not_last().into(),
+            "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST",
+            "iceberg request invalid (new column not last)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .not_alone()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.NOT_ALONE",
+            "iceberg request invalid (not alone): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().not_alone().into(),
+            "ICEBERG_REQUEST_INVALID.NOT_ALONE",
+            "iceberg request invalid (not alone)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .not_found()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.NOT_FOUND",
+            "iceberg request invalid (not found): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().not_found().into(),
+            "ICEBERG_REQUEST_INVALID.NOT_FOUND",
+            "iceberg request invalid (not found)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .no_table_change()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE",
+            "iceberg request invalid (no table change): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().no_table_change().into(),
+            "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE",
+            "iceberg request invalid (no table change)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .only_at_create()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE",
+            "iceberg request invalid (only at create): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().only_at_create().into(),
+            "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE",
+            "iceberg request invalid (only at create)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .only_through_metalake()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE",
+            "iceberg request invalid (only through metalake): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().only_through_metalake().into(),
+            "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE",
+            "iceberg request invalid (only through metalake)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .partition_over_new_column()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN",
+            "iceberg request invalid (partition over new column): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().partition_over_new_column().into(),
+            "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN",
+            "iceberg request invalid (partition over new column)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .sent_twice()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.SENT_TWICE",
+            "iceberg request invalid (sent twice): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().sent_twice().into(),
+            "ICEBERG_REQUEST_INVALID.SENT_TWICE",
+            "iceberg request invalid (sent twice)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .server_property()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY",
+            "iceberg request invalid (server property): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().server_property().into(),
+            "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY",
+            "iceberg request invalid (server property)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .set_and_removed()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED",
+            "iceberg request invalid (set and removed): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().set_and_removed().into(),
+            "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED",
+            "iceberg request invalid (set and removed)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .snapshots_not_chained()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED",
+            "iceberg request invalid (snapshots not chained): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().snapshots_not_chained().into(),
+            "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED",
+            "iceberg request invalid (snapshots not chained)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .unasserted_ref()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.UNASSERTED_REF",
+            "iceberg request invalid (unasserted ref): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().unasserted_ref().into(),
+            "ICEBERG_REQUEST_INVALID.UNASSERTED_REF",
+            "iceberg request invalid (unasserted ref)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .unsupported()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.UNSUPPORTED",
+            "iceberg request invalid (unsupported): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().unsupported().into(),
+            "ICEBERG_REQUEST_INVALID.UNSUPPORTED",
+            "iceberg request invalid (unsupported)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .without_companion()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION",
+            "iceberg request invalid (without companion): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().without_companion().into(),
+            "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION",
+            "iceberg request invalid (without companion)",
+        ),
+        (
+            IcebergRequestInvalid::new()
+                .action("amount")
+                .feature("amount")
+                .part("amount")
+                .property("amount")
+                .column("amount")
+                .field("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .expected("x, y: z")
+                .partition_spec(3)
+                .format_version("3")
+                .path("s3://lake/t/f.parquet")
+                .cause("connection reset: retried, gave up")
+                .wrong_target()
+                .into(),
+            "ICEBERG_REQUEST_INVALID.WRONG_TARGET",
+            "iceberg request invalid (wrong target): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            IcebergRequestInvalid::new().wrong_target().into(),
+            "ICEBERG_REQUEST_INVALID.WRONG_TARGET",
+            "iceberg request invalid (wrong target)",
         ),
         (
             IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(),
