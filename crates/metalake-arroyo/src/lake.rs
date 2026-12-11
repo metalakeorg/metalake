@@ -1,7 +1,6 @@
 //! What the source and the sink open in each subtask: the catalog, the table on its branch, and the store of its files;
 //! and how the core's errors reach Arroyo, by what to do about them.
 
-use arroyo_rpc::connector_err;
 use arroyo_rpc::errors::{DataflowError, ErrorDomain, RetryHint};
 use metalake::environment;
 use metalake::{Catalog, CatalogConfig, Ref, Storage, Table};
@@ -87,16 +86,6 @@ pub fn core(table: &str, e: metalake::Error) -> DataflowError {
         error: format!("{table}: {}", said.error),
         source: Some(e.into()),
     }
-}
-
-/// An error the user has to fix: the configuration, or data the declaration doesn't allow.
-pub fn user(table: &str, e: impl std::fmt::Display) -> DataflowError {
-    connector_err!(User, NoRetry, "{table}: {e}")
-}
-
-/// An error a plan should have refused.
-pub fn internal(table: &str, e: impl std::fmt::Display) -> DataflowError {
-    connector_err!(Internal, NoRetry, "{table}: {e}")
 }
 
 /// An option of the connector that does not resolve: its condition, as a core error. A condition the error holds already

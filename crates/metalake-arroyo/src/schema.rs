@@ -63,10 +63,11 @@ pub fn check_columns(declared: &Schema, table: &Schema) -> Result<(), metalake::
             ));
         };
         if !compatible(column.data_type(), field.data_type()) {
+            // Given by the declaration, expected by the table.
             return Err(metalake::Error::new(metalake_errors::ColumnTypeMismatch::new(
                 field.name(),
-                column.data_type().to_string(),
                 field.data_type().to_string(),
+                column.data_type().to_string(),
             )));
         }
     }
@@ -143,8 +144,10 @@ mod tests {
 
         let other_type = schema(vec![("id", DataType::Int32)]);
         let refused = check_columns(&other_type, &table).unwrap_err();
-        assert!(refused.is("INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH"), "{refused}");
+        assert!(refused.is("COLUMN_TYPE_MISMATCH"), "{refused}");
         assert_eq!(refused.param("column").as_deref(), Some("id"));
+        assert_eq!(refused.param("given_type").as_deref(), Some("Int32"));
+        assert_eq!(refused.param("expected_type").as_deref(), Some("Int64"));
     }
 
     #[test]

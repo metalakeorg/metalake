@@ -223,22 +223,8 @@ async fn test_table(profile: &MetaLakeProfile, table: &MetaLakeTable, declared: 
             MetaLakeTableType::Source(_) => check_columns(&declared, found.schema()),
             MetaLakeTableType::Sink(_) => check_sink_columns(&declared, found.schema()),
         };
-        checked.map_err(|e| {
-            anyhow::Error::new(Report::new(
-                InvalidConnectorColumns::new()
-                    .column(
-                        declared
-                            .fields()
-                            .iter()
-                            .map(|f| f.name().as_str())
-                            .collect::<Vec<_>>()
-                            .join(", "),
-                    )
-                    .table(table.qualified_name())
-                    .cause(e.to_string())
-                    .columns_mismatch(),
-            ))
-        })?;
+        // The columns' own condition, with its reason, as `check_columns` raised it.
+        checked.map_err(anyhow::Error::new)?;
     }
     catalog.close();
     Ok(())
