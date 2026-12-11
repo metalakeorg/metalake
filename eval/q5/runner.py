@@ -104,13 +104,13 @@ class Clients:
         program = ["q5-commit-m"] if system == "M" else ["java", "-jar", a.jar]
         if a.direct:
             return [*(a.m_binary.split() if system == "M" else program), *rest]
-        docker = ["docker", "run", "--rm", "--cap-add", "NET_ADMIN", "-v", f"{a.commits}:{a.commits_reach}",
+        docker = ["docker", "run", "--rm", "--cap-add", "NET_ADMIN", "-v", f"{a.commits_host}:{a.commits_reach}",
                   "-e", f"Q5_PG_PORT={a.pg_port}", "-e", f"Q5_S3_PORT={a.s3_port}"]
         if a.network:
             docker += ["--network", a.network]
         if a.container_env_file:
             docker += ["--env-file", a.container_env_file]
-        for name in ("PGPASSWORD", "Q5_PROBE_PASSWORD", "AWS_REGION", "Q5_S3_ENDPOINT"):
+        for name in ("PGPASSWORD", "Q5_PROBE_PASSWORD", "AWS_REGION", "Q5_S3_ENDPOINT", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
             if os.environ.get(name):
                 docker += ["-e", name]
         return [*docker, a.image, "commit-entry.sh", *program, *rest]
@@ -182,6 +182,7 @@ def main(argv: list[str] | None = None) -> Path:
     parser.add_argument("--log", type=Path, required=True, help="the session's JSONL log, appended to")
     parser.add_argument("--commits", type=Path, required=True, help="where each block's commit lines are written")
     parser.add_argument("--commits-reach", help="the same directory, as the clients' containers see it")
+    parser.add_argument("--commits-host", help="the same directory on the Docker host, when the runner runs in a container")
     parser.add_argument("--warehouse", required=True, help="MetaLake's warehouse, for metalake.init")
     parser.add_argument("--catalog", required=True, help="MetaLake's PostgreSQL as its role, from here")
     parser.add_argument("--catalog-reach", help="the same, as the clients reach it, when it differs")
@@ -208,6 +209,7 @@ def main(argv: list[str] | None = None) -> Path:
     args = parser.parse_args(argv)
     args.log, args.commits = args.log.resolve(), args.commits.resolve()
     args.commits_reach = args.commits_reach or ("/commits" if not args.direct else str(args.commits))
+    args.commits_host = args.commits_host or str(args.commits)
     args.catalog_reach = args.catalog_reach or args.catalog
     args.probe_reach = args.probe
     args.probe_jdbc = args.probe_jdbc or args.probe

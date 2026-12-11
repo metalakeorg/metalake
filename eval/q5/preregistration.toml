@@ -88,7 +88,7 @@ run_timeout_minutes = 360            # per block
 t_commit_ms = "per commit, by the boundary; median, p95, p99 and max per system and level"
 t_stage_ms = "P: the part of t_commit_ms spent staging appends in the client"
 visible_files = "after each block, files per table: M through plan(), P through a loaded table's current snapshot"
-s3_requests = "PUT, GET, HEAD and LIST per commit: the client's, counted by a layer around its object store or FileIO; Polaris's, by its host's TCP bytes on port 443"
+s3_requests = "PUT, GET, HEAD, LIST and DELETE per commit: P's client's, counted by an AWS SDK execution interceptor; M's client makes none; Polaris's, as its host's TCP bytes on port 443 (server_net)"
 pg_calls = "statements per commit of each system's role (pg_stat_statements, track = top, its role alone)"
 pg_exec_ms = "execution time inside PostgreSQL per commit for each system's role"
 pg_bytes = "TCP bytes on port 5432 per commit, on the host that talks to PostgreSQL (M: the client's; P: Polaris's)"
@@ -123,10 +123,13 @@ out = [
 [open]
 # Settled by a pilot before the file is frozen; each answer is written here.
 items = [
-  "Polaris's storage credentials: whether its own FileIO vends subscoped credentials per table per commit, and the configuration that fixes it; recorded",
-  "the commits per block at k = 1,000 for P, if a block exceeds run_timeout_minutes",
-  "Polaris's relational-jdbc max-retries, kept at its default and recorded",
-  "the exception Polaris answers for a failed multi-table commit (409 expected), read from its mapper",
+  "the commits per block at k = 1,000 for P, if a block exceeds run_timeout_minutes: the stand-in took about 0.1 s per table per commit, which at k = 1,000 makes about 100 s a commit and 6 h a block",
+]
+settled = [
+  "Polaris's storage credentials: by default its own FileIO asks STS for subscoped credentials twice per table in a commit (LocalIcebergCatalog.java:2162, 2294; AwsCredentialsStorageIntegration.java:223-261 at apache-polaris-1.9.1); the catalog is created with stsUnavailable = true, Polaris's documented setting for S3 without STS, so no STS call is in the commit and Polaris writes with its host's role",
+  "the client sends no X-Iceberg-Access-Delegation header: it writes with its host's role",
+  "Polaris's relational-jdbc max-retries is left unset: one attempt, no retry (DatasourceOperations.java:519)",
+  "a failed multi-table commit answers 409 (IcebergExceptionMapper.java:182)",
 ]
 
 [environment]

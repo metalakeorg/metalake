@@ -14,9 +14,9 @@ def test_order_is_seeded_and_complete():
 
 
 def args(**over):
-    base = dict(direct=False, m_binary="q5-commit-m", jar="/opt/q5/q5-commit-p.jar", commits="/host/commits",
-                commits_reach="/commits", pg_port=5432, s3_port=443, network="q5", container_env_file=None,
-                image="q5-harness")
+    base = dict(direct=False, m_binary="q5-commit-m", jar="/opt/q5/q5-commit-p.jar", commits="/work/commits",
+                commits_host="/host/commits", commits_reach="/commits", pg_port=5432, s3_port=443, network="q5",
+                container_env_file=None, image="q5-harness")
     return SimpleNamespace(**(base | over))
 
 
