@@ -43,16 +43,34 @@ pub(crate) async fn forward(State(notebook): State<Arc<Notebook>>, mut request: 
 
     let stream = match TcpStream::connect(("127.0.0.1", port)).await {
         Ok(stream) => stream,
-        Err(why) => return refused(NotebookUnavailable::new().cause(why.to_string()).connection_failed()),
+        Err(why) => {
+            return refused(
+                NotebookUnavailable::new()
+                    .cause(metalake_errors::Cause::of(why))
+                    .connection_failed(),
+            );
+        }
     };
     let (mut sender, connection) = match hyper::client::conn::http1::handshake(TokioIo::new(stream)).await {
         Ok(handshake) => handshake,
-        Err(why) => return refused(NotebookUnavailable::new().cause(why.to_string()).connection_failed()),
+        Err(why) => {
+            return refused(
+                NotebookUnavailable::new()
+                    .cause(metalake_errors::Cause::of(why))
+                    .connection_failed(),
+            );
+        }
     };
     tokio::spawn(connection.with_upgrades());
     let mut response = match sender.send_request(request).await {
         Ok(response) => response,
-        Err(why) => return refused(NotebookUnavailable::new().cause(why.to_string()).no_response()),
+        Err(why) => {
+            return refused(
+                NotebookUnavailable::new()
+                    .cause(metalake_errors::Cause::of(why))
+                    .no_response(),
+            );
+        }
     };
     if response.status() == StatusCode::SWITCHING_PROTOCOLS
         && let Some(browser) = browser

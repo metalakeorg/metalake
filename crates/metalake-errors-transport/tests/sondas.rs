@@ -80,7 +80,7 @@ fn cases() -> Vec<(u64, Report)> {
     got.push((
         8,
         Report::new(
-            metalake_errors::ArrowCastFailed::new("amount").cause(Cause::from("Cannot cast string 'x' to Int64")),
+            metalake_errors::ArrowCastFailed::new("amount").cause(Cause::foreign("Cannot cast string 'x' to Int64")),
         ),
     ));
     // the protocol: the ErrorResponse a raise_<condition> gives
@@ -119,7 +119,7 @@ fn cases() -> Vec<(u64, Report)> {
     // a foreign library: the driver cannot connect
     got.push((
         13,
-        Report::new(metalake_errors::PostgresConnectFailed::new(Cause::from(
+        Report::new(metalake_errors::PostgresConnectFailed::new(Cause::foreign(
             "error connecting to server",
         ))),
     ));

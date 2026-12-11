@@ -2705,7 +2705,7 @@ class NameMappingNotFound(UsageError):
 
 
 class NotebookStartFailed(MetaLakeError):
-    """NOTEBOOK_START_FAILED: notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>]
+    """NOTEBOOK_START_FAILED: notebook start failed[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]
 
     SQLSTATE 58000 · failed · never retried · HTTP 500 · boundary.
     Subconditions: PYTHON_NOT_FOUND, SPAWN_FAILED, UI_ENDING, EXITED, TIMEOUT.
@@ -2800,7 +2800,7 @@ class PartitionFieldAlreadyExists(UsageError):
 
 
 class PartitionFieldNotFound(UsageError):
-    """PARTITION_FIELD_NOT_FOUND: partition field <partition_field> not found: table <table>[, column <column>]: <cause>
+    """PARTITION_FIELD_NOT_FOUND: partition field <partition_field> not found: table <table>[, column <column>][, field <field>][: <cause>]
 
     SQLSTATE 42704 · usage · never retried · HTTP 404.
     """
@@ -2892,7 +2892,7 @@ class PipelineRecordWriteFailed(MetaLakeError):
 
 
 class PipelineRunnerCommandFailed(MetaLakeError):
-    """PIPELINE_RUNNER_COMMAND_FAILED: pipeline runner command failed: <cause>
+    """PIPELINE_RUNNER_COMMAND_FAILED: pipeline runner command failed[, action <action>]: <cause>
 
     SQLSTATE 58030 · failed · never retried · HTTP 500 · boundary.
     """

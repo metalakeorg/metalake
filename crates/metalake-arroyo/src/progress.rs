@@ -71,13 +71,20 @@ impl SourceProgress {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, metalake::Error> {
-        let malformed = |e: String| metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record(e));
-        let progress: Self = serde_json::from_slice(bytes).map_err(|e| malformed(format!("unreadable: {e}")))?;
+        let malformed = |part: &str, e: &dyn std::fmt::Display| {
+            metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record_with(|s| {
+                s.part(part).cause(metalake_errors::Cause::foreign(e.to_string()))
+            }))
+        };
+        let progress: Self = serde_json::from_slice(bytes).map_err(|e| malformed("progress", &e))?;
         if progress.version != VERSION {
-            return Err(malformed(format!(
-                "version {}, and this connector reads {VERSION}",
-                progress.version
-            )));
+            return Err(metalake::Error::new(
+                metalake_errors::InternalErrorPipeline::malformed_record_with(|s| {
+                    s.part("version")
+                        .value(progress.version.to_string())
+                        .expected(VERSION.to_string())
+                }),
+            ));
         }
         Ok(progress)
     }

@@ -172,7 +172,7 @@ impl Azure {
                 match http::json(request, "azure-entra", "instance-identity").await {
                     Ok(body) => http::token(&body, "azure-entra"),
                     Err(imds) => cli().await.map_err(|cli| {
-                        let both = metalake_errors::Cause::from(format!("{imds}; {cli}"));
+                        let both = metalake_errors::Cause::foreign(format!("{imds}; {cli}"));
                         error(failed("azure-entra").part("identity").cause(both).not_configured())
                     }),
                 }
@@ -220,7 +220,7 @@ async fn cli() -> metalake_pg::Result<Password> {
     .map_err(|e| own(metalake_errors::Cause::of(e)))?
     .map_err(|e| own(metalake_errors::Cause::of(e)))?;
     if !output.status.success() {
-        return Err(own(metalake_errors::Cause::from(
+        return Err(own(metalake_errors::Cause::foreign(
             String::from_utf8_lossy(&output.stderr).trim().to_string(),
         )));
     }

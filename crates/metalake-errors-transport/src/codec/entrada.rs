@@ -81,6 +81,6 @@ pub fn unknown(raw: &Raw) -> Error {
     if params.is_empty() {
         condition.into()
     } else {
-        condition.cause(Cause::from(params.join(", "))).into()
+        condition.cause(Cause::foreign(params.join(", "))).into()
     }
 }

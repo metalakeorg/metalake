@@ -115,7 +115,7 @@ fn arroyo_without_a_capsule_is_its_own_error() {
 #[test]
 fn arroyo_leaves_out_whole_what_does_not_fit() {
     let long = "x".repeat(9000);
-    let report = Report::new(metalake_errors::StorageListFailed::new(Cause::from(long.as_str())));
+    let report = Report::new(metalake_errors::StorageListFailed::new(Cause::foreign(long.as_str())));
     let line = arroyo::line(&report);
     assert!(line.len() < 9000 && line.contains(r#""omitted":["detail","params","frames","causes"]"#));
     assert!(matches!(arroyo::decode(&line), Err(Undecoded::Malformed(_))));
@@ -169,7 +169,7 @@ fn postgres_own_errors_are_their_reserve_conditions() {
     assert_eq!(refused.param("rule").as_deref(), Some("CMT-7"));
     assert_eq!(r.condition().kind(), metalake_errors::Kind::Conflict);
     let closed =
-        report(postgres::decode(postgres::Failure::Closed(Cause::from("connection closed"))).expect("decodes"));
+        report(postgres::decode(postgres::Failure::Closed(Cause::foreign("connection closed"))).expect("decodes"));
     assert_eq!(closed.condition().name(), "POSTGRES_CONNECTION_LOST");
 }
 
@@ -395,7 +395,7 @@ fn an_engine_run_here() {
 #[test]
 fn parquet_tunnels_a_report_and_names_its_own_errors() {
     use metalake_errors_transport::codec::parquet;
-    let report = Report::new(EngineUnavailable::new("e", "http://e").cause(Cause::from("down")));
+    let report = Report::new(EngineUnavailable::new("e", "http://e").cause(Cause::foreign("down")));
     let back = parquet::decode(parquet::tunnel(report.clone()), parquet::Side::Read("f.parquet"));
     assert_eq!(back.condition().name(), "ENGINE_UNAVAILABLE");
     assert_eq!(back.instance(), report.instance());

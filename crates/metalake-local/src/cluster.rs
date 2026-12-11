@@ -505,7 +505,7 @@ fn run(what: &str, command: &mut Command) -> Result<()> {
     })? {
         status if status.success() => Ok(()),
         status => Err(Error::new(
-            PostgresBinaryRunFailed::new().cause(Cause::from(format!("{status}: {}", said.trim()))),
+            PostgresBinaryRunFailed::new().cause(Cause::foreign(format!("{status}: {}", said.trim()))),
         )
         .attach(FrameKind::operation(what))),
     }

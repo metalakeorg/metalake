@@ -122,12 +122,18 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
         .map_err(|e| Error::new(InternalErrorTask::engine_or_pipeline_with(|s| s.cause(Cause::of(e)))))?;
     let (schema, batches) = answered.map_err(|failure| match failure {
         LocalFailure::Missing(_) => Error::new(LocalEngineNotFound::new(using.engine.to_string()).package_not_found()),
-        LocalFailure::Failed(said) => Error::new(EngineStatementFailed::new(said.to_string()).engine(&using.engine)),
-        LocalFailure::Stopped(how) => {
-            Error::new(LocalEngineProcessFailed::new(using.engine.to_string(), how.to_string()))
-        }
+        LocalFailure::Failed(said) => Error::new(
+            EngineStatementFailed::new(metalake_errors::Cause::foreign(said.to_string())).engine(&using.engine),
+        ),
+        LocalFailure::Stopped(how) => Error::new(LocalEngineProcessFailed::new(
+            using.engine.to_string(),
+            metalake_errors::Cause::foreign(how.to_string()),
+        )),
         LocalFailure::NoPython => Error::new(LocalEngineNotFound::new(using.engine.to_string()).python_not_found()),
-        LocalFailure::NotStarted(why) => Error::new(LocalEngineProcessFailed::new(using.engine.to_string(), why)),
+        LocalFailure::NotStarted(why) => Error::new(LocalEngineProcessFailed::new(
+            using.engine.to_string(),
+            metalake_errors::Cause::foreign(why),
+        )),
     })?;
     Prepared::from_batches(schema, batches)
 }

@@ -432,16 +432,13 @@ fn find(spec: &[SpecField], term: &PartitionTerm, fields: &BTreeMap<i32, Field>,
     {
         return Ok(at);
     }
+    // The term as parameters: its transform, and its source by name or by field id.
     let missing = || {
-        let source = match &term.source {
-            PartitionSource::Column(name) => name.clone(),
-            PartitionSource::FieldId(id) => format!("field {id}"),
-        };
-        Error::new(PartitionFieldNotFound::new(
-            &term.transform,
-            table,
-            format!("{}({source})", term.transform),
-        ))
+        let refused = PartitionFieldNotFound::new(&term.transform, table);
+        Error::new(match &term.source {
+            PartitionSource::Column(name) => refused.column(name.as_str()),
+            PartitionSource::FieldId(id) => refused.field(id.to_string()),
+        })
     };
     let wanted = resolve(fields, table, term).map_err(|_| missing())?;
     spec.iter().position(|f| f.same_term(&wanted)).ok_or_else(missing)

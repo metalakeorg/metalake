@@ -119,7 +119,7 @@ impl Trino {
         let mut rows: Vec<Vec<Value>> = Vec::new();
         loop {
             if let Some(failed) = page.error {
-                let mut said = EngineStatementFailed::new(failed.message.to_string())
+                let mut said = EngineStatementFailed::new(metalake_errors::Cause::foreign(failed.message.to_string()))
                     .engine("trino")
                     .url(self.url.to_string());
                 if let Some(class) = failed.error_name {
@@ -169,7 +169,7 @@ impl Trino {
             if !status.is_success() {
                 let said = asked.text().await.unwrap_or_default();
                 return Err(Error::new(
-                    EngineStatementFailed::new(said.to_string())
+                    EngineStatementFailed::new(metalake_errors::Cause::foreign(said.to_string()))
                         .url(self.url.to_string())
                         .status(i64::from(status.as_u16())),
                 ));

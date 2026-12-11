@@ -200,7 +200,7 @@ impl Azure {
                 not_minted("azure")
                     .url(url.as_str())
                     .status(i64::from(status.as_u16()))
-                    .cause(metalake_errors::Cause::from(said))
+                    .cause(metalake_errors::Cause::foreign(said))
                     .token_service_refused(),
             ));
         }

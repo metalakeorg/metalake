@@ -194,7 +194,7 @@ impl Runner {
                 let output = command
                     .output()
                     .map_err(|e| Error::new(PipelineRunnerStartFailed::new(Cause::of(e)).container_command()))?;
-                check(&output, "Docker could not start Arroyo")?;
+                check(&output, "start")?;
                 Ok(Handle {
                     kind: RunnerKind::Docker,
                     id: container,
@@ -250,7 +250,7 @@ impl Handle {
                 let output = docker(&["stop", "-t", &STOPPING.as_secs().to_string(), &self.id])?;
                 // A container already gone is stopped.
                 if !output.status.success() && self.alive() {
-                    check(&output, "Docker could not stop the pipeline")?;
+                    check(&output, "stop")?;
                 }
                 Ok(())
             }
@@ -534,14 +534,15 @@ fn docker(args: &[&str]) -> Result<Output> {
         .map_err(|e| Error::new(PipelineRunnerCommandFailed::new(Cause::of(e))))
 }
 
-fn check(output: &Output, what: &str) -> Result<()> {
+/// A docker command that ended failed: the runner's `action` (`start`, `stop`), docker's stderr its cause.
+fn check(output: &Output, action: &str) -> Result<()> {
     if output.status.success() {
         return Ok(());
     }
-    Err(Error::new(metalake_errors::PipelineRunnerCommandFailed::new(format!(
-        "{what}: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
-    ))))
+    let said = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    Err(Error::new(
+        metalake_errors::PipelineRunnerCommandFailed::new(Cause::foreign(said)).action(action),
+    ))
 }
 
 #[cfg(test)]

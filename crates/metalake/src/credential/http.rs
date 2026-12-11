@@ -45,7 +45,7 @@ pub(crate) async fn json(
             .unwrap_or("refused");
         let refused = service()
             .status(i64::from(status.as_u16()))
-            .cause(metalake_errors::Cause::from(said));
+            .cause(metalake_errors::Cause::foreign(said));
         return Err(error(refused.token_service_refused()));
     }
     Ok(body)

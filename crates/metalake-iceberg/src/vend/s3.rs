@@ -160,7 +160,7 @@ impl S3 {
             return Err(Report::new(
                 not_minted("s3")
                     .status(i64::from(status.as_u16()))
-                    .cause(metalake_errors::Cause::from(refusal(&text)))
+                    .cause(metalake_errors::Cause::foreign(refusal(&text)))
                     .token_service_refused(),
             ));
         }

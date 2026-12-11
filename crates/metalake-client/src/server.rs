@@ -370,7 +370,7 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
             ))
         })? {
             return Err(Error::new(
-                IcebergServerStartFailed::new(files.tail().to_string())
+                IcebergServerStartFailed::new(metalake_errors::Cause::foreign(files.tail().to_string()))
                     .exit_code(i64::from(exit.code().unwrap_or(-1)))
                     .log(files.log.display().to_string())
                     .exited(),
@@ -379,7 +379,7 @@ fn start(files: &Files, postgres: &str, schema: &str, auth: &str, port: u16, tok
         if since.elapsed() > STARTING {
             let _ = child.kill();
             return Err(Error::new(
-                IcebergServerStartFailed::new(files.tail().to_string())
+                IcebergServerStartFailed::new(metalake_errors::Cause::foreign(files.tail().to_string()))
                     .log(files.log.display().to_string())
                     .wait(STARTING)
                     .timeout(),

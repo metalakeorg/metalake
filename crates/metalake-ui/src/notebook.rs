@@ -317,29 +317,35 @@ impl Jupyter {
         ending: &AtomicBool,
     ) -> Result<Self, Report> {
         // What fails on this side before JupyterLab answers: the error, as the cause.
-        let failed = |e: String| Report::new(NotebookStartFailed::new().cause(Cause::from(e)));
-        let token = Token::generate().map_err(|e| failed(e.to_string()))?;
+        let failed = |e: &dyn std::fmt::Display, path: Option<&Path>| {
+            let failed = NotebookStartFailed::new().cause(Cause::foreign(e.to_string()));
+            Report::new(match path {
+                Some(path) => failed.path(path.display().to_string()),
+                None => failed,
+            })
+        };
+        let token = Token::generate().map_err(|e| failed(&e, None))?;
         let dir = crate::browser::directory()?.join(format!(
             "jupyter-{}-{}",
             std::process::id(),
             RUNS.fetch_add(1, Ordering::Relaxed)
         ));
         let _ = std::fs::remove_dir_all(&dir);
-        private(&dir).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
+        private(&dir).map_err(|e| failed(&e, Some(&dir)))?;
         for sub in ["runtime", "config", "settings", "workspaces"] {
-            std::fs::create_dir_all(dir.join(sub)).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
+            std::fs::create_dir_all(dir.join(sub)).map_err(|e| failed(&e, Some(&dir)))?;
         }
-        std::fs::create_dir_all(root).map_err(|e| failed(format!("{}: {e}", root.display())))?;
+        std::fs::create_dir_all(root).map_err(|e| failed(&e, Some(&root)))?;
         // Jupyter's news never fetched, and never asked about: answered in the run's own settings.
         let notification = dir.join("settings").join("@jupyterlab").join("apputils-extension");
-        std::fs::create_dir_all(&notification).map_err(|e| failed(e.to_string()))?;
+        std::fs::create_dir_all(&notification).map_err(|e| failed(&e, None))?;
         std::fs::write(
             notification.join("notification.jupyterlab-settings"),
             r#"{"fetchNews": "false"}"#,
         )
-        .map_err(|e| failed(e.to_string()))?;
-        kernel(&dir, python, lake).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
-        let log = std::fs::File::create(dir.join("jupyter.log")).map_err(|e| failed(e.to_string()))?;
+        .map_err(|e| failed(&e, None))?;
+        kernel(&dir, python, lake).map_err(|e| failed(&e, Some(&dir)))?;
+        let log = std::fs::File::create(dir.join("jupyter.log")).map_err(|e| failed(&e, None))?;
         let child = Command::new(python)
             .arg("-c")
             .arg(LAUNCH)
@@ -362,14 +368,15 @@ impl Jupyter {
             .env("JUPYTERLAB_WORKSPACES_DIR", dir.join("workspaces"))
             .env("JUPYTER_PATH", dir.join("data"))
             .stdin(Stdio::null())
-            .stdout(log.try_clone().map_err(|e| failed(e.to_string()))?)
+            .stdout(log.try_clone().map_err(|e| failed(&e, None))?)
             .stderr(log)
             .kill_on_drop(true)
             .spawn()
             .map_err(|e| {
                 Report::new(
                     NotebookStartFailed::new()
-                        .cause(Cause::from(format!("{}: {e}", python.display())))
+                        .path(python.display().to_string())
+                        .cause(Cause::of(e))
                         .spawn_failed(),
                 )
             })?;
@@ -392,7 +399,7 @@ impl Jupyter {
                 Err(Report::new(if said.is_empty() {
                     *e
                 } else {
-                    e.cause(Cause::from(said.to_string()))
+                    e.cause(Cause::foreign(said.to_string()))
                 }))
             }
         }

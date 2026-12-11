@@ -230,7 +230,7 @@ async fn tables_of(catalog: &Catalog, wanted: &[Named], env: &Environment) -> an
                     anyhow::Error::new(Report::new(UnsupportedPipelineColumnType::new(
                         field.name(),
                         path.to_string(),
-                        Cause::from(e),
+                        Cause::foreign(e),
                     )))
                 })
             })

@@ -1578,9 +1578,9 @@ params = [
 ]
 
 [conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.PARTITION_SOURCE_NOT_FOUND]
-message = "internal error (iceberg server): partition source not found: <cause>"
+message = "internal error (iceberg server): partition source not found: field <field>"
 params = [
-  { name = "cause", type = "cause" },
+  { name = "field", type = "identifier" },
 ]
 
 [conditions.INTERNAL_ERROR_ICEBERG_SERVER.sub.PARTITION_VALUE_TYPE_MISMATCH]
@@ -1687,9 +1687,12 @@ message = "internal error (pipeline): record serialize failed"
 params = []
 
 [conditions.INTERNAL_ERROR_PIPELINE.sub.MALFORMED_RECORD]
-message = "internal error (pipeline): malformed record: <cause>"
+message = "internal error (pipeline): malformed record[, part <part>][, value <value>][, expected <expected>][: <cause>]"
 params = [
-  { name = "cause", type = "cause" },
+  { name = "part", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "expected", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.INTERNAL_ERROR_PIPELINE.sub.CONNECTOR_ROLE_MISMATCH]
@@ -1855,10 +1858,10 @@ message = "internal error (write): malformed footer"
 params = []
 
 [conditions.INTERNAL_ERROR_WRITE.sub.MALFORMED_REGISTERED_FOOTER]
-message = "internal error (write): malformed registered footer: url <url>: <cause>"
+message = "internal error (write): malformed registered footer: url <url>[: <cause>]"
 params = [
   { name = "url", type = "url" },
-  { name = "cause", type = "cause" },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.INTERNAL_ERROR_WRITE.sub.INVALID_STATISTICS_VALUE]
@@ -3707,31 +3710,32 @@ sqlstate = "58000"
 kind = "failed"
 retry = "never"
 http = 500
-message = "notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>]"
+message = "notebook start failed[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]"
 params = [
   { name = "exit_code", type = "number", optional = true },
   { name = "wait", type = "duration", optional = true },
+  { name = "path", type = "path", optional = true },
   { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.NOTEBOOK_START_FAILED.sub.PYTHON_NOT_FOUND]
-message = "notebook start failed (python not found)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+message = "notebook start failed (python not found)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]"
 params = []
 
 [conditions.NOTEBOOK_START_FAILED.sub.SPAWN_FAILED]
-message = "notebook start failed (spawn failed)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+message = "notebook start failed (spawn failed)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]"
 params = []
 
 [conditions.NOTEBOOK_START_FAILED.sub.UI_ENDING]
-message = "notebook start failed (ui ending)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+message = "notebook start failed (ui ending)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]"
 params = []
 
 [conditions.NOTEBOOK_START_FAILED.sub.EXITED]
-message = "notebook start failed (exited)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+message = "notebook start failed (exited)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]"
 params = []
 
 [conditions.NOTEBOOK_START_FAILED.sub.TIMEOUT]
-message = "notebook start failed (timeout)[, exit code <exit_code>][, wait <wait>][: <cause>]"
+message = "notebook start failed (timeout)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]"
 params = []
 [conditions.NOTEBOOK_UNAVAILABLE]
 class = "boundary"
@@ -3837,12 +3841,13 @@ sqlstate = "42704"
 kind = "usage"
 retry = "never"
 http = 404
-message = "partition field <partition_field> not found: table <table>[, column <column>]: <cause>"
+message = "partition field <partition_field> not found: table <table>[, column <column>][, field <field>][: <cause>]"
 params = [
   { name = "partition_field", type = "identifier" },
   { name = "table", type = "qualified_name" },
   { name = "column", type = "identifier", optional = true },
-  { name = "cause", type = "cause" },
+  { name = "field", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.PIPELINE_ALREADY_EXISTS]
@@ -3946,8 +3951,9 @@ sqlstate = "58030"
 kind = "failed"
 retry = "never"
 http = 500
-message = "pipeline runner command failed: <cause>"
+message = "pipeline runner command failed[, action <action>]: <cause>"
 params = [
+  { name = "action", type = "identifier", optional = true },
   { name = "cause", type = "cause" },
 ]
 

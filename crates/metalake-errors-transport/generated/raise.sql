@@ -1749,13 +1749,14 @@ begin
     )::text;
 end $$;
 
--- INTERNAL_ERROR_ICEBERG_SERVER: SQLSTATE XX000 · failed · never. Optional: cause, path, file, seq, pipeline, ref,
--- status. Subconditions, by `reason`: MALFORMED_MANIFEST, DELETE_FILE_WRITE_FAILED, TABLE_METADATA_SERIALIZE_FAILED,
--- PARTITION_SOURCE_NOT_FOUND, PARTITION_VALUE_TYPE_MISMATCH, MISSING_FILE_CONTENT, SNAPSHOT_DEFINITION_NOT_FOUND,
--- REF_UPDATE_FAILED.
+-- INTERNAL_ERROR_ICEBERG_SERVER: SQLSTATE XX000 · failed · never. Optional: cause, path, field, file, seq, pipeline,
+-- ref, status. Subconditions, by `reason`: MALFORMED_MANIFEST, DELETE_FILE_WRITE_FAILED,
+-- TABLE_METADATA_SERIALIZE_FAILED, PARTITION_SOURCE_NOT_FOUND, PARTITION_VALUE_TYPE_MISMATCH, MISSING_FILE_CONTENT,
+-- SNAPSHOT_DEFINITION_NOT_FOUND, REF_UPDATE_FAILED.
 create or replace function @schema@.raise_internal_error_iceberg_server(
   cause text default null,
   path text default null,
+  field text default null,
   file text default null,
   seq bigint default null,
   pipeline text default null,
@@ -1769,7 +1770,7 @@ declare
     when 'MALFORMED_MANIFEST' then 'internal error (iceberg server): malformed manifest[: <cause>]'
     when 'DELETE_FILE_WRITE_FAILED' then 'internal error (iceberg server): delete file write failed: <cause>'
     when 'TABLE_METADATA_SERIALIZE_FAILED' then 'internal error (iceberg server): table metadata serialize failed: path <path>: <cause>'
-    when 'PARTITION_SOURCE_NOT_FOUND' then 'internal error (iceberg server): partition source not found: <cause>'
+    when 'PARTITION_SOURCE_NOT_FOUND' then 'internal error (iceberg server): partition source not found: field <field>'
     when 'PARTITION_VALUE_TYPE_MISMATCH' then 'internal error (iceberg server): partition value type mismatch: file <file>'
     when 'MISSING_FILE_CONTENT' then 'internal error (iceberg server): missing file content: file <file>'
     when 'SNAPSHOT_DEFINITION_NOT_FOUND' then 'internal error (iceberg server): snapshot definition not found: seq <seq>'
@@ -1783,13 +1784,13 @@ begin
   raise exception using
     errcode = 'XX000',
     message = @schema@.render(template, jsonb_build_object(
-      'cause', cause, 'path', path, 'file', file, 'seq', seq::text, 'pipeline', pipeline, 'ref', ref,
+      'cause', cause, 'path', path, 'field', field, 'file', file, 'seq', seq::text, 'pipeline', pipeline, 'ref', ref,
       'status', status::text
     )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'INTERNAL_ERROR_ICEBERG_SERVER' else 'INTERNAL_ERROR_ICEBERG_SERVER.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object(
-        'cause', cause, 'path', path, 'file', file, 'seq', seq::text, 'pipeline', pipeline, 'ref', ref,
+        'cause', cause, 'path', path, 'field', field, 'file', file, 'seq', seq::text, 'pipeline', pipeline, 'ref', ref,
         'status', status::text
       ))
     )::text;
@@ -1845,9 +1846,12 @@ begin
     )::text;
 end $$;
 
--- INTERNAL_ERROR_PIPELINE: SQLSTATE XX000 · failed · never. Optional: cause, table. Subconditions, by `reason`:
--- RECORD_SERIALIZE_FAILED, MALFORMED_RECORD, CONNECTOR_ROLE_MISMATCH.
+-- INTERNAL_ERROR_PIPELINE: SQLSTATE XX000 · failed · never. Optional: part, value, expected, cause, table.
+-- Subconditions, by `reason`: RECORD_SERIALIZE_FAILED, MALFORMED_RECORD, CONNECTOR_ROLE_MISMATCH.
 create or replace function @schema@.raise_internal_error_pipeline(
+  part text default null,
+  value text default null,
+  expected text default null,
   cause text default null,
   "table" text default null,
   reason text default null
@@ -1856,7 +1860,7 @@ language plpgsql as $$
 declare
   template text := case reason
     when 'RECORD_SERIALIZE_FAILED' then 'internal error (pipeline): record serialize failed'
-    when 'MALFORMED_RECORD' then 'internal error (pipeline): malformed record: <cause>'
+    when 'MALFORMED_RECORD' then 'internal error (pipeline): malformed record[, part <part>][, value <value>][, expected <expected>][: <cause>]'
     when 'CONNECTOR_ROLE_MISMATCH' then 'internal error (pipeline): connector role mismatch: table <table>'
     else 'internal error (pipeline)'
   end;
@@ -1866,10 +1870,14 @@ begin
   end if;
   raise exception using
     errcode = 'XX000',
-    message = @schema@.render(template, jsonb_build_object('cause', cause, 'table', "table")),
+    message = @schema@.render(template, jsonb_build_object(
+      'part', part, 'value', value, 'expected', expected, 'cause', cause, 'table', "table"
+    )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'INTERNAL_ERROR_PIPELINE' else 'INTERNAL_ERROR_PIPELINE.' || reason end,
-      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause, 'table', "table"))
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'part', part, 'value', value, 'expected', expected, 'cause', cause, 'table', "table"
+      ))
     )::text;
 end $$;
 
@@ -1991,7 +1999,7 @@ declare
     when 'COLUMN_TYPE_MISMATCH' then 'internal error (write): column type mismatch: engine type <engine_type>, column <column>'
     when 'PARTITION_TRANSFORM_TYPE_MISMATCH' then 'internal error (write): partition transform type mismatch: engine type <engine_type>, value <value>'
     when 'MALFORMED_FOOTER' then 'internal error (write): malformed footer'
-    when 'MALFORMED_REGISTERED_FOOTER' then 'internal error (write): malformed registered footer: url <url>: <cause>'
+    when 'MALFORMED_REGISTERED_FOOTER' then 'internal error (write): malformed registered footer: url <url>[: <cause>]'
     when 'INVALID_STATISTICS_VALUE' then 'internal error (write): invalid statistics value[, value <value>]'
     else 'internal error (write)'
   end;
@@ -4298,23 +4306,24 @@ begin
     )::text;
 end $$;
 
--- NOTEBOOK_START_FAILED: SQLSTATE 58000 · failed · never. Optional: exit_code, wait, cause. Subconditions, by `reason`:
--- PYTHON_NOT_FOUND, SPAWN_FAILED, UI_ENDING, EXITED, TIMEOUT.
+-- NOTEBOOK_START_FAILED: SQLSTATE 58000 · failed · never. Optional: exit_code, wait, path, cause. Subconditions, by
+-- `reason`: PYTHON_NOT_FOUND, SPAWN_FAILED, UI_ENDING, EXITED, TIMEOUT.
 create or replace function @schema@.raise_notebook_start_failed(
   exit_code bigint default null,
   wait text default null,
+  path text default null,
   cause text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'PYTHON_NOT_FOUND' then 'notebook start failed (python not found)[, exit code <exit_code>][, wait <wait>][: <cause>]'
-    when 'SPAWN_FAILED' then 'notebook start failed (spawn failed)[, exit code <exit_code>][, wait <wait>][: <cause>]'
-    when 'UI_ENDING' then 'notebook start failed (ui ending)[, exit code <exit_code>][, wait <wait>][: <cause>]'
-    when 'EXITED' then 'notebook start failed (exited)[, exit code <exit_code>][, wait <wait>][: <cause>]'
-    when 'TIMEOUT' then 'notebook start failed (timeout)[, exit code <exit_code>][, wait <wait>][: <cause>]'
-    else 'notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>]'
+    when 'PYTHON_NOT_FOUND' then 'notebook start failed (python not found)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]'
+    when 'SPAWN_FAILED' then 'notebook start failed (spawn failed)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]'
+    when 'UI_ENDING' then 'notebook start failed (ui ending)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]'
+    when 'EXITED' then 'notebook start failed (exited)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]'
+    when 'TIMEOUT' then 'notebook start failed (timeout)[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]'
+    else 'notebook start failed[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>]'
   end;
 begin
   if reason is not null and reason not in ('PYTHON_NOT_FOUND', 'SPAWN_FAILED', 'UI_ENDING', 'EXITED', 'TIMEOUT') then
@@ -4322,10 +4331,14 @@ begin
   end if;
   raise exception using
     errcode = '58000',
-    message = @schema@.render(template, jsonb_build_object('exit_code', exit_code::text, 'wait', wait, 'cause', cause)),
+    message = @schema@.render(template, jsonb_build_object(
+      'exit_code', exit_code::text, 'wait', wait, 'path', path, 'cause', cause
+    )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'NOTEBOOK_START_FAILED' else 'NOTEBOOK_START_FAILED.' || reason end,
-      'params', jsonb_strip_nulls(jsonb_build_object('exit_code', exit_code::text, 'wait', wait, 'cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'exit_code', exit_code::text, 'wait', wait, 'path', path, 'cause', cause
+      ))
     )::text;
 end $$;
 
@@ -4444,24 +4457,25 @@ begin
     )::text;
 end $$;
 
--- PARTITION_FIELD_NOT_FOUND: SQLSTATE 42704 · usage · never. Optional: column.
+-- PARTITION_FIELD_NOT_FOUND: SQLSTATE 42704 · usage · never. Optional: column, field, cause.
 create or replace function @schema@.raise_partition_field_not_found(
   partition_field text,
   "table" text,
-  cause text,
-  "column" text default null
+  "column" text default null,
+  field text default null,
+  cause text default null
 ) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '42704',
-    message = @schema@.render('partition field <partition_field> not found: table <table>[, column <column>]: <cause>', jsonb_build_object(
-      'partition_field', partition_field, 'table', "table", 'column', "column", 'cause', cause
+    message = @schema@.render('partition field <partition_field> not found: table <table>[, column <column>][, field <field>][: <cause>]', jsonb_build_object(
+      'partition_field', partition_field, 'table', "table", 'column', "column", 'field', field, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', 'PARTITION_FIELD_NOT_FOUND',
       'params', jsonb_strip_nulls(jsonb_build_object(
-        'partition_field', partition_field, 'table', "table", 'column', "column", 'cause', cause
+        'partition_field', partition_field, 'table', "table", 'column', "column", 'field', field, 'cause', cause
       ))
     )::text;
 end $$;
@@ -4574,16 +4588,21 @@ begin
     )::text;
 end $$;
 
--- PIPELINE_RUNNER_COMMAND_FAILED: SQLSTATE 58030 · failed · never.
-create or replace function @schema@.raise_pipeline_runner_command_failed(cause text) returns void
+-- PIPELINE_RUNNER_COMMAND_FAILED: SQLSTATE 58030 · failed · never. Optional: action.
+create or replace function @schema@.raise_pipeline_runner_command_failed(
+  cause text,
+  action text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '58030',
-    message = @schema@.render('pipeline runner command failed: <cause>', jsonb_build_object('cause', cause)),
+    message = @schema@.render('pipeline runner command failed[, action <action>]: <cause>', jsonb_build_object(
+      'action', action, 'cause', cause
+    )),
     detail = jsonb_build_object(
       'condition', 'PIPELINE_RUNNER_COMMAND_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object('action', action, 'cause', cause))
     )::text;
 end $$;
 

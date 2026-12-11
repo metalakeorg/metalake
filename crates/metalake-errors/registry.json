@@ -6222,9 +6222,10 @@
    "estado": "activo",
    "firma": {
     "partition_field": "identifier!",
-    "column": "identifier",
     "table": "qualified_name!",
-    "cause": "cause!"
+    "column": "identifier",
+    "field": "identifier",
+    "cause": "cause"
    }
   },
   "PIPELINE_ALREADY_EXISTS": {

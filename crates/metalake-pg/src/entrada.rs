@@ -23,6 +23,6 @@ pub fn postgres(error: tokio_postgres::Error) -> Report {
         Ok(Inbound::Report(report)) => report,
         // The contract leaves nothing of Postgres without a condition; should a row ever not hold, the error is still
         // Postgres's, with its text as the cause.
-        _ => Report::new(PostgresError::new(sqlstate.as_str(), Cause::from(text))),
+        _ => Report::new(PostgresError::new(sqlstate.as_str(), Cause::foreign(text))),
     }
 }

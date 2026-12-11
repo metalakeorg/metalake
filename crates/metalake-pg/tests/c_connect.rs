@@ -133,7 +133,7 @@ impl Credential for Turns {
                     value,
                     expires: Some(Instant::now()),
                 })
-                .map_err(|e| Error::new(CloudCredentialFailed::new().cause(Cause::from(e))))
+                .map_err(|e| Error::new(CloudCredentialFailed::new().cause(Cause::foreign(e))))
         })
     }
 }

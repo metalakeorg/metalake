@@ -579,7 +579,8 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
     };
     let (metadata, footer_size) = footer(storage, &listed)
         .await?
-        .map_err(|why| Error::new(InternalErrorWrite::malformed_registered_footer(&c.url, why.to_string())))?;
+        // The file's own condition (INVALID_PARQUET_FILE), whole, as the cause of a footer that read when registered.
+        .map_err(|why| Error::with_cause(InternalErrorWrite::malformed_registered_footer_with(&c.url, |s| s), why))?;
     let statistics = stats::of_footer(table, &metadata, &HashMap::new());
     Ok(statistics.into_file_add(
         table.id(),

@@ -192,7 +192,7 @@ impl Tls {
                 let unreadable = |e: &dyn std::fmt::Display| {
                     Error::new(
                         CertificateNotFound::new(path.display().to_string())
-                            .cause(e.to_string())
+                            .cause(metalake_errors::Cause::foreign(e.to_string()))
                             .root_file(),
                     )
                 };

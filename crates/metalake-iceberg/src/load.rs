@@ -797,7 +797,7 @@ mod tests {
                 async move {
                     if written.borrow().len() == cut {
                         return Err(Error::new(metalake_errors::StorageWriteFailed::new(
-                            metalake_errors::Cause::from("cut"),
+                            metalake_errors::Cause::foreign("cut"),
                         )));
                     }
                     written.borrow_mut().push(path);

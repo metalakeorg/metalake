@@ -139,7 +139,7 @@ impl Gcs {
                 not_minted("gcs")
                     .url(url)
                     .status(i64::from(status.as_u16()))
-                    .cause(metalake_errors::Cause::from(said.to_string()))
+                    .cause(metalake_errors::Cause::foreign(said.to_string()))
                     .token_service_refused(),
             ));
         }

@@ -155,7 +155,7 @@ mod tests {
                 "CommitFailedException",
             ),
             (
-                Report::new(PostgresSerializationFailed::new("40001", Cause::from("x"))),
+                Report::new(PostgresSerializationFailed::new("40001", Cause::foreign("x"))),
                 409,
                 "CommitFailedException",
             ),
@@ -166,7 +166,7 @@ mod tests {
             ),
             (Report::new(IcebergRefReadOnly::new("v1")), 403, "ForbiddenException"),
             (
-                Report::new(PostgresConnectionLost::new(Cause::from("x"))),
+                Report::new(PostgresConnectionLost::new(Cause::foreign("x"))),
                 503,
                 "CommitStateUnknownException",
             ),

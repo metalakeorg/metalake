@@ -59,16 +59,7 @@ pub fn names_of(query: &str, on: &str) -> Result<Names> {
             }
             other => {
                 return Err(Error::new(
-                    UnsupportedPipelineStatement::new(statement.to_string())
-                        .cause(
-                            other
-                                .to_string()
-                                .split_whitespace()
-                                .take(2)
-                                .collect::<Vec<_>>()
-                                .join(" "),
-                        )
-                        .not_insert(),
+                    UnsupportedPipelineStatement::new(statement.to_string()).not_insert(),
                 ));
             }
         }

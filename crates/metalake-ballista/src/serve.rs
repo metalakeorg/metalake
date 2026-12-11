@@ -241,7 +241,7 @@ where
             InvalidEngineVariable::new("ballista")
                 .variable(name)
                 .value(value)
-                .cause(e.to_string()),
+                .cause(metalake_errors::Cause::foreign(e.to_string())),
         ))
     })
 }

@@ -372,7 +372,7 @@ impl Flink {
                 return Err(Failed::SessionGone);
             }
             return Err(Error::new(
-                EngineStatementFailed::new(cause.to_string())
+                EngineStatementFailed::new(metalake_errors::Cause::foreign(cause.to_string()))
                     .engine("flink")
                     .url(&self.inner.url),
             )

@@ -86,15 +86,15 @@ pub(super) fn said(url: &str, status: &Status) -> Error {
         Code::Unauthenticated | Code::PermissionDenied => Error::new(
             EngineAccessDenied::new("spark", url)
                 .status(i64::from(status.code() as i32))
-                .cause(message.to_string()),
+                .cause(metalake_errors::Cause::foreign(message.to_string())),
         ),
         Code::Unavailable => Error::new(
             EngineUnavailable::new("spark", url)
-                .cause(message.to_string())
+                .cause(metalake_errors::Cause::foreign(message.to_string()))
                 .connection_failed(),
         ),
         _ => Error::new(
-            EngineStatementFailed::new(message.to_string())
+            EngineStatementFailed::new(metalake_errors::Cause::foreign(message.to_string()))
                 .url(url)
                 .status(i64::from(status.code() as i32)),
         ),

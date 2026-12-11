@@ -117,7 +117,7 @@ pub(crate) fn result_type<'a>(field: &Json, types: &'a HashMap<i32, String>) -> 
         return match types.get(&source) {
             Some(ty) => Ok(ty),
             None => Err(Error::new(InternalErrorIcebergServer::partition_source_not_found(
-                format!("partition field over unknown field {source}"),
+                source.to_string(),
             ))),
         };
     }

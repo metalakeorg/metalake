@@ -53,18 +53,19 @@ impl SinkEpoch {
 
     /// The rows to find in the table and delete.
     pub fn rows_to_find(&self) -> Result<Vec<RecordBatch>, metalake::Error> {
-        let malformed = |e: String| metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record(e));
+        let malformed = |part: &str, e: &dyn std::fmt::Display| {
+            metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record_with(|s| {
+                s.part(part).cause(metalake_errors::Cause::foreign(e.to_string()))
+            }))
+        };
         let Some(encoded) = &self.to_find else {
             return Ok(Vec::new());
         };
-        let bytes = STANDARD
-            .decode(encoded)
-            .map_err(|e| malformed(format!("rows to find: {e}")))?;
-        let reader =
-            StreamReader::try_new(bytes.as_slice(), None).map_err(|e| malformed(format!("rows to find: {e}")))?;
+        let bytes = STANDARD.decode(encoded).map_err(|e| malformed("rows_to_find", &e))?;
+        let reader = StreamReader::try_new(bytes.as_slice(), None).map_err(|e| malformed("rows_to_find", &e))?;
         reader
             .collect::<Result<_, _>>()
-            .map_err(|e| malformed(format!("rows to find: {e}")))
+            .map_err(|e| malformed("rows_to_find", &e))
     }
 
     pub fn deleted(&self) -> impl Iterator<Item = RowLocation> + '_ {
@@ -79,13 +80,20 @@ impl SinkEpoch {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, metalake::Error> {
-        let malformed = |e: String| metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record(e));
-        let epoch: Self = serde_json::from_slice(bytes).map_err(|e| malformed(format!("unreadable: {e}")))?;
+        let malformed = |part: &str, e: &dyn std::fmt::Display| {
+            metalake::Error::new(metalake_errors::InternalErrorPipeline::malformed_record_with(|s| {
+                s.part(part).cause(metalake_errors::Cause::foreign(e.to_string()))
+            }))
+        };
+        let epoch: Self = serde_json::from_slice(bytes).map_err(|e| malformed("epoch", &e))?;
         if !(1..=VERSION).contains(&epoch.version) {
-            return Err(malformed(format!(
-                "version {}, and this connector reads 1 to {VERSION}",
-                epoch.version
-            )));
+            return Err(metalake::Error::new(
+                metalake_errors::InternalErrorPipeline::malformed_record_with(|s| {
+                    s.part("version")
+                        .value(epoch.version.to_string())
+                        .expected(format!("1..{VERSION}"))
+                }),
+            ));
         }
         Ok(epoch)
     }

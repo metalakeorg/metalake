@@ -157,7 +157,8 @@ impl Records {
             return Err(Error::new(PipelineNotFound::new(name)));
         }
         let bytes = self.storage.get(&url).await?;
-        serde_json::from_slice(&bytes).map_err(|e| Error::new(InternalErrorPipeline::malformed_record(Cause::of(e))))
+        serde_json::from_slice(&bytes)
+            .map_err(|e| Error::new(InternalErrorPipeline::malformed_record_with(|s| s.cause(Cause::of(e)))))
     }
 
     /// Every pipeline, by name.
@@ -411,7 +412,9 @@ mod tests {
         assert_eq!(held, 1);
         let failed: Result<()> = records
             .locked("t", async {
-                Err(Error::new(metalake_errors::PipelineRunnerCommandFailed::new("x")))
+                Err(Error::new(metalake_errors::PipelineRunnerCommandFailed::new(
+                    metalake_errors::Cause::foreign("x"),
+                )))
             })
             .await;
         assert!(failed.is_err());

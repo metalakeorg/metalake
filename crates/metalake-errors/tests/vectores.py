@@ -25,7 +25,9 @@ MUESTRA = {
 # The wire form of a sample, where it is not its message text (a list travels as a JSON array).
 WIRE = {"list": '["a","b"]'}
 RUST_ARG = {"commit_seq": "42", "number": "3", "size": "1024_u64", "list": '["a", "b"]',
-            "duration": "std::time::Duration::from_secs(30)"}
+            "duration": "std::time::Duration::from_secs(30)",
+            # A cause is a foreign error's: there is no From<&str>.
+            "cause": 'metalake_errors::Cause::foreign("connection reset: retried, gave up")'}
 KEYWORDS = {"as", "async", "await", "box", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
             "false", "final", "fn", "for", "if", "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut",
             "override", "priv", "pub", "ref", "return", "static", "struct", "super", "trait", "true", "try", "type",

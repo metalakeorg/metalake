@@ -71,7 +71,7 @@ fn invalid_arguments(e: &clap::Error) -> Error {
     let said = e.to_string();
     let said = said.split("\n\nUsage:").next().unwrap_or_default();
     let said = said.trim().trim_start_matches("error: ").to_string();
-    Error::new(invalid.cause(metalake_errors::Cause::from(said)))
+    Error::new(invalid.cause(metalake_errors::Cause::foreign(said)))
 }
 
 /// The format asked for, read by hand when clap refused the arguments: `--format json` or `--format=json`.

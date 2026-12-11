@@ -1679,12 +1679,12 @@ pub mod internal_error_iceberg_server {
         pub cause: Cause,
     }
 
-    /// `INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND`: `internal error (iceberg server): partition source not found: <cause>`
+    /// `INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND`: `internal error (iceberg server): partition source not found: field <field>`
     #[derive(Debug, Clone, PartialEq)]
     #[non_exhaustive]
     pub struct PartitionSourceNotFound {
-        /// `cause`: `cause`.
-        pub cause: Cause,
+        /// `field`: `identifier`.
+        pub field: Identifier,
     }
 
     /// `INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH`: `internal error (iceberg server): partition value type mismatch: file <file>`
@@ -1802,12 +1802,12 @@ impl InternalErrorIcebergServer {
             SubSpec {
                 name: "PARTITION_SOURCE_NOT_FOUND",
                 message: &[
-                    Lit("internal error (iceberg server): partition source not found: "),
+                    Lit("internal error (iceberg server): partition source not found: field "),
                     Mark(0),
                 ],
                 params: &[ParamSpec {
-                    name: "cause",
-                    ty: "cause",
+                    name: "field",
+                    ty: "identifier",
                     optional: false,
                 }],
             },
@@ -1928,9 +1928,9 @@ impl InternalErrorIcebergServer {
     /// Builds `INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND` with its required parameters.
     #[must_use]
     #[track_caller]
-    pub fn partition_source_not_found(cause: impl Into<Cause>) -> Self {
+    pub fn partition_source_not_found(field: impl Into<Identifier>) -> Self {
         Self::of(InternalErrorIcebergServerSub::PartitionSourceNotFound(
-            internal_error_iceberg_server::PartitionSourceNotFound { cause: cause.into() },
+            internal_error_iceberg_server::PartitionSourceNotFound { field: field.into() },
         ))
     }
 
@@ -2001,7 +2001,7 @@ impl InternalErrorIcebergServer {
                 ),
                 "PARTITION_SOURCE_NOT_FOUND" => InternalErrorIcebergServerSub::PartitionSourceNotFound(
                     internal_error_iceberg_server::PartitionSourceNotFound {
-                        cause: p.need("cause")?,
+                        field: p.need("field")?,
                     },
                 ),
                 "PARTITION_VALUE_TYPE_MISMATCH" => InternalErrorIcebergServerSub::PartitionValueTypeMismatch(
@@ -2048,7 +2048,7 @@ impl Condition for InternalErrorIcebergServer {
             InternalErrorIcebergServerSub::TableMetadataSerializeFailed(s) => {
                 vec![Some(s.path.encode()), Some(s.cause.encode())]
             }
-            InternalErrorIcebergServerSub::PartitionSourceNotFound(s) => vec![Some(s.cause.encode())],
+            InternalErrorIcebergServerSub::PartitionSourceNotFound(s) => vec![Some(s.field.encode())],
             InternalErrorIcebergServerSub::PartitionValueTypeMismatch(s) => vec![Some(s.file.encode())],
             InternalErrorIcebergServerSub::MissingFileContent(s) => vec![Some(s.file.encode())],
             InternalErrorIcebergServerSub::SnapshotDefinitionNotFound(s) => vec![Some(s.seq.encode())],
@@ -2064,8 +2064,8 @@ impl Condition for InternalErrorIcebergServer {
             InternalErrorIcebergServerSub::MalformedManifest(s) => s.cause.as_ref(),
             InternalErrorIcebergServerSub::DeleteFileWriteFailed(s) => Some(&s.cause),
             InternalErrorIcebergServerSub::TableMetadataSerializeFailed(s) => Some(&s.cause),
-            InternalErrorIcebergServerSub::PartitionSourceNotFound(s) => Some(&s.cause),
-            InternalErrorIcebergServerSub::PartitionValueTypeMismatch(_)
+            InternalErrorIcebergServerSub::PartitionSourceNotFound(_)
+            | InternalErrorIcebergServerSub::PartitionValueTypeMismatch(_)
             | InternalErrorIcebergServerSub::MissingFileContent(_)
             | InternalErrorIcebergServerSub::SnapshotDefinitionNotFound(_)
             | InternalErrorIcebergServerSub::RefUpdateFailed(_) => None,

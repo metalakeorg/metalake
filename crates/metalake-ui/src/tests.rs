@@ -874,7 +874,7 @@ mod api {
                     deleted: 0,
                 }),
                 Err(Fault::new(metalake_errors::PostgresConnectionLost::new(
-                    "the connection was lost",
+                    metalake_errors::Cause::foreign("the connection was lost"),
                 ))),
             ];
             let answer = self.or(Box::pin(futures_util::stream::iter(marks)) as Marks);
@@ -945,13 +945,17 @@ mod api {
                 "conflict",
             ),
             (
-                Fault::new(metalake_errors::PostgresConnectionLost::new("the connection was lost")),
+                Fault::new(metalake_errors::PostgresConnectionLost::new(
+                    metalake_errors::Cause::foreign("the connection was lost"),
+                )),
                 StatusCode::SERVICE_UNAVAILABLE,
                 "POSTGRES_CONNECTION_LOST",
                 "unknown",
             ),
             (
-                Fault::new(metalake_errors::UiStartFailed::new("the catalog said no")),
+                Fault::new(metalake_errors::UiStartFailed::new(metalake_errors::Cause::foreign(
+                    "the catalog said no",
+                ))),
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "UI_START_FAILED",
                 "failed",

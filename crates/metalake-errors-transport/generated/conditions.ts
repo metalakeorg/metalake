@@ -622,7 +622,7 @@ export type InternalErrorIcebergServer =
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.MALFORMED_MANIFEST'; params: { cause?: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.DELETE_FILE_WRITE_FAILED'; params: { cause: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.TABLE_METADATA_SERIALIZE_FAILED'; params: { path: string; cause: string } }
-  | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND'; params: { cause: string } }
+  | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND'; params: { field: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH'; params: { file: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.MISSING_FILE_CONTENT'; params: { file: string } }
   | { condition: 'INTERNAL_ERROR_ICEBERG_SERVER.SNAPSHOT_DEFINITION_NOT_FOUND'; params: { seq: string } }
@@ -643,7 +643,7 @@ export type InternalErrorLake =
 /** `INTERNAL_ERROR_PIPELINE`: internal error (pipeline) */
 export type InternalErrorPipeline =
   | { condition: 'INTERNAL_ERROR_PIPELINE.RECORD_SERIALIZE_FAILED'; params: Record<string, never> }
-  | { condition: 'INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD'; params: { cause: string } }
+  | { condition: 'INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD'; params: { part?: string; value?: string; expected?: string; cause?: string } }
   | { condition: 'INTERNAL_ERROR_PIPELINE.CONNECTOR_ROLE_MISMATCH'; params: { table: string } };
 
 /** `INTERNAL_ERROR_PLAN`: internal error (plan) */
@@ -678,7 +678,7 @@ export type InternalErrorWrite =
   | { condition: 'INTERNAL_ERROR_WRITE.COLUMN_TYPE_MISMATCH'; params: { engine_type: string; column: string } }
   | { condition: 'INTERNAL_ERROR_WRITE.PARTITION_TRANSFORM_TYPE_MISMATCH'; params: { engine_type: string; value: string } }
   | { condition: 'INTERNAL_ERROR_WRITE.MALFORMED_FOOTER'; params: Record<string, never> }
-  | { condition: 'INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER'; params: { url: string; cause: string } }
+  | { condition: 'INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER'; params: { url: string; cause?: string } }
   | { condition: 'INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE'; params: { value?: string } };
 
 /** `INVALID_ARROW_MAP_TYPE`: invalid arrow map type <type>: column <column> */
@@ -1459,7 +1459,7 @@ export interface NameMappingNotFound {
   params: { table: string; ref: string };
 }
 
-/** `NOTEBOOK_START_FAILED`: notebook start failed[, exit code <exit_code>][, wait <wait>][: <cause>] */
+/** `NOTEBOOK_START_FAILED`: notebook start failed[, exit code <exit_code>][, wait <wait>][, path <path>][: <cause>] */
 export interface NotebookStartFailed {
   condition:
     | 'NOTEBOOK_START_FAILED'
@@ -1468,7 +1468,7 @@ export interface NotebookStartFailed {
     | 'NOTEBOOK_START_FAILED.UI_ENDING'
     | 'NOTEBOOK_START_FAILED.EXITED'
     | 'NOTEBOOK_START_FAILED.TIMEOUT';
-  params: { exit_code?: string; wait?: string; cause?: string };
+  params: { exit_code?: string; wait?: string; path?: string; cause?: string };
 }
 
 /** `NOTEBOOK_UNAVAILABLE`: notebook unavailable[: <cause>] */
@@ -1514,10 +1514,10 @@ export interface PartitionFieldAlreadyExists {
   params: { partition_field: string; table: string };
 }
 
-/** `PARTITION_FIELD_NOT_FOUND`: partition field <partition_field> not found: table <table>[, column <column>]: <cause> */
+/** `PARTITION_FIELD_NOT_FOUND`: partition field <partition_field> not found: table <table>[, column <column>][, field <field>][: <cause>] */
 export interface PartitionFieldNotFound {
   condition: 'PARTITION_FIELD_NOT_FOUND';
-  params: { partition_field: string; table: string; column?: string; cause: string };
+  params: { partition_field: string; table: string; column?: string; field?: string; cause?: string };
 }
 
 /** `PIPELINE_ALREADY_EXISTS`: pipeline <pipeline> already exists */
@@ -1561,10 +1561,10 @@ export interface PipelineRecordWriteFailed {
   params: { pipeline: string; cause: string };
 }
 
-/** `PIPELINE_RUNNER_COMMAND_FAILED`: pipeline runner command failed: <cause> */
+/** `PIPELINE_RUNNER_COMMAND_FAILED`: pipeline runner command failed[, action <action>]: <cause> */
 export interface PipelineRunnerCommandFailed {
   condition: 'PIPELINE_RUNNER_COMMAND_FAILED';
-  params: { cause: string };
+  params: { action?: string; cause: string };
 }
 
 /** `PIPELINE_RUNNER_NOT_FOUND`: pipeline <pipeline> runner not found[, variable <variable>] */

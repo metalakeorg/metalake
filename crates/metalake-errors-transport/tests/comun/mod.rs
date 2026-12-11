@@ -53,7 +53,7 @@ pub fn table_not_found() -> Report {
 pub fn chained() -> Report {
     let below = sequence_out_of_range();
     Report::decoded(
-        StorageListFailed::new(Cause::from("the bucket said 503")).into(),
+        StorageListFailed::new(Cause::foreign("the bucket said 503")).into(),
         vec![],
         Some(below),
         Instance::parse("fedcba9876543210fedcba9876543210").expect("an instance"),

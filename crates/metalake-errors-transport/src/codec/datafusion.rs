@@ -40,7 +40,7 @@ pub fn report(error: DataFusionError) -> Report {
     let text = error.to_string();
     match decode(error) {
         Ok(Inbound::Report(report)) => report,
-        _ => Report::new(metalake_errors::DatafusionError::new(metalake_errors::Cause::from(
+        _ => Report::new(metalake_errors::DatafusionError::new(metalake_errors::Cause::foreign(
             text,
         ))),
     }

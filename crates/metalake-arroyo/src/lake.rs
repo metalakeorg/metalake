@@ -95,7 +95,10 @@ pub fn option(table: &str, name: &str, e: anyhow::Error) -> DataflowError {
         Ok(report) => core(table, report),
         Err(e) => core(
             table,
-            metalake::Error::new(metalake_errors::InvalidConnectorOption::new(name).cause(e.to_string())),
+            metalake::Error::new(
+                metalake_errors::InvalidConnectorOption::new(name)
+                    .cause(metalake_errors::Cause::foreign(e.to_string())),
+            ),
         ),
     }
 }

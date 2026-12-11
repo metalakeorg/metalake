@@ -2389,13 +2389,13 @@ const CASES: &[Case] = &[
     ),
     (
         "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND",
-        &[("cause", "connection reset: retried, gave up")],
-        "internal error (iceberg server): partition source not found: connection reset: retried, gave up",
+        &[("field", "amount")],
+        "internal error (iceberg server): partition source not found: field amount",
     ),
     (
         "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND",
-        &[("cause", "connection reset: retried, gave up")],
-        "internal error (iceberg server): partition source not found: connection reset: retried, gave up",
+        &[("field", "amount")],
+        "internal error (iceberg server): partition source not found: field amount",
     ),
     (
         "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH",
@@ -2539,13 +2539,18 @@ const CASES: &[Case] = &[
     ),
     (
         "INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD",
-        &[("cause", "connection reset: retried, gave up")],
-        "internal error (pipeline): malformed record: connection reset: retried, gave up",
+        &[
+            ("part", "amount"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "internal error (pipeline): malformed record, part amount, value x, y: z, expected x, y: z: connection reset: retried, gave up",
     ),
     (
         "INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD",
-        &[("cause", "connection reset: retried, gave up")],
-        "internal error (pipeline): malformed record: connection reset: retried, gave up",
+        &[],
+        "internal error (pipeline): malformed record",
     ),
     (
         "INTERNAL_ERROR_PIPELINE.CONNECTOR_ROLE_MISMATCH",
@@ -2779,11 +2784,8 @@ const CASES: &[Case] = &[
     ),
     (
         "INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER",
-        &[
-            ("url", "https://engine.example:8443"),
-            ("cause", "connection reset: retried, gave up"),
-        ],
-        "internal error (write): malformed registered footer: url https://engine.example:8443: connection reset: retried, gave up",
+        &[("url", "https://engine.example:8443")],
+        "internal error (write): malformed registered footer: url https://engine.example:8443",
     ),
     (
         "INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE",
@@ -5311,9 +5313,10 @@ const CASES: &[Case] = &[
         &[
             ("exit_code", "3"),
             ("wait", "30s"),
+            ("path", "s3://lake/t/f.parquet"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "notebook start failed: exit code 3, wait 30s: connection reset: retried, gave up",
+        "notebook start failed: exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     ("NOTEBOOK_START_FAILED", &[], "notebook start failed"),
     (
@@ -5321,9 +5324,10 @@ const CASES: &[Case] = &[
         &[
             ("exit_code", "3"),
             ("wait", "30s"),
+            ("path", "s3://lake/t/f.parquet"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "notebook start failed (python not found): exit code 3, wait 30s: connection reset: retried, gave up",
+        "notebook start failed (python not found): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     (
         "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
@@ -5335,9 +5339,10 @@ const CASES: &[Case] = &[
         &[
             ("exit_code", "3"),
             ("wait", "30s"),
+            ("path", "s3://lake/t/f.parquet"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "notebook start failed (spawn failed): exit code 3, wait 30s: connection reset: retried, gave up",
+        "notebook start failed (spawn failed): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     (
         "NOTEBOOK_START_FAILED.SPAWN_FAILED",
@@ -5349,9 +5354,10 @@ const CASES: &[Case] = &[
         &[
             ("exit_code", "3"),
             ("wait", "30s"),
+            ("path", "s3://lake/t/f.parquet"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "notebook start failed (ui ending): exit code 3, wait 30s: connection reset: retried, gave up",
+        "notebook start failed (ui ending): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     (
         "NOTEBOOK_START_FAILED.UI_ENDING",
@@ -5363,9 +5369,10 @@ const CASES: &[Case] = &[
         &[
             ("exit_code", "3"),
             ("wait", "30s"),
+            ("path", "s3://lake/t/f.parquet"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "notebook start failed (exited): exit code 3, wait 30s: connection reset: retried, gave up",
+        "notebook start failed (exited): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     ("NOTEBOOK_START_FAILED.EXITED", &[], "notebook start failed (exited)"),
     (
@@ -5373,9 +5380,10 @@ const CASES: &[Case] = &[
         &[
             ("exit_code", "3"),
             ("wait", "30s"),
+            ("path", "s3://lake/t/f.parquet"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "notebook start failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up",
+        "notebook start failed (timeout): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
     ),
     ("NOTEBOOK_START_FAILED.TIMEOUT", &[], "notebook start failed (timeout)"),
     (
@@ -5490,18 +5498,15 @@ const CASES: &[Case] = &[
             ("partition_field", "amount"),
             ("table", "test.default.orders"),
             ("column", "amount"),
+            ("field", "amount"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "partition field amount not found: table test.default.orders, column amount: connection reset: retried, gave up",
+        "partition field amount not found: table test.default.orders, column amount, field amount: connection reset: retried, gave up",
     ),
     (
         "PARTITION_FIELD_NOT_FOUND",
-        &[
-            ("partition_field", "amount"),
-            ("table", "test.default.orders"),
-            ("cause", "connection reset: retried, gave up"),
-        ],
-        "partition field amount not found: table test.default.orders: connection reset: retried, gave up",
+        &[("partition_field", "amount"), ("table", "test.default.orders")],
+        "partition field amount not found: table test.default.orders",
     ),
     (
         "PIPELINE_ALREADY_EXISTS",
@@ -5630,8 +5635,8 @@ const CASES: &[Case] = &[
     ),
     (
         "PIPELINE_RUNNER_COMMAND_FAILED",
-        &[("cause", "connection reset: retried, gave up")],
-        "pipeline runner command failed: connection reset: retried, gave up",
+        &[("action", "amount"), ("cause", "connection reset: retried, gave up")],
+        "pipeline runner command failed: action amount: connection reset: retried, gave up",
     ),
     (
         "PIPELINE_RUNNER_COMMAND_FAILED",

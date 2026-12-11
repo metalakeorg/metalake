@@ -282,6 +282,16 @@ impl Cause {
         }
     }
 
+    /// A cause that is a foreign system's own words, with no error object to keep: what a process printed, what a
+    /// service answered, what a library said as text. Never a sentence of ours: a situation of ours is a condition, its
+    /// reason or a parameter, so there is no `From<&str>` and `.cause("…")` does not compile.
+    pub fn foreign(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            source: None,
+        }
+    }
+
     /// The text of the cause.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -292,21 +302,6 @@ impl Cause {
     #[must_use]
     pub fn error(&self) -> Option<&(dyn StdError + Send + Sync + 'static)> {
         self.source.as_deref()
-    }
-}
-
-impl From<&str> for Cause {
-    fn from(s: &str) -> Self {
-        Self {
-            text: s.to_owned(),
-            source: None,
-        }
-    }
-}
-
-impl From<String> for Cause {
-    fn from(s: String) -> Self {
-        Self { text: s, source: None }
     }
 }
 
@@ -335,6 +330,6 @@ impl ParamValue for Cause {
         self.text.clone()
     }
     fn parse(text: &str) -> Result<Self, ParseError> {
-        Ok(Self::from(text))
+        Ok(Self::foreign(text))
     }
 }
