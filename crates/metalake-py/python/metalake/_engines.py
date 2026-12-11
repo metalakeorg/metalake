@@ -97,7 +97,7 @@ def _iceberg_in(session, profile):
         raise _condition("ENGINE_LAKE_NOT_CONFIGURED", {"engine": "spark"}, f"configure: {start}") from None
     if SPARK_EXTENSIONS not in (session.conf.get("spark.sql.extensions", "") or ""):
         warnings.warn(
-            f"MERGE INTO and Iceberg's procedures need spark.sql.extensions={SPARK_EXTENSIONS} as the session starts",
+            f"metalake: spark extensions not set, value {SPARK_EXTENSIONS}",
             stacklevel=3,
         )
 

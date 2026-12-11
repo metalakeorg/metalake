@@ -26,8 +26,19 @@ describe("marks", () => {
     const text =
       'event: mark\ndata: {"seq":1,"recent":1,"deleted":0}\n\nevent: mark\ndata: {"seq":2,"recent":1,"deleted":0}\n\n' +
       `event: fault\ndata: ${JSON.stringify(problem("POSTGRES_CONNECTION_LOST", "unknown", "lost"))}\n\n`;
-    await expect(marks((m) => seen.push(m.seq), new AbortController().signal, serving(text))).rejects.toThrow("lost");
+    await expect(marks((m) => seen.push(m.seq), new AbortController().signal, serving(text))).rejects.toMatchObject({
+      name: "Failure",
+      fault: { condition: "POSTGRES_CONNECTION_LOST" },
+    });
     expect(seen).toEqual([1, 2]);
+  });
+
+  it("fails with the API's problem when the events are refused", async () => {
+    const refused = JSON.stringify(problem("POSTGRES_CONNECTION_LOST", "unknown", "lost"));
+    await expect(marks(() => {}, new AbortController().signal, serving(refused, 503))).rejects.toMatchObject({
+      name: "Failure",
+      fault: { condition: "POSTGRES_CONNECTION_LOST" },
+    });
   });
 });
 

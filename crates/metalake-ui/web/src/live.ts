@@ -6,7 +6,7 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { token, Unauthorized } from "./auth";
-import type { Fault, Mark } from "./client";
+import { Failure, type Fault, type Mark } from "./client";
 
 /** The queries of the catalog, which a moved mark makes stale. */
 export const CATALOG = ["catalog"] as const;
@@ -56,7 +56,9 @@ export async function marks(
   if (given) headers.set("Authorization", `Bearer ${given}`);
   const response = await call("/api/v1/events", { headers, signal });
   if (response.status === 401) throw new Unauthorized();
-  if (!response.ok || !response.body) throw new Error(`the events answered ${response.status}`);
+  // Any other refusal is the API's problem; a body that is none ends the events, as their end does.
+  if (!response.ok) throw new Failure((await response.json()) as Fault);
+  if (!response.body) return;
   const parser = new Parser();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   for (;;) {
@@ -64,7 +66,7 @@ export async function marks(
     if (done) return;
     for (const sent of parser.push(value)) {
       if (sent.event === "mark") onMark(JSON.parse(sent.data) as Mark);
-      if (sent.event === "fault") throw new Error((JSON.parse(sent.data) as Fault).detail);
+      if (sent.event === "fault") throw new Failure(JSON.parse(sent.data) as Fault);
     }
   }
 }
