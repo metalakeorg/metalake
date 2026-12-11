@@ -80,9 +80,9 @@ async fn i7_config_hands_the_prefix_of_the_catalog_and_ref_a_warehouse_names() -
     }
     // A bare name is a catalog now, on `main`: `dev` is no catalog; a ref the lake has not is refused as before.
     for (warehouse, said) in [
-        ("dev", "no catalog dev on main"),
-        ("nope", "no catalog nope on main"),
-        ("ventas@nope", "no ref nope"),
+        ("dev", "catalog dev not found: ref main"),
+        ("nope", "catalog nope not found: ref main"),
+        ("ventas@nope", "ref nope not found"),
     ] {
         let (status, body) = get(&uri, &format!("/v1/config?warehouse={warehouse}"))?;
         assert_eq!(status, 400, "{warehouse}: {body}");

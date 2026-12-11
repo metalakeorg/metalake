@@ -595,21 +595,32 @@ begin
     )::text;
 end $$;
 
--- CLOUD_CREDENTIAL_FAILED: SQLSTATE 28000 · failed · call. Optional: status.
+-- CLOUD_CREDENTIAL_FAILED: SQLSTATE 28000 · failed · call. Optional: status, variable. Subconditions, by `reason`:
+-- NOT_CONFIGURED.
 create or replace function @schema@.raise_cloud_credential_failed(
   cause text,
-  status bigint default null
+  status bigint default null,
+  variable text default null,
+  reason text default null
 ) returns void
 language plpgsql as $$
+declare
+  template text := case reason
+    when 'NOT_CONFIGURED' then 'cloud credential failed (not configured)[, status <status>][, variable <variable>]: <cause>'
+    else 'cloud credential failed[, status <status>][, variable <variable>]: <cause>'
+  end;
 begin
+  if reason is not null and reason not in ('NOT_CONFIGURED') then
+    raise exception 'CLOUD_CREDENTIAL_FAILED has no subcondition %', reason using errcode = 'XX000';
+  end if;
   raise exception using
     errcode = '28000',
-    message = @schema@.render('cloud credential failed[, status <status>]: <cause>', jsonb_build_object(
-      'status', status::text, 'cause', cause
+    message = @schema@.render(template, jsonb_build_object(
+      'status', status::text, 'variable', variable, 'cause', cause
     )),
     detail = jsonb_build_object(
-      'condition', 'CLOUD_CREDENTIAL_FAILED',
-      'params', jsonb_strip_nulls(jsonb_build_object('status', status::text, 'cause', cause))
+      'condition', case when reason is null then 'CLOUD_CREDENTIAL_FAILED' else 'CLOUD_CREDENTIAL_FAILED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('status', status::text, 'variable', variable, 'cause', cause))
     )::text;
 end $$;
 
@@ -1301,6 +1312,32 @@ begin
     )::text;
 end $$;
 
+-- ICEBERG_ACCESS_DENIED: SQLSTATE 42501 · usage · never. Subconditions, by `reason`: CREDENTIALS_REFUSED,
+-- SESSION_REFUSED, UNKNOWN_TOKEN.
+create or replace function @schema@.raise_iceberg_access_denied(
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'CREDENTIALS_REFUSED' then 'iceberg access denied (credentials refused)'
+    when 'SESSION_REFUSED' then 'iceberg access denied (session refused)'
+    when 'UNKNOWN_TOKEN' then 'iceberg access denied (unknown token)'
+    else 'iceberg access denied'
+  end;
+begin
+  if reason is not null and reason not in ('CREDENTIALS_REFUSED', 'SESSION_REFUSED', 'UNKNOWN_TOKEN') then
+    raise exception 'ICEBERG_ACCESS_DENIED has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '42501',
+    message = @schema@.render(template, jsonb_build_object()),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'ICEBERG_ACCESS_DENIED' else 'ICEBERG_ACCESS_DENIED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object())
+    )::text;
+end $$;
+
 -- ICEBERG_COMMIT_CONFLICT: SQLSTATE 40001 · conflict · never.
 create or replace function @schema@.raise_iceberg_commit_conflict(reason text) returns void
 language plpgsql as $$
@@ -1337,6 +1374,19 @@ begin
     detail = jsonb_build_object(
       'condition', 'ICEBERG_REQUEST_INVALID',
       'params', jsonb_strip_nulls(jsonb_build_object('reason', reason))
+    )::text;
+end $$;
+
+-- ICEBERG_ROUTE_NOT_FOUND: SQLSTATE 58P01 · usage · never.
+create or replace function @schema@.raise_iceberg_route_not_found(path text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '58P01',
+    message = @schema@.render('iceberg route not found: path <path>', jsonb_build_object('path', path)),
+    detail = jsonb_build_object(
+      'condition', 'ICEBERG_ROUTE_NOT_FOUND',
+      'params', jsonb_strip_nulls(jsonb_build_object('path', path))
     )::text;
 end $$;
 
@@ -2691,6 +2741,42 @@ begin
     )::text;
 end $$;
 
+-- INVALID_PARQUET_FILE: SQLSTATE 22P04 · usage · never. Optional: size, footer, cause. Subconditions, by `reason`:
+-- TOO_SMALL, NO_FOOTER, FOOTER_TOO_LARGE, MALFORMED_FOOTER, UNSUPPORTED_SCHEMA.
+create or replace function @schema@.raise_invalid_parquet_file(
+  path text,
+  size bigint default null,
+  footer bigint default null,
+  cause text default null,
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'TOO_SMALL' then 'invalid parquet file (too small): path <path>[, size <size>][, footer <footer>][: <cause>]'
+    when 'NO_FOOTER' then 'invalid parquet file (no footer): path <path>[, size <size>][, footer <footer>][: <cause>]'
+    when 'FOOTER_TOO_LARGE' then 'invalid parquet file (footer too large): path <path>[, size <size>][, footer <footer>][: <cause>]'
+    when 'MALFORMED_FOOTER' then 'invalid parquet file (malformed footer): path <path>[, size <size>][, footer <footer>][: <cause>]'
+    when 'UNSUPPORTED_SCHEMA' then 'invalid parquet file (unsupported schema): path <path>[, size <size>][, footer <footer>][: <cause>]'
+    else 'invalid parquet file: path <path>[, size <size>][, footer <footer>][: <cause>]'
+  end;
+begin
+  if reason is not null and reason not in ('TOO_SMALL', 'NO_FOOTER', 'FOOTER_TOO_LARGE', 'MALFORMED_FOOTER', 'UNSUPPORTED_SCHEMA') then
+    raise exception 'INVALID_PARQUET_FILE has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '22P04',
+    message = @schema@.render(template, jsonb_build_object(
+      'path', path, 'size', size::text, 'footer', footer::text, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'INVALID_PARQUET_FILE' else 'INVALID_PARQUET_FILE.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'path', path, 'size', size::text, 'footer', footer::text, 'cause', cause
+      ))
+    )::text;
+end $$;
+
 -- INVALID_PARTITION_FIELD: SQLSTATE 42P16 · usage · never. Optional: partition_field, column, type, partition_spec.
 -- Subconditions, by `reason`: SOURCE_NOT_PRIMITIVE, TRANSFORM_TYPE_MISMATCH.
 create or replace function @schema@.raise_invalid_partition_field(
@@ -2850,7 +2936,7 @@ begin
 end $$;
 
 -- INVALID_REGISTER_PARTITION_FIELD: SQLSTATE 22023 · usage · never. Optional: column, type, value. Subconditions, by
--- `reason`: MALFORMED, UNSUPPORTED_TYPE.
+-- `reason`: MALFORMED, DEPTH_MISMATCH, UNSUPPORTED_TYPE.
 create or replace function @schema@.raise_invalid_register_partition_field(
   partition_field text,
   "column" text default null,
@@ -2862,11 +2948,12 @@ language plpgsql as $$
 declare
   template text := case reason
     when 'MALFORMED' then 'invalid register partition field <partition_field> (malformed)[, column <column>][, type <type>][, value <value>]'
+    when 'DEPTH_MISMATCH' then 'invalid register partition field <partition_field> (depth mismatch)[, column <column>][, type <type>][, value <value>]'
     when 'UNSUPPORTED_TYPE' then 'invalid register partition field <partition_field> (unsupported type)[, column <column>][, type <type>][, value <value>]'
     else 'invalid register partition field <partition_field>[, column <column>][, type <type>][, value <value>]'
   end;
 begin
-  if reason is not null and reason not in ('MALFORMED', 'UNSUPPORTED_TYPE') then
+  if reason is not null and reason not in ('MALFORMED', 'DEPTH_MISMATCH', 'UNSUPPORTED_TYPE') then
     raise exception 'INVALID_REGISTER_PARTITION_FIELD has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using

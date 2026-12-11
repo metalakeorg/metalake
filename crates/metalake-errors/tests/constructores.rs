@@ -512,14 +512,31 @@ fn every_constructor_builds_its_condition() {
         (
             CloudCredentialFailed::new("connection reset: retried, gave up")
                 .status(3)
+                .variable("amount")
                 .into(),
             "CLOUD_CREDENTIAL_FAILED",
-            "cloud credential failed: status 3: connection reset: retried, gave up",
+            "cloud credential failed: status 3, variable amount: connection reset: retried, gave up",
         ),
         (
             CloudCredentialFailed::new("connection reset: retried, gave up").into(),
             "CLOUD_CREDENTIAL_FAILED",
             "cloud credential failed: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new("connection reset: retried, gave up")
+                .status(3)
+                .variable("amount")
+                .not_configured()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
+            "cloud credential failed (not configured): status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new("connection reset: retried, gave up")
+                .not_configured()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
+            "cloud credential failed (not configured): connection reset: retried, gave up",
         ),
         (
             ColumnAlreadyExists::new("amount", "test.default.orders")
@@ -1057,6 +1074,46 @@ fn every_constructor_builds_its_condition() {
             "home directory not found (binary): variable amount",
         ),
         (
+            IcebergAccessDenied::new().into(),
+            "ICEBERG_ACCESS_DENIED",
+            "iceberg access denied",
+        ),
+        (
+            IcebergAccessDenied::new().into(),
+            "ICEBERG_ACCESS_DENIED",
+            "iceberg access denied",
+        ),
+        (
+            IcebergAccessDenied::new().credentials_refused().into(),
+            "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED",
+            "iceberg access denied (credentials refused)",
+        ),
+        (
+            IcebergAccessDenied::new().credentials_refused().into(),
+            "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED",
+            "iceberg access denied (credentials refused)",
+        ),
+        (
+            IcebergAccessDenied::new().session_refused().into(),
+            "ICEBERG_ACCESS_DENIED.SESSION_REFUSED",
+            "iceberg access denied (session refused)",
+        ),
+        (
+            IcebergAccessDenied::new().session_refused().into(),
+            "ICEBERG_ACCESS_DENIED.SESSION_REFUSED",
+            "iceberg access denied (session refused)",
+        ),
+        (
+            IcebergAccessDenied::new().unknown_token().into(),
+            "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN",
+            "iceberg access denied (unknown token)",
+        ),
+        (
+            IcebergAccessDenied::new().unknown_token().into(),
+            "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN",
+            "iceberg access denied (unknown token)",
+        ),
+        (
             IcebergCommitConflict::new("x, y: z").into(),
             "ICEBERG_COMMIT_CONFLICT",
             "iceberg commit conflict: x, y: z",
@@ -1085,6 +1142,16 @@ fn every_constructor_builds_its_condition() {
             IcebergRequestInvalid::new("x, y: z").into(),
             "ICEBERG_REQUEST_INVALID",
             "iceberg request invalid: x, y: z",
+        ),
+        (
+            IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(),
+            "ICEBERG_ROUTE_NOT_FOUND",
+            "iceberg route not found: path s3://lake/t/f.parquet",
+        ),
+        (
+            IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(),
+            "ICEBERG_ROUTE_NOT_FOUND",
+            "iceberg route not found: path s3://lake/t/f.parquet",
         ),
         (
             IcebergServerNotStopped::new("https://engine.example:8443", "https://engine.example:8443")
@@ -2923,6 +2990,101 @@ fn every_constructor_builds_its_condition() {
             "invalid orc arguments: statement select 1",
         ),
         (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .size(1024_u64)
+                .footer(1024_u64)
+                .cause("connection reset: retried, gave up")
+                .into(),
+            "INVALID_PARQUET_FILE",
+            "invalid parquet file: path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet").into(),
+            "INVALID_PARQUET_FILE",
+            "invalid parquet file: path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .size(1024_u64)
+                .footer(1024_u64)
+                .cause("connection reset: retried, gave up")
+                .too_small()
+                .into(),
+            "INVALID_PARQUET_FILE.TOO_SMALL",
+            "invalid parquet file (too small): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet").too_small().into(),
+            "INVALID_PARQUET_FILE.TOO_SMALL",
+            "invalid parquet file (too small): path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .size(1024_u64)
+                .footer(1024_u64)
+                .cause("connection reset: retried, gave up")
+                .no_footer()
+                .into(),
+            "INVALID_PARQUET_FILE.NO_FOOTER",
+            "invalid parquet file (no footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet").no_footer().into(),
+            "INVALID_PARQUET_FILE.NO_FOOTER",
+            "invalid parquet file (no footer): path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .size(1024_u64)
+                .footer(1024_u64)
+                .cause("connection reset: retried, gave up")
+                .footer_too_large()
+                .into(),
+            "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE",
+            "invalid parquet file (footer too large): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .footer_too_large()
+                .into(),
+            "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE",
+            "invalid parquet file (footer too large): path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .size(1024_u64)
+                .footer(1024_u64)
+                .cause("connection reset: retried, gave up")
+                .malformed_footer()
+                .into(),
+            "INVALID_PARQUET_FILE.MALFORMED_FOOTER",
+            "invalid parquet file (malformed footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .malformed_footer()
+                .into(),
+            "INVALID_PARQUET_FILE.MALFORMED_FOOTER",
+            "invalid parquet file (malformed footer): path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .size(1024_u64)
+                .footer(1024_u64)
+                .cause("connection reset: retried, gave up")
+                .unsupported_schema()
+                .into(),
+            "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA",
+            "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+        ),
+        (
+            InvalidParquetFile::new("s3://lake/t/f.parquet")
+                .unsupported_schema()
+                .into(),
+            "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA",
+            "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet",
+        ),
+        (
             InvalidPartitionField::new()
                 .partition_field("amount")
                 .column("amount")
@@ -3103,6 +3265,21 @@ fn every_constructor_builds_its_condition() {
             InvalidRegisterPartitionField::new("amount").malformed().into(),
             "INVALID_REGISTER_PARTITION_FIELD.MALFORMED",
             "invalid register partition field amount (malformed)",
+        ),
+        (
+            InvalidRegisterPartitionField::new("amount")
+                .column("amount")
+                .r#type("decimal(10,2)")
+                .value("x, y: z")
+                .depth_mismatch()
+                .into(),
+            "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
+            "invalid register partition field amount (depth mismatch): column amount, type decimal(10,2), value x, y: z",
+        ),
+        (
+            InvalidRegisterPartitionField::new("amount").depth_mismatch().into(),
+            "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
+            "invalid register partition field amount (depth mismatch)",
         ),
         (
             InvalidRegisterPartitionField::new("amount")

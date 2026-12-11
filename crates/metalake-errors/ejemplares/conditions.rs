@@ -3099,7 +3099,7 @@ impl From<ParquetReadFailed> for Error {
 
 /// `TABLE_ALREADY_EXISTS`: `table <table> already exists: ref <ref>, operation <operation>`
 ///
-/// SQLSTATE `42P07` · usage · never retried · HTTP 400 · area `writes` · rules `TBL-1`.
+/// SQLSTATE `42P07` · usage · never retried · HTTP 409 · area `writes` · rules `TBL-1`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct TableAlreadyExists {
@@ -3121,7 +3121,7 @@ impl TableAlreadyExists {
         sqlstate: "42P07",
         kind: Kind::Usage,
         retry: Retry::Never,
-        http: 400,
+        http: 409,
         aligned: None,
         rules: &["TBL-1"],
         message: &[

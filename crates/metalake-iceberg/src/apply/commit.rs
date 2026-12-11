@@ -365,8 +365,9 @@ pub async fn apply(state: &State, served: &Ref, targets: &[Target]) -> Result<Ve
     tables(&on, targets).await
 }
 
+/// A commit that conflicted: one the state moved under, or a name another took first (TBL-1).
 fn is_conflict(failure: &ApplyError) -> bool {
-    failure.condition().kind() == metalake_errors::Kind::Conflict
+    failure.condition().kind() == metalake_errors::Kind::Conflict || failure.is("TABLE_ALREADY_EXISTS")
 }
 
 /// Why a commit that creates a table conflicted, when another took its name first: as Iceberg's catalogs word the

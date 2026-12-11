@@ -49,6 +49,6 @@ fn routes(state: State) -> Router {
             "/v1/namespaces/{namespace}/tables/{table}/credentials",
             get(tables::credentials),
         )
-        .fallback(async || Failure::no_route())
+        .fallback(async |uri: axum::http::Uri| Failure::no_route(uri.path()))
         .with_state(state)
 }

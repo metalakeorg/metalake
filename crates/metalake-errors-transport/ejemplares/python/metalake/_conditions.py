@@ -192,13 +192,13 @@ class StorageListFailed(MetaLakeError):
 class TableAlreadyExists(UsageError):
     """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
 
-    SQLSTATE 42P07 · usage · never retried · HTTP 400.
+    SQLSTATE 42P07 · usage · never retried · HTTP 409.
     """
 
     name: ClassVar[str] = "TABLE_ALREADY_EXISTS"
     sqlstate: ClassVar[str] = "42P07"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 400
+    http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
     rules: ClassVar[tuple[str, ...]] = ("TBL-1",)
 

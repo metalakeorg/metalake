@@ -651,6 +651,13 @@
    },
    "firma_provisional": true
   },
+  "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
   "COLUMN_ALREADY_EXISTS": {
    "tipo": "condicion",
    "claves": [
@@ -1367,6 +1374,35 @@
    "sqlstate": "42704",
    "estado": "activo"
   },
+  "ICEBERG_ACCESS_DENIED": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo",
+   "firma": {}
+  },
+  "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo"
+  },
+  "ICEBERG_ACCESS_DENIED.SESSION_REFUSED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo"
+  },
+  "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo"
+  },
   "ICEBERG_COMMIT_CONFLICT": {
    "tipo": "condicion",
    "claves": [],
@@ -1395,6 +1431,16 @@
    "estado": "activo",
    "firma": {
     "reason": "value!"
+   }
+  },
+  "ICEBERG_ROUTE_NOT_FOUND": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "58P01",
+   "estado": "activo",
+   "firma": {
+    "path": "path!"
    }
   },
   "ICEBERG_SERVER_NOT_STOPPED": {
@@ -3950,6 +3996,54 @@
     "statement": "sql!"
    }
   },
+  "INVALID_PARQUET_FILE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo",
+   "firma": {
+    "path": "path!",
+    "size": "size",
+    "footer": "size",
+    "cause": "cause"
+   }
+  },
+  "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.MALFORMED_FOOTER": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.NO_FOOTER": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.TOO_SMALL": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
+  "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22P04",
+   "estado": "activo"
+  },
   "INVALID_PARTITION_FIELD": {
    "tipo": "condicion",
    "claves": [
@@ -4154,6 +4248,13 @@
     "value": "value",
     "partition_field": "identifier!"
    }
+  },
+  "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
   },
   "INVALID_REGISTER_PARTITION_FIELD.MALFORMED": {
    "tipo": "subcondicion",

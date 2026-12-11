@@ -513,11 +513,16 @@ sqlstate = "28000"
 kind = "failed"
 retry = "call"
 http = 503
-message = "cloud credential failed[, status <status>]: <cause>"
+message = "cloud credential failed[, status <status>][, variable <variable>]: <cause>"
 params = [
   { name = "status", type = "number", optional = true },
+  { name = "variable", type = "identifier", optional = true },
   { name = "cause", type = "cause" },
 ]
+
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.NOT_CONFIGURED]
+message = "cloud credential failed (not configured)[, status <status>][, variable <variable>]: <cause>"
+params = []
 
 [conditions.COLUMN_ALREADY_EXISTS]
 class = "condition"
@@ -1055,6 +1060,28 @@ params = []
 message = "home directory not found (binary): variable <variable>"
 params = []
 
+[conditions.ICEBERG_ACCESS_DENIED]
+class = "condition"
+area = "iceberg"
+sqlstate = "42501"
+kind = "usage"
+retry = "never"
+http = 403
+message = "iceberg access denied"
+params = []
+
+[conditions.ICEBERG_ACCESS_DENIED.sub.CREDENTIALS_REFUSED]
+message = "iceberg access denied (credentials refused)"
+params = []
+
+[conditions.ICEBERG_ACCESS_DENIED.sub.SESSION_REFUSED]
+message = "iceberg access denied (session refused)"
+params = []
+
+[conditions.ICEBERG_ACCESS_DENIED.sub.UNKNOWN_TOKEN]
+message = "iceberg access denied (unknown token)"
+params = []
+
 [conditions.ICEBERG_COMMIT_CONFLICT]
 class = "condition"
 area = "iceberg"
@@ -1089,6 +1116,18 @@ http = 400
 message = "iceberg request invalid: <reason>"
 params = [
   { name = "reason", type = "value" },
+]
+
+[conditions.ICEBERG_ROUTE_NOT_FOUND]
+class = "condition"
+area = "iceberg"
+sqlstate = "58P01"
+kind = "usage"
+retry = "never"
+http = 404
+message = "iceberg route not found: path <path>"
+params = [
+  { name = "path", type = "path" },
 ]
 
 [conditions.ICEBERG_SERVER_NOT_STOPPED]
@@ -2331,6 +2370,41 @@ params = [
   { name = "statement", type = "sql" },
 ]
 
+[conditions.INVALID_PARQUET_FILE]
+class = "condition"
+area = "register"
+sqlstate = "22P04"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid parquet file: path <path>[, size <size>][, footer <footer>][: <cause>]"
+params = [
+  { name = "path", type = "path" },
+  { name = "size", type = "size", optional = true },
+  { name = "footer", type = "size", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.INVALID_PARQUET_FILE.sub.TOO_SMALL]
+message = "invalid parquet file (too small): path <path>[, size <size>][, footer <footer>][: <cause>]"
+params = []
+
+[conditions.INVALID_PARQUET_FILE.sub.NO_FOOTER]
+message = "invalid parquet file (no footer): path <path>[, size <size>][, footer <footer>][: <cause>]"
+params = []
+
+[conditions.INVALID_PARQUET_FILE.sub.FOOTER_TOO_LARGE]
+message = "invalid parquet file (footer too large): path <path>[, size <size>][, footer <footer>][: <cause>]"
+params = []
+
+[conditions.INVALID_PARQUET_FILE.sub.MALFORMED_FOOTER]
+message = "invalid parquet file (malformed footer): path <path>[, size <size>][, footer <footer>][: <cause>]"
+params = []
+
+[conditions.INVALID_PARQUET_FILE.sub.UNSUPPORTED_SCHEMA]
+message = "invalid parquet file (unsupported schema): path <path>[, size <size>][, footer <footer>][: <cause>]"
+params = []
+
 [conditions.INVALID_PARTITION_FIELD]
 class = "condition"
 area = "writes"
@@ -2466,6 +2540,10 @@ params = [
 
 [conditions.INVALID_REGISTER_PARTITION_FIELD.sub.MALFORMED]
 message = "invalid register partition field <partition_field> (malformed)[, column <column>][, type <type>][, value <value>]"
+params = []
+
+[conditions.INVALID_REGISTER_PARTITION_FIELD.sub.DEPTH_MISMATCH]
+message = "invalid register partition field <partition_field> (depth mismatch)[, column <column>][, type <type>][, value <value>]"
 params = []
 
 [conditions.INVALID_REGISTER_PARTITION_FIELD.sub.UNSUPPORTED_TYPE]
@@ -4252,7 +4330,7 @@ area = "writes"
 sqlstate = "42P07"
 kind = "usage"
 retry = "never"
-http = 400
+http = 409
 rules = ["TBL-1"]
 message = "table <table> already exists: ref <ref>, operation <operation>"
 params = [

@@ -12,7 +12,7 @@ use object_store::aws::AmazonS3Builder;
 use serde_json::{Value, json};
 
 use super::sigv4::{Signed, Signer};
-use super::{Access, Minted, Minter, element};
+use super::{Access, Minted, Minter, NotMinted, element};
 
 /// The variable naming the role whose session a credential is, narrowed by a policy.
 pub const ROLE: &str = "METALAKE_S3_ROLE_ARN";
@@ -56,7 +56,7 @@ impl S3 {
         }
     }
 
-    async fn mint_s3(&self, prefix: &str, access: Access) -> Result<Minted, String> {
+    async fn mint_s3(&self, prefix: &str, access: Access) -> Result<Minted, NotMinted> {
         let (bucket, key) = bucket_and_key(prefix)?;
         let store = AmazonS3Builder::from_env()
             .with_bucket_name(bucket)
@@ -80,7 +80,7 @@ impl S3 {
             }
         } else {
             if let Some(refused) = unnarrowed_refused(access, own.token.is_some()) {
-                return Err(refused);
+                return Err(NotMinted::unconfigured(ROLE, refused));
             }
             form.push(("Action", "GetSessionToken".into()));
         }
@@ -130,13 +130,16 @@ impl S3 {
             .send()
             .await
             .map_err(|e| format!("the token service at {url}: {e}"))?;
-        let ok = answer.status().is_success();
+        let status = answer.status();
         let text = answer
             .text()
             .await
             .map_err(|e| format!("the token service's answer: {e}"))?;
-        if !ok {
-            return Err(format!("the token service refused: {}", refusal(&text)));
+        if !status.is_success() {
+            return Err(NotMinted::refused(
+                status.as_u16(),
+                format!("the token service refused: {}", refusal(&text)),
+            ));
         }
         let issued = issued(&text)?;
         Ok(Minted {
@@ -167,7 +170,7 @@ impl S3 {
 }
 
 impl Minter for S3 {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
         Box::pin(self.mint_s3(prefix, access))
     }
 }
@@ -182,7 +185,7 @@ fn unnarrowed_refused(access: Access, temporary: bool) -> Option<String> {
     }
     temporary.then(|| {
         format!(
-            "the server's own S3 credential is temporary, as an instance's or a web identity's is, and AWS mints none              from it without a role to assume: set {ROLE}"
+            "the server's own S3 credential is temporary, as an instance's or a web identity's is, and AWS mints none from it without a role to assume: set {ROLE}"
         )
     })
 }

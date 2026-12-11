@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 
 use clap::Parser;
+use metalake_errors::{Cause, IcebergServerStartFailed};
 use metalake_iceberg::{State, serve};
 use tokio::net::TcpListener;
 
@@ -60,10 +61,12 @@ async fn main() -> ExitCode {
         if args.materialize == Switch::On {
             state = state.materializing();
         }
-        let listener = TcpListener::bind(&args.listen).await?;
-        println!("listening on {}", listener.local_addr()?);
-        serve(listener, state, stopped()).await?;
-        Ok::<_, Box<dyn std::error::Error>>(())
+        // What stops the server from serving, as the CLI's `iceberg serve` says it.
+        let failed = |e: std::io::Error| metalake::Error::new(IcebergServerStartFailed::new(Cause::of(e)));
+        let listener = TcpListener::bind(&args.listen).await.map_err(failed)?;
+        println!("listening on {}", listener.local_addr().map_err(failed)?);
+        serve(listener, state, stopped()).await.map_err(failed)?;
+        Ok::<_, metalake::Error>(())
     };
     match run.await {
         Ok(()) => ExitCode::SUCCESS,

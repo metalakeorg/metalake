@@ -508,13 +508,31 @@ const CASES: &[Case] = &[
     ),
     (
         "CLOUD_CREDENTIAL_FAILED",
-        &[("status", "3"), ("cause", "connection reset: retried, gave up")],
-        "cloud credential failed: status 3: connection reset: retried, gave up",
+        &[
+            ("status", "3"),
+            ("variable", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "cloud credential failed: status 3, variable amount: connection reset: retried, gave up",
     ),
     (
         "CLOUD_CREDENTIAL_FAILED",
         &[("cause", "connection reset: retried, gave up")],
         "cloud credential failed: connection reset: retried, gave up",
+    ),
+    (
+        "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
+        &[
+            ("status", "3"),
+            ("variable", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "cloud credential failed (not configured): status 3, variable amount: connection reset: retried, gave up",
+    ),
+    (
+        "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
+        &[("cause", "connection reset: retried, gave up")],
+        "cloud credential failed (not configured): connection reset: retried, gave up",
     ),
     (
         "COLUMN_ALREADY_EXISTS",
@@ -1075,6 +1093,38 @@ const CASES: &[Case] = &[
         &[("variable", "amount")],
         "home directory not found (binary): variable amount",
     ),
+    ("ICEBERG_ACCESS_DENIED", &[], "iceberg access denied"),
+    ("ICEBERG_ACCESS_DENIED", &[], "iceberg access denied"),
+    (
+        "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED",
+        &[],
+        "iceberg access denied (credentials refused)",
+    ),
+    (
+        "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED",
+        &[],
+        "iceberg access denied (credentials refused)",
+    ),
+    (
+        "ICEBERG_ACCESS_DENIED.SESSION_REFUSED",
+        &[],
+        "iceberg access denied (session refused)",
+    ),
+    (
+        "ICEBERG_ACCESS_DENIED.SESSION_REFUSED",
+        &[],
+        "iceberg access denied (session refused)",
+    ),
+    (
+        "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN",
+        &[],
+        "iceberg access denied (unknown token)",
+    ),
+    (
+        "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN",
+        &[],
+        "iceberg access denied (unknown token)",
+    ),
     (
         "ICEBERG_COMMIT_CONFLICT",
         &[("reason", "x, y: z")],
@@ -1104,6 +1154,16 @@ const CASES: &[Case] = &[
         "ICEBERG_REQUEST_INVALID",
         &[("reason", "x, y: z")],
         "iceberg request invalid: x, y: z",
+    ),
+    (
+        "ICEBERG_ROUTE_NOT_FOUND",
+        &[("path", "s3://lake/t/f.parquet")],
+        "iceberg route not found: path s3://lake/t/f.parquet",
+    ),
+    (
+        "ICEBERG_ROUTE_NOT_FOUND",
+        &[("path", "s3://lake/t/f.parquet")],
+        "iceberg route not found: path s3://lake/t/f.parquet",
     ),
     (
         "ICEBERG_SERVER_NOT_STOPPED",
@@ -2927,6 +2987,96 @@ const CASES: &[Case] = &[
         "invalid orc arguments: statement select 1",
     ),
     (
+        "INVALID_PARQUET_FILE",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("size", "1024"),
+            ("footer", "1024"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid parquet file: path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_PARQUET_FILE",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid parquet file: path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_PARQUET_FILE.TOO_SMALL",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("size", "1024"),
+            ("footer", "1024"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid parquet file (too small): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_PARQUET_FILE.TOO_SMALL",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid parquet file (too small): path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_PARQUET_FILE.NO_FOOTER",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("size", "1024"),
+            ("footer", "1024"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid parquet file (no footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_PARQUET_FILE.NO_FOOTER",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid parquet file (no footer): path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("size", "1024"),
+            ("footer", "1024"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid parquet file (footer too large): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid parquet file (footer too large): path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_PARQUET_FILE.MALFORMED_FOOTER",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("size", "1024"),
+            ("footer", "1024"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid parquet file (malformed footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_PARQUET_FILE.MALFORMED_FOOTER",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid parquet file (malformed footer): path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("size", "1024"),
+            ("footer", "1024"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
+    ),
+    (
+        "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA",
+        &[("path", "s3://lake/t/f.parquet")],
+        "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet",
+    ),
+    (
         "INVALID_PARTITION_FIELD",
         &[
             ("partition_field", "amount"),
@@ -3080,6 +3230,21 @@ const CASES: &[Case] = &[
         "INVALID_REGISTER_PARTITION_FIELD.MALFORMED",
         &[("partition_field", "amount")],
         "invalid register partition field amount (malformed)",
+    ),
+    (
+        "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
+        &[
+            ("partition_field", "amount"),
+            ("column", "amount"),
+            ("type", "decimal(10,2)"),
+            ("value", "x, y: z"),
+        ],
+        "invalid register partition field amount (depth mismatch): column amount, type decimal(10,2), value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
+        &[("partition_field", "amount")],
+        "invalid register partition field amount (depth mismatch)",
     ),
     (
         "INVALID_REGISTER_PARTITION_FIELD.UNSUPPORTED_TYPE",

@@ -231,10 +231,12 @@ export interface CliOutputWriteFailed {
   params: { cause: string };
 }
 
-/** `CLOUD_CREDENTIAL_FAILED`: cloud credential failed[, status <status>]: <cause> */
+/** `CLOUD_CREDENTIAL_FAILED`: cloud credential failed[, status <status>][, variable <variable>]: <cause> */
 export interface CloudCredentialFailed {
-  condition: 'CLOUD_CREDENTIAL_FAILED';
-  params: { status?: string; cause: string };
+  condition:
+    | 'CLOUD_CREDENTIAL_FAILED'
+    | 'CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED';
+  params: { status?: string; variable?: string; cause: string };
 }
 
 /** `COLUMN_ALREADY_EXISTS`: column <column> already exists: table <table>[, to <to>] */
@@ -468,6 +470,16 @@ export interface HomeDirectoryNotFound {
   params: { variable: string };
 }
 
+/** `ICEBERG_ACCESS_DENIED`: iceberg access denied */
+export interface IcebergAccessDenied {
+  condition:
+    | 'ICEBERG_ACCESS_DENIED'
+    | 'ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED'
+    | 'ICEBERG_ACCESS_DENIED.SESSION_REFUSED'
+    | 'ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN';
+  params: Record<string, never>;
+}
+
 /** `ICEBERG_COMMIT_CONFLICT`: iceberg commit conflict: <reason> */
 export interface IcebergCommitConflict {
   condition: 'ICEBERG_COMMIT_CONFLICT';
@@ -484,6 +496,12 @@ export interface IcebergRefReadOnly {
 export interface IcebergRequestInvalid {
   condition: 'ICEBERG_REQUEST_INVALID';
   params: { reason: string };
+}
+
+/** `ICEBERG_ROUTE_NOT_FOUND`: iceberg route not found: path <path> */
+export interface IcebergRouteNotFound {
+  condition: 'ICEBERG_ROUTE_NOT_FOUND';
+  params: { path: string };
 }
 
 /** `ICEBERG_SERVER_NOT_STOPPED`: iceberg server <server> not stopped: url <url>[, wait <wait>] */
@@ -905,6 +923,18 @@ export interface InvalidOrcArguments {
   params: { statement: string };
 }
 
+/** `INVALID_PARQUET_FILE`: invalid parquet file: path <path>[, size <size>][, footer <footer>][: <cause>] */
+export interface InvalidParquetFile {
+  condition:
+    | 'INVALID_PARQUET_FILE'
+    | 'INVALID_PARQUET_FILE.TOO_SMALL'
+    | 'INVALID_PARQUET_FILE.NO_FOOTER'
+    | 'INVALID_PARQUET_FILE.FOOTER_TOO_LARGE'
+    | 'INVALID_PARQUET_FILE.MALFORMED_FOOTER'
+    | 'INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA';
+  params: { path: string; size?: string; footer?: string; cause?: string };
+}
+
 /** `INVALID_PARTITION_FIELD`: invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>] */
 export interface InvalidPartitionField {
   condition:
@@ -960,6 +990,7 @@ export interface InvalidRegisterPartitionField {
   condition:
     | 'INVALID_REGISTER_PARTITION_FIELD'
     | 'INVALID_REGISTER_PARTITION_FIELD.MALFORMED'
+    | 'INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH'
     | 'INVALID_REGISTER_PARTITION_FIELD.UNSUPPORTED_TYPE';
   params: { partition_field: string; column?: string; type?: string; value?: string };
 }
@@ -2138,9 +2169,11 @@ export type Condition =
   | FilterValueTypeMismatch
   | HistoryLimitOutOfRange
   | HomeDirectoryNotFound
+  | IcebergAccessDenied
   | IcebergCommitConflict
   | IcebergRefReadOnly
   | IcebergRequestInvalid
+  | IcebergRouteNotFound
   | IcebergServerNotStopped
   | IcebergServerRefUpdateFailed
   | IcebergServerStartFailed
@@ -2194,6 +2227,7 @@ export type Condition =
   | InvalidNameMapping
   | InvalidNewTableId
   | InvalidOrcArguments
+  | InvalidParquetFile
   | InvalidPartitionField
   | InvalidPartitionFieldSyntax
   | InvalidPartitionTransform
@@ -2443,9 +2477,11 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'FILTER_VALUE_TYPE_MISMATCH',
   'HISTORY_LIMIT_OUT_OF_RANGE',
   'HOME_DIRECTORY_NOT_FOUND',
+  'ICEBERG_ACCESS_DENIED',
   'ICEBERG_COMMIT_CONFLICT',
   'ICEBERG_REF_READ_ONLY',
   'ICEBERG_REQUEST_INVALID',
+  'ICEBERG_ROUTE_NOT_FOUND',
   'ICEBERG_SERVER_NOT_STOPPED',
   'ICEBERG_SERVER_REF_UPDATE_FAILED',
   'ICEBERG_SERVER_START_FAILED',
@@ -2499,6 +2535,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_NAME_MAPPING',
   'INVALID_NEW_TABLE_ID',
   'INVALID_ORC_ARGUMENTS',
+  'INVALID_PARQUET_FILE',
   'INVALID_PARTITION_FIELD',
   'INVALID_PARTITION_FIELD_SYNTAX',
   'INVALID_PARTITION_TRANSFORM',

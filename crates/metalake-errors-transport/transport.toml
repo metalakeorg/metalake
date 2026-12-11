@@ -455,6 +455,21 @@ is = ["TABLE_NOT_FOUND"]
 type = "NoSuchTableException"
 
 [[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["SCHEMA_NOT_FOUND"]
+type = "NoSuchNamespaceException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["NAMESPACE_NOT_EMPTY"]
+type = "NamespaceNotEmptyException"
+
+[[boundary.iceberg-rest.project]]
+part = "condition.name"
+is = ["ICEBERG_ROUTE_NOT_FOUND"]
+type = "NoSuchEndpointException"
+
+[[boundary.iceberg-rest.project]]
 part = "condition.kind"
 is = ["unknown"]
 type = "CommitStateUnknownException"

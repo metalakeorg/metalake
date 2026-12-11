@@ -113,6 +113,10 @@ async fn c17_register_a_hive_directory() -> Result<(), Box<dyn std::error::Error
     let refused = register(&main, &storage, &request(false, false)).await?;
     assert_eq!(refused.refused.len(), 1, "{refused:?}");
     assert_eq!(refused.refused[0].rule, "parquet");
+    assert_eq!(
+        refused.refused[0].condition, "INVALID_PARQUET_FILE.TOO_SMALL",
+        "11 bytes"
+    );
     assert!(refused.commits.is_empty());
     assert_eq!(
         refused_as(main.table(&["db"], "ventas").await).as_deref(),
@@ -217,6 +221,12 @@ async fn c17_register_discovers_and_remembers() -> Result<(), Box<dyn std::error
     let refused = register(&main, &storage, &found(Some("/wh/raw/pedidos"))).await?;
     assert_eq!(refused.refused.len(), 1, "{refused:?}");
     assert_eq!(refused.refused[0].rule, "partition");
+    assert!(
+        refused.refused[0]
+            .condition
+            .starts_with("INVALID_REGISTER_PARTITION_FIELD."),
+        "{refused:?}"
+    );
     storage.delete(&format!("{source}/region=EU/part-0.parquet")).await?;
 
     // A path in the store, no partition said: both found.

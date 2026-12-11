@@ -19,7 +19,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use object_store::azure::{AzureCredential, MicrosoftAzureBuilder};
 use sha2::Sha256;
 
-use super::{Access, Minted, Minter, element};
+use super::{Access, Minted, Minter, NotMinted, element};
 
 /// The version a SAS is signed for, as Azure's own SDKs sign today.
 const VERSION: &str = "2026-10-06";
@@ -66,7 +66,7 @@ impl Azure {
         }
     }
 
-    async fn mint_azure(&self, prefix: &str, access: Access) -> Result<Minted, String> {
+    async fn mint_azure(&self, prefix: &str, access: Access) -> Result<Minted, NotMinted> {
         let place = Place::of(prefix, self.account.as_deref())?;
         let now = Utc::now();
         let start = now - Duration::seconds(SKEW_S);
@@ -102,7 +102,7 @@ impl Azure {
     }
 
     /// The key delegated to the server's identity for `place`'s account: the one kept, while it has time left.
-    async fn delegated(&self, place: &Place) -> Result<Delegated, String> {
+    async fn delegated(&self, place: &Place) -> Result<Delegated, NotMinted> {
         let kept = self
             .delegated
             .lock()
@@ -122,7 +122,7 @@ impl Azure {
     }
 
     /// The Entra token the server's store reaches its account with.
-    async fn identity_token(&self, place: &Place) -> Result<String, String> {
+    async fn identity_token(&self, place: &Place) -> Result<String, NotMinted> {
         let store = MicrosoftAzureBuilder::from_env()
             .with_account(&place.account)
             .with_container_name(&place.container)
@@ -135,16 +135,16 @@ impl Azure {
             .map_err(|e| format!("the server's Azure credential: {e}"))?;
         match credential.as_ref() {
             AzureCredential::BearerToken(token) => Ok(token.clone()),
-            _ => Err(
+            _ => Err(NotMinted::unconfigured(
+                "AZURE_STORAGE_ACCOUNT_KEY",
                 "a SAS is signed with the account's key or a key delegated to an Entra identity: \
-                 set AZURE_STORAGE_ACCOUNT_KEY, or give the server an identity"
-                    .into(),
-            ),
+                 set AZURE_STORAGE_ACCOUNT_KEY, or give the server an identity",
+            )),
         }
     }
 
     /// A key Azure delegates to the identity `token` is of, for a day.
-    async fn ask_delegation(&self, account: &str, token: &str) -> Result<Delegated, String> {
+    async fn ask_delegation(&self, account: &str, token: &str) -> Result<Delegated, NotMinted> {
         let blobs = match &self.endpoint {
             Some(endpoint) => endpoint.trim_end_matches('/').to_string(),
             None => format!("https://{account}.blob.core.windows.net"),
@@ -167,18 +167,21 @@ impl Azure {
             .send()
             .await
             .map_err(|e| format!("{url}: {e}"))?;
-        let ok = answer.status().is_success();
+        let status = answer.status();
         let text = answer.text().await.map_err(|e| format!("{url}'s answer: {e}"))?;
-        if !ok {
+        if !status.is_success() {
             let said = element(&text, "Message").unwrap_or(&text);
-            return Err(format!("{url} refused a delegated key: {said}"));
+            return Err(NotMinted::refused(
+                status.as_u16(),
+                format!("{url} refused a delegated key: {said}"),
+            ));
         }
-        Delegated::of(&text)
+        Ok(Delegated::of(&text)?)
     }
 }
 
 impl Minter for Azure {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
         Box::pin(self.mint_azure(prefix, access))
     }
 }
@@ -228,7 +231,7 @@ struct Place {
 
 impl Place {
     /// `abfss://container@account.dfs.core.windows.net/dir/`, or `az://container/dir/` of `account`.
-    fn of(prefix: &str, account: Option<&str>) -> Result<Self, String> {
+    fn of(prefix: &str, account: Option<&str>) -> Result<Self, NotMinted> {
         let (scheme, rest) = prefix
             .split_once("://")
             .ok_or_else(|| format!("{prefix} is not a store's location"))?;
@@ -246,7 +249,12 @@ impl Place {
             }
             None if matches!(scheme, "az" | "azure") => {
                 let account = account
-                    .ok_or_else(|| format!("{prefix} names no account: set AZURE_STORAGE_ACCOUNT_NAME"))?
+                    .ok_or_else(|| {
+                        NotMinted::unconfigured(
+                            "AZURE_STORAGE_ACCOUNT_NAME",
+                            format!("{prefix} names no account: set AZURE_STORAGE_ACCOUNT_NAME"),
+                        )
+                    })?
                     .to_string();
                 let host = format!("{account}.dfs.core.windows.net");
                 Ok(Self {
@@ -256,7 +264,7 @@ impl Place {
                     directory,
                 })
             }
-            None => Err(format!("{prefix} names no container and account")),
+            None => Err(format!("{prefix} names no container and account").into()),
         }
     }
 

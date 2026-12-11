@@ -19,7 +19,7 @@ use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Access, Minted, Minter};
+use super::{Access, Minted, Minter, NotMinted};
 
 const SCOPE: &str = "https://www.googleapis.com/auth/cloud-platform";
 const STS: &str = "https://sts.googleapis.com/v1/token";
@@ -75,7 +75,7 @@ impl Gcs {
     }
 
     /// The server's own access token.
-    async fn own_token(&self, bucket: &str) -> Result<String, String> {
+    async fn own_token(&self, bucket: &str) -> Result<String, NotMinted> {
         if let Some(account) = &self.account {
             return self.exchange_jwt(account).await;
         }
@@ -92,17 +92,17 @@ impl Gcs {
     }
 
     /// A service account's access token, for a JWT it signs (RFC 7523).
-    async fn exchange_jwt(&self, account: &ServiceAccount) -> Result<String, String> {
+    async fn exchange_jwt(&self, account: &ServiceAccount) -> Result<String, NotMinted> {
         let assertion = jwt(account, chrono::Utc::now().timestamp())?;
         let form = [
             ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
             ("assertion", &assertion),
         ];
         let answer = self.post(&account.token_uri, &form).await?;
-        token_of(&answer)
+        Ok(token_of(&answer)?)
     }
 
-    async fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Value, String> {
+    async fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Value, NotMinted> {
         let answer = self
             .client
             .post(url)
@@ -110,19 +110,19 @@ impl Gcs {
             .send()
             .await
             .map_err(|e| format!("{url}: {e}"))?;
-        let ok = answer.status().is_success();
+        let status = answer.status();
         let body: Value = answer.json().await.map_err(|e| format!("{url}'s answer: {e}"))?;
-        if !ok {
+        if !status.is_success() {
             let said = body["error_description"]
                 .as_str()
                 .or(body["error"].as_str())
                 .unwrap_or("refused");
-            return Err(format!("{url} refused: {said}"));
+            return Err(NotMinted::refused(status.as_u16(), format!("{url} refused: {said}")));
         }
         Ok(body)
     }
 
-    async fn mint_gcs(&self, prefix: &str, access: Access) -> Result<Minted, String> {
+    async fn mint_gcs(&self, prefix: &str, access: Access) -> Result<Minted, NotMinted> {
         let (bucket, path) = bucket_and_path(prefix)?;
         let own = self.own_token(bucket).await?;
         let options = boundary(bucket, path, access).to_string();
@@ -149,7 +149,7 @@ impl Gcs {
 }
 
 impl Minter for Gcs {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
         Box::pin(self.mint_gcs(prefix, access))
     }
 }

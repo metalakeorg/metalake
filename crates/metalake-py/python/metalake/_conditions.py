@@ -476,9 +476,10 @@ class CliOutputWriteFailed(MetaLakeError):
 
 
 class CloudCredentialFailed(MetaLakeError):
-    """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, status <status>]: <cause>
+    """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, status <status>][, variable <variable>]: <cause>
 
     SQLSTATE 28000 · failed · retry the call · HTTP 503 · boundary.
+    Subconditions: NOT_CONFIGURED.
     """
 
     name: ClassVar[str] = "CLOUD_CREDENTIAL_FAILED"
@@ -972,6 +973,20 @@ class HomeDirectoryNotFound(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class IcebergAccessDenied(UsageError):
+    """ICEBERG_ACCESS_DENIED: iceberg access denied
+
+    SQLSTATE 42501 · usage · never retried · HTTP 403.
+    Subconditions: CREDENTIALS_REFUSED, SESSION_REFUSED, UNKNOWN_TOKEN.
+    """
+
+    name: ClassVar[str] = "ICEBERG_ACCESS_DENIED"
+    sqlstate: ClassVar[str] = "42501"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
 class IcebergCommitConflict(ConflictError):
     """ICEBERG_COMMIT_CONFLICT: iceberg commit conflict: <reason>
 
@@ -1008,6 +1023,19 @@ class IcebergRequestInvalid(UsageError):
     sqlstate: ClassVar[str] = "22023"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class IcebergRouteNotFound(UsageError):
+    """ICEBERG_ROUTE_NOT_FOUND: iceberg route not found: path <path>
+
+    SQLSTATE 58P01 · usage · never retried · HTTP 404.
+    """
+
+    name: ClassVar[str] = "ICEBERG_ROUTE_NOT_FOUND"
+    sqlstate: ClassVar[str] = "58P01"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
 
 
@@ -1736,6 +1764,20 @@ class InvalidOrcArguments(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidParquetFile(UsageError):
+    """INVALID_PARQUET_FILE: invalid parquet file: path <path>[, size <size>][, footer <footer>][: <cause>]
+
+    SQLSTATE 22P04 · usage · never retried · HTTP 400.
+    Subconditions: TOO_SMALL, NO_FOOTER, FOOTER_TOO_LARGE, MALFORMED_FOOTER, UNSUPPORTED_SCHEMA.
+    """
+
+    name: ClassVar[str] = "INVALID_PARQUET_FILE"
+    sqlstate: ClassVar[str] = "22P04"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidPartitionField(UsageError):
     """INVALID_PARTITION_FIELD: invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]
 
@@ -1836,7 +1878,7 @@ class InvalidRegisterPartitionField(UsageError):
     """INVALID_REGISTER_PARTITION_FIELD: invalid register partition field <partition_field>[, column <column>][, type <type>][, value <value>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
-    Subconditions: MALFORMED, UNSUPPORTED_TYPE.
+    Subconditions: MALFORMED, DEPTH_MISMATCH, UNSUPPORTED_TYPE.
     """
 
     name: ClassVar[str] = "INVALID_REGISTER_PARTITION_FIELD"
@@ -3389,13 +3431,13 @@ class StorageWriteFailed(MetaLakeError):
 class TableAlreadyExists(UsageError):
     """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
 
-    SQLSTATE 42P07 · usage · never retried · HTTP 400.
+    SQLSTATE 42P07 · usage · never retried · HTTP 409.
     """
 
     name: ClassVar[str] = "TABLE_ALREADY_EXISTS"
     sqlstate: ClassVar[str] = "42P07"
     retry: ClassVar[str] = "never"
-    http: ClassVar[int] = 400
+    http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
     rules: ClassVar[tuple[str, ...]] = ("TBL-1",)
 
@@ -4134,9 +4176,11 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "FILTER_VALUE_TYPE_MISMATCH": FilterValueTypeMismatch,
     "HISTORY_LIMIT_OUT_OF_RANGE": HistoryLimitOutOfRange,
     "HOME_DIRECTORY_NOT_FOUND": HomeDirectoryNotFound,
+    "ICEBERG_ACCESS_DENIED": IcebergAccessDenied,
     "ICEBERG_COMMIT_CONFLICT": IcebergCommitConflict,
     "ICEBERG_REF_READ_ONLY": IcebergRefReadOnly,
     "ICEBERG_REQUEST_INVALID": IcebergRequestInvalid,
+    "ICEBERG_ROUTE_NOT_FOUND": IcebergRouteNotFound,
     "ICEBERG_SERVER_NOT_STOPPED": IcebergServerNotStopped,
     "ICEBERG_SERVER_REF_UPDATE_FAILED": IcebergServerRefUpdateFailed,
     "ICEBERG_SERVER_START_FAILED": IcebergServerStartFailed,
@@ -4190,6 +4234,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_NAME_MAPPING": InvalidNameMapping,
     "INVALID_NEW_TABLE_ID": InvalidNewTableId,
     "INVALID_ORC_ARGUMENTS": InvalidOrcArguments,
+    "INVALID_PARQUET_FILE": InvalidParquetFile,
     "INVALID_PARTITION_FIELD": InvalidPartitionField,
     "INVALID_PARTITION_FIELD_SYNTAX": InvalidPartitionFieldSyntax,
     "INVALID_PARTITION_TRANSFORM": InvalidPartitionTransform,
@@ -4441,9 +4486,11 @@ __all__ = [
     "FilterValueTypeMismatch",
     "HistoryLimitOutOfRange",
     "HomeDirectoryNotFound",
+    "IcebergAccessDenied",
     "IcebergCommitConflict",
     "IcebergRefReadOnly",
     "IcebergRequestInvalid",
+    "IcebergRouteNotFound",
     "IcebergServerNotStopped",
     "IcebergServerRefUpdateFailed",
     "IcebergServerStartFailed",
@@ -4497,6 +4544,7 @@ __all__ = [
     "InvalidNamespace",
     "InvalidNewTableId",
     "InvalidOrcArguments",
+    "InvalidParquetFile",
     "InvalidPartitionField",
     "InvalidPartitionFieldSyntax",
     "InvalidPartitionTransform",

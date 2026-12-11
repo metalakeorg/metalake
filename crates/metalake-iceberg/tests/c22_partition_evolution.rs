@@ -119,7 +119,7 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
             json!([{"action": "add-spec", "spec": {"spec-id": 3, "fields": [
                 {"name": "k_day", "transform": "day", "source-id": 1, "field-id": 1002}]}},
                    {"action": "set-default-spec", "spec-id": -1}]),
-            "does not apply",
+            "transform type mismatch",
         ),
         (
             json!([{"action": "add-spec", "spec": {"spec-id": 3, "fields": []}}]),

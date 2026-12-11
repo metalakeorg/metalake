@@ -13,7 +13,7 @@ use std::sync::Arc;
 use common::{Failure, create, fresh_schema, local_catalog};
 use futures_util::future::BoxFuture;
 use metalake_iceberg::State;
-use metalake_iceberg::vend::{Access, Minted, Minter};
+use metalake_iceberg::vend::{Access, Minted, Minter, NotMinted};
 use serde_json::Value;
 
 const TOKEN: &str = "the-lake-token";
@@ -22,7 +22,7 @@ const TOKEN: &str = "the-lake-token";
 struct Fake;
 
 impl Minter for Fake {
-    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, String>> {
+    fn mint<'a>(&'a self, prefix: &'a str, access: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
         Box::pin(async move {
             let config = BTreeMap::from([
                 ("fake.prefix".to_string(), prefix.to_string()),
@@ -43,8 +43,8 @@ impl Minter for Fake {
 struct Down;
 
 impl Minter for Down {
-    fn mint<'a>(&'a self, _: &'a str, _: Access) -> BoxFuture<'a, Result<Minted, String>> {
-        Box::pin(async { Err("the token service is down".to_string()) })
+    fn mint<'a>(&'a self, _: &'a str, _: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
+        Box::pin(async { Err("the token service is down".to_string().into()) })
     }
 }
 
