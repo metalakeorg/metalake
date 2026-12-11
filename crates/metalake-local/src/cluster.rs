@@ -470,7 +470,12 @@ fn run_inheriting_nothing(program: &Path, args: &[&OsStr]) -> Result<i32> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()?;
+        .status()
+        .map_err(|e| {
+            metalake_errors_transport::report::Report::new(
+                metalake_errors::PostgresBinaryRunFailed::new().cause(metalake_errors::Cause::of(e)),
+            )
+        })?;
     Ok(status.code().unwrap_or(-1))
 }
 
