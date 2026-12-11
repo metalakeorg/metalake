@@ -7,10 +7,6 @@ pull request; the decisions, in the ADRs.
 
 Released on 2026-12-11.
 
-Every failure is a condition of one catalog: name, parameters, SQLSTATE, kind, retry. One dry message per condition,
-the same in Python, the CLI, the UI, the Iceberg REST server and Postgres
-([#105](https://github.com/metalakeorg/metalake/pull/105), [#106](https://github.com/metalakeorg/metalake/pull/106)).
-
 ### Upgrading from 0.10.3
 
 - **Error messages changed.** Read `e.condition` and `e.params` (Python) or `condition` and `params` (`--format json`), not the text
