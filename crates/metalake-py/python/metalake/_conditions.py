@@ -476,10 +476,10 @@ class CliOutputWriteFailed(MetaLakeError):
 
 
 class CloudCredentialFailed(MetaLakeError):
-    """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, status <status>][, variable <variable>]: <cause>
+    """CLOUD_CREDENTIAL_FAILED: cloud credential failed[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]
 
     SQLSTATE 28000 · failed · retry the call · HTTP 503 · boundary.
-    Subconditions: NOT_CONFIGURED.
+    Subconditions: LOCATION, MALFORMED_ANSWER, NOT_CONFIGURED, OWN_CREDENTIAL, SERVICE_ACCOUNT_KEY, TOKEN_SERVICE_REFUSED, TOKEN_SERVICE_UNREACHABLE.
     """
 
     name: ClassVar[str] = "CLOUD_CREDENTIAL_FAILED"

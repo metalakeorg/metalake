@@ -19,7 +19,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use object_store::azure::{AzureCredential, MicrosoftAzureBuilder};
 use sha2::Sha256;
 
-use super::{Access, Minted, Minter, NotMinted, element};
+use super::{Access, Minted, Minter, NotMinted, Report, element, not_minted};
 
 /// The version a SAS is signed for, as Azure's own SDKs sign today.
 const VERSION: &str = "2026-10-06";
@@ -127,18 +127,29 @@ impl Azure {
             .with_account(&place.account)
             .with_container_name(&place.container)
             .build()
-            .map_err(|e| format!("the server's Azure store: {e}"))?;
-        let credential = store
-            .credentials()
-            .get_credential()
-            .await
-            .map_err(|e| format!("the server's Azure credential: {e}"))?;
+            .map_err(|e| {
+                Report::new(
+                    not_minted("azure")
+                        .part("store")
+                        .cause(metalake_errors::Cause::of(e))
+                        .own_credential(),
+                )
+            })?;
+        let credential = store.credentials().get_credential().await.map_err(|e| {
+            Report::new(
+                not_minted("azure")
+                    .part("credential")
+                    .cause(metalake_errors::Cause::of(e))
+                    .own_credential(),
+            )
+        })?;
         match credential.as_ref() {
             AzureCredential::BearerToken(token) => Ok(token.clone()),
-            _ => Err(NotMinted::unconfigured(
-                "AZURE_STORAGE_ACCOUNT_KEY",
-                "a SAS is signed with the account's key or a key delegated to an Entra identity: \
-                 set AZURE_STORAGE_ACCOUNT_KEY, or give the server an identity",
+            _ => Err(Report::new(
+                not_minted("azure")
+                    .part("sas-key")
+                    .variable("AZURE_STORAGE_ACCOUNT_KEY")
+                    .not_configured(),
             )),
         }
     }
@@ -166,17 +177,34 @@ impl Azure {
             .body(body)
             .send()
             .await
-            .map_err(|e| format!("{url}: {e}"))?;
+            .map_err(|e| {
+                Report::new(
+                    not_minted("azure")
+                        .url(url.as_str())
+                        .cause(metalake_errors::Cause::of(e))
+                        .token_service_unreachable(),
+                )
+            })?;
         let status = answer.status();
-        let text = answer.text().await.map_err(|e| format!("{url}'s answer: {e}"))?;
+        let text = answer.text().await.map_err(|e| {
+            Report::new(
+                not_minted("azure")
+                    .url(url.as_str())
+                    .cause(metalake_errors::Cause::of(e))
+                    .malformed_answer(),
+            )
+        })?;
         if !status.is_success() {
             let said = element(&text, "Message").unwrap_or(&text);
-            return Err(NotMinted::refused(
-                status.as_u16(),
-                format!("{url} refused a delegated key: {said}"),
+            return Err(Report::new(
+                not_minted("azure")
+                    .url(url.as_str())
+                    .status(i64::from(status.as_u16()))
+                    .cause(metalake_errors::Cause::from(said))
+                    .token_service_refused(),
             ));
         }
-        Ok(Delegated::of(&text)?)
+        Delegated::of(&text)
     }
 }
 
@@ -199,11 +227,11 @@ struct Delegated {
 }
 
 impl Delegated {
-    fn of(xml: &str) -> Result<Self, String> {
+    fn of(xml: &str) -> Result<Self, NotMinted> {
         let field = |name: &str| {
             element(xml, name)
                 .map(str::to_string)
-                .ok_or_else(|| format!("the delegated key has no {name}"))
+                .ok_or_else(|| Report::new(not_minted("azure").part(name).malformed_answer()))
         };
         let expiry = field("SignedExpiry")?;
         Ok(Self {
@@ -211,7 +239,15 @@ impl Delegated {
             tid: field("SignedTid")?,
             start: field("SignedStart")?,
             expiry: DateTime::parse_from_rfc3339(&expiry)
-                .map_err(|e| format!("its expiry {expiry}: {e}"))?
+                .map_err(|e| {
+                    Report::new(
+                        not_minted("azure")
+                            .part("SignedExpiry")
+                            .value(expiry.as_str())
+                            .cause(metalake_errors::Cause::of(e))
+                            .malformed_answer(),
+                    )
+                })?
                 .with_timezone(&Utc),
             service: field("SignedService")?,
             version: field("SignedVersion")?,
@@ -234,7 +270,7 @@ impl Place {
     fn of(prefix: &str, account: Option<&str>) -> Result<Self, NotMinted> {
         let (scheme, rest) = prefix
             .split_once("://")
-            .ok_or_else(|| format!("{prefix} is not a store's location"))?;
+            .ok_or_else(|| Report::new(not_minted("azure").path(prefix).location()))?;
         let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
         let directory = path.trim_matches('/').to_string();
         match authority.split_once('@') {
@@ -250,9 +286,11 @@ impl Place {
             None if matches!(scheme, "az" | "azure") => {
                 let account = account
                     .ok_or_else(|| {
-                        NotMinted::unconfigured(
-                            "AZURE_STORAGE_ACCOUNT_NAME",
-                            format!("{prefix} names no account: set AZURE_STORAGE_ACCOUNT_NAME"),
+                        Report::new(
+                            not_minted("azure")
+                                .path(prefix)
+                                .variable("AZURE_STORAGE_ACCOUNT_NAME")
+                                .not_configured(),
                         )
                     })?
                     .to_string();
@@ -264,7 +302,12 @@ impl Place {
                     directory,
                 })
             }
-            None => Err(format!("{prefix} names no container and account").into()),
+            None => Err(Report::new(
+                not_minted("azure")
+                    .path(prefix)
+                    .part("container-and-account")
+                    .location(),
+            )),
         }
     }
 
@@ -284,12 +327,20 @@ fn permissions(access: Access) -> &'static str {
     }
 }
 
-fn sign(key: &str, fields: &[&str]) -> Result<String, String> {
+fn sign(key: &str, fields: &[&str]) -> Result<String, NotMinted> {
+    let key_failed = |cause| {
+        Report::new(
+            not_minted("azure")
+                .part("signing-key")
+                .cause(cause)
+                .service_account_key(),
+        )
+    };
     let engine = base64::engine::general_purpose::STANDARD;
     let key = engine
         .decode(key)
-        .map_err(|e| format!("the signing key is not base64: {e}"))?;
-    let mut mac = Hmac::<Sha256>::new_from_slice(&key).map_err(|e| e.to_string())?;
+        .map_err(|e| key_failed(metalake_errors::Cause::of(e)))?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(&key).map_err(|e| key_failed(metalake_errors::Cause::of(e)))?;
     mac.update(fields.join("\n").as_bytes());
     Ok(engine.encode(mac.finalize().into_bytes()))
 }
@@ -302,7 +353,7 @@ fn service_sas(
     start: DateTime<Utc>,
     expiry: DateTime<Utc>,
     protocol: &str,
-) -> Result<String, String> {
+) -> Result<String, NotMinted> {
     let (sp, st, se, resource) = (permissions(access), stamp(start), stamp(expiry), place.resource());
     // Permissions, start, expiry, resource, identifier, IP range, protocol, version, resource kind, snapshot time,
     // encryption scope, and the five response headers (version 2020-12-06 on).
@@ -331,7 +382,7 @@ fn user_delegation_sas(
     start: DateTime<Utc>,
     expiry: DateTime<Utc>,
     protocol: &str,
-) -> Result<String, String> {
+) -> Result<String, NotMinted> {
     let (sp, st, se, resource) = (permissions(access), stamp(start), stamp(expiry), place.resource());
     let key_expiry = stamp(delegated.expiry);
     // Permissions, start, expiry, resource; the delegated key's object id, tenant id, start, expiry, service and

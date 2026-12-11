@@ -231,12 +231,18 @@ export interface CliOutputWriteFailed {
   params: { cause: string };
 }
 
-/** `CLOUD_CREDENTIAL_FAILED`: cloud credential failed[, status <status>][, variable <variable>]: <cause> */
+/** `CLOUD_CREDENTIAL_FAILED`: cloud credential failed[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>] */
 export interface CloudCredentialFailed {
   condition:
     | 'CLOUD_CREDENTIAL_FAILED'
-    | 'CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED';
-  params: { status?: string; variable?: string; cause: string };
+    | 'CLOUD_CREDENTIAL_FAILED.LOCATION'
+    | 'CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER'
+    | 'CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED'
+    | 'CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL'
+    | 'CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY'
+    | 'CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED'
+    | 'CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE';
+  params: { provider?: string; part?: string; host?: string; url?: string; path?: string; value?: string; status?: string; variable?: string; cause?: string };
 }
 
 /** `COLUMN_ALREADY_EXISTS`: column <column> already exists: table <table>[, to <to>] */

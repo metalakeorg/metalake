@@ -71,7 +71,7 @@ impl Failure {
 
     /// Credentials a store's token service did not mint.
     pub(crate) fn not_minted(why: NotMinted) -> Self {
-        Self::of(why.condition())
+        Self::from(why)
     }
 
     pub(crate) fn no_route(path: &str) -> Self {

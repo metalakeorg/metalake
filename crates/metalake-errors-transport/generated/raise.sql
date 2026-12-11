@@ -595,32 +595,49 @@ begin
     )::text;
 end $$;
 
--- CLOUD_CREDENTIAL_FAILED: SQLSTATE 28000 · failed · call. Optional: status, variable. Subconditions, by `reason`:
--- NOT_CONFIGURED.
+-- CLOUD_CREDENTIAL_FAILED: SQLSTATE 28000 · failed · call. Optional: provider, part, host, url, path, value, status,
+-- variable, cause. Subconditions, by `reason`: LOCATION, MALFORMED_ANSWER, NOT_CONFIGURED, OWN_CREDENTIAL,
+-- SERVICE_ACCOUNT_KEY, TOKEN_SERVICE_REFUSED, TOKEN_SERVICE_UNREACHABLE.
 create or replace function @schema@.raise_cloud_credential_failed(
-  cause text,
+  provider text default null,
+  part text default null,
+  host text default null,
+  url text default null,
+  path text default null,
+  value text default null,
   status bigint default null,
   variable text default null,
+  cause text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'NOT_CONFIGURED' then 'cloud credential failed (not configured)[, status <status>][, variable <variable>]: <cause>'
-    else 'cloud credential failed[, status <status>][, variable <variable>]: <cause>'
+    when 'LOCATION' then 'cloud credential failed (location)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    when 'MALFORMED_ANSWER' then 'cloud credential failed (malformed answer)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    when 'NOT_CONFIGURED' then 'cloud credential failed (not configured)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    when 'OWN_CREDENTIAL' then 'cloud credential failed (own credential)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    when 'SERVICE_ACCOUNT_KEY' then 'cloud credential failed (service account key)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    when 'TOKEN_SERVICE_REFUSED' then 'cloud credential failed (token service refused)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    when 'TOKEN_SERVICE_UNREACHABLE' then 'cloud credential failed (token service unreachable)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
+    else 'cloud credential failed[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]'
   end;
 begin
-  if reason is not null and reason not in ('NOT_CONFIGURED') then
+  if reason is not null and reason not in ('LOCATION', 'MALFORMED_ANSWER', 'NOT_CONFIGURED', 'OWN_CREDENTIAL', 'SERVICE_ACCOUNT_KEY', 'TOKEN_SERVICE_REFUSED', 'TOKEN_SERVICE_UNREACHABLE') then
     raise exception 'CLOUD_CREDENTIAL_FAILED has no subcondition %', reason using errcode = 'XX000';
   end if;
   raise exception using
     errcode = '28000',
     message = @schema@.render(template, jsonb_build_object(
+      'provider', provider, 'part', part, 'host', host, 'url', url, 'path', path, 'value', value,
       'status', status::text, 'variable', variable, 'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'CLOUD_CREDENTIAL_FAILED' else 'CLOUD_CREDENTIAL_FAILED.' || reason end,
-      'params', jsonb_strip_nulls(jsonb_build_object('status', status::text, 'variable', variable, 'cause', cause))
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'provider', provider, 'part', part, 'host', host, 'url', url, 'path', path, 'value', value,
+        'status', status::text, 'variable', variable, 'cause', cause
+      ))
     )::text;
 end $$;
 

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use metalake_pg::Password;
 use serde_json::Value;
 
-use super::error;
+use super::{error, failed};
 
 /// How long a token service may take to answer.
 const WAIT: Duration = Duration::from_secs(20);
@@ -14,14 +14,27 @@ pub(crate) fn client() -> reqwest::Client {
     reqwest::Client::builder().timeout(WAIT).build().unwrap_or_default()
 }
 
-/// The JSON a request answers, or why it was refused, as OAuth2's `error_description` says.
-pub(crate) async fn json(request: reqwest::RequestBuilder, what: &str) -> metalake_pg::Result<Value> {
-    let answer = request.send().await.map_err(|e| error(format!("{what}: {e}")))?;
-    let ok = answer.status().is_success();
+/// The JSON a request answers, or why it was refused, as OAuth2's `error_description` says: the service is
+/// `endpoint` of `provider` (`azure-entra`'s `token-service`, say).
+pub(crate) async fn json(
+    request: reqwest::RequestBuilder,
+    provider: &str,
+    endpoint: &str,
+) -> metalake_pg::Result<Value> {
+    let service = || failed(provider).part(endpoint);
+    let answer = request.send().await.map_err(|e| {
+        error(
+            service()
+                .cause(metalake_errors::Cause::of(e))
+                .token_service_unreachable(),
+        )
+    })?;
+    let status = answer.status();
+    let ok = status.is_success();
     let text = answer
         .text()
         .await
-        .map_err(|e| error(format!("{what}'s answer: {e}")))?;
+        .map_err(|e| error(service().cause(metalake_errors::Cause::of(e)).malformed_answer()))?;
     let body: Value = serde_json::from_str(&text).unwrap_or(Value::String(text));
     if !ok {
         let said = body["error_description"]
@@ -30,17 +43,20 @@ pub(crate) async fn json(request: reqwest::RequestBuilder, what: &str) -> metala
             .or(body["error"].as_str())
             .or(body.as_str())
             .unwrap_or("refused");
-        return Err(error(format!("{what} refused: {said}")));
+        let refused = service()
+            .status(i64::from(status.as_u16()))
+            .cause(metalake_errors::Cause::from(said));
+        return Err(error(refused.token_service_refused()));
     }
     Ok(body)
 }
 
 /// An OAuth2 answer's token, and when it expires: `expires_in` seconds from now, or `expires_on` in seconds since the
 /// epoch, as a number or a string.
-pub(crate) fn token(body: &Value, what: &str) -> metalake_pg::Result<Password> {
+pub(crate) fn token(body: &Value, provider: &str) -> metalake_pg::Result<Password> {
     let value = body["access_token"]
         .as_str()
-        .ok_or_else(|| error(format!("{what} answered no access_token")))?
+        .ok_or_else(|| error(failed(provider).part("access_token").malformed_answer()))?
         .to_string();
     let seconds = |v: &Value| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok()));
     let now = Instant::now();

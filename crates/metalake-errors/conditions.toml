@@ -513,17 +513,46 @@ sqlstate = "28000"
 kind = "failed"
 retry = "call"
 http = 503
-message = "cloud credential failed[, status <status>][, variable <variable>]: <cause>"
+message = "cloud credential failed[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
 params = [
+  { name = "provider", type = "identifier", optional = true },
+  { name = "part", type = "identifier", optional = true },
+  { name = "host", type = "identifier", optional = true },
+  { name = "url", type = "url", optional = true },
+  { name = "path", type = "path", optional = true },
+  { name = "value", type = "value", optional = true },
   { name = "status", type = "number", optional = true },
   { name = "variable", type = "identifier", optional = true },
-  { name = "cause", type = "cause" },
+  { name = "cause", type = "cause", optional = true },
 ]
 
-[conditions.CLOUD_CREDENTIAL_FAILED.sub.NOT_CONFIGURED]
-message = "cloud credential failed (not configured)[, status <status>][, variable <variable>]: <cause>"
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.LOCATION]
+message = "cloud credential failed (location)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
 params = []
 
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.MALFORMED_ANSWER]
+message = "cloud credential failed (malformed answer)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
+params = []
+
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.NOT_CONFIGURED]
+message = "cloud credential failed (not configured)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
+params = []
+
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.OWN_CREDENTIAL]
+message = "cloud credential failed (own credential)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
+params = []
+
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.SERVICE_ACCOUNT_KEY]
+message = "cloud credential failed (service account key)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
+params = []
+
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.TOKEN_SERVICE_REFUSED]
+message = "cloud credential failed (token service refused)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
+params = []
+
+[conditions.CLOUD_CREDENTIAL_FAILED.sub.TOKEN_SERVICE_UNREACHABLE]
+message = "cloud credential failed (token service unreachable)[, provider <provider>][, part <part>][, host <host>][, url <url>][, path <path>][, value <value>][, status <status>][, variable <variable>][: <cause>]"
+params = []
 [conditions.COLUMN_ALREADY_EXISTS]
 class = "condition"
 area = "writes"

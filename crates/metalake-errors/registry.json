@@ -651,7 +651,49 @@
    },
    "firma_provisional": true
   },
+  "CLOUD_CREDENTIAL_FAILED.LOCATION": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
   "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE": {
    "tipo": "subcondicion",
    "claves": [],
    "puntos": [],

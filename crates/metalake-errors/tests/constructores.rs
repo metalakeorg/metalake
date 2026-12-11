@@ -510,33 +510,171 @@ fn every_constructor_builds_its_condition() {
             "cli output write failed: connection reset: retried, gave up",
         ),
         (
-            CloudCredentialFailed::new("connection reset: retried, gave up")
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
                 .status(3)
                 .variable("amount")
+                .cause("connection reset: retried, gave up")
                 .into(),
             "CLOUD_CREDENTIAL_FAILED",
-            "cloud credential failed: status 3, variable amount: connection reset: retried, gave up",
+            "cloud credential failed: provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
         ),
         (
-            CloudCredentialFailed::new("connection reset: retried, gave up").into(),
+            CloudCredentialFailed::new().into(),
             "CLOUD_CREDENTIAL_FAILED",
-            "cloud credential failed: connection reset: retried, gave up",
+            "cloud credential failed",
         ),
         (
-            CloudCredentialFailed::new("connection reset: retried, gave up")
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
                 .status(3)
                 .variable("amount")
+                .cause("connection reset: retried, gave up")
+                .location()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.LOCATION",
+            "cloud credential failed (location): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new().location().into(),
+            "CLOUD_CREDENTIAL_FAILED.LOCATION",
+            "cloud credential failed (location)",
+        ),
+        (
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .status(3)
+                .variable("amount")
+                .cause("connection reset: retried, gave up")
+                .malformed_answer()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER",
+            "cloud credential failed (malformed answer): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new().malformed_answer().into(),
+            "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER",
+            "cloud credential failed (malformed answer)",
+        ),
+        (
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .status(3)
+                .variable("amount")
+                .cause("connection reset: retried, gave up")
                 .not_configured()
                 .into(),
             "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
-            "cloud credential failed (not configured): status 3, variable amount: connection reset: retried, gave up",
+            "cloud credential failed (not configured): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
         ),
         (
-            CloudCredentialFailed::new("connection reset: retried, gave up")
-                .not_configured()
-                .into(),
+            CloudCredentialFailed::new().not_configured().into(),
             "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
-            "cloud credential failed (not configured): connection reset: retried, gave up",
+            "cloud credential failed (not configured)",
+        ),
+        (
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .status(3)
+                .variable("amount")
+                .cause("connection reset: retried, gave up")
+                .own_credential()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL",
+            "cloud credential failed (own credential): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new().own_credential().into(),
+            "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL",
+            "cloud credential failed (own credential)",
+        ),
+        (
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .status(3)
+                .variable("amount")
+                .cause("connection reset: retried, gave up")
+                .service_account_key()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY",
+            "cloud credential failed (service account key): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new().service_account_key().into(),
+            "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY",
+            "cloud credential failed (service account key)",
+        ),
+        (
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .status(3)
+                .variable("amount")
+                .cause("connection reset: retried, gave up")
+                .token_service_refused()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED",
+            "cloud credential failed (token service refused): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new().token_service_refused().into(),
+            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED",
+            "cloud credential failed (token service refused)",
+        ),
+        (
+            CloudCredentialFailed::new()
+                .provider("amount")
+                .part("amount")
+                .host("amount")
+                .url("https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .status(3)
+                .variable("amount")
+                .cause("connection reset: retried, gave up")
+                .token_service_unreachable()
+                .into(),
+            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE",
+            "cloud credential failed (token service unreachable): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
+        ),
+        (
+            CloudCredentialFailed::new().token_service_unreachable().into(),
+            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE",
+            "cloud credential failed (token service unreachable)",
         ),
         (
             ColumnAlreadyExists::new("amount", "test.default.orders")

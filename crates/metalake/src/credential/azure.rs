@@ -11,7 +11,7 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use metalake_pg::{Credential, Password};
 
-use super::{error, http};
+use super::{error, failed, http};
 
 const RESOURCE: &str = "https://ossrdbms-aad.database.windows.net";
 const AUTHORITY: &str = "https://login.microsoftonline.com";
@@ -123,8 +123,15 @@ impl Azure {
                 client: id,
                 file,
             } => {
-                let assertion = std::fs::read_to_string(file)
-                    .map_err(|e| error(format!("azure-entra: the federated token {file}: {e}")))?;
+                let assertion = std::fs::read_to_string(file).map_err(|e| {
+                    error(
+                        failed("azure-entra")
+                            .part("federated-token")
+                            .path(file.as_str())
+                            .cause(metalake_errors::Cause::of(e))
+                            .own_credential(),
+                    )
+                })?;
                 let form = [
                     ("grant_type", "client_credentials"),
                     ("client_id", id.as_str()),
@@ -147,8 +154,10 @@ impl Azure {
                     query.push(("client_id", id));
                 }
                 let request = client.get(endpoint).query(&query).header("X-IDENTITY-HEADER", header);
-                let what = "azure-entra: the App Service's managed identity";
-                http::token(&http::json(request, what).await?, what)
+                http::token(
+                    &http::json(request, "azure-entra", "app-service-identity").await?,
+                    "azure-entra",
+                )
             }
             Source::Instance { client: id } => {
                 let mut query = vec![("api-version", "2018-02-01"), ("resource", RESOURCE)];
@@ -160,12 +169,12 @@ impl Azure {
                     .query(&query)
                     .header("Metadata", "true")
                     .timeout(IMDS_WAIT);
-                let what = "azure-entra: the instance's managed identity";
-                match http::json(request, what).await {
-                    Ok(body) => http::token(&body, what),
-                    Err(imds) => cli()
-                        .await
-                        .map_err(|cli| error(format!("azure-entra: no identity: {imds}; and the Azure CLI: {cli}"))),
+                match http::json(request, "azure-entra", "instance-identity").await {
+                    Ok(body) => http::token(&body, "azure-entra"),
+                    Err(imds) => cli().await.map_err(|cli| {
+                        let both = metalake_errors::Cause::from(format!("{imds}; {cli}"));
+                        error(failed("azure-entra").part("identity").cause(both).not_configured())
+                    }),
                 }
             }
         }
@@ -178,8 +187,8 @@ impl Azure {
         form: &[(&str, &str)],
     ) -> metalake_pg::Result<Password> {
         let url = format!("{}/{tenant}/oauth2/v2.0/token", self.authority.trim_end_matches('/'));
-        let what = "azure-entra: Entra's token service";
-        http::token(&http::json(client.post(&url).form(form), what).await?, what)
+        let answer = http::json(client.post(&url).form(form), "azure-entra", "token-service").await?;
+        http::token(&answer, "azure-entra")
     }
 }
 
@@ -190,7 +199,8 @@ impl Credential for Azure {
 }
 
 /// The Azure CLI's token for its signed-in user.
-async fn cli() -> Result<Password, String> {
+async fn cli() -> metalake_pg::Result<Password> {
+    let own = |cause: metalake_errors::Cause| error(failed("azure-entra").part("cli").cause(cause).own_credential());
     let output = tokio::task::spawn_blocking(|| {
         let args = [
             "account",
@@ -207,17 +217,20 @@ async fn cli() -> Result<Password, String> {
         }
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| format!("az: {e}"))?;
+    .map_err(|e| own(metalake_errors::Cause::of(e)))?
+    .map_err(|e| own(metalake_errors::Cause::of(e)))?;
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        return Err(own(metalake_errors::Cause::from(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        )));
     }
-    let body: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| format!("az's answer: {e}"))?;
+    let body: serde_json::Value =
+        serde_json::from_slice(&output.stdout).map_err(|e| own(metalake_errors::Cause::of(e)))?;
     let token = serde_json::json!({
         "access_token": body["accessToken"],
         "expires_on": body["expires_on"],
     });
-    http::token(&token, "az").map_err(|e| e.to_string())
+    http::token(&token, "azure-entra")
 }
 
 #[cfg(test)]

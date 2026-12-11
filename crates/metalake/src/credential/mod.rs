@@ -141,12 +141,17 @@ fn with_mode(postgres: &str, mode: &str) -> String {
     }
 }
 
-/// A failure of a cloud's identity, for the credentials of the cloud features (not yet in the inventory of points).
+/// A failure of a cloud's identity, for the credentials of the cloud features: CLOUD_CREDENTIAL_FAILED, as each site
+/// says it.
 #[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
-pub(crate) fn error(message: impl Into<String>) -> metalake_pg::Error {
-    metalake_pg::Error::new(metalake_errors::CloudCredentialFailed::new(
-        metalake_errors::Cause::from(message.into()),
-    ))
+pub(crate) fn error(condition: metalake_errors::CloudCredentialFailed) -> metalake_pg::Error {
+    metalake_pg::Error::new(condition)
+}
+
+/// A credential of `provider` that failed, to say how on.
+#[cfg(any(feature = "s3", feature = "gcs", feature = "azure"))]
+pub(crate) fn failed(provider: &str) -> metalake_errors::CloudCredentialFailed {
+    metalake_errors::CloudCredentialFailed::new().provider(provider)
 }
 
 #[cfg(test)]

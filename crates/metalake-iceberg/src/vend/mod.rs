@@ -13,7 +13,8 @@ pub mod s3;
 mod sigv4;
 
 use futures_util::future::BoxFuture;
-use metalake_errors::{Cause, CloudCredentialFailed};
+use metalake_errors::CloudCredentialFailed;
+pub use metalake_errors_transport::report::Report;
 
 use crate::wire::credentials::StorageCredential;
 
@@ -34,63 +35,12 @@ pub struct Minted {
     pub expires_at_ms: i64,
 }
 
-/// Why a credential was not minted: what the store or its token service said, the status of a token service that
-/// refused, and the variable a server lacks to mint at all (CLOUD_CREDENTIAL_FAILED).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NotMinted {
-    pub cause: String,
-    pub status: Option<u16>,
-    pub variable: Option<&'static str>,
-}
+/// Why a credential was not minted: CLOUD_CREDENTIAL_FAILED, as each store says it, in its report.
+pub type NotMinted = Report;
 
-impl NotMinted {
-    /// A token service that answered `status`, and what it said.
-    pub fn refused(status: u16, cause: impl Into<String>) -> Self {
-        Self {
-            cause: cause.into(),
-            status: Some(status),
-            variable: None,
-        }
-    }
-
-    /// A server that mints nothing until `variable` is set.
-    pub fn unconfigured(variable: &'static str, cause: impl Into<String>) -> Self {
-        Self {
-            cause: cause.into(),
-            status: None,
-            variable: Some(variable),
-        }
-    }
-
-    /// As the catalog's condition.
-    pub fn condition(&self) -> CloudCredentialFailed {
-        let mut condition = CloudCredentialFailed::new(Cause::from(self.cause.clone()));
-        if let Some(status) = self.status {
-            condition = condition.status(i64::from(status));
-        }
-        match self.variable {
-            Some(variable) => condition.variable(variable).not_configured(),
-            None => condition,
-        }
-    }
-}
-
-impl std::fmt::Display for NotMinted {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.cause)
-    }
-}
-
-impl std::error::Error for NotMinted {}
-
-impl From<String> for NotMinted {
-    fn from(cause: String) -> Self {
-        Self {
-            cause,
-            status: None,
-            variable: None,
-        }
-    }
+/// A credential of `provider` (`s3`, `azure`, `gcs`) not minted, to say why on.
+pub(crate) fn not_minted(provider: &str) -> CloudCredentialFailed {
+    CloudCredentialFailed::new().provider(provider)
 }
 
 /// How one store mints a credential narrowed to a prefix and an access (REST-11).

@@ -44,7 +44,13 @@ struct Down;
 
 impl Minter for Down {
     fn mint<'a>(&'a self, _: &'a str, _: Access) -> BoxFuture<'a, Result<Minted, NotMinted>> {
-        Box::pin(async { Err("the token service is down".to_string().into()) })
+        Box::pin(async {
+            Err(NotMinted::new(
+                metalake_errors::CloudCredentialFailed::new()
+                    .provider("test")
+                    .token_service_unreachable(),
+            ))
+        })
     }
 }
 
