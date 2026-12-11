@@ -325,13 +325,16 @@ begin
     )::text;
 end $$;
 
--- CANNOT_MERGE_PARTIAL_COMMIT: SQLSTATE 55000 · usage · never.
-create or replace function @schema@.raise_cannot_merge_partial_commit(commit bigint, seq bigint) returns void
+-- CANNOT_MERGE_PARTIAL_COMMIT: SQLSTATE 55000 · usage · never. Optional: seq.
+create or replace function @schema@.raise_cannot_merge_partial_commit(
+  commit bigint,
+  seq bigint default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '55000',
-    message = @schema@.render('cannot merge partial commit <commit>: seq <seq>', jsonb_build_object(
+    message = @schema@.render('cannot merge partial commit <commit>[, seq <seq>]', jsonb_build_object(
       'commit', commit::text, 'seq', seq::text
     )),
     detail = jsonb_build_object(
@@ -2066,13 +2069,15 @@ begin
     )::text;
 end $$;
 
--- INVALID_COMMIT_SUMMARY: SQLSTATE 22023 · usage · never.
-create or replace function @schema@.raise_invalid_commit_summary(commit bigint) returns void
+-- INVALID_COMMIT_SUMMARY: SQLSTATE 22023 · usage · never. Optional: commit.
+create or replace function @schema@.raise_invalid_commit_summary(
+  commit bigint default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '22023',
-    message = @schema@.render('invalid commit <commit> summary', jsonb_build_object('commit', commit::text)),
+    message = @schema@.render('invalid commit summary[, commit <commit>]', jsonb_build_object('commit', commit::text)),
     detail = jsonb_build_object(
       'condition', 'INVALID_COMMIT_SUMMARY',
       'params', jsonb_strip_nulls(jsonb_build_object('commit', commit::text))
@@ -2489,16 +2494,16 @@ begin
     )::text;
 end $$;
 
--- INVALID_IDEMPOTENCY_VERSION: SQLSTATE 22023 · usage · never. Optional: value.
+-- INVALID_IDEMPOTENCY_VERSION: SQLSTATE 22023 · usage · never. Optional: commit, value.
 create or replace function @schema@.raise_invalid_idempotency_version(
-  commit bigint,
+  commit bigint default null,
   value text default null
 ) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '22023',
-    message = @schema@.render('invalid idempotency version: commit <commit>[, value <value>]', jsonb_build_object(
+    message = @schema@.render('invalid idempotency version[, commit <commit>][, value <value>]', jsonb_build_object(
       'commit', commit::text, 'value', value
     )),
     detail = jsonb_build_object(
@@ -2686,10 +2691,10 @@ begin
     )::text;
 end $$;
 
--- INVALID_PARTITION_FIELD: SQLSTATE 42P16 · usage · never. Optional: column, type, partition_spec. Subconditions, by
--- `reason`: SOURCE_NOT_PRIMITIVE, TRANSFORM_TYPE_MISMATCH.
+-- INVALID_PARTITION_FIELD: SQLSTATE 42P16 · usage · never. Optional: partition_field, column, type, partition_spec.
+-- Subconditions, by `reason`: SOURCE_NOT_PRIMITIVE, TRANSFORM_TYPE_MISMATCH.
 create or replace function @schema@.raise_invalid_partition_field(
-  partition_field text,
+  partition_field text default null,
   "column" text default null,
   type text default null,
   partition_spec bigint default null,
@@ -2698,9 +2703,9 @@ create or replace function @schema@.raise_invalid_partition_field(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'SOURCE_NOT_PRIMITIVE' then 'invalid partition field <partition_field> (source not primitive)[, column <column>][, type <type>][, partition spec <partition_spec>]'
-    when 'TRANSFORM_TYPE_MISMATCH' then 'invalid partition field <partition_field> (transform type mismatch)[, column <column>][, type <type>][, partition spec <partition_spec>]'
-    else 'invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>]'
+    when 'SOURCE_NOT_PRIMITIVE' then 'invalid partition field (source not primitive)[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]'
+    when 'TRANSFORM_TYPE_MISMATCH' then 'invalid partition field (transform type mismatch)[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]'
+    else 'invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]'
   end;
 begin
   if reason is not null and reason not in ('SOURCE_NOT_PRIMITIVE', 'TRANSFORM_TYPE_MISMATCH') then
@@ -2928,10 +2933,10 @@ begin
     )::text;
 end $$;
 
--- INVALID_REPLACE_COMMIT: SQLSTATE 22023 · usage · never. Optional: table, expected, value, problems. Subconditions, by
--- `reason`: UNEXPECTED_CHANGES, ROW_COUNT_MISMATCH.
+-- INVALID_REPLACE_COMMIT: SQLSTATE 22023 · usage · never. Optional: commit, table, expected, value, problems.
+-- Subconditions, by `reason`: UNEXPECTED_CHANGES, ROW_COUNT_MISMATCH.
 create or replace function @schema@.raise_invalid_replace_commit(
-  commit bigint,
+  commit bigint default null,
   "table" text default null,
   expected text default null,
   value text default null,
@@ -2941,9 +2946,9 @@ create or replace function @schema@.raise_invalid_replace_commit(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'UNEXPECTED_CHANGES' then 'invalid replace commit <commit> (unexpected changes)[, table <table>][, expected <expected>][, value <value>][, problems <problems>]'
-    when 'ROW_COUNT_MISMATCH' then 'invalid replace commit <commit> (row count mismatch)[, table <table>][, expected <expected>][, value <value>][, problems <problems>]'
-    else 'invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>]'
+    when 'UNEXPECTED_CHANGES' then 'invalid replace commit (unexpected changes)[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]'
+    when 'ROW_COUNT_MISMATCH' then 'invalid replace commit (row count mismatch)[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]'
+    else 'invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]'
   end;
 begin
   if reason is not null and reason not in ('UNEXPECTED_CHANGES', 'ROW_COUNT_MISMATCH') then
@@ -3630,17 +3635,17 @@ begin
     )::text;
 end $$;
 
--- MERGE_TABLE_DROP_CONFLICT: SQLSTATE 40001 · conflict · transaction. Optional: parent.
+-- MERGE_TABLE_DROP_CONFLICT: SQLSTATE 40001 · conflict · transaction. Optional: path, parent.
 create or replace function @schema@.raise_merge_table_drop_conflict(
   "table" text,
-  path text,
+  path text default null,
   parent text default null
 ) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '40001',
-    message = @schema@.render('merge table <table> drop conflict: path <path>[, parent <parent>]', jsonb_build_object(
+    message = @schema@.render('merge table <table> drop conflict[, path <path>][, parent <parent>]', jsonb_build_object(
       'table', "table", 'path', path, 'parent', parent
     )),
     detail = jsonb_build_object(
@@ -4011,6 +4016,33 @@ begin
     message = @schema@.render('notebook start failed: <cause>', jsonb_build_object('cause', cause)),
     detail = jsonb_build_object(
       'condition', 'NOTEBOOK_START_FAILED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
+-- NOTEBOOK_UNAVAILABLE: SQLSTATE 08001 · unknown · call. Optional: cause. Subconditions, by `reason`: NOT_RUNNING,
+-- CONNECTION_FAILED, NO_RESPONSE.
+create or replace function @schema@.raise_notebook_unavailable(
+  cause text default null,
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'NOT_RUNNING' then 'notebook unavailable (not running)[: <cause>]'
+    when 'CONNECTION_FAILED' then 'notebook unavailable (connection failed)[: <cause>]'
+    when 'NO_RESPONSE' then 'notebook unavailable (no response)[: <cause>]'
+    else 'notebook unavailable[: <cause>]'
+  end;
+begin
+  if reason is not null and reason not in ('NOT_RUNNING', 'CONNECTION_FAILED', 'NO_RESPONSE') then
+    raise exception 'NOTEBOOK_UNAVAILABLE has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '08001',
+    message = @schema@.render(template, jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'NOTEBOOK_UNAVAILABLE' else 'NOTEBOOK_UNAVAILABLE.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
     )::text;
 end $$;
@@ -4859,21 +4891,21 @@ begin
     )::text;
 end $$;
 
--- STALE_COMMIT_FILE: SQLSTATE 55000 · usage · never. Optional: path, expires_at. Subconditions, by `reason`:
--- INTENT_EXPIRED, QUEUED_FOR_DELETION.
+-- STALE_COMMIT_FILE: SQLSTATE 55000 · usage · never. Optional: path, value, expected, expires_at. Subconditions, by
+-- `reason`: INTENT_EXPIRED, QUEUED_FOR_DELETION.
 create or replace function @schema@.raise_stale_commit_file(
-  value text,
-  expected text,
   path text default null,
+  value text default null,
+  expected text default null,
   expires_at text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'INTENT_EXPIRED' then 'stale commit file (intent expired): value <value>, expected <expected>[, path <path>][, expires at <expires_at>]'
-    when 'QUEUED_FOR_DELETION' then 'stale commit file (queued for deletion): value <value>, expected <expected>[, path <path>][, expires at <expires_at>]'
-    else 'stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>]'
+    when 'INTENT_EXPIRED' then 'stale commit file (intent expired)[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]'
+    when 'QUEUED_FOR_DELETION' then 'stale commit file (queued for deletion)[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]'
+    else 'stale commit file[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]'
   end;
 begin
   if reason is not null and reason not in ('INTENT_EXPIRED', 'QUEUED_FOR_DELETION') then

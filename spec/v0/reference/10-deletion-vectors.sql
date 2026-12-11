@@ -228,10 +228,12 @@ begin
     end if;
     base := file_dv(r, t, d.begin_seq - 1, d.file_id);
     if base.file_id is not null and d.cardinality < base.cardinality then
-      return next format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id);
+      return next problem(format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id),
+        'DELETION_VECTOR_CONFLICT', jsonb_build_object('file', coalesce(d.path, d.file_id::text)));
     elsif base.inline is not null and d.inline is not null
           and exists (select dv_positions(base.inline) except select unnest(p)) then
-      return next format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id);
+      return next problem(format('DV-4: the vector of file %s drops positions of the one it replaces', d.file_id),
+        'DELETION_VECTOR_CONFLICT', jsonb_build_object('file', coalesce(d.path, d.file_id::text)));
     end if;
   end loop;
 end $$;

@@ -286,10 +286,10 @@ kind = "usage"
 retry = "never"
 http = 409
 rules = ["MRG-7"]
-message = "cannot merge partial commit <commit>: seq <seq>"
+message = "cannot merge partial commit <commit>[, seq <seq>]"
 params = [
   { name = "commit", type = "commit_seq" },
-  { name = "seq", type = "commit_seq" },
+  { name = "seq", type = "commit_seq", optional = true },
 ]
 
 [conditions.CANNOT_MERGE_REF]
@@ -1839,9 +1839,9 @@ kind = "usage"
 retry = "never"
 http = 400
 rules = ["CMT-12"]
-message = "invalid commit <commit> summary"
+message = "invalid commit summary[, commit <commit>]"
 params = [
-  { name = "commit", type = "commit_seq" },
+  { name = "commit", type = "commit_seq", optional = true },
 ]
 
 [conditions.INVALID_CONNECTION_STRING]
@@ -2180,9 +2180,9 @@ kind = "usage"
 retry = "never"
 http = 400
 rules = ["CMT-5"]
-message = "invalid idempotency version: commit <commit>[, value <value>]"
+message = "invalid idempotency version[, commit <commit>][, value <value>]"
 params = [
-  { name = "commit", type = "commit_seq" },
+  { name = "commit", type = "commit_seq", optional = true },
   { name = "value", type = "value", optional = true },
 ]
 
@@ -2339,20 +2339,20 @@ kind = "usage"
 retry = "never"
 http = 400
 rules = ["TBL-3"]
-message = "invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>]"
+message = "invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]"
 params = [
-  { name = "partition_field", type = "identifier" },
+  { name = "partition_field", type = "identifier", optional = true },
   { name = "column", type = "identifier", optional = true },
   { name = "type", type = "type_name", optional = true },
   { name = "partition_spec", type = "number", optional = true },
 ]
 
 [conditions.INVALID_PARTITION_FIELD.sub.SOURCE_NOT_PRIMITIVE]
-message = "invalid partition field <partition_field> (source not primitive)[, column <column>][, type <type>][, partition spec <partition_spec>]"
+message = "invalid partition field (source not primitive)[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]"
 params = []
 
 [conditions.INVALID_PARTITION_FIELD.sub.TRANSFORM_TYPE_MISMATCH]
-message = "invalid partition field <partition_field> (transform type mismatch)[, column <column>][, type <type>][, partition spec <partition_spec>]"
+message = "invalid partition field (transform type mismatch)[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]"
 params = []
 
 [conditions.INVALID_PARTITION_FIELD_SYNTAX]
@@ -2521,9 +2521,9 @@ kind = "usage"
 retry = "never"
 http = 400
 rules = ["CMT-11"]
-message = "invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
+message = "invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
 params = [
-  { name = "commit", type = "commit_seq" },
+  { name = "commit", type = "commit_seq", optional = true },
   { name = "table", type = "qualified_name", optional = true },
   { name = "expected", type = "value", optional = true },
   { name = "value", type = "value", optional = true },
@@ -2531,11 +2531,11 @@ params = [
 ]
 
 [conditions.INVALID_REPLACE_COMMIT.sub.UNEXPECTED_CHANGES]
-message = "invalid replace commit <commit> (unexpected changes)[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
+message = "invalid replace commit (unexpected changes)[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
 params = []
 
 [conditions.INVALID_REPLACE_COMMIT.sub.ROW_COUNT_MISMATCH]
-message = "invalid replace commit <commit> (row count mismatch)[, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
+message = "invalid replace commit (row count mismatch)[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]"
 params = []
 
 [conditions.INVALID_RETENTION_SCOPE]
@@ -3091,10 +3091,10 @@ kind = "conflict"
 retry = "transaction"
 http = 409
 rules = ["MRG-1"]
-message = "merge table <table> drop conflict: path <path>[, parent <parent>]"
+message = "merge table <table> drop conflict[, path <path>][, parent <parent>]"
 params = [
   { name = "table", type = "qualified_name" },
-  { name = "path", type = "path" },
+  { name = "path", type = "path", optional = true },
   { name = "parent", type = "ref_name", optional = true },
 ]
 
@@ -3397,6 +3397,30 @@ message = "notebook start failed: <cause>"
 params = [
   { name = "cause", type = "cause" },
 ]
+
+[conditions.NOTEBOOK_UNAVAILABLE]
+class = "boundary"
+area = "jupyterlab"
+sqlstate = "08001"
+kind = "unknown"
+retry = "call"
+http = 503
+message = "notebook unavailable[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.NOTEBOOK_UNAVAILABLE.sub.NOT_RUNNING]
+message = "notebook unavailable (not running)[: <cause>]"
+params = []
+
+[conditions.NOTEBOOK_UNAVAILABLE.sub.CONNECTION_FAILED]
+message = "notebook unavailable (connection failed)[: <cause>]"
+params = []
+
+[conditions.NOTEBOOK_UNAVAILABLE.sub.NO_RESPONSE]
+message = "notebook unavailable (no response)[: <cause>]"
+params = []
 
 [conditions.NOT_NULL_VIOLATION]
 class = "condition"
@@ -4103,20 +4127,20 @@ kind = "usage"
 retry = "never"
 http = 409
 rules = ["RET-7", "RET-8"]
-message = "stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
+message = "stale commit file[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]"
 params = [
   { name = "path", type = "path", optional = true },
-  { name = "value", type = "value" },
-  { name = "expected", type = "value" },
+  { name = "value", type = "value", optional = true },
+  { name = "expected", type = "value", optional = true },
   { name = "expires_at", type = "timestamp", optional = true },
 ]
 
 [conditions.STALE_COMMIT_FILE.sub.INTENT_EXPIRED]
-message = "stale commit file (intent expired): value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
+message = "stale commit file (intent expired)[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]"
 params = []
 
 [conditions.STALE_COMMIT_FILE.sub.QUEUED_FOR_DELETION]
-message = "stale commit file (queued for deletion): value <value>, expected <expected>[, path <path>][, expires at <expires_at>]"
+message = "stale commit file (queued for deletion)[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]"
 params = []
 
 [conditions.STALE_IDEMPOTENCY_VERSION]

@@ -324,14 +324,16 @@ fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> 
         })?;
     if !usable_source(fields, source) {
         return Err(Error::new(
-            InvalidPartitionField::new((term.name.as_deref().unwrap_or(&term.transform)).to_string())
+            InvalidPartitionField::new()
+                .partition_field((term.name.as_deref().unwrap_or(&term.transform)).to_string())
                 .column(source.name.to_string())
                 .source_not_primitive(),
         ));
     }
     if !transform.applies(&source.ty) {
         return Err(Error::new(
-            InvalidPartitionField::new(transform.to_string())
+            InvalidPartitionField::new()
+                .partition_field(transform.to_string())
                 .column(source.name.to_string())
                 .r#type(source.ty.to_string())
                 .transform_type_mismatch(),

@@ -13,6 +13,19 @@ create function visible_table_names(r int, s bigint) returns setof table_name la
    where not (v).dropped;
 $$;
 
+-- Table t as an error names it: its namespace and name at (r, s), dot-separated, or its id when (r, s) does not see it.
+create function table_label(r int, t uuid, s bigint) returns text language plpgsql stable as $$
+begin
+  return coalesce((select array_to_string(v.namespace || v.name, '.') from visible_table_names(r, s) v
+                    where v.table_id = t), t::text);
+end $$;
+
+-- Ref r as an error names it: its name, or its id when there is none.
+create function ref_label(r int) returns text language plpgsql stable as $$
+begin
+  return coalesce((select x.name from ref x where x.ref_id = r), r::text);
+end $$;
+
 create function visible_properties(r int, t uuid, s bigint) returns setof table_property language sql stable as $$
   select (v).* from (
     select distinct on (x.key) x as v

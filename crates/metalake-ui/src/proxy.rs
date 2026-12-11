@@ -14,15 +14,14 @@ use axum::response::Response;
 use hyper_util::rt::TokioIo;
 use tokio::net::TcpStream;
 
+use metalake_errors::NotebookUnavailable;
+
 use crate::notebook::{Notebook, PREFIX};
 
 /// One request under [`PREFIX`], answered by the Notebook's JupyterLab.
 pub(crate) async fn forward(State(notebook): State<Arc<Notebook>>, mut request: Request) -> Response {
     let Some((port, _)) = notebook.reach().await else {
-        return refused(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "JupyterLab is not running: open the Notebook page",
-        );
+        return refused(NotebookUnavailable::new().not_running());
     };
     let bearer = request
         .headers()
@@ -42,16 +41,18 @@ pub(crate) async fn forward(State(notebook): State<Arc<Notebook>>, mut request: 
     let upgrading = request.headers().contains_key(header::UPGRADE);
     let browser = upgrading.then(|| hyper::upgrade::on(&mut request));
 
-    let Ok(stream) = TcpStream::connect(("127.0.0.1", port)).await else {
-        return refused(StatusCode::BAD_GATEWAY, "JupyterLab does not answer");
+    let stream = match TcpStream::connect(("127.0.0.1", port)).await {
+        Ok(stream) => stream,
+        Err(why) => return refused(NotebookUnavailable::new().cause(why.to_string()).connection_failed()),
     };
-    let Ok((mut sender, connection)) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await else {
-        return refused(StatusCode::BAD_GATEWAY, "JupyterLab does not answer");
+    let (mut sender, connection) = match hyper::client::conn::http1::handshake(TokioIo::new(stream)).await {
+        Ok(handshake) => handshake,
+        Err(why) => return refused(NotebookUnavailable::new().cause(why.to_string()).connection_failed()),
     };
     tokio::spawn(connection.with_upgrades());
     let mut response = match sender.send_request(request).await {
         Ok(response) => response,
-        Err(_) => return refused(StatusCode::BAD_GATEWAY, "JupyterLab did not answer"),
+        Err(why) => return refused(NotebookUnavailable::new().cause(why.to_string()).no_response()),
     };
     if response.status() == StatusCode::SWITCHING_PROTOCOLS
         && let Some(browser) = browser
@@ -67,12 +68,15 @@ pub(crate) async fn forward(State(notebook): State<Arc<Notebook>>, mut request: 
     response.map(Body::new)
 }
 
-fn refused(status: StatusCode, message: &str) -> Response {
-    let body = format!(r#"{{"kind":"failed","message":"{message}","retryable":true}}"#);
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = status;
+fn refused(condition: NotebookUnavailable) -> Response {
+    let report = metalake_errors_transport::report::Report::new(condition);
+    let mut response = Response::new(Body::from(metalake_errors_transport::codec::problem::wire(&report)));
+    *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
     let headers = response.headers_mut();
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json"),
+    );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }

@@ -266,14 +266,14 @@ fn every_constructor_builds_its_condition() {
             "cannot drop session ref main",
         ),
         (
-            CannotMergePartialCommit::new(42, 42).into(),
+            CannotMergePartialCommit::new(42).seq(42).into(),
             "CANNOT_MERGE_PARTIAL_COMMIT",
             "cannot merge partial commit 42: seq 42",
         ),
         (
-            CannotMergePartialCommit::new(42, 42).into(),
+            CannotMergePartialCommit::new(42).into(),
             "CANNOT_MERGE_PARTIAL_COMMIT",
-            "cannot merge partial commit 42: seq 42",
+            "cannot merge partial commit 42",
         ),
         (
             CannotMergeRef::new("main")
@@ -2179,14 +2179,14 @@ fn every_constructor_builds_its_condition() {
             "invalid column amount default (unsupported type)",
         ),
         (
-            InvalidCommitSummary::new(42).into(),
+            InvalidCommitSummary::new().commit(42).into(),
             "INVALID_COMMIT_SUMMARY",
-            "invalid commit 42 summary",
+            "invalid commit summary: commit 42",
         ),
         (
-            InvalidCommitSummary::new(42).into(),
+            InvalidCommitSummary::new().into(),
             "INVALID_COMMIT_SUMMARY",
-            "invalid commit 42 summary",
+            "invalid commit summary",
         ),
         (
             InvalidConnectionString::new("x, y: z")
@@ -2725,14 +2725,14 @@ fn every_constructor_builds_its_condition() {
             "invalid iceberg server https://engine.example:8443 url: url https://engine.example:8443",
         ),
         (
-            InvalidIdempotencyVersion::new(42).value("x, y: z").into(),
+            InvalidIdempotencyVersion::new().commit(42).value("x, y: z").into(),
             "INVALID_IDEMPOTENCY_VERSION",
             "invalid idempotency version: commit 42, value x, y: z",
         ),
         (
-            InvalidIdempotencyVersion::new(42).into(),
+            InvalidIdempotencyVersion::new().into(),
             "INVALID_IDEMPOTENCY_VERSION",
-            "invalid idempotency version: commit 42",
+            "invalid idempotency version",
         ),
         (
             InvalidIdempotencyVersionColumn::new("amount").into(),
@@ -2923,48 +2923,51 @@ fn every_constructor_builds_its_condition() {
             "invalid orc arguments: statement select 1",
         ),
         (
-            InvalidPartitionField::new("amount")
+            InvalidPartitionField::new()
+                .partition_field("amount")
                 .column("amount")
                 .r#type("decimal(10,2)")
                 .partition_spec(3)
                 .into(),
             "INVALID_PARTITION_FIELD",
-            "invalid partition field amount: column amount, type decimal(10,2), partition spec 3",
+            "invalid partition field: partition field amount, column amount, type decimal(10,2), partition spec 3",
         ),
         (
-            InvalidPartitionField::new("amount").into(),
+            InvalidPartitionField::new().into(),
             "INVALID_PARTITION_FIELD",
-            "invalid partition field amount",
+            "invalid partition field",
         ),
         (
-            InvalidPartitionField::new("amount")
+            InvalidPartitionField::new()
+                .partition_field("amount")
                 .column("amount")
                 .r#type("decimal(10,2)")
                 .partition_spec(3)
                 .source_not_primitive()
                 .into(),
             "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE",
-            "invalid partition field amount (source not primitive): column amount, type decimal(10,2), partition spec 3",
+            "invalid partition field (source not primitive): partition field amount, column amount, type decimal(10,2), partition spec 3",
         ),
         (
-            InvalidPartitionField::new("amount").source_not_primitive().into(),
+            InvalidPartitionField::new().source_not_primitive().into(),
             "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE",
-            "invalid partition field amount (source not primitive)",
+            "invalid partition field (source not primitive)",
         ),
         (
-            InvalidPartitionField::new("amount")
+            InvalidPartitionField::new()
+                .partition_field("amount")
                 .column("amount")
                 .r#type("decimal(10,2)")
                 .partition_spec(3)
                 .transform_type_mismatch()
                 .into(),
             "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
-            "invalid partition field amount (transform type mismatch): column amount, type decimal(10,2), partition spec 3",
+            "invalid partition field (transform type mismatch): partition field amount, column amount, type decimal(10,2), partition spec 3",
         ),
         (
-            InvalidPartitionField::new("amount").transform_type_mismatch().into(),
+            InvalidPartitionField::new().transform_type_mismatch().into(),
             "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
-            "invalid partition field amount (transform type mismatch)",
+            "invalid partition field (transform type mismatch)",
         ),
         (
             InvalidPartitionFieldSyntax::new("amount")
@@ -3180,22 +3183,24 @@ fn every_constructor_builds_its_condition() {
             "invalid register syntax (missing from): statement select 1",
         ),
         (
-            InvalidReplaceCommit::new(42)
+            InvalidReplaceCommit::new()
+                .commit(42)
                 .table("test.default.orders")
                 .expected("x, y: z")
                 .value("x, y: z")
                 .problems(["a", "b"])
                 .into(),
             "INVALID_REPLACE_COMMIT",
-            "invalid replace commit 42: table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
+            "invalid replace commit: commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
         ),
         (
-            InvalidReplaceCommit::new(42).into(),
+            InvalidReplaceCommit::new().into(),
             "INVALID_REPLACE_COMMIT",
-            "invalid replace commit 42",
+            "invalid replace commit",
         ),
         (
-            InvalidReplaceCommit::new(42)
+            InvalidReplaceCommit::new()
+                .commit(42)
                 .table("test.default.orders")
                 .expected("x, y: z")
                 .value("x, y: z")
@@ -3203,15 +3208,16 @@ fn every_constructor_builds_its_condition() {
                 .unexpected_changes()
                 .into(),
             "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES",
-            "invalid replace commit 42 (unexpected changes): table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
+            "invalid replace commit (unexpected changes): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
         ),
         (
-            InvalidReplaceCommit::new(42).unexpected_changes().into(),
+            InvalidReplaceCommit::new().unexpected_changes().into(),
             "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES",
-            "invalid replace commit 42 (unexpected changes)",
+            "invalid replace commit (unexpected changes)",
         ),
         (
-            InvalidReplaceCommit::new(42)
+            InvalidReplaceCommit::new()
+                .commit(42)
                 .table("test.default.orders")
                 .expected("x, y: z")
                 .value("x, y: z")
@@ -3219,12 +3225,12 @@ fn every_constructor_builds_its_condition() {
                 .row_count_mismatch()
                 .into(),
             "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH",
-            "invalid replace commit 42 (row count mismatch): table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
+            "invalid replace commit (row count mismatch): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
         ),
         (
-            InvalidReplaceCommit::new(42).row_count_mismatch().into(),
+            InvalidReplaceCommit::new().row_count_mismatch().into(),
             "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH",
-            "invalid replace commit 42 (row count mismatch)",
+            "invalid replace commit (row count mismatch)",
         ),
         (
             InvalidRetentionScope::new()
@@ -3888,16 +3894,17 @@ fn every_constructor_builds_its_condition() {
             "merge table test.default.orders definition conflict",
         ),
         (
-            MergeTableDropConflict::new("test.default.orders", "s3://lake/t/f.parquet")
+            MergeTableDropConflict::new("test.default.orders")
+                .path("s3://lake/t/f.parquet")
                 .parent("main")
                 .into(),
             "MERGE_TABLE_DROP_CONFLICT",
             "merge table test.default.orders drop conflict: path s3://lake/t/f.parquet, parent main",
         ),
         (
-            MergeTableDropConflict::new("test.default.orders", "s3://lake/t/f.parquet").into(),
+            MergeTableDropConflict::new("test.default.orders").into(),
             "MERGE_TABLE_DROP_CONFLICT",
-            "merge table test.default.orders drop conflict: path s3://lake/t/f.parquet",
+            "merge table test.default.orders drop conflict",
         ),
         (
             MergeTableNameConflict::new("test.default.orders")
@@ -4205,6 +4212,57 @@ fn every_constructor_builds_its_condition() {
             NotebookStartFailed::new("connection reset: retried, gave up").into(),
             "NOTEBOOK_START_FAILED",
             "notebook start failed: connection reset: retried, gave up",
+        ),
+        (
+            NotebookUnavailable::new()
+                .cause("connection reset: retried, gave up")
+                .into(),
+            "NOTEBOOK_UNAVAILABLE",
+            "notebook unavailable: connection reset: retried, gave up",
+        ),
+        (
+            NotebookUnavailable::new().into(),
+            "NOTEBOOK_UNAVAILABLE",
+            "notebook unavailable",
+        ),
+        (
+            NotebookUnavailable::new()
+                .cause("connection reset: retried, gave up")
+                .not_running()
+                .into(),
+            "NOTEBOOK_UNAVAILABLE.NOT_RUNNING",
+            "notebook unavailable (not running): connection reset: retried, gave up",
+        ),
+        (
+            NotebookUnavailable::new().not_running().into(),
+            "NOTEBOOK_UNAVAILABLE.NOT_RUNNING",
+            "notebook unavailable (not running)",
+        ),
+        (
+            NotebookUnavailable::new()
+                .cause("connection reset: retried, gave up")
+                .connection_failed()
+                .into(),
+            "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED",
+            "notebook unavailable (connection failed): connection reset: retried, gave up",
+        ),
+        (
+            NotebookUnavailable::new().connection_failed().into(),
+            "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED",
+            "notebook unavailable (connection failed)",
+        ),
+        (
+            NotebookUnavailable::new()
+                .cause("connection reset: retried, gave up")
+                .no_response()
+                .into(),
+            "NOTEBOOK_UNAVAILABLE.NO_RESPONSE",
+            "notebook unavailable (no response): connection reset: retried, gave up",
+        ),
+        (
+            NotebookUnavailable::new().no_response().into(),
+            "NOTEBOOK_UNAVAILABLE.NO_RESPONSE",
+            "notebook unavailable (no response)",
         ),
         (
             NotNullViolation::new("amount").into(),
@@ -4986,21 +5044,21 @@ fn every_constructor_builds_its_condition() {
             "session amount point read only: operation amount, ref main",
         ),
         (
-            StaleCommitFile::new("x, y: z", "x, y: z")
+            StaleCommitFile::new()
                 .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .expected("x, y: z")
                 .expires_at("2026-12-08T10:00:00Z")
                 .into(),
             "STALE_COMMIT_FILE",
             "stale commit file: value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
         ),
+        (StaleCommitFile::new().into(), "STALE_COMMIT_FILE", "stale commit file"),
         (
-            StaleCommitFile::new("x, y: z", "x, y: z").into(),
-            "STALE_COMMIT_FILE",
-            "stale commit file: value x, y: z, expected x, y: z",
-        ),
-        (
-            StaleCommitFile::new("x, y: z", "x, y: z")
+            StaleCommitFile::new()
                 .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .expected("x, y: z")
                 .expires_at("2026-12-08T10:00:00Z")
                 .intent_expired()
                 .into(),
@@ -5008,13 +5066,15 @@ fn every_constructor_builds_its_condition() {
             "stale commit file (intent expired): value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
         ),
         (
-            StaleCommitFile::new("x, y: z", "x, y: z").intent_expired().into(),
+            StaleCommitFile::new().intent_expired().into(),
             "STALE_COMMIT_FILE.INTENT_EXPIRED",
-            "stale commit file (intent expired): value x, y: z, expected x, y: z",
+            "stale commit file (intent expired)",
         ),
         (
-            StaleCommitFile::new("x, y: z", "x, y: z")
+            StaleCommitFile::new()
                 .path("s3://lake/t/f.parquet")
+                .value("x, y: z")
+                .expected("x, y: z")
                 .expires_at("2026-12-08T10:00:00Z")
                 .queued_for_deletion()
                 .into(),
@@ -5022,9 +5082,9 @@ fn every_constructor_builds_its_condition() {
             "stale commit file (queued for deletion): value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
         ),
         (
-            StaleCommitFile::new("x, y: z", "x, y: z").queued_for_deletion().into(),
+            StaleCommitFile::new().queued_for_deletion().into(),
             "STALE_COMMIT_FILE.QUEUED_FOR_DELETION",
-            "stale commit file (queued for deletion): value x, y: z, expected x, y: z",
+            "stale commit file (queued for deletion)",
         ),
         (
             StaleIdempotencyVersion::new("x, y: z", "3").column("amount").into(),

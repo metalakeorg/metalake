@@ -48,7 +48,10 @@ describe("status", () => {
   });
 
   it("is unauthorized without the run's token", async () => {
-    const { api } = server(401, { kind: "usage", message: "no token", retryable: false });
+    const { api } = server(
+      401,
+      problem("UI_ACCESS_DENIED.MISSING_CREDENTIAL", "usage", "ui 127.0.0.1:4173 access denied (missing credential)"),
+    );
     await expect(status(api)).rejects.toBeInstanceOf(Unauthorized);
   });
 });

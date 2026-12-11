@@ -151,7 +151,7 @@ end $$;
 -- adds them, since what says that a field came later is its first version, which collection takes.
 create function added_field_errors(r int, t uuid, s bigint, added int[]) returns setof text language sql stable as $$
   with fs as (select array(select f from visible_fields(r, t, s) f) as all_fields)
-  select format('TYP-5: required field %s was added without defaults', f.field_id)
+  select problem(format('TYP-5: required field %s was added without defaults', f.field_id), 'MISSING_COLUMN_DEFAULT', jsonb_build_object('table', table_label(r, t, s)))
     from fs, unnest(fs.all_fields) f
    where f.field_id = any (added) and f.required and (f.initial_default is null or f.write_default is null)
      and (f.parent_field_id is null or (ancestor_types(fs.all_fields, f.field_id))[1] = 'struct');
@@ -164,41 +164,41 @@ begin
   return query select problem(format('TYP-1: field %s has type %s', f.field_id, f.type), 'INVALID_FIELD_TYPE', jsonb_build_object('field', (f.field_id)::text, 'type', (f.type)::text))
     from unnest(fs) f where canonical_type(f.type) is distinct from f.type;
 
-  return query select format('TYP-2: field %s has no visible struct, list or map parent', f.field_id)
+  return query select problem(format('TYP-2: field %s has no visible struct, list or map parent', f.field_id), 'FIELD_PARENT_NOT_FOUND', jsonb_build_object('field', f.field_id::text, 'table', table_label(r, t, s)))
     from unnest(fs) f where f.parent_field_id is not null and not exists (
       select 1 from unnest(fs) p where p.field_id = f.parent_field_id and p.type in ('struct', 'list', 'map'));
-  return query select format('TYP-2: %s %s has children %s', p.type, p.field_id, k.names)
+  return query select problem(format('TYP-2: %s %s has children %s', p.type, p.field_id, k.names), 'FIELD_PARENT_NOT_FOUND', jsonb_build_object('field', p.field_id::text, 'table', table_label(r, t, s), 'type', p.type::text))
     from unnest(fs) p, lateral (
       select coalesce(array_agg(c.name order by c.name), '{}') as names from unnest(fs) c
        where c.parent_field_id = p.field_id) k
    where (p.type = 'list' and k.names <> '{element}')
       or (p.type = 'map' and k.names <> '{key,value}')
       or (p.type not in ('struct', 'list', 'map') and k.names <> '{}');
-  return query select format('TYP-2: the key of map %s is optional', c.parent_field_id)
+  return query select problem(format('TYP-2: the key of map %s is optional', c.parent_field_id), 'FIELD_PARENT_NOT_FOUND', jsonb_build_object('field', c.parent_field_id::text, 'table', table_label(r, t, s)))
     from unnest(fs) c join unnest(fs) p on p.field_id = c.parent_field_id
    where p.type = 'map' and c.name = 'key' and not c.required;
-  return query select format('TYP-2: fields under %s share a name or a position',
-                             coalesce(f.parent_field_id::text, 'the table'))
+  return query select problem(format('TYP-2: fields under %s share a name or a position',
+                             coalesce(f.parent_field_id::text, 'the table')), 'FIELD_PARENT_NOT_FOUND', jsonb_build_object('field', coalesce(f.parent_field_id::text, 'the table'), 'table', table_label(r, t, s)))
     from unnest(fs) f group by f.parent_field_id
    having count(distinct f.name) < count(*) or count(distinct f.position) < count(*);
-  return query select format('TYP-2: field id %s is out of range', f.field_id)
+  return query select problem(format('TYP-2: field id %s is out of range', f.field_id), 'FIELD_PARENT_NOT_FOUND', jsonb_build_object('field', f.field_id::text, 'table', table_label(r, t, s)))
     from unnest(fs) f where f.field_id not between 1 and 2147483447;
 
-  return query select format('TYP-5: field %s, in a list or a map, has a default', c.field_id)
+  return query select problem(format('TYP-5: field %s, in a list or a map, has a default', c.field_id), 'MISSING_COLUMN_DEFAULT', jsonb_build_object('table', table_label(r, t, s)))
     from unnest(fs) c join unnest(fs) p on p.field_id = c.parent_field_id
    where p.type in ('list', 'map') and (c.initial_default is not null or c.write_default is not null);
-  return query select format('TYP-5: the initial default of field %s changed', x.field_id)
+  return query select problem(format('TYP-5: the initial default of field %s changed', x.field_id), 'MISSING_COLUMN_DEFAULT', jsonb_build_object('table', table_label(r, t, s)))
     from field x where x.table_id = t group by x.field_id
    having count(distinct coalesce(x.initial_default::text, '')) > 1;
-  return query select format('TYP-5: field %s of type %s must be optional with null defaults', f.field_id, f.type)
+  return query select problem(format('TYP-5: field %s of type %s must be optional with null defaults', f.field_id, f.type), 'MISSING_COLUMN_DEFAULT', jsonb_build_object('table', table_label(r, t, s), 'type', f.type::text))
     from unnest(fs) f
    where base_type(f.type) in ('unknown', 'variant', 'geometry', 'geography')
      and (f.initial_default is not null or f.write_default is not null or (f.type = 'unknown' and f.required));
-  return query select format('TYP-5: a default of field %s is not a %s', f.field_id, f.type)
+  return query select problem(format('TYP-5: a default of field %s is not a %s', f.field_id, f.type), 'MISSING_COLUMN_DEFAULT', jsonb_build_object('table', table_label(r, t, s), 'type', f.type::text))
     from unnest(fs) f
    where not (default_shape_ok(f.type, f.initial_default) and default_shape_ok(f.type, f.write_default));
 
-  return query select format('TBL-3: spec %s has more than one list of fields', x.spec_id)
+  return query select problem(format('TBL-3: spec %s has more than one list of fields', x.spec_id), 'INVALID_PARTITION_FIELD', jsonb_build_object('partition_spec', x.spec_id::text))
     from partition_spec x where x.table_id = t group by x.spec_id having count(distinct x.fields) > 1;
   return query select problem(format('TBL-3: partition field %s is invalid', pf), 'INVALID_PARTITION_FIELD', jsonb_build_object('partition_field', (pf) ->> 'field_id'))
     from default_spec(r, t, s) p, jsonb_array_elements(p.fields) pf
@@ -210,7 +210,8 @@ begin
 
   return query select problem(format('TBL-4: sort order %s has more than one list of fields', x.sort_order_id), 'INVALID_SORT_ORDER', jsonb_build_object('sort_order', (x.sort_order_id)::text))
     from sort_order x where x.table_id = t group by x.sort_order_id having count(distinct x.fields) > 1;
-  return query select format('TBL-4: sort field %s is invalid', sf)
+  return query select problem(format('TBL-4: sort field %s is invalid', sf), 'INVALID_SORT_ORDER',
+                             jsonb_build_object('sort_order', o.sort_order_id::text))
     from default_sort_order(r, t, s) o, jsonb_array_elements(o.fields) sf
    where jsonb_array_length(sf -> 'source_ids') <> 1
       or sf ->> 'direction' is distinct from 'asc' and sf ->> 'direction' is distinct from 'desc'

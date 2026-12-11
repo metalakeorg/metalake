@@ -264,7 +264,7 @@ class CannotDropSessionRef(UsageError):
 
 
 class CannotMergePartialCommit(UsageError):
-    """CANNOT_MERGE_PARTIAL_COMMIT: cannot merge partial commit <commit>: seq <seq>
+    """CANNOT_MERGE_PARTIAL_COMMIT: cannot merge partial commit <commit>[, seq <seq>]
 
     SQLSTATE 55000 · usage · never retried · HTTP 409.
     """
@@ -1356,7 +1356,7 @@ class InvalidColumnDefault(UsageError):
 
 
 class InvalidCommitSummary(UsageError):
-    """INVALID_COMMIT_SUMMARY: invalid commit <commit> summary
+    """INVALID_COMMIT_SUMMARY: invalid commit summary[, commit <commit>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     """
@@ -1601,7 +1601,7 @@ class InvalidIcebergServerUrl(UsageError):
 
 
 class InvalidIdempotencyVersion(UsageError):
-    """INVALID_IDEMPOTENCY_VERSION: invalid idempotency version: commit <commit>[, value <value>]
+    """INVALID_IDEMPOTENCY_VERSION: invalid idempotency version[, commit <commit>][, value <value>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     """
@@ -1737,7 +1737,7 @@ class InvalidOrcArguments(UsageError):
 
 
 class InvalidPartitionField(UsageError):
-    """INVALID_PARTITION_FIELD: invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>]
+    """INVALID_PARTITION_FIELD: invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>]
 
     SQLSTATE 42P16 · usage · never retried · HTTP 400.
     Subconditions: SOURCE_NOT_PRIMITIVE, TRANSFORM_TYPE_MISMATCH.
@@ -1874,7 +1874,7 @@ class InvalidRegisterSyntax(UsageError):
 
 
 class InvalidReplaceCommit(UsageError):
-    """INVALID_REPLACE_COMMIT: invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>]
+    """INVALID_REPLACE_COMMIT: invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]
 
     SQLSTATE 22023 · usage · never retried · HTTP 400.
     Subconditions: UNEXPECTED_CHANGES, ROW_COUNT_MISMATCH.
@@ -2360,7 +2360,7 @@ class MergeTableDefinitionConflict(ConflictError):
 
 
 class MergeTableDropConflict(ConflictError):
-    """MERGE_TABLE_DROP_CONFLICT: merge table <table> drop conflict: path <path>[, parent <parent>]
+    """MERGE_TABLE_DROP_CONFLICT: merge table <table> drop conflict[, path <path>][, parent <parent>]
 
     SQLSTATE 40001 · conflict · retry the transaction · HTTP 409.
     """
@@ -2651,6 +2651,20 @@ class NotebookStartFailed(MetaLakeError):
     sqlstate: ClassVar[str] = "58000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
+    class_: ClassVar[str] = "boundary"
+
+
+class NotebookUnavailable(UnknownOutcomeError):
+    """NOTEBOOK_UNAVAILABLE: notebook unavailable[: <cause>]
+
+    SQLSTATE 08001 · unknown · retry the call · HTTP 503 · boundary.
+    Subconditions: NOT_RUNNING, CONNECTION_FAILED, NO_RESPONSE.
+    """
+
+    name: ClassVar[str] = "NOTEBOOK_UNAVAILABLE"
+    sqlstate: ClassVar[str] = "08001"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
     class_: ClassVar[str] = "boundary"
 
 
@@ -3254,7 +3268,7 @@ class SessionPointReadOnly(UsageError):
 
 
 class StaleCommitFile(UsageError):
-    """STALE_COMMIT_FILE: stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>]
+    """STALE_COMMIT_FILE: stale commit file[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>]
 
     SQLSTATE 55000 · usage · never retried · HTTP 409.
     Subconditions: INTENT_EXPIRED, QUEUED_FOR_DELETION.
@@ -4244,6 +4258,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "NAMESPACE_STATE_MISMATCH": NamespaceStateMismatch,
     "NAME_MAPPING_NOT_FOUND": NameMappingNotFound,
     "NOTEBOOK_START_FAILED": NotebookStartFailed,
+    "NOTEBOOK_UNAVAILABLE": NotebookUnavailable,
     "NOT_NULL_VIOLATION": NotNullViolation,
     "PARENT_REF_NOT_FOUND": ParentRefNotFound,
     "PARQUET_READ_FAILED": ParquetReadFailed,
@@ -4551,6 +4566,7 @@ __all__ = [
     "NamespaceStateMismatch",
     "NotNullViolation",
     "NotebookStartFailed",
+    "NotebookUnavailable",
     "ParentRefNotFound",
     "ParquetReadFailed",
     "ParquetWriteFailed",

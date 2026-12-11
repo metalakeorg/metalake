@@ -128,10 +128,10 @@ export interface CannotDropSessionRef {
   params: { ref: string };
 }
 
-/** `CANNOT_MERGE_PARTIAL_COMMIT`: cannot merge partial commit <commit>: seq <seq> */
+/** `CANNOT_MERGE_PARTIAL_COMMIT`: cannot merge partial commit <commit>[, seq <seq>] */
 export interface CannotMergePartialCommit {
   condition: 'CANNOT_MERGE_PARTIAL_COMMIT';
-  params: { commit: string; seq: string };
+  params: { commit: string; seq?: string };
 }
 
 /** `CANNOT_MERGE_REF`: cannot merge ref <ref>[, branch <branch>][, parent <parent>][, path <path>] */
@@ -693,10 +693,10 @@ export interface InvalidColumnDefault {
   params: { column: string; type?: string };
 }
 
-/** `INVALID_COMMIT_SUMMARY`: invalid commit <commit> summary */
+/** `INVALID_COMMIT_SUMMARY`: invalid commit summary[, commit <commit>] */
 export interface InvalidCommitSummary {
   condition: 'INVALID_COMMIT_SUMMARY';
-  params: { commit: string };
+  params: { commit?: string };
 }
 
 /** `INVALID_CONNECTION_STRING`: invalid connection string <connection_string>[, part <part>][, value <value>] */
@@ -833,10 +833,10 @@ export interface InvalidIcebergServerUrl {
   params: { server: string; url: string };
 }
 
-/** `INVALID_IDEMPOTENCY_VERSION`: invalid idempotency version: commit <commit>[, value <value>] */
+/** `INVALID_IDEMPOTENCY_VERSION`: invalid idempotency version[, commit <commit>][, value <value>] */
 export interface InvalidIdempotencyVersion {
   condition: 'INVALID_IDEMPOTENCY_VERSION';
-  params: { commit: string; value?: string };
+  params: { commit?: string; value?: string };
 }
 
 /** `INVALID_IDEMPOTENCY_VERSION_COLUMN`: invalid idempotency version column <column> */
@@ -905,13 +905,13 @@ export interface InvalidOrcArguments {
   params: { statement: string };
 }
 
-/** `INVALID_PARTITION_FIELD`: invalid partition field <partition_field>[, column <column>][, type <type>][, partition spec <partition_spec>] */
+/** `INVALID_PARTITION_FIELD`: invalid partition field[, partition field <partition_field>][, column <column>][, type <type>][, partition spec <partition_spec>] */
 export interface InvalidPartitionField {
   condition:
     | 'INVALID_PARTITION_FIELD'
     | 'INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE'
     | 'INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH';
-  params: { partition_field: string; column?: string; type?: string; partition_spec?: string };
+  params: { partition_field?: string; column?: string; type?: string; partition_spec?: string };
 }
 
 /** `INVALID_PARTITION_FIELD_SYNTAX`: invalid partition field <partition_field> syntax[, found <found>][, expected <expected>][, function <function>][: <cause>] */
@@ -980,13 +980,13 @@ export interface InvalidRegisterSyntax {
   params: { statement: string; clause?: string };
 }
 
-/** `INVALID_REPLACE_COMMIT`: invalid replace commit <commit>[, table <table>][, expected <expected>][, value <value>][, problems <problems>] */
+/** `INVALID_REPLACE_COMMIT`: invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>] */
 export interface InvalidReplaceCommit {
   condition:
     | 'INVALID_REPLACE_COMMIT'
     | 'INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES'
     | 'INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH';
-  params: { commit: string; table?: string; expected?: string; value?: string; problems?: string };
+  params: { commit?: string; table?: string; expected?: string; value?: string; problems?: string };
 }
 
 /** `INVALID_RETENTION_SCOPE`: invalid retention scope[, retention <retention>] */
@@ -1226,10 +1226,10 @@ export interface MergeTableDefinitionConflict {
   params: { table: string; part?: string; scope?: string };
 }
 
-/** `MERGE_TABLE_DROP_CONFLICT`: merge table <table> drop conflict: path <path>[, parent <parent>] */
+/** `MERGE_TABLE_DROP_CONFLICT`: merge table <table> drop conflict[, path <path>][, parent <parent>] */
 export interface MergeTableDropConflict {
   condition: 'MERGE_TABLE_DROP_CONFLICT';
-  params: { table: string; path: string; parent?: string };
+  params: { table: string; path?: string; parent?: string };
 }
 
 /** `MERGE_TABLE_NAME_CONFLICT`: merge table <table> name conflict[, scope <scope>] */
@@ -1366,6 +1366,16 @@ export interface NameMappingNotFound {
 export interface NotebookStartFailed {
   condition: 'NOTEBOOK_START_FAILED';
   params: { cause: string };
+}
+
+/** `NOTEBOOK_UNAVAILABLE`: notebook unavailable[: <cause>] */
+export interface NotebookUnavailable {
+  condition:
+    | 'NOTEBOOK_UNAVAILABLE'
+    | 'NOTEBOOK_UNAVAILABLE.NOT_RUNNING'
+    | 'NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED'
+    | 'NOTEBOOK_UNAVAILABLE.NO_RESPONSE';
+  params: { cause?: string };
 }
 
 /** `NOT_NULL_VIOLATION`: not null violation: column <column> */
@@ -1667,13 +1677,13 @@ export interface SessionPointReadOnly {
   params: { session: string; operation: string; ref: string };
 }
 
-/** `STALE_COMMIT_FILE`: stale commit file: value <value>, expected <expected>[, path <path>][, expires at <expires_at>] */
+/** `STALE_COMMIT_FILE`: stale commit file[, value <value>][, expected <expected>][, path <path>][, expires at <expires_at>] */
 export interface StaleCommitFile {
   condition:
     | 'STALE_COMMIT_FILE'
     | 'STALE_COMMIT_FILE.INTENT_EXPIRED'
     | 'STALE_COMMIT_FILE.QUEUED_FOR_DELETION';
-  params: { path?: string; value: string; expected: string; expires_at?: string };
+  params: { path?: string; value?: string; expected?: string; expires_at?: string };
 }
 
 /** `STALE_IDEMPOTENCY_VERSION`: stale idempotency version: value <value>, highest <highest>[, column <column>] */
@@ -2252,6 +2262,7 @@ export type Condition =
   | NamespaceStateMismatch
   | NameMappingNotFound
   | NotebookStartFailed
+  | NotebookUnavailable
   | NotNullViolation
   | ParentRefNotFound
   | ParquetReadFailed
@@ -2556,6 +2567,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'NAMESPACE_STATE_MISMATCH',
   'NAME_MAPPING_NOT_FOUND',
   'NOTEBOOK_START_FAILED',
+  'NOTEBOOK_UNAVAILABLE',
   'NOT_NULL_VIOLATION',
   'PARENT_REF_NOT_FOUND',
   'PARQUET_READ_FAILED',

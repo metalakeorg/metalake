@@ -353,8 +353,8 @@
    "sqlstate": "55000",
    "estado": "activo",
    "firma": {
-    "seq": "commit_seq!",
-    "commit": "commit_seq!"
+    "commit": "commit_seq!",
+    "seq": "commit_seq"
    }
   },
   "CANNOT_MERGE_REF": {
@@ -3134,7 +3134,7 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "commit": "commit_seq!"
+    "commit": "commit_seq"
    }
   },
   "INVALID_CONNECTION_STRING": {
@@ -3721,8 +3721,8 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
-    "value": "value",
-    "commit": "commit_seq!"
+    "commit": "commit_seq",
+    "value": "value"
    }
   },
   "INVALID_IDEMPOTENCY_VERSION_COLUMN": {
@@ -3964,7 +3964,7 @@
    "sqlstate": "42P16",
    "estado": "activo",
    "firma": {
-    "partition_field": "identifier!",
+    "partition_field": "identifier",
     "column": "identifier",
     "type": "type_name",
     "partition_spec": "number"
@@ -4269,10 +4269,10 @@
    "sqlstate": "22023",
    "estado": "activo",
    "firma": {
+    "commit": "commit_seq",
     "table": "qualified_name",
     "expected": "value",
     "value": "value",
-    "commit": "commit_seq!",
     "problems": "list"
    }
   },
@@ -5133,8 +5133,8 @@
    "estado": "activo",
    "firma": {
     "table": "qualified_name!",
-    "parent": "ref_name",
-    "path": "path!"
+    "path": "path",
+    "parent": "ref_name"
    }
   },
   "MERGE_TABLE_NAME_CONFLICT": {
@@ -5547,6 +5547,38 @@
     "cause": "cause!"
    },
    "firma_provisional": true
+  },
+  "NOTEBOOK_UNAVAILABLE": {
+   "tipo": "frontera",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause"
+   },
+   "firma_provisional": true
+  },
+  "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
+  },
+  "NOTEBOOK_UNAVAILABLE.NOT_RUNNING": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
+  },
+  "NOTEBOOK_UNAVAILABLE.NO_RESPONSE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "08001",
+   "estado": "activo"
   },
   "NOT_NULL_VIOLATION": {
    "tipo": "condicion",
@@ -6541,9 +6573,9 @@
    "estado": "activo",
    "firma": {
     "path": "path",
-    "expires_at": "timestamp",
-    "value": "value!",
-    "expected": "value!"
+    "value": "value",
+    "expected": "value",
+    "expires_at": "timestamp"
    }
   },
   "STALE_COMMIT_FILE.INTENT_EXPIRED": {

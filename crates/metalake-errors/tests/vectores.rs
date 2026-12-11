@@ -265,8 +265,8 @@ const CASES: &[Case] = &[
     ),
     (
         "CANNOT_MERGE_PARTIAL_COMMIT",
-        &[("commit", "42"), ("seq", "42")],
-        "cannot merge partial commit 42: seq 42",
+        &[("commit", "42")],
+        "cannot merge partial commit 42",
     ),
     (
         "CANNOT_MERGE_REF",
@@ -2185,13 +2185,9 @@ const CASES: &[Case] = &[
     (
         "INVALID_COMMIT_SUMMARY",
         &[("commit", "42")],
-        "invalid commit 42 summary",
+        "invalid commit summary: commit 42",
     ),
-    (
-        "INVALID_COMMIT_SUMMARY",
-        &[("commit", "42")],
-        "invalid commit 42 summary",
-    ),
+    ("INVALID_COMMIT_SUMMARY", &[], "invalid commit summary"),
     (
         "INVALID_CONNECTION_STRING",
         &[
@@ -2744,11 +2740,7 @@ const CASES: &[Case] = &[
         &[("commit", "42"), ("value", "x, y: z")],
         "invalid idempotency version: commit 42, value x, y: z",
     ),
-    (
-        "INVALID_IDEMPOTENCY_VERSION",
-        &[("commit", "42")],
-        "invalid idempotency version: commit 42",
-    ),
+    ("INVALID_IDEMPOTENCY_VERSION", &[], "invalid idempotency version"),
     (
         "INVALID_IDEMPOTENCY_VERSION_COLUMN",
         &[("column", "amount")],
@@ -2942,13 +2934,9 @@ const CASES: &[Case] = &[
             ("type", "decimal(10,2)"),
             ("partition_spec", "3"),
         ],
-        "invalid partition field amount: column amount, type decimal(10,2), partition spec 3",
+        "invalid partition field: partition field amount, column amount, type decimal(10,2), partition spec 3",
     ),
-    (
-        "INVALID_PARTITION_FIELD",
-        &[("partition_field", "amount")],
-        "invalid partition field amount",
-    ),
+    ("INVALID_PARTITION_FIELD", &[], "invalid partition field"),
     (
         "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE",
         &[
@@ -2957,12 +2945,12 @@ const CASES: &[Case] = &[
             ("type", "decimal(10,2)"),
             ("partition_spec", "3"),
         ],
-        "invalid partition field amount (source not primitive): column amount, type decimal(10,2), partition spec 3",
+        "invalid partition field (source not primitive): partition field amount, column amount, type decimal(10,2), partition spec 3",
     ),
     (
         "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE",
-        &[("partition_field", "amount")],
-        "invalid partition field amount (source not primitive)",
+        &[],
+        "invalid partition field (source not primitive)",
     ),
     (
         "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
@@ -2972,12 +2960,12 @@ const CASES: &[Case] = &[
             ("type", "decimal(10,2)"),
             ("partition_spec", "3"),
         ],
-        "invalid partition field amount (transform type mismatch): column amount, type decimal(10,2), partition spec 3",
+        "invalid partition field (transform type mismatch): partition field amount, column amount, type decimal(10,2), partition spec 3",
     ),
     (
         "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
-        &[("partition_field", "amount")],
-        "invalid partition field amount (transform type mismatch)",
+        &[],
+        "invalid partition field (transform type mismatch)",
     ),
     (
         "INVALID_PARTITION_FIELD_SYNTAX",
@@ -3177,13 +3165,9 @@ const CASES: &[Case] = &[
             ("value", "x, y: z"),
             ("problems", "[\"a\",\"b\"]"),
         ],
-        "invalid replace commit 42: table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
+        "invalid replace commit: commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
     ),
-    (
-        "INVALID_REPLACE_COMMIT",
-        &[("commit", "42")],
-        "invalid replace commit 42",
-    ),
+    ("INVALID_REPLACE_COMMIT", &[], "invalid replace commit"),
     (
         "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES",
         &[
@@ -3193,12 +3177,12 @@ const CASES: &[Case] = &[
             ("value", "x, y: z"),
             ("problems", "[\"a\",\"b\"]"),
         ],
-        "invalid replace commit 42 (unexpected changes): table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
+        "invalid replace commit (unexpected changes): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
     ),
     (
         "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES",
-        &[("commit", "42")],
-        "invalid replace commit 42 (unexpected changes)",
+        &[],
+        "invalid replace commit (unexpected changes)",
     ),
     (
         "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH",
@@ -3209,12 +3193,12 @@ const CASES: &[Case] = &[
             ("value", "x, y: z"),
             ("problems", "[\"a\",\"b\"]"),
         ],
-        "invalid replace commit 42 (row count mismatch): table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
+        "invalid replace commit (row count mismatch): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
     ),
     (
         "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH",
-        &[("commit", "42")],
-        "invalid replace commit 42 (row count mismatch)",
+        &[],
+        "invalid replace commit (row count mismatch)",
     ),
     (
         "INVALID_RETENTION_SCOPE",
@@ -3851,8 +3835,8 @@ const CASES: &[Case] = &[
     ),
     (
         "MERGE_TABLE_DROP_CONFLICT",
-        &[("table", "test.default.orders"), ("path", "s3://lake/t/f.parquet")],
-        "merge table test.default.orders drop conflict: path s3://lake/t/f.parquet",
+        &[("table", "test.default.orders")],
+        "merge table test.default.orders drop conflict",
     ),
     (
         "MERGE_TABLE_NAME_CONFLICT",
@@ -4145,6 +4129,42 @@ const CASES: &[Case] = &[
         "NOTEBOOK_START_FAILED",
         &[("cause", "connection reset: retried, gave up")],
         "notebook start failed: connection reset: retried, gave up",
+    ),
+    (
+        "NOTEBOOK_UNAVAILABLE",
+        &[("cause", "connection reset: retried, gave up")],
+        "notebook unavailable: connection reset: retried, gave up",
+    ),
+    ("NOTEBOOK_UNAVAILABLE", &[], "notebook unavailable"),
+    (
+        "NOTEBOOK_UNAVAILABLE.NOT_RUNNING",
+        &[("cause", "connection reset: retried, gave up")],
+        "notebook unavailable (not running): connection reset: retried, gave up",
+    ),
+    (
+        "NOTEBOOK_UNAVAILABLE.NOT_RUNNING",
+        &[],
+        "notebook unavailable (not running)",
+    ),
+    (
+        "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED",
+        &[("cause", "connection reset: retried, gave up")],
+        "notebook unavailable (connection failed): connection reset: retried, gave up",
+    ),
+    (
+        "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED",
+        &[],
+        "notebook unavailable (connection failed)",
+    ),
+    (
+        "NOTEBOOK_UNAVAILABLE.NO_RESPONSE",
+        &[("cause", "connection reset: retried, gave up")],
+        "notebook unavailable (no response): connection reset: retried, gave up",
+    ),
+    (
+        "NOTEBOOK_UNAVAILABLE.NO_RESPONSE",
+        &[],
+        "notebook unavailable (no response)",
     ),
     (
         "NOT_NULL_VIOLATION",
@@ -4975,11 +4995,7 @@ const CASES: &[Case] = &[
         ],
         "stale commit file: value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
     ),
-    (
-        "STALE_COMMIT_FILE",
-        &[("value", "x, y: z"), ("expected", "x, y: z")],
-        "stale commit file: value x, y: z, expected x, y: z",
-    ),
+    ("STALE_COMMIT_FILE", &[], "stale commit file"),
     (
         "STALE_COMMIT_FILE.INTENT_EXPIRED",
         &[
@@ -4992,8 +5008,8 @@ const CASES: &[Case] = &[
     ),
     (
         "STALE_COMMIT_FILE.INTENT_EXPIRED",
-        &[("value", "x, y: z"), ("expected", "x, y: z")],
-        "stale commit file (intent expired): value x, y: z, expected x, y: z",
+        &[],
+        "stale commit file (intent expired)",
     ),
     (
         "STALE_COMMIT_FILE.QUEUED_FOR_DELETION",
@@ -5007,8 +5023,8 @@ const CASES: &[Case] = &[
     ),
     (
         "STALE_COMMIT_FILE.QUEUED_FOR_DELETION",
-        &[("value", "x, y: z"), ("expected", "x, y: z")],
-        "stale commit file (queued for deletion): value x, y: z, expected x, y: z",
+        &[],
+        "stale commit file (queued for deletion)",
     ),
     (
         "STALE_IDEMPOTENCY_VERSION",

@@ -90,3 +90,10 @@ begin
     perform pg_advisory_xact_lock_shared(hashtext('@schema@ namespaces'), hashtext(r || ' ' || array_to_string(ns, '.')));
   end if;
 end $$;
+
+-- File fid of table t as an error names it: its path, or its id when it has none (an inline file) or is unknown.
+create function @schema@.file_label(t uuid, fid bigint) returns text language plpgsql stable as $$
+begin
+  return coalesce((select f.path from data_file f where f.table_id = t and f.file_id = fid and f.path is not null
+                    order by f.begin_seq desc limit 1), fid::text);
+end $$;

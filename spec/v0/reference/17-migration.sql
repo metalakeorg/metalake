@@ -18,7 +18,8 @@ begin
   perform 1 from ref where ref_id = 1 for update;
   v := coalesce((select value from meta where key = 'writer_version'), '0');
   if v not in ('0', '1', '2', '3', '4') then
-    raise exception 'metalake unsupported: writer_version %', v using errcode = '0A000';
+    raise exception 'metalake unsupported: writer_version %', v using errcode = '0A000',
+      detail = jsonb_build_object('condition', 'UNSUPPORTED_WRITER_VERSION', 'params', jsonb_build_object('catalog', current_schema(), 'value', v))::text;
   end if;
   if v = '4' then
     return null;
