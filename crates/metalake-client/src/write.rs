@@ -301,7 +301,9 @@ impl Lake {
         let schema = table.schema().clone();
         if let Some(unknown) = on.iter().find(|k| schema.column_with_name(k).is_none()) {
             return Err(Error::new(
-                ColumnNotFound::new(unknown, schema.to_string()).path(path.to_string()),
+                ColumnNotFound::new(unknown)
+                    .table(schema.to_string())
+                    .path(path.to_string()),
             ));
         }
         let adapter = Adapter::new(given, &schema)?;

@@ -293,8 +293,9 @@ fn datafusions_own_errors() {
     };
     let r = report(datafusion::decode(field(Some("demo.t"))).expect("decodes"));
     assert_eq!(r.to_string(), "column nope not found: table demo.t");
-    // Without a relation, COLUMN_NOT_FOUND lacks its table: the codec says so, it does not guess (CT10).
-    assert!(matches!(datafusion::decode(field(None)), Err(Undecoded::Malformed(_))));
+    // Without a relation, COLUMN_NOT_FOUND leaves its table out: it is optional, and nothing is guessed (CT10).
+    let r = report(datafusion::decode(field(None)).expect("decodes"));
+    assert_eq!(r.to_string(), "column nope not found");
     let other = DataFusionError::Plan("no plan".into());
     let r = report(datafusion::decode(other).expect("decodes"));
     assert_eq!(r.condition().name(), "DATAFUSION_ERROR");

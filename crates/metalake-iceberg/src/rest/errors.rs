@@ -81,7 +81,7 @@ impl Failure {
     /// `name` as a client names it, its namespace's levels and its own name joined with dots; `operation` the create
     /// or the rename that found it taken.
     pub(crate) fn already_exists(name: &str, on: &str, operation: &str) -> Self {
-        Self::of(TableAlreadyExists::new(name, on, operation))
+        Self::of(TableAlreadyExists::new(name).r#ref(on).operation(operation))
     }
 
     pub(crate) fn no_table(name: &str, on: &str) -> Self {
@@ -97,7 +97,7 @@ impl Failure {
     }
 
     pub(crate) fn no_namespace(name: &str, on: &str) -> Self {
-        Self::of(SchemaNotFound::new(name, on))
+        Self::of(SchemaNotFound::new(name).r#ref(on))
     }
 
     /// A prefix, or a warehouse asked for, that names no branch or tag of the lake (I6).
@@ -117,7 +117,7 @@ impl Failure {
 
     /// A warehouse that names a catalog the ref has not (I7): `catalog`, `catalog@ref` or `catalog@session:<id>`.
     pub(crate) fn no_catalog(catalog: &str, on: &str) -> Self {
-        Self::of(CatalogNotFound::new(catalog, on)).at(StatusCode::BAD_REQUEST)
+        Self::of(CatalogNotFound::new(catalog).r#ref(on)).at(StatusCode::BAD_REQUEST)
     }
 }
 

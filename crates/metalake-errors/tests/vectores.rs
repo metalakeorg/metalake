@@ -37,6 +37,12 @@ const CASES: &[Case] = &[
         "ambiguous postgres credential amount (connection string credential)",
     ),
     (
+        "AMBIGUOUS_REFERENCE",
+        &[("column", "amount"), ("cause", "connection reset: retried, gave up")],
+        "ambiguous reference: column amount: connection reset: retried, gave up",
+    ),
+    ("AMBIGUOUS_REFERENCE", &[], "ambiguous reference"),
+    (
         "AMBIGUOUS_TIME_POINT",
         &[("ref", "main")],
         "ambiguous time point: ref main",
@@ -485,8 +491,8 @@ const CASES: &[Case] = &[
     ),
     (
         "CATALOG_ALREADY_EXISTS",
-        &[("catalog", "amount"), ("ref", "main")],
-        "catalog amount already exists: ref main",
+        &[("catalog", "amount")],
+        "catalog amount already exists",
     ),
     (
         "CATALOG_NOT_EMPTY",
@@ -505,8 +511,8 @@ const CASES: &[Case] = &[
     ),
     (
         "CATALOG_NOT_FOUND",
-        &[("catalog", "amount"), ("ref", "main")],
-        "catalog amount not found: ref main",
+        &[("catalog", "amount")],
+        "catalog amount not found",
     ),
     (
         "CERTIFICATE_COPY_FAILED",
@@ -780,11 +786,7 @@ const CASES: &[Case] = &[
         ],
         "column amount not found: table test.default.orders, usage amount, path s3://lake/t/f.parquet",
     ),
-    (
-        "COLUMN_NOT_FOUND",
-        &[("column", "amount"), ("table", "test.default.orders")],
-        "column amount not found: table test.default.orders",
-    ),
+    ("COLUMN_NOT_FOUND", &[("column", "amount")], "column amount not found"),
     (
         "COLUMN_NOT_FOUND.FIELD_ID",
         &[
@@ -797,8 +799,8 @@ const CASES: &[Case] = &[
     ),
     (
         "COLUMN_NOT_FOUND.FIELD_ID",
-        &[("column", "amount"), ("table", "test.default.orders")],
-        "column amount not found (field id): table test.default.orders",
+        &[("column", "amount")],
+        "column amount not found (field id)",
     ),
     (
         "COLUMN_TYPE_MISMATCH",
@@ -1274,6 +1276,15 @@ const CASES: &[Case] = &[
         "field amount type conflict: type decimal(10,2)",
     ),
     (
+        "FILE_FORMAT_INVALID",
+        &[
+            ("path", "s3://lake/t/f.parquet"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "file format invalid: path s3://lake/t/f.parquet: connection reset: retried, gave up",
+    ),
+    ("FILE_FORMAT_INVALID", &[], "file format invalid"),
+    (
         "FILTER_VALUE_TYPE_MISMATCH",
         &[
             ("column", "amount"),
@@ -1293,6 +1304,12 @@ const CASES: &[Case] = &[
         ],
         "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z",
     ),
+    (
+        "FUNCTION_NOT_FOUND",
+        &[("function", "amount"), ("cause", "connection reset: retried, gave up")],
+        "function not found: function amount: connection reset: retried, gave up",
+    ),
+    ("FUNCTION_NOT_FOUND", &[], "function not found"),
     (
         "HISTORY_LIMIT_OUT_OF_RANGE",
         &[("value", "x, y: z"), ("max", "3")],
@@ -2798,6 +2815,16 @@ const CASES: &[Case] = &[
         "internal error (write): invalid statistics value",
     ),
     (
+        "INVALID_ARGUMENT_VALUE",
+        &[
+            ("function", "amount"),
+            ("value", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid argument value: function amount, value x, y: z: connection reset: retried, gave up",
+    ),
+    ("INVALID_ARGUMENT_VALUE", &[], "invalid argument value"),
+    (
         "INVALID_ARROW_MAP_TYPE",
         &[("type", "decimal(10,2)"), ("column", "amount")],
         "invalid arrow map type decimal(10,2): column amount",
@@ -3130,6 +3157,16 @@ const CASES: &[Case] = &[
         "invalid commit summary: commit 42",
     ),
     ("INVALID_COMMIT_SUMMARY", &[], "invalid commit summary"),
+    (
+        "INVALID_CONFIGURATION",
+        &[
+            ("option", "amount"),
+            ("value", "x, y: z"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "invalid configuration: option amount, value x, y: z: connection reset: retried, gave up",
+    ),
+    ("INVALID_CONFIGURATION", &[], "invalid configuration"),
     (
         "INVALID_CONNECTION_STRING",
         &[
@@ -3681,6 +3718,12 @@ const CASES: &[Case] = &[
         "invalid field amount type: type decimal(10,2)",
     ),
     (
+        "INVALID_FUNCTION_ARGUMENTS",
+        &[("function", "amount"), ("cause", "connection reset: retried, gave up")],
+        "invalid function arguments: function amount: connection reset: retried, gave up",
+    ),
+    ("INVALID_FUNCTION_ARGUMENTS", &[], "invalid function arguments"),
+    (
         "INVALID_ICEBERG_SERVER_URL",
         &[
             ("server", "https://engine.example:8443"),
@@ -4124,6 +4167,12 @@ const CASES: &[Case] = &[
         &[("pipeline", "amount")],
         "invalid pipeline amount option (invalid value)",
     ),
+    (
+        "INVALID_QUERY",
+        &[("cause", "connection reset: retried, gave up")],
+        "invalid query: connection reset: retried, gave up",
+    ),
+    ("INVALID_QUERY", &[], "invalid query"),
     ("INVALID_REF_NAME", &[("ref", "main")], "invalid ref main name"),
     ("INVALID_REF_NAME", &[("ref", "main")], "invalid ref main name"),
     (
@@ -4425,6 +4474,12 @@ const CASES: &[Case] = &[
     ),
     ("INVALID_SORT_ORDER", &[("sort_order", "3")], "invalid sort order 3"),
     (
+        "INVALID_STATEMENT_PARAMETER",
+        &[("value", "x, y: z"), ("cause", "connection reset: retried, gave up")],
+        "invalid statement parameter: value x, y: z: connection reset: retried, gave up",
+    ),
+    ("INVALID_STATEMENT_PARAMETER", &[], "invalid statement parameter"),
+    (
         "INVALID_STATEMENT_SYNTAX",
         &[
             ("statement", "select 1"),
@@ -4432,14 +4487,11 @@ const CASES: &[Case] = &[
             ("expected", "x, y: z"),
             ("kind", "amount"),
             ("key", "[\"a\",\"b\"]"),
+            ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid statement select 1 syntax: clause select 1, expected x, y: z, kind amount, key a, b",
+        "invalid statement syntax: statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
     ),
-    (
-        "INVALID_STATEMENT_SYNTAX",
-        &[("statement", "select 1")],
-        "invalid statement select 1 syntax",
-    ),
+    ("INVALID_STATEMENT_SYNTAX", &[], "invalid statement syntax"),
     (
         "INVALID_STATEMENT_SYNTAX.PIPELINE",
         &[
@@ -4448,13 +4500,14 @@ const CASES: &[Case] = &[
             ("expected", "x, y: z"),
             ("kind", "amount"),
             ("key", "[\"a\",\"b\"]"),
+            ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid statement select 1 syntax (pipeline): clause select 1, expected x, y: z, kind amount, key a, b",
+        "invalid statement syntax (pipeline): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.PIPELINE",
-        &[("statement", "select 1")],
-        "invalid statement select 1 syntax (pipeline)",
+        &[],
+        "invalid statement syntax (pipeline)",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB",
@@ -4464,13 +4517,14 @@ const CASES: &[Case] = &[
             ("expected", "x, y: z"),
             ("kind", "amount"),
             ("key", "[\"a\",\"b\"]"),
+            ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid statement select 1 syntax (pipeline verb): clause select 1, expected x, y: z, kind amount, key a, b",
+        "invalid statement syntax (pipeline verb): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB",
-        &[("statement", "select 1")],
-        "invalid statement select 1 syntax (pipeline verb)",
+        &[],
+        "invalid statement syntax (pipeline verb)",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
@@ -4480,13 +4534,14 @@ const CASES: &[Case] = &[
             ("expected", "x, y: z"),
             ("kind", "amount"),
             ("key", "[\"a\",\"b\"]"),
+            ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid statement select 1 syntax (pipeline options): clause select 1, expected x, y: z, kind amount, key a, b",
+        "invalid statement syntax (pipeline options): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
-        &[("statement", "select 1")],
-        "invalid statement select 1 syntax (pipeline options)",
+        &[],
+        "invalid statement syntax (pipeline options)",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
@@ -4496,13 +4551,14 @@ const CASES: &[Case] = &[
             ("expected", "x, y: z"),
             ("kind", "amount"),
             ("key", "[\"a\",\"b\"]"),
+            ("cause", "connection reset: retried, gave up"),
         ],
-        "invalid statement select 1 syntax (missing option value): clause select 1, expected x, y: z, kind amount, key a, b",
+        "invalid statement syntax (missing option value): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
     ),
     (
         "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
-        &[("statement", "select 1")],
-        "invalid statement select 1 syntax (missing option value)",
+        &[],
+        "invalid statement syntax (missing option value)",
     ),
     (
         "INVALID_TABLE_PATH",
@@ -5425,6 +5481,16 @@ const CASES: &[Case] = &[
         "not null violation: column amount",
     ),
     (
+        "NUMERIC_OVERFLOW",
+        &[
+            ("value", "x, y: z"),
+            ("type", "decimal(10,2)"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "numeric overflow: value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+    ),
+    ("NUMERIC_OVERFLOW", &[], "numeric overflow"),
+    (
         "PARENT_REF_NOT_FOUND",
         &[("ref", "main"), ("parent", "main")],
         "parent ref main not found: parent main",
@@ -6012,6 +6078,12 @@ const CASES: &[Case] = &[
         "postgres tls setup failed: connection reset: retried, gave up",
     ),
     (
+        "PREPARED_STATEMENT_NOT_FOUND",
+        &[("value", "x, y: z"), ("cause", "connection reset: retried, gave up")],
+        "prepared statement not found: value x, y: z: connection reset: retried, gave up",
+    ),
+    ("PREPARED_STATEMENT_NOT_FOUND", &[], "prepared statement not found"),
+    (
         "PROTOCOL_VERSION_MISMATCH",
         &[("action", "amount"), ("value", "x, y: z"), ("protocol_version", "3")],
         "protocol version mismatch: action amount, value x, y: z, protocol version 3",
@@ -6198,6 +6270,12 @@ const CASES: &[Case] = &[
         "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
     ),
     (
+        "RESOURCES_EXHAUSTED",
+        &[("cause", "connection reset: retried, gave up")],
+        "resources exhausted: connection reset: retried, gave up",
+    ),
+    ("RESOURCES_EXHAUSTED", &[], "resources exhausted"),
+    (
         "RETENTION_OUT_OF_RANGE",
         &[
             ("value", "x, y: z"),
@@ -6275,8 +6353,8 @@ const CASES: &[Case] = &[
     ),
     (
         "SCHEMA_NOT_FOUND",
-        &[("schema", "test.default.orders"), ("ref", "main")],
-        "schema test.default.orders not found: ref main",
+        &[("schema", "test.default.orders")],
+        "schema test.default.orders not found",
     ),
     (
         "SCHEMA_TABLES_NOT_REGISTERED",
@@ -6487,12 +6565,8 @@ const CASES: &[Case] = &[
     ),
     (
         "TABLE_ALREADY_EXISTS",
-        &[
-            ("table", "test.default.orders"),
-            ("ref", "main"),
-            ("operation", "amount"),
-        ],
-        "table test.default.orders already exists: ref main, operation amount",
+        &[("table", "test.default.orders")],
+        "table test.default.orders already exists",
     ),
     (
         "TABLE_NOT_FOUND",
@@ -7153,6 +7227,12 @@ const CASES: &[Case] = &[
         ],
         "unsupported register partition: table test.default.orders, field amount, partition field amount",
     ),
+    (
+        "UNSUPPORTED_SQL_FEATURE",
+        &[("feature", "amount"), ("cause", "connection reset: retried, gave up")],
+        "unsupported sql feature: feature amount: connection reset: retried, gave up",
+    ),
+    ("UNSUPPORTED_SQL_FEATURE", &[], "unsupported sql feature"),
     (
         "UNSUPPORTED_STREAMING_SELECT",
         &[("statement", "select 1"), ("url", "https://engine.example:8443")],

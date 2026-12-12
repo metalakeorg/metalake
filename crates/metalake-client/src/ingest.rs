@@ -98,7 +98,9 @@ impl Lake {
                     return Err(Error::new(MissingRowKey::new(path.to_string())));
                 }
                 if let Some(unknown) = keys.iter().find(|k| table.schema().column_with_name(k).is_none()) {
-                    return Err(Error::new(ColumnNotFound::new(unknown, path.to_string().to_string())));
+                    return Err(Error::new(
+                        ColumnNotFound::new(unknown).table(path.to_string().to_string()),
+                    ));
                 }
                 Some(Session::new(self).await?)
             }

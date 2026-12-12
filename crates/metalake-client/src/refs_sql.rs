@@ -71,7 +71,7 @@ fn as_of(words: &mut Words) -> Result<Option<String>> {
         return Ok(None);
     }
     if !words.take("OF") {
-        return Err(Error::new(InvalidStatementSyntax::new(words.text())));
+        return Err(Error::new(InvalidStatementSyntax::new().statement(words.text())));
     }
     match words.peek() {
         Some(Token::Number(..)) => Ok(Some(words.number("AS OF")?.to_string())),
@@ -187,11 +187,11 @@ pub fn ref_verb_of(text: &str) -> Result<Option<RefVerb>> {
         }
         (Some("ALTER"), Some("LAKE")) => {
             if !words.take("GRACE") {
-                return Err(Error::new(InvalidStatementSyntax::new(text)));
+                return Err(Error::new(InvalidStatementSyntax::new().statement(text)));
             }
             let n = words.number("GRACE")?;
             if !matches!(words.keyword().as_deref(), Some("DAYS" | "DAY")) {
-                return Err(Error::new(InvalidStatementSyntax::new(text)));
+                return Err(Error::new(InvalidStatementSyntax::new().statement(text)));
             }
             RefVerb::Grace(Duration::from_secs(days(n)?))
         }
@@ -209,15 +209,27 @@ fn days(n: i64) -> Result<u64> {
 }
 
 fn usage_create(kind: RefKind) -> Error {
-    Error::new(InvalidStatementSyntax::new(format!("CREATE {}", kind_name(kind))).kind(kind_name(kind)))
+    Error::new(
+        InvalidStatementSyntax::new()
+            .statement(format!("CREATE {}", kind_name(kind)))
+            .kind(kind_name(kind)),
+    )
 }
 
 fn usage_drop(kind: RefKind) -> Error {
-    Error::new(InvalidStatementSyntax::new(format!("DROP {}", kind_name(kind))).kind(kind_name(kind)))
+    Error::new(
+        InvalidStatementSyntax::new()
+            .statement(format!("DROP {}", kind_name(kind)))
+            .kind(kind_name(kind)),
+    )
 }
 
 fn usage_retain(kind: RefKind) -> Error {
-    Error::new(InvalidStatementSyntax::new(format!("ALTER {} RETAIN", kind_name(kind))).kind(kind_name(kind)))
+    Error::new(
+        InvalidStatementSyntax::new()
+            .statement(format!("ALTER {} RETAIN", kind_name(kind)))
+            .kind(kind_name(kind)),
+    )
 }
 
 /// `MERGE BRANCH name [DRY RUN] [TABLES a, b] [SPLIT] [MESSAGE '…'] [AUTHOR '…']`, its clauses in any order.
@@ -227,7 +239,7 @@ fn merge(words: &mut Words) -> Result<MergeRequest> {
         ..MergeRequest::default()
     };
     let statement = words.text().to_owned();
-    let usage = || Error::new(InvalidStatementSyntax::new(&statement));
+    let usage = || Error::new(InvalidStatementSyntax::new().statement(&statement));
     while !words.at_end() {
         match words.keyword().as_deref() {
             Some("DRY") if words.take("RUN") => request.check = true,

@@ -74,7 +74,7 @@ pub fn envelope(batch: &RecordBatch, out: &ArroyoSchema, table: &str) -> Result<
         .map(|field| {
             let column = batch
                 .column_by_name(field.name())
-                .ok_or_else(|| Report::new(metalake_errors::ColumnNotFound::new(field.name().clone(), table)))?;
+                .ok_or_else(|| Report::new(metalake_errors::ColumnNotFound::new(field.name().clone()).table(table)))?;
             let column = if column.data_type() == field.data_type() {
                 column.clone()
             } else if compatible(column.data_type(), field.data_type()) {

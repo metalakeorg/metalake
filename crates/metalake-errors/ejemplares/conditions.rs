@@ -266,7 +266,7 @@ impl From<BuildFeatureNotEnabled> for Error {
 
 // ── COLUMN_NOT_FOUND ─────────────────────────────────────────────────────────────────────────────────────────
 
-/// `COLUMN_NOT_FOUND`: `column <column> not found: table <table>[, usage <usage>][, path <path>]`
+/// `COLUMN_NOT_FOUND`: `column <column> not found[, table <table>][, usage <usage>][, path <path>]`
 ///
 /// SQLSTATE `42703` · usage · never retried · HTTP 404 · area `writes` · aligned with `spark:COLUMN_NOT_FOUND`.
 #[derive(Debug, Clone, PartialEq)]
@@ -274,8 +274,8 @@ impl From<BuildFeatureNotEnabled> for Error {
 pub struct ColumnNotFound {
     /// `column`: `identifier`.
     pub column: Identifier,
-    /// `table`: `qualified_name`.
-    pub table: QualifiedName,
+    /// `table`: `qualified_name` (optional).
+    pub table: Option<QualifiedName>,
     /// `usage`: `identifier` (optional).
     pub usage: Option<Identifier>,
     /// `path`: `path` (optional).
@@ -316,8 +316,8 @@ impl ColumnNotFound {
         message: &[
             Lit("column "),
             Mark(0),
-            Lit(" not found: table "),
-            Mark(1),
+            Lit(" not found"),
+            Opt(&[Lit(", table "), Mark(1)]),
             Opt(&[Lit(", usage "), Mark(2)]),
             Opt(&[Lit(", path "), Mark(3)]),
         ],
@@ -330,7 +330,7 @@ impl ColumnNotFound {
             ParamSpec {
                 name: "table",
                 ty: "qualified_name",
-                optional: false,
+                optional: true,
             },
             ParamSpec {
                 name: "usage",
@@ -348,8 +348,8 @@ impl ColumnNotFound {
             message: &[
                 Lit("column "),
                 Mark(0),
-                Lit(" not found (field id): table "),
-                Mark(1),
+                Lit(" not found (field id)"),
+                Opt(&[Lit(", table "), Mark(1)]),
                 Opt(&[Lit(", usage "), Mark(2)]),
                 Opt(&[Lit(", path "), Mark(3)]),
             ],
@@ -360,15 +360,22 @@ impl ColumnNotFound {
     /// Builds `COLUMN_NOT_FOUND` with its required parameters.
     #[must_use]
     #[track_caller]
-    pub fn new(column: impl Into<Identifier>, table: impl Into<QualifiedName>) -> Self {
+    pub fn new(column: impl Into<Identifier>) -> Self {
         Self {
             column: column.into(),
-            table: table.into(),
+            table: None,
             usage: None,
             path: None,
             sub: None,
             site: Site::here(),
         }
+    }
+
+    /// Sets `table`.
+    #[must_use]
+    pub fn table(mut self, table: impl Into<QualifiedName>) -> Self {
+        self.table = Some(table.into());
+        self
     }
 
     /// Sets `usage`.
@@ -407,7 +414,7 @@ impl ColumnNotFound {
         };
         Ok(Self {
             column: p.need("column")?,
-            table: p.need("table")?,
+            table: p.take("table")?,
             usage: p.take("usage")?,
             path: p.take("path")?,
             sub,
@@ -426,7 +433,7 @@ impl Condition for ColumnNotFound {
     fn values(&self) -> Vec<Option<String>> {
         vec![
             Some(self.column.encode()),
-            Some(self.table.encode()),
+            self.table.as_ref().map(ParamValue::encode),
             self.usage.as_ref().map(ParamValue::encode),
             self.path.as_ref().map(ParamValue::encode),
         ]
@@ -3121,7 +3128,7 @@ impl From<ParquetReadFailed> for Error {
 
 // ── TABLE_ALREADY_EXISTS ─────────────────────────────────────────────────────────────────────────────────────
 
-/// `TABLE_ALREADY_EXISTS`: `table <table> already exists: ref <ref>, operation <operation>`
+/// `TABLE_ALREADY_EXISTS`: `table <table> already exists[, ref <ref>][, operation <operation>]`
 ///
 /// SQLSTATE `42P07` · usage · never retried · HTTP 409 · area `writes` · rules `TBL-1`.
 #[derive(Debug, Clone, PartialEq)]
@@ -3129,10 +3136,10 @@ impl From<ParquetReadFailed> for Error {
 pub struct TableAlreadyExists {
     /// `table`: `qualified_name`.
     pub table: QualifiedName,
-    /// `ref`: `ref_name`.
-    pub r#ref: RefName,
-    /// `operation`: `identifier`.
-    pub operation: Identifier,
+    /// `ref`: `ref_name` (optional).
+    pub r#ref: Option<RefName>,
+    /// `operation`: `identifier` (optional).
+    pub operation: Option<Identifier>,
     site: Site,
 }
 
@@ -3151,10 +3158,9 @@ impl TableAlreadyExists {
         message: &[
             Lit("table "),
             Mark(0),
-            Lit(" already exists: ref "),
-            Mark(1),
-            Lit(", operation "),
-            Mark(2),
+            Lit(" already exists"),
+            Opt(&[Lit(", ref "), Mark(1)]),
+            Opt(&[Lit(", operation "), Mark(2)]),
         ],
         params: &[
             ParamSpec {
@@ -3165,12 +3171,12 @@ impl TableAlreadyExists {
             ParamSpec {
                 name: "ref",
                 ty: "ref_name",
-                optional: false,
+                optional: true,
             },
             ParamSpec {
                 name: "operation",
                 ty: "identifier",
-                optional: false,
+                optional: true,
             },
         ],
         subs: &[],
@@ -3179,13 +3185,27 @@ impl TableAlreadyExists {
     /// Builds `TABLE_ALREADY_EXISTS` with its required parameters.
     #[must_use]
     #[track_caller]
-    pub fn new(table: impl Into<QualifiedName>, r#ref: impl Into<RefName>, operation: impl Into<Identifier>) -> Self {
+    pub fn new(table: impl Into<QualifiedName>) -> Self {
         Self {
             table: table.into(),
-            r#ref: r#ref.into(),
-            operation: operation.into(),
+            r#ref: None,
+            operation: None,
             site: Site::here(),
         }
+    }
+
+    /// Sets `ref`.
+    #[must_use]
+    pub fn r#ref(mut self, r#ref: impl Into<RefName>) -> Self {
+        self.r#ref = Some(r#ref.into());
+        self
+    }
+
+    /// Sets `operation`.
+    #[must_use]
+    pub fn operation(mut self, operation: impl Into<Identifier>) -> Self {
+        self.operation = Some(operation.into());
+        self
     }
 
     fn decode(sub: Option<&str>, pairs: &[(String, String)]) -> Result<Self, DecodeError> {
@@ -3193,8 +3213,8 @@ impl TableAlreadyExists {
         let p = Params::new(Self::SPEC, spec_sub, pairs)?;
         Ok(Self {
             table: p.need("table")?,
-            r#ref: p.need("ref")?,
-            operation: p.need("operation")?,
+            r#ref: p.take("ref")?,
+            operation: p.take("operation")?,
             site: Site::UNKNOWN,
         })
     }
@@ -3210,8 +3230,8 @@ impl Condition for TableAlreadyExists {
     fn values(&self) -> Vec<Option<String>> {
         vec![
             Some(self.table.encode()),
-            Some(self.r#ref.encode()),
-            Some(self.operation.encode()),
+            self.r#ref.as_ref().map(ParamValue::encode),
+            self.operation.as_ref().map(ParamValue::encode),
         ]
     }
     fn site(&self) -> Site {

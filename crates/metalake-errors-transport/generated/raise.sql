@@ -40,6 +40,24 @@ begin
     )::text;
 end $$;
 
+-- AMBIGUOUS_REFERENCE: SQLSTATE 42702 · usage · never. Optional: column, cause.
+create or replace function @schema@.raise_ambiguous_reference(
+  "column" text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42702',
+    message = @schema@.render('ambiguous reference[, column <column>][: <cause>]', jsonb_build_object(
+      'column', "column", 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'AMBIGUOUS_REFERENCE',
+      'params', jsonb_strip_nulls(jsonb_build_object('column', "column", 'cause', cause))
+    )::text;
+end $$;
+
 -- AMBIGUOUS_TIME_POINT: SQLSTATE 55000 · usage · never.
 create or replace function @schema@.raise_ambiguous_time_point(ref text) returns void
 language plpgsql as $$
@@ -502,13 +520,16 @@ begin
     )::text;
 end $$;
 
--- CATALOG_ALREADY_EXISTS: SQLSTATE 42P04 · usage · never.
-create or replace function @schema@.raise_catalog_already_exists(catalog text, ref text) returns void
+-- CATALOG_ALREADY_EXISTS: SQLSTATE 42P04 · usage · never. Optional: ref.
+create or replace function @schema@.raise_catalog_already_exists(
+  catalog text,
+  ref text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '42P04',
-    message = @schema@.render('catalog <catalog> already exists: ref <ref>', jsonb_build_object(
+    message = @schema@.render('catalog <catalog> already exists[, ref <ref>]', jsonb_build_object(
       'catalog', catalog, 'ref', ref
     )),
     detail = jsonb_build_object(
@@ -530,13 +551,16 @@ begin
     )::text;
 end $$;
 
--- CATALOG_NOT_FOUND: SQLSTATE 3D000 · usage · never.
-create or replace function @schema@.raise_catalog_not_found(catalog text, ref text) returns void
+-- CATALOG_NOT_FOUND: SQLSTATE 3D000 · usage · never. Optional: ref.
+create or replace function @schema@.raise_catalog_not_found(
+  catalog text,
+  ref text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '3D000',
-    message = @schema@.render('catalog <catalog> not found: ref <ref>', jsonb_build_object(
+    message = @schema@.render('catalog <catalog> not found[, ref <ref>]', jsonb_build_object(
       'catalog', catalog, 'ref', ref
     )),
     detail = jsonb_build_object(
@@ -680,10 +704,10 @@ begin
     )::text;
 end $$;
 
--- COLUMN_NOT_FOUND: SQLSTATE 42703 · usage · never. Optional: usage, path. Subconditions, by `reason`: FIELD_ID.
+-- COLUMN_NOT_FOUND: SQLSTATE 42703 · usage · never. Optional: table, usage, path. Subconditions, by `reason`: FIELD_ID.
 create or replace function @schema@.raise_column_not_found(
   "column" text,
-  "table" text,
+  "table" text default null,
   usage text default null,
   path text default null,
   reason text default null
@@ -691,8 +715,8 @@ create or replace function @schema@.raise_column_not_found(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'FIELD_ID' then 'column <column> not found (field id): table <table>[, usage <usage>][, path <path>]'
-    else 'column <column> not found: table <table>[, usage <usage>][, path <path>]'
+    when 'FIELD_ID' then 'column <column> not found (field id)[, table <table>][, usage <usage>][, path <path>]'
+    else 'column <column> not found[, table <table>][, usage <usage>][, path <path>]'
   end;
 begin
   if reason is not null and reason not in ('FIELD_ID') then
@@ -1304,6 +1328,24 @@ begin
     )::text;
 end $$;
 
+-- FILE_FORMAT_INVALID: SQLSTATE 22P04 · usage · never. Optional: path, cause.
+create or replace function @schema@.raise_file_format_invalid(
+  path text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22P04',
+    message = @schema@.render('file format invalid[, path <path>][: <cause>]', jsonb_build_object(
+      'path', path, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'FILE_FORMAT_INVALID',
+      'params', jsonb_strip_nulls(jsonb_build_object('path', path, 'cause', cause))
+    )::text;
+end $$;
+
 -- FILTER_VALUE_TYPE_MISMATCH: SQLSTATE 42804 · usage · never.
 create or replace function @schema@.raise_filter_value_type_mismatch("column" text, value text, type text, expected text) returns void
 language plpgsql as $$
@@ -1318,6 +1360,24 @@ begin
       'params', jsonb_strip_nulls(jsonb_build_object(
         'column', "column", 'value', value, 'type', type, 'expected', expected
       ))
+    )::text;
+end $$;
+
+-- FUNCTION_NOT_FOUND: SQLSTATE 42883 · usage · never. Optional: function, cause.
+create or replace function @schema@.raise_function_not_found(
+  function text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42883',
+    message = @schema@.render('function not found[, function <function>][: <cause>]', jsonb_build_object(
+      'function', function, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'FUNCTION_NOT_FOUND',
+      'params', jsonb_strip_nulls(jsonb_build_object('function', function, 'cause', cause))
     )::text;
 end $$;
 
@@ -2020,6 +2080,25 @@ begin
     )::text;
 end $$;
 
+-- INVALID_ARGUMENT_VALUE: SQLSTATE 22023 · usage · never. Optional: function, value, cause.
+create or replace function @schema@.raise_invalid_argument_value(
+  function text default null,
+  value text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('invalid argument value[, function <function>][, value <value>][: <cause>]', jsonb_build_object(
+      'function', function, 'value', value, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_ARGUMENT_VALUE',
+      'params', jsonb_strip_nulls(jsonb_build_object('function', function, 'value', value, 'cause', cause))
+    )::text;
+end $$;
+
 -- INVALID_ARROW_MAP_TYPE: SQLSTATE 22023 · usage · never.
 create or replace function @schema@.raise_invalid_arrow_map_type(type text, "column" text) returns void
 language plpgsql as $$
@@ -2283,6 +2362,25 @@ begin
     detail = jsonb_build_object(
       'condition', 'INVALID_COMMIT_SUMMARY',
       'params', jsonb_strip_nulls(jsonb_build_object('commit', commit::text))
+    )::text;
+end $$;
+
+-- INVALID_CONFIGURATION: SQLSTATE 22023 · usage · never. Optional: option, value, cause.
+create or replace function @schema@.raise_invalid_configuration(
+  option text default null,
+  value text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('invalid configuration[, option <option>][, value <value>][: <cause>]', jsonb_build_object(
+      'option', option, 'value', value, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_CONFIGURATION',
+      'params', jsonb_strip_nulls(jsonb_build_object('option', option, 'value', value, 'cause', cause))
     )::text;
 end $$;
 
@@ -2687,6 +2785,24 @@ begin
     )::text;
 end $$;
 
+-- INVALID_FUNCTION_ARGUMENTS: SQLSTATE 42883 · usage · never. Optional: function, cause.
+create or replace function @schema@.raise_invalid_function_arguments(
+  function text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42883',
+    message = @schema@.render('invalid function arguments[, function <function>][: <cause>]', jsonb_build_object(
+      'function', function, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_FUNCTION_ARGUMENTS',
+      'params', jsonb_strip_nulls(jsonb_build_object('function', function, 'cause', cause))
+    )::text;
+end $$;
+
 -- INVALID_ICEBERG_SERVER_URL: SQLSTATE 22023 · usage · never.
 create or replace function @schema@.raise_invalid_iceberg_server_url(server text, url text) returns void
 language plpgsql as $$
@@ -3067,6 +3183,21 @@ begin
     )::text;
 end $$;
 
+-- INVALID_QUERY: SQLSTATE 42000 · usage · never. Optional: cause.
+create or replace function @schema@.raise_invalid_query(
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42000',
+    message = @schema@.render('invalid query[: <cause>]', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_QUERY',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- INVALID_REF_NAME: SQLSTATE 42602 · usage · never. Subconditions, by `reason`: CORE.
 create or replace function @schema@.raise_invalid_ref_name(
   ref text,
@@ -3315,24 +3446,43 @@ begin
     )::text;
 end $$;
 
--- INVALID_STATEMENT_SYNTAX: SQLSTATE 42601 · usage · never. Optional: clause, expected, kind, key. Subconditions, by
--- `reason`: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS, MISSING_OPTION_VALUE.
+-- INVALID_STATEMENT_PARAMETER: SQLSTATE 42P02 · usage · never. Optional: value, cause.
+create or replace function @schema@.raise_invalid_statement_parameter(
+  value text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42P02',
+    message = @schema@.render('invalid statement parameter[, value <value>][: <cause>]', jsonb_build_object(
+      'value', value, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_STATEMENT_PARAMETER',
+      'params', jsonb_strip_nulls(jsonb_build_object('value', value, 'cause', cause))
+    )::text;
+end $$;
+
+-- INVALID_STATEMENT_SYNTAX: SQLSTATE 42601 · usage · never. Optional: statement, clause, expected, kind, key, cause.
+-- Subconditions, by `reason`: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS, MISSING_OPTION_VALUE.
 create or replace function @schema@.raise_invalid_statement_syntax(
-  statement text,
+  statement text default null,
   clause text default null,
   expected text default null,
   kind text default null,
   key text[] default null,
+  cause text default null,
   reason text default null
 ) returns void
 language plpgsql as $$
 declare
   template text := case reason
-    when 'PIPELINE' then 'invalid statement <statement> syntax (pipeline)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
-    when 'PIPELINE_VERB' then 'invalid statement <statement> syntax (pipeline verb)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
-    when 'PIPELINE_OPTIONS' then 'invalid statement <statement> syntax (pipeline options)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
-    when 'MISSING_OPTION_VALUE' then 'invalid statement <statement> syntax (missing option value)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
-    else 'invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]'
+    when 'PIPELINE' then 'invalid statement syntax (pipeline)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]'
+    when 'PIPELINE_VERB' then 'invalid statement syntax (pipeline verb)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]'
+    when 'PIPELINE_OPTIONS' then 'invalid statement syntax (pipeline options)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]'
+    when 'MISSING_OPTION_VALUE' then 'invalid statement syntax (missing option value)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]'
+    else 'invalid statement syntax[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]'
   end;
 begin
   if reason is not null and reason not in ('PIPELINE', 'PIPELINE_VERB', 'PIPELINE_OPTIONS', 'MISSING_OPTION_VALUE') then
@@ -3341,12 +3491,14 @@ begin
   raise exception using
     errcode = '42601',
     message = @schema@.render(template, jsonb_build_object(
-      'statement', statement, 'clause', clause, 'expected', expected, 'kind', kind, 'key', array_to_string(key, ', ')
+      'statement', statement, 'clause', clause, 'expected', expected, 'kind', kind, 'key', array_to_string(key, ', '),
+      'cause', cause
     )),
     detail = jsonb_build_object(
       'condition', case when reason is null then 'INVALID_STATEMENT_SYNTAX' else 'INVALID_STATEMENT_SYNTAX.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object(
-        'statement', statement, 'clause', clause, 'expected', expected, 'kind', kind, 'key', to_jsonb(key)::text
+        'statement', statement, 'clause', clause, 'expected', expected, 'kind', kind, 'key', to_jsonb(key)::text,
+        'cause', cause
       ))
     )::text;
 end $$;
@@ -4384,6 +4536,25 @@ begin
     )::text;
 end $$;
 
+-- NUMERIC_OVERFLOW: SQLSTATE 22003 · usage · never. Optional: value, type, cause.
+create or replace function @schema@.raise_numeric_overflow(
+  value text default null,
+  type text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22003',
+    message = @schema@.render('numeric overflow[, value <value>][, type <type>][: <cause>]', jsonb_build_object(
+      'value', value, 'type', type, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'NUMERIC_OVERFLOW',
+      'params', jsonb_strip_nulls(jsonb_build_object('value', value, 'type', type, 'cause', cause))
+    )::text;
+end $$;
+
 -- PARENT_REF_NOT_FOUND: SQLSTATE 42704 · usage · never.
 create or replace function @schema@.raise_parent_ref_not_found(ref text, parent text) returns void
 language plpgsql as $$
@@ -4905,6 +5076,24 @@ begin
     )::text;
 end $$;
 
+-- PREPARED_STATEMENT_NOT_FOUND: SQLSTATE 26000 · usage · never. Optional: value, cause.
+create or replace function @schema@.raise_prepared_statement_not_found(
+  value text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '26000',
+    message = @schema@.render('prepared statement not found[, value <value>][: <cause>]', jsonb_build_object(
+      'value', value, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'PREPARED_STATEMENT_NOT_FOUND',
+      'params', jsonb_strip_nulls(jsonb_build_object('value', value, 'cause', cause))
+    )::text;
+end $$;
+
 -- PROTOCOL_VERSION_MISMATCH: SQLSTATE 0A000 · failed · never. Optional: protocol_version.
 create or replace function @schema@.raise_protocol_version_mismatch(
   action text,
@@ -5098,6 +5287,21 @@ begin
     )::text;
 end $$;
 
+-- RESOURCES_EXHAUSTED: SQLSTATE 53000 · failed · call. Optional: cause.
+create or replace function @schema@.raise_resources_exhausted(
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '53000',
+    message = @schema@.render('resources exhausted[: <cause>]', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'RESOURCES_EXHAUSTED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- RETENTION_OUT_OF_RANGE: SQLSTATE 22023 · usage · never. Optional: kind.
 create or replace function @schema@.raise_retention_out_of_range(
   value text,
@@ -5181,13 +5385,18 @@ begin
     )::text;
 end $$;
 
--- SCHEMA_NOT_FOUND: SQLSTATE 3F000 · usage · never.
-create or replace function @schema@.raise_schema_not_found(schema text, ref text) returns void
+-- SCHEMA_NOT_FOUND: SQLSTATE 3F000 · usage · never. Optional: ref.
+create or replace function @schema@.raise_schema_not_found(
+  schema text,
+  ref text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '3F000',
-    message = @schema@.render('schema <schema> not found: ref <ref>', jsonb_build_object('schema', schema, 'ref', ref)),
+    message = @schema@.render('schema <schema> not found[, ref <ref>]', jsonb_build_object(
+      'schema', schema, 'ref', ref
+    )),
     detail = jsonb_build_object(
       'condition', 'SCHEMA_NOT_FOUND',
       'params', jsonb_strip_nulls(jsonb_build_object('schema', schema, 'ref', ref))
@@ -5420,13 +5629,17 @@ begin
     )::text;
 end $$;
 
--- TABLE_ALREADY_EXISTS: SQLSTATE 42P07 · usage · never.
-create or replace function @schema@.raise_table_already_exists("table" text, ref text, operation text) returns void
+-- TABLE_ALREADY_EXISTS: SQLSTATE 42P07 · usage · never. Optional: ref, operation.
+create or replace function @schema@.raise_table_already_exists(
+  "table" text,
+  ref text default null,
+  operation text default null
+) returns void
 language plpgsql as $$
 begin
   raise exception using
     errcode = '42P07',
-    message = @schema@.render('table <table> already exists: ref <ref>, operation <operation>', jsonb_build_object(
+    message = @schema@.render('table <table> already exists[, ref <ref>][, operation <operation>]', jsonb_build_object(
       'table', "table", 'ref', ref, 'operation', operation
     )),
     detail = jsonb_build_object(
@@ -6113,6 +6326,24 @@ begin
       'params', jsonb_strip_nulls(jsonb_build_object(
         'partition_field', partition_field, 'table', "table", 'field', field
       ))
+    )::text;
+end $$;
+
+-- UNSUPPORTED_SQL_FEATURE: SQLSTATE 0A000 · usage · never. Optional: feature, cause.
+create or replace function @schema@.raise_unsupported_sql_feature(
+  feature text default null,
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '0A000',
+    message = @schema@.render('unsupported sql feature[, feature <feature>][: <cause>]', jsonb_build_object(
+      'feature', feature, 'cause', cause
+    )),
+    detail = jsonb_build_object(
+      'condition', 'UNSUPPORTED_SQL_FEATURE',
+      'params', jsonb_strip_nulls(jsonb_build_object('feature', feature, 'cause', cause))
     )::text;
 end $$;
 

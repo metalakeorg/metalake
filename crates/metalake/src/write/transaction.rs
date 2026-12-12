@@ -179,7 +179,9 @@ impl Transaction {
                 .map(|f| f.field_id)
                 .ok_or_else(|| {
                     Error::new(
-                        ColumnNotFound::new(name, format!("{}.{}", new.namespace.join("."), new.name)).usage(what),
+                        ColumnNotFound::new(name)
+                            .table(format!("{}.{}", new.namespace.join("."), new.name))
+                            .usage(what),
                     )
                 })
         };

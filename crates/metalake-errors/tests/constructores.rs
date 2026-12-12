@@ -43,6 +43,19 @@ fn every_constructor_builds_its_condition() {
             "ambiguous postgres credential amount (connection string credential)",
         ),
         (
+            AmbiguousReference::new()
+                .column("amount")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "AMBIGUOUS_REFERENCE",
+            "ambiguous reference: column amount: connection reset: retried, gave up",
+        ),
+        (
+            AmbiguousReference::new().into(),
+            "AMBIGUOUS_REFERENCE",
+            "ambiguous reference",
+        ),
+        (
             AmbiguousTimePoint::new("main").into(),
             "AMBIGUOUS_TIME_POINT",
             "ambiguous time point: ref main",
@@ -497,14 +510,14 @@ fn every_constructor_builds_its_condition() {
             "cannot write pipeline source: table test.default.orders",
         ),
         (
-            CatalogAlreadyExists::new("amount", "main").into(),
+            CatalogAlreadyExists::new("amount").r#ref("main").into(),
             "CATALOG_ALREADY_EXISTS",
             "catalog amount already exists: ref main",
         ),
         (
-            CatalogAlreadyExists::new("amount", "main").into(),
+            CatalogAlreadyExists::new("amount").into(),
             "CATALOG_ALREADY_EXISTS",
-            "catalog amount already exists: ref main",
+            "catalog amount already exists",
         ),
         (
             CatalogNotEmpty::new("amount").into(),
@@ -517,14 +530,14 @@ fn every_constructor_builds_its_condition() {
             "catalog amount not empty",
         ),
         (
-            CatalogNotFound::new("amount", "main").into(),
+            CatalogNotFound::new("amount").r#ref("main").into(),
             "CATALOG_NOT_FOUND",
             "catalog amount not found: ref main",
         ),
         (
-            CatalogNotFound::new("amount", "main").into(),
+            CatalogNotFound::new("amount").into(),
             "CATALOG_NOT_FOUND",
-            "catalog amount not found: ref main",
+            "catalog amount not found",
         ),
         (
             CertificateCopyFailed::new(
@@ -801,7 +814,8 @@ fn every_constructor_builds_its_condition() {
             "column amount already exists: table test.default.orders",
         ),
         (
-            ColumnNotFound::new("amount", "test.default.orders")
+            ColumnNotFound::new("amount")
+                .table("test.default.orders")
                 .usage("amount")
                 .path("s3://lake/t/f.parquet")
                 .into(),
@@ -809,12 +823,13 @@ fn every_constructor_builds_its_condition() {
             "column amount not found: table test.default.orders, usage amount, path s3://lake/t/f.parquet",
         ),
         (
-            ColumnNotFound::new("amount", "test.default.orders").into(),
+            ColumnNotFound::new("amount").into(),
             "COLUMN_NOT_FOUND",
-            "column amount not found: table test.default.orders",
+            "column amount not found",
         ),
         (
-            ColumnNotFound::new("amount", "test.default.orders")
+            ColumnNotFound::new("amount")
+                .table("test.default.orders")
                 .usage("amount")
                 .path("s3://lake/t/f.parquet")
                 .field_id()
@@ -823,9 +838,9 @@ fn every_constructor_builds_its_condition() {
             "column amount not found (field id): table test.default.orders, usage amount, path s3://lake/t/f.parquet",
         ),
         (
-            ColumnNotFound::new("amount", "test.default.orders").field_id().into(),
+            ColumnNotFound::new("amount").field_id().into(),
             "COLUMN_NOT_FOUND.FIELD_ID",
-            "column amount not found (field id): table test.default.orders",
+            "column amount not found (field id)",
         ),
         (
             ColumnTypeMismatch::new("amount", "decimal(10,2)", "decimal(10,2)")
@@ -1307,6 +1322,19 @@ fn every_constructor_builds_its_condition() {
             "field amount type conflict: type decimal(10,2)",
         ),
         (
+            FileFormatInvalid::new()
+                .path("s3://lake/t/f.parquet")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "FILE_FORMAT_INVALID",
+            "file format invalid: path s3://lake/t/f.parquet: connection reset: retried, gave up",
+        ),
+        (
+            FileFormatInvalid::new().into(),
+            "FILE_FORMAT_INVALID",
+            "file format invalid",
+        ),
+        (
             FilterValueTypeMismatch::new("amount", "x, y: z", "decimal(10,2)", "x, y: z").into(),
             "FILTER_VALUE_TYPE_MISMATCH",
             "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z",
@@ -1315,6 +1343,19 @@ fn every_constructor_builds_its_condition() {
             FilterValueTypeMismatch::new("amount", "x, y: z", "decimal(10,2)", "x, y: z").into(),
             "FILTER_VALUE_TYPE_MISMATCH",
             "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z",
+        ),
+        (
+            FunctionNotFound::new()
+                .function("amount")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "FUNCTION_NOT_FOUND",
+            "function not found: function amount: connection reset: retried, gave up",
+        ),
+        (
+            FunctionNotFound::new().into(),
+            "FUNCTION_NOT_FOUND",
+            "function not found",
         ),
         (
             HistoryLimitOutOfRange::new("x, y: z", 3).into(),
@@ -2935,6 +2976,20 @@ fn every_constructor_builds_its_condition() {
             "internal error (write): invalid statistics value",
         ),
         (
+            InvalidArgumentValue::new()
+                .function("amount")
+                .value("x, y: z")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "INVALID_ARGUMENT_VALUE",
+            "invalid argument value: function amount, value x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidArgumentValue::new().into(),
+            "INVALID_ARGUMENT_VALUE",
+            "invalid argument value",
+        ),
+        (
             InvalidArrowMapType::new("decimal(10,2)", "amount").into(),
             "INVALID_ARROW_MAP_TYPE",
             "invalid arrow map type decimal(10,2): column amount",
@@ -3295,6 +3350,20 @@ fn every_constructor_builds_its_condition() {
             InvalidCommitSummary::new().into(),
             "INVALID_COMMIT_SUMMARY",
             "invalid commit summary",
+        ),
+        (
+            InvalidConfiguration::new()
+                .option("amount")
+                .value("x, y: z")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "INVALID_CONFIGURATION",
+            "invalid configuration: option amount, value x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidConfiguration::new().into(),
+            "INVALID_CONFIGURATION",
+            "invalid configuration",
         ),
         (
             InvalidConnectionString::new("x, y: z")
@@ -3842,6 +3911,19 @@ fn every_constructor_builds_its_condition() {
             "invalid field amount type: type decimal(10,2)",
         ),
         (
+            InvalidFunctionArguments::new()
+                .function("amount")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "INVALID_FUNCTION_ARGUMENTS",
+            "invalid function arguments: function amount: connection reset: retried, gave up",
+        ),
+        (
+            InvalidFunctionArguments::new().into(),
+            "INVALID_FUNCTION_ARGUMENTS",
+            "invalid function arguments",
+        ),
+        (
             InvalidIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(),
             "INVALID_ICEBERG_SERVER_URL",
             "invalid iceberg server https://engine.example:8443 url: url https://engine.example:8443",
@@ -4324,6 +4406,14 @@ fn every_constructor_builds_its_condition() {
             "invalid pipeline amount option (invalid value)",
         ),
         (
+            InvalidQuery::new()
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "INVALID_QUERY",
+            "invalid query: connection reset: retried, gave up",
+        ),
+        (InvalidQuery::new().into(), "INVALID_QUERY", "invalid query"),
+        (
             InvalidRefName::new("main").into(),
             "INVALID_REF_NAME",
             "invalid ref main name",
@@ -4667,83 +4757,106 @@ fn every_constructor_builds_its_condition() {
             "invalid sort order 3",
         ),
         (
-            InvalidStatementSyntax::new("select 1")
+            InvalidStatementParameter::new()
+                .value("x, y: z")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "INVALID_STATEMENT_PARAMETER",
+            "invalid statement parameter: value x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            InvalidStatementParameter::new().into(),
+            "INVALID_STATEMENT_PARAMETER",
+            "invalid statement parameter",
+        ),
+        (
+            InvalidStatementSyntax::new()
+                .statement("select 1")
                 .clause("select 1")
                 .expected("x, y: z")
                 .kind("amount")
                 .key(["a", "b"])
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
                 .into(),
             "INVALID_STATEMENT_SYNTAX",
-            "invalid statement select 1 syntax: clause select 1, expected x, y: z, kind amount, key a, b",
+            "invalid statement syntax: statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
         ),
         (
-            InvalidStatementSyntax::new("select 1").into(),
+            InvalidStatementSyntax::new().into(),
             "INVALID_STATEMENT_SYNTAX",
-            "invalid statement select 1 syntax",
+            "invalid statement syntax",
         ),
         (
-            InvalidStatementSyntax::new("select 1")
+            InvalidStatementSyntax::new()
+                .statement("select 1")
                 .clause("select 1")
                 .expected("x, y: z")
                 .kind("amount")
                 .key(["a", "b"])
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
                 .pipeline()
                 .into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE",
-            "invalid statement select 1 syntax (pipeline): clause select 1, expected x, y: z, kind amount, key a, b",
+            "invalid statement syntax (pipeline): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
         ),
         (
-            InvalidStatementSyntax::new("select 1").pipeline().into(),
+            InvalidStatementSyntax::new().pipeline().into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE",
-            "invalid statement select 1 syntax (pipeline)",
+            "invalid statement syntax (pipeline)",
         ),
         (
-            InvalidStatementSyntax::new("select 1")
+            InvalidStatementSyntax::new()
+                .statement("select 1")
                 .clause("select 1")
                 .expected("x, y: z")
                 .kind("amount")
                 .key(["a", "b"])
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
                 .pipeline_verb()
                 .into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB",
-            "invalid statement select 1 syntax (pipeline verb): clause select 1, expected x, y: z, kind amount, key a, b",
+            "invalid statement syntax (pipeline verb): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
         ),
         (
-            InvalidStatementSyntax::new("select 1").pipeline_verb().into(),
+            InvalidStatementSyntax::new().pipeline_verb().into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB",
-            "invalid statement select 1 syntax (pipeline verb)",
+            "invalid statement syntax (pipeline verb)",
         ),
         (
-            InvalidStatementSyntax::new("select 1")
+            InvalidStatementSyntax::new()
+                .statement("select 1")
                 .clause("select 1")
                 .expected("x, y: z")
                 .kind("amount")
                 .key(["a", "b"])
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
                 .pipeline_options()
                 .into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
-            "invalid statement select 1 syntax (pipeline options): clause select 1, expected x, y: z, kind amount, key a, b",
+            "invalid statement syntax (pipeline options): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
         ),
         (
-            InvalidStatementSyntax::new("select 1").pipeline_options().into(),
+            InvalidStatementSyntax::new().pipeline_options().into(),
             "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
-            "invalid statement select 1 syntax (pipeline options)",
+            "invalid statement syntax (pipeline options)",
         ),
         (
-            InvalidStatementSyntax::new("select 1")
+            InvalidStatementSyntax::new()
+                .statement("select 1")
                 .clause("select 1")
                 .expected("x, y: z")
                 .kind("amount")
                 .key(["a", "b"])
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
                 .missing_option_value()
                 .into(),
             "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
-            "invalid statement select 1 syntax (missing option value): clause select 1, expected x, y: z, kind amount, key a, b",
+            "invalid statement syntax (missing option value): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
         ),
         (
-            InvalidStatementSyntax::new("select 1").missing_option_value().into(),
+            InvalidStatementSyntax::new().missing_option_value().into(),
             "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
-            "invalid statement select 1 syntax (missing option value)",
+            "invalid statement syntax (missing option value)",
         ),
         (
             InvalidTablePath::new("s3://lake/t/f.parquet").into(),
@@ -5794,6 +5907,16 @@ fn every_constructor_builds_its_condition() {
             "not null violation: column amount",
         ),
         (
+            NumericOverflow::new()
+                .value("x, y: z")
+                .r#type("decimal(10,2)")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "NUMERIC_OVERFLOW",
+            "numeric overflow: value x, y: z, type decimal(10,2): connection reset: retried, gave up",
+        ),
+        (NumericOverflow::new().into(), "NUMERIC_OVERFLOW", "numeric overflow"),
+        (
             ParentRefNotFound::new("main", "main").into(),
             "PARENT_REF_NOT_FOUND",
             "parent ref main not found: parent main",
@@ -6418,6 +6541,19 @@ fn every_constructor_builds_its_condition() {
             "postgres tls setup failed: connection reset: retried, gave up",
         ),
         (
+            PreparedStatementNotFound::new()
+                .value("x, y: z")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "PREPARED_STATEMENT_NOT_FOUND",
+            "prepared statement not found: value x, y: z: connection reset: retried, gave up",
+        ),
+        (
+            PreparedStatementNotFound::new().into(),
+            "PREPARED_STATEMENT_NOT_FOUND",
+            "prepared statement not found",
+        ),
+        (
             ProtocolVersionMismatch::new("amount", "x, y: z")
                 .protocol_version("3")
                 .into(),
@@ -6605,6 +6741,18 @@ fn every_constructor_builds_its_condition() {
             "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
         ),
         (
+            ResourcesExhausted::new()
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "RESOURCES_EXHAUSTED",
+            "resources exhausted: connection reset: retried, gave up",
+        ),
+        (
+            ResourcesExhausted::new().into(),
+            "RESOURCES_EXHAUSTED",
+            "resources exhausted",
+        ),
+        (
             RetentionOutOfRange::new("x, y: z", "x, y: z", 3).kind("amount").into(),
             "RETENTION_OUT_OF_RANGE",
             "retention out of range: value x, y: z, expected x, y: z, count 3, kind amount",
@@ -6676,14 +6824,14 @@ fn every_constructor_builds_its_condition() {
             "row position out of range (negative): max 3, row position 3",
         ),
         (
-            SchemaNotFound::new("test.default.orders", "main").into(),
+            SchemaNotFound::new("test.default.orders").r#ref("main").into(),
             "SCHEMA_NOT_FOUND",
             "schema test.default.orders not found: ref main",
         ),
         (
-            SchemaNotFound::new("test.default.orders", "main").into(),
+            SchemaNotFound::new("test.default.orders").into(),
             "SCHEMA_NOT_FOUND",
-            "schema test.default.orders not found: ref main",
+            "schema test.default.orders not found",
         ),
         (
             SchemaTablesNotRegistered::new("test.default.orders", 3, ["a", "b"])
@@ -6871,14 +7019,17 @@ fn every_constructor_builds_its_condition() {
             "storage write failed: connection reset: retried, gave up",
         ),
         (
-            TableAlreadyExists::new("test.default.orders", "main", "amount").into(),
+            TableAlreadyExists::new("test.default.orders")
+                .r#ref("main")
+                .operation("amount")
+                .into(),
             "TABLE_ALREADY_EXISTS",
             "table test.default.orders already exists: ref main, operation amount",
         ),
         (
-            TableAlreadyExists::new("test.default.orders", "main", "amount").into(),
+            TableAlreadyExists::new("test.default.orders").into(),
             "TABLE_ALREADY_EXISTS",
-            "table test.default.orders already exists: ref main, operation amount",
+            "table test.default.orders already exists",
         ),
         (
             TableNotFound::new("test.default.orders")
@@ -7538,6 +7689,19 @@ fn every_constructor_builds_its_condition() {
             UnsupportedRegisterPartition::new("amount", "test.default.orders", "amount").into(),
             "UNSUPPORTED_REGISTER_PARTITION",
             "unsupported register partition: table test.default.orders, field amount, partition field amount",
+        ),
+        (
+            UnsupportedSqlFeature::new()
+                .feature("amount")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "UNSUPPORTED_SQL_FEATURE",
+            "unsupported sql feature: feature amount: connection reset: retried, gave up",
+        ),
+        (
+            UnsupportedSqlFeature::new().into(),
+            "UNSUPPORTED_SQL_FEATURE",
+            "unsupported sql feature",
         ),
         (
             UnsupportedStreamingSelect::new("select 1", "https://engine.example:8443").into(),

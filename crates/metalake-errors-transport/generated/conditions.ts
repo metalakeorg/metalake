@@ -25,6 +25,12 @@ export interface AmbiguousPostgresCredential {
   params: { credential: string };
 }
 
+/** `AMBIGUOUS_REFERENCE`: ambiguous reference[, column <column>][: <cause>] */
+export interface AmbiguousReference {
+  condition: 'AMBIGUOUS_REFERENCE';
+  params: { column?: string; cause?: string };
+}
+
 /** `AMBIGUOUS_TIME_POINT`: ambiguous time point: ref <ref> */
 export interface AmbiguousTimePoint {
   condition: 'AMBIGUOUS_TIME_POINT';
@@ -192,10 +198,10 @@ export interface CannotWritePipelineSource {
   params: { table: string };
 }
 
-/** `CATALOG_ALREADY_EXISTS`: catalog <catalog> already exists: ref <ref> */
+/** `CATALOG_ALREADY_EXISTS`: catalog <catalog> already exists[, ref <ref>] */
 export interface CatalogAlreadyExists {
   condition: 'CATALOG_ALREADY_EXISTS';
-  params: { catalog: string; ref: string };
+  params: { catalog: string; ref?: string };
 }
 
 /** `CATALOG_NOT_EMPTY`: catalog <catalog> not empty */
@@ -204,10 +210,10 @@ export interface CatalogNotEmpty {
   params: { catalog: string };
 }
 
-/** `CATALOG_NOT_FOUND`: catalog <catalog> not found: ref <ref> */
+/** `CATALOG_NOT_FOUND`: catalog <catalog> not found[, ref <ref>] */
 export interface CatalogNotFound {
   condition: 'CATALOG_NOT_FOUND';
-  params: { catalog: string; ref: string };
+  params: { catalog: string; ref?: string };
 }
 
 /** `CERTIFICATE_COPY_FAILED`: certificate copy failed: path <path>: <cause> */
@@ -258,12 +264,12 @@ export interface ColumnAlreadyExists {
   params: { column: string; table: string; to?: string };
 }
 
-/** `COLUMN_NOT_FOUND`: column <column> not found: table <table>[, usage <usage>][, path <path>] */
+/** `COLUMN_NOT_FOUND`: column <column> not found[, table <table>][, usage <usage>][, path <path>] */
 export interface ColumnNotFound {
   condition:
     | 'COLUMN_NOT_FOUND'
     | 'COLUMN_NOT_FOUND.FIELD_ID';
-  params: { column: string; table: string; usage?: string; path?: string };
+  params: { column: string; table?: string; usage?: string; path?: string };
 }
 
 /** `COLUMN_TYPE_MISMATCH`: column <column> type mismatch: given type <given_type>, expected type <expected_type>[: <cause>] */
@@ -464,10 +470,22 @@ export interface FieldTypeConflict {
   params: { field: string; type: string; from?: string; to?: string };
 }
 
+/** `FILE_FORMAT_INVALID`: file format invalid[, path <path>][: <cause>] */
+export interface FileFormatInvalid {
+  condition: 'FILE_FORMAT_INVALID';
+  params: { path?: string; cause?: string };
+}
+
 /** `FILTER_VALUE_TYPE_MISMATCH`: filter value type mismatch: value <value>, column <column>, type <type>, expected <expected> */
 export interface FilterValueTypeMismatch {
   condition: 'FILTER_VALUE_TYPE_MISMATCH';
   params: { column: string; value: string; type: string; expected: string };
+}
+
+/** `FUNCTION_NOT_FOUND`: function not found[, function <function>][: <cause>] */
+export interface FunctionNotFound {
+  condition: 'FUNCTION_NOT_FOUND';
+  params: { function?: string; cause?: string };
 }
 
 /** `HISTORY_LIMIT_OUT_OF_RANGE`: history limit out of range: value <value>, max <max> */
@@ -681,6 +699,12 @@ export type InternalErrorWrite =
   | { condition: 'INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER'; params: { url: string; cause?: string } }
   | { condition: 'INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE'; params: { value?: string } };
 
+/** `INVALID_ARGUMENT_VALUE`: invalid argument value[, function <function>][, value <value>][: <cause>] */
+export interface InvalidArgumentValue {
+  condition: 'INVALID_ARGUMENT_VALUE';
+  params: { function?: string; value?: string; cause?: string };
+}
+
 /** `INVALID_ARROW_MAP_TYPE`: invalid arrow map type <type>: column <column> */
 export interface InvalidArrowMapType {
   condition: 'INVALID_ARROW_MAP_TYPE';
@@ -765,6 +789,12 @@ export interface InvalidColumnDefault {
 export interface InvalidCommitSummary {
   condition: 'INVALID_COMMIT_SUMMARY';
   params: { commit?: string };
+}
+
+/** `INVALID_CONFIGURATION`: invalid configuration[, option <option>][, value <value>][: <cause>] */
+export interface InvalidConfiguration {
+  condition: 'INVALID_CONFIGURATION';
+  params: { option?: string; value?: string; cause?: string };
 }
 
 /** `INVALID_CONNECTION_STRING`: invalid connection string <connection_string>[, part <part>][, value <value>] */
@@ -894,6 +924,12 @@ export interface InvalidEngineVariable {
 export interface InvalidFieldType {
   condition: 'INVALID_FIELD_TYPE';
   params: { field: string; type: string };
+}
+
+/** `INVALID_FUNCTION_ARGUMENTS`: invalid function arguments[, function <function>][: <cause>] */
+export interface InvalidFunctionArguments {
+  condition: 'INVALID_FUNCTION_ARGUMENTS';
+  params: { function?: string; cause?: string };
 }
 
 /** `INVALID_ICEBERG_SERVER_URL`: invalid iceberg server <server> url: url <url> */
@@ -1027,6 +1063,12 @@ export interface InvalidPipelineOption {
   params: { pipeline: string; option?: string; value?: string };
 }
 
+/** `INVALID_QUERY`: invalid query[: <cause>] */
+export interface InvalidQuery {
+  condition: 'INVALID_QUERY';
+  params: { cause?: string };
+}
+
 /** `INVALID_REF_NAME`: invalid ref <ref> name */
 export interface InvalidRefName {
   condition:
@@ -1104,7 +1146,13 @@ export interface InvalidSortOrder {
   params: { sort_order: string; field?: string };
 }
 
-/** `INVALID_STATEMENT_SYNTAX`: invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>] */
+/** `INVALID_STATEMENT_PARAMETER`: invalid statement parameter[, value <value>][: <cause>] */
+export interface InvalidStatementParameter {
+  condition: 'INVALID_STATEMENT_PARAMETER';
+  params: { value?: string; cause?: string };
+}
+
+/** `INVALID_STATEMENT_SYNTAX`: invalid statement syntax[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>] */
 export interface InvalidStatementSyntax {
   condition:
     | 'INVALID_STATEMENT_SYNTAX'
@@ -1112,7 +1160,7 @@ export interface InvalidStatementSyntax {
     | 'INVALID_STATEMENT_SYNTAX.PIPELINE_VERB'
     | 'INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS'
     | 'INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE';
-  params: { statement: string; clause?: string; expected?: string; kind?: string; key?: string };
+  params: { statement?: string; clause?: string; expected?: string; kind?: string; key?: string; cause?: string };
 }
 
 /** `INVALID_TABLE_PATH`: invalid table path <path> */
@@ -1487,6 +1535,12 @@ export interface NotNullViolation {
   params: { column: string };
 }
 
+/** `NUMERIC_OVERFLOW`: numeric overflow[, value <value>][, type <type>][: <cause>] */
+export interface NumericOverflow {
+  condition: 'NUMERIC_OVERFLOW';
+  params: { value?: string; type?: string; cause?: string };
+}
+
 /** `PARENT_REF_NOT_FOUND`: parent ref <ref> not found: parent <parent> */
 export interface ParentRefNotFound {
   condition: 'PARENT_REF_NOT_FOUND';
@@ -1670,6 +1724,12 @@ export interface PostgresTlsSetupFailed {
   params: { cause: string };
 }
 
+/** `PREPARED_STATEMENT_NOT_FOUND`: prepared statement not found[, value <value>][: <cause>] */
+export interface PreparedStatementNotFound {
+  condition: 'PREPARED_STATEMENT_NOT_FOUND';
+  params: { value?: string; cause?: string };
+}
+
 /** `PROTOCOL_VERSION_MISMATCH`: protocol version mismatch: action <action>, value <value>[, protocol version <protocol_version>] */
 export interface ProtocolVersionMismatch {
   condition: 'PROTOCOL_VERSION_MISMATCH';
@@ -1736,6 +1796,12 @@ export interface RegisterPartitionConflict {
   params: { partition_field: string; table: string; expected: string; value: string };
 }
 
+/** `RESOURCES_EXHAUSTED`: resources exhausted[: <cause>] */
+export interface ResourcesExhausted {
+  condition: 'RESOURCES_EXHAUSTED';
+  params: { cause?: string };
+}
+
 /** `RETENTION_OUT_OF_RANGE`: retention out of range: value <value>, expected <expected>, count <count>[, kind <kind>] */
 export interface RetentionOutOfRange {
   condition: 'RETENTION_OUT_OF_RANGE';
@@ -1759,10 +1825,10 @@ export interface RowPositionOutOfRange {
   params: { file?: string; max: string; row_position: string; path?: string };
 }
 
-/** `SCHEMA_NOT_FOUND`: schema <schema> not found: ref <ref> */
+/** `SCHEMA_NOT_FOUND`: schema <schema> not found[, ref <ref>] */
 export interface SchemaNotFound {
   condition: 'SCHEMA_NOT_FOUND';
-  params: { schema: string; ref: string };
+  params: { schema: string; ref?: string };
 }
 
 /** `SCHEMA_TABLES_NOT_REGISTERED`: schema <schema> tables not registered: count <count>, tables <tables>[, total <total>] */
@@ -1846,10 +1912,10 @@ export interface StorageWriteFailed {
   params: { path?: string; cause: string };
 }
 
-/** `TABLE_ALREADY_EXISTS`: table <table> already exists: ref <ref>, operation <operation> */
+/** `TABLE_ALREADY_EXISTS`: table <table> already exists[, ref <ref>][, operation <operation>] */
 export interface TableAlreadyExists {
   condition: 'TABLE_ALREADY_EXISTS';
-  params: { table: string; ref: string; operation: string };
+  params: { table: string; ref?: string; operation?: string };
 }
 
 /** `TABLE_NOT_FOUND`: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */
@@ -2096,6 +2162,12 @@ export interface UnsupportedRegisterPartition {
   params: { partition_field: string; table: string; field: string };
 }
 
+/** `UNSUPPORTED_SQL_FEATURE`: unsupported sql feature[, feature <feature>][: <cause>] */
+export interface UnsupportedSqlFeature {
+  condition: 'UNSUPPORTED_SQL_FEATURE';
+  params: { feature?: string; cause?: string };
+}
+
 /** `UNSUPPORTED_STREAMING_SELECT`: unsupported streaming select: url <url>, statement <statement> */
 export interface UnsupportedStreamingSelect {
   condition: 'UNSUPPORTED_STREAMING_SELECT';
@@ -2186,6 +2258,7 @@ export interface WriteColumnsMismatch {
 export type Condition =
   | AmbiguousChangeFeedStart
   | AmbiguousPostgresCredential
+  | AmbiguousReference
   | AmbiguousTimePoint
   | ArrowBatchBuildFailed
   | ArrowCastFailed
@@ -2253,7 +2326,9 @@ export type Condition =
   | FieldConflict
   | FieldParentNotFound
   | FieldTypeConflict
+  | FileFormatInvalid
   | FilterValueTypeMismatch
+  | FunctionNotFound
   | HistoryLimitOutOfRange
   | HomeDirectoryNotFound
   | IcebergAccessDenied
@@ -2277,6 +2352,7 @@ export type Condition =
   | InternalErrorRead
   | InternalErrorTask
   | InternalErrorWrite
+  | InvalidArgumentValue
   | InvalidArrowMapType
   | InvalidArtifactPath
   | InvalidCatalogName
@@ -2288,6 +2364,7 @@ export type Condition =
   | InvalidClusterKey
   | InvalidColumnDefault
   | InvalidCommitSummary
+  | InvalidConfiguration
   | InvalidConnectionString
   | InvalidConnectorColumns
   | InvalidConnectorOption
@@ -2304,6 +2381,7 @@ export type Condition =
   | InvalidEngineUrl
   | InvalidEngineVariable
   | InvalidFieldType
+  | InvalidFunctionArguments
   | InvalidIcebergServerUrl
   | InvalidIdempotencyVersion
   | InvalidIdempotencyVersionColumn
@@ -2321,6 +2399,7 @@ export type Condition =
   | InvalidPartitionTransform
   | InvalidPipelineName
   | InvalidPipelineOption
+  | InvalidQuery
   | InvalidRefName
   | InvalidRefStart
   | InvalidRegisterPartitionField
@@ -2330,6 +2409,7 @@ export type Condition =
   | InvalidRetentionScope
   | InvalidSessionOptionValue
   | InvalidSortOrder
+  | InvalidStatementParameter
   | InvalidStatementSyntax
   | InvalidTablePath
   | InvalidTypeParameter
@@ -2386,6 +2466,7 @@ export type Condition =
   | NotebookStartFailed
   | NotebookUnavailable
   | NotNullViolation
+  | NumericOverflow
   | ParentRefNotFound
   | ParquetReadFailed
   | ParquetWriteFailed
@@ -2413,6 +2494,7 @@ export type Condition =
   | PostgresPoolTimeout
   | PostgresSerializationFailed
   | PostgresTlsSetupFailed
+  | PreparedStatementNotFound
   | ProtocolVersionMismatch
   | PythonExceptionBuildFailed
   | PythonLibraryNotInstalled
@@ -2422,6 +2504,7 @@ export type Condition =
   | RefStartNotRetained
   | RegisterFilesNotFound
   | RegisterPartitionConflict
+  | ResourcesExhausted
   | RetentionOutOfRange
   | RowKeyViolation
   | RowPositionOutOfRange
@@ -2477,6 +2560,7 @@ export type Condition =
   | UnsupportedPipelineStatement
   | UnsupportedProjectedPartitionType
   | UnsupportedRegisterPartition
+  | UnsupportedSqlFeature
   | UnsupportedStreamingSelect
   | UnsupportedTableClause
   | UnsupportedType
@@ -2496,6 +2580,7 @@ export type Condition =
 export const CONDITIONS: ReadonlySet<string> = new Set([
   'AMBIGUOUS_CHANGE_FEED_START',
   'AMBIGUOUS_POSTGRES_CREDENTIAL',
+  'AMBIGUOUS_REFERENCE',
   'AMBIGUOUS_TIME_POINT',
   'ARROW_BATCH_BUILD_FAILED',
   'ARROW_CAST_FAILED',
@@ -2563,7 +2648,9 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'FIELD_CONFLICT',
   'FIELD_PARENT_NOT_FOUND',
   'FIELD_TYPE_CONFLICT',
+  'FILE_FORMAT_INVALID',
   'FILTER_VALUE_TYPE_MISMATCH',
+  'FUNCTION_NOT_FOUND',
   'HISTORY_LIMIT_OUT_OF_RANGE',
   'HOME_DIRECTORY_NOT_FOUND',
   'ICEBERG_ACCESS_DENIED',
@@ -2587,6 +2674,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INTERNAL_ERROR_READ',
   'INTERNAL_ERROR_TASK',
   'INTERNAL_ERROR_WRITE',
+  'INVALID_ARGUMENT_VALUE',
   'INVALID_ARROW_MAP_TYPE',
   'INVALID_ARTIFACT_PATH',
   'INVALID_CATALOG_NAME',
@@ -2598,6 +2686,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_CLUSTER_KEY',
   'INVALID_COLUMN_DEFAULT',
   'INVALID_COMMIT_SUMMARY',
+  'INVALID_CONFIGURATION',
   'INVALID_CONNECTION_STRING',
   'INVALID_CONNECTOR_COLUMNS',
   'INVALID_CONNECTOR_OPTION',
@@ -2614,6 +2703,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_ENGINE_URL',
   'INVALID_ENGINE_VARIABLE',
   'INVALID_FIELD_TYPE',
+  'INVALID_FUNCTION_ARGUMENTS',
   'INVALID_ICEBERG_SERVER_URL',
   'INVALID_IDEMPOTENCY_VERSION',
   'INVALID_IDEMPOTENCY_VERSION_COLUMN',
@@ -2631,6 +2721,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_PARTITION_TRANSFORM',
   'INVALID_PIPELINE_NAME',
   'INVALID_PIPELINE_OPTION',
+  'INVALID_QUERY',
   'INVALID_REF_NAME',
   'INVALID_REF_START',
   'INVALID_REGISTER_PARTITION_FIELD',
@@ -2640,6 +2731,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_RETENTION_SCOPE',
   'INVALID_SESSION_OPTION_VALUE',
   'INVALID_SORT_ORDER',
+  'INVALID_STATEMENT_PARAMETER',
   'INVALID_STATEMENT_SYNTAX',
   'INVALID_TABLE_PATH',
   'INVALID_TYPE_PARAMETER',
@@ -2696,6 +2788,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'NOTEBOOK_START_FAILED',
   'NOTEBOOK_UNAVAILABLE',
   'NOT_NULL_VIOLATION',
+  'NUMERIC_OVERFLOW',
   'PARENT_REF_NOT_FOUND',
   'PARQUET_READ_FAILED',
   'PARQUET_WRITE_FAILED',
@@ -2723,6 +2816,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'POSTGRES_POOL_TIMEOUT',
   'POSTGRES_SERIALIZATION_FAILED',
   'POSTGRES_TLS_SETUP_FAILED',
+  'PREPARED_STATEMENT_NOT_FOUND',
   'PROTOCOL_VERSION_MISMATCH',
   'PYTHON_EXCEPTION_BUILD_FAILED',
   'PYTHON_LIBRARY_NOT_INSTALLED',
@@ -2732,6 +2826,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'REF_START_NOT_RETAINED',
   'REGISTER_FILES_NOT_FOUND',
   'REGISTER_PARTITION_CONFLICT',
+  'RESOURCES_EXHAUSTED',
   'RETENTION_OUT_OF_RANGE',
   'ROW_KEY_VIOLATION',
   'ROW_POSITION_OUT_OF_RANGE',
@@ -2787,6 +2882,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'UNSUPPORTED_PIPELINE_STATEMENT',
   'UNSUPPORTED_PROJECTED_PARTITION_TYPE',
   'UNSUPPORTED_REGISTER_PARTITION',
+  'UNSUPPORTED_SQL_FEATURE',
   'UNSUPPORTED_STREAMING_SELECT',
   'UNSUPPORTED_TABLE_CLAUSE',
   'UNSUPPORTED_TYPE',

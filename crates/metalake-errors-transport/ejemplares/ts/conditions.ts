@@ -18,12 +18,12 @@ export type BuildFeatureNotEnabled =
   | { condition: 'BUILD_FEATURE_NOT_ENABLED.DISTRIBUTED'; params: { feature: string; path?: string; credential?: string; url?: string } }
   | { condition: 'BUILD_FEATURE_NOT_ENABLED.CLOUD_CREDENTIAL'; params: { feature: string; path?: string; credential?: string } };
 
-/** `COLUMN_NOT_FOUND`: column <column> not found: table <table>[, usage <usage>][, path <path>] */
+/** `COLUMN_NOT_FOUND`: column <column> not found[, table <table>][, usage <usage>][, path <path>] */
 export interface ColumnNotFound {
   condition:
     | 'COLUMN_NOT_FOUND'
     | 'COLUMN_NOT_FOUND.FIELD_ID';
-  params: { column: string; table: string; usage?: string; path?: string };
+  params: { column: string; table?: string; usage?: string; path?: string };
 }
 
 /** `ENGINE_UNAVAILABLE`: engine <engine> unavailable: url <url>[, engine type <engine_type>][, count <count>][: <cause>] */
@@ -117,10 +117,10 @@ export interface StorageListFailed {
   params: { cause: string };
 }
 
-/** `TABLE_ALREADY_EXISTS`: table <table> already exists: ref <ref>, operation <operation> */
+/** `TABLE_ALREADY_EXISTS`: table <table> already exists[, ref <ref>][, operation <operation>] */
 export interface TableAlreadyExists {
   condition: 'TABLE_ALREADY_EXISTS';
-  params: { table: string; ref: string; operation: string };
+  params: { table: string; ref?: string; operation?: string };
 }
 
 /** `TABLE_NOT_FOUND`: table <table> not found[, ref <ref>][, namespace <namespace>][, pipeline <pipeline>][, seq <seq>][, tables <tables>] */

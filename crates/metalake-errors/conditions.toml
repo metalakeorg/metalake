@@ -42,6 +42,19 @@ params = [
 message = "ambiguous postgres credential <credential> (connection string credential)"
 params = []
 
+[conditions.AMBIGUOUS_REFERENCE]
+class = "condition"
+area = "sql_session"
+sqlstate = "42702"
+kind = "usage"
+retry = "never"
+http = 400
+message = "ambiguous reference[, column <column>][: <cause>]"
+params = [
+  { name = "column", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.AMBIGUOUS_TIME_POINT]
 class = "condition"
 area = "catalogs"
@@ -437,10 +450,10 @@ sqlstate = "42P04"
 kind = "usage"
 retry = "never"
 http = 400
-message = "catalog <catalog> already exists: ref <ref>"
+message = "catalog <catalog> already exists[, ref <ref>]"
 params = [
   { name = "catalog", type = "identifier" },
-  { name = "ref", type = "ref_name" },
+  { name = "ref", type = "ref_name", optional = true },
 ]
 
 [conditions.CATALOG_NOT_EMPTY]
@@ -463,10 +476,10 @@ kind = "usage"
 retry = "never"
 http = 404
 aligned = "spark:CATALOG_NOT_FOUND"
-message = "catalog <catalog> not found: ref <ref>"
+message = "catalog <catalog> not found[, ref <ref>]"
 params = [
   { name = "catalog", type = "identifier" },
-  { name = "ref", type = "ref_name" },
+  { name = "ref", type = "ref_name", optional = true },
 ]
 
 [conditions.CERTIFICATE_COPY_FAILED]
@@ -601,16 +614,16 @@ kind = "usage"
 retry = "never"
 http = 404
 aligned = "spark:COLUMN_NOT_FOUND"
-message = "column <column> not found: table <table>[, usage <usage>][, path <path>]"
+message = "column <column> not found[, table <table>][, usage <usage>][, path <path>]"
 params = [
   { name = "column", type = "identifier" },
-  { name = "table", type = "qualified_name" },
+  { name = "table", type = "qualified_name", optional = true },
   { name = "usage", type = "identifier", optional = true },
   { name = "path", type = "path", optional = true },
 ]
 
 [conditions.COLUMN_NOT_FOUND.sub.FIELD_ID]
-message = "column <column> not found (field id): table <table>[, usage <usage>][, path <path>]"
+message = "column <column> not found (field id)[, table <table>][, usage <usage>][, path <path>]"
 params = []
 
 [conditions.COLUMN_TYPE_MISMATCH]
@@ -1071,6 +1084,19 @@ params = [
   { name = "to", type = "value", optional = true },
 ]
 
+[conditions.FILE_FORMAT_INVALID]
+class = "condition"
+area = "sql_session"
+sqlstate = "22P04"
+kind = "usage"
+retry = "never"
+http = 400
+message = "file format invalid[, path <path>][: <cause>]"
+params = [
+  { name = "path", type = "path", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.FILTER_VALUE_TYPE_MISMATCH]
 class = "condition"
 area = "reads"
@@ -1084,6 +1110,19 @@ params = [
   { name = "value", type = "value" },
   { name = "type", type = "type_name" },
   { name = "expected", type = "value" },
+]
+
+[conditions.FUNCTION_NOT_FOUND]
+class = "condition"
+area = "sql_session"
+sqlstate = "42883"
+kind = "usage"
+retry = "never"
+http = 404
+message = "function not found[, function <function>][: <cause>]"
+params = [
+  { name = "function", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.HISTORY_LIMIT_OUT_OF_RANGE]
@@ -1870,6 +1909,20 @@ params = [
   { name = "value", type = "value", optional = true },
 ]
 
+[conditions.INVALID_ARGUMENT_VALUE]
+class = "condition"
+area = "sql_session"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid argument value[, function <function>][, value <value>][: <cause>]"
+params = [
+  { name = "function", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.INVALID_ARROW_MAP_TYPE]
 class = "condition"
 area = "schema"
@@ -2077,6 +2130,20 @@ rules = ["CMT-12"]
 message = "invalid commit summary[, commit <commit>]"
 params = [
   { name = "commit", type = "commit_seq", optional = true },
+]
+
+[conditions.INVALID_CONFIGURATION]
+class = "condition"
+area = "sql_session"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid configuration[, option <option>][, value <value>][: <cause>]"
+params = [
+  { name = "option", type = "identifier", optional = true },
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.INVALID_CONNECTION_STRING]
@@ -2398,6 +2465,19 @@ params = [
   { name = "type", type = "type_name" },
 ]
 
+[conditions.INVALID_FUNCTION_ARGUMENTS]
+class = "condition"
+area = "sql_session"
+sqlstate = "42883"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid function arguments[, function <function>][: <cause>]"
+params = [
+  { name = "function", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.INVALID_ICEBERG_SERVER_URL]
 class = "condition"
 area = "iceberg"
@@ -2707,6 +2787,18 @@ params = []
 message = "invalid pipeline <pipeline> option (invalid value)[, option <option>][, value <value>]"
 params = []
 
+[conditions.INVALID_QUERY]
+class = "condition"
+area = "sql_session"
+sqlstate = "42000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid query[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.INVALID_REF_NAME]
 class = "condition"
 area = "refs"
@@ -2898,6 +2990,19 @@ params = [
   { name = "field", type = "identifier", optional = true },
 ]
 
+[conditions.INVALID_STATEMENT_PARAMETER]
+class = "condition"
+area = "sql_session"
+sqlstate = "42P02"
+kind = "usage"
+retry = "never"
+http = 400
+message = "invalid statement parameter[, value <value>][: <cause>]"
+params = [
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.INVALID_STATEMENT_SYNTAX]
 class = "condition"
 area = "refs"
@@ -2905,29 +3010,30 @@ sqlstate = "42601"
 kind = "usage"
 retry = "never"
 http = 400
-message = "invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+message = "invalid statement syntax[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]"
 params = [
-  { name = "statement", type = "sql" },
+  { name = "statement", type = "sql", optional = true },
   { name = "clause", type = "sql", optional = true },
   { name = "expected", type = "value", optional = true },
   { name = "kind", type = "identifier", optional = true },
   { name = "key", type = "list", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE]
-message = "invalid statement <statement> syntax (pipeline)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+message = "invalid statement syntax (pipeline)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]"
 params = []
 
 [conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE_VERB]
-message = "invalid statement <statement> syntax (pipeline verb)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+message = "invalid statement syntax (pipeline verb)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]"
 params = []
 
 [conditions.INVALID_STATEMENT_SYNTAX.sub.PIPELINE_OPTIONS]
-message = "invalid statement <statement> syntax (pipeline options)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+message = "invalid statement syntax (pipeline options)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]"
 params = []
 
 [conditions.INVALID_STATEMENT_SYNTAX.sub.MISSING_OPTION_VALUE]
-message = "invalid statement <statement> syntax (missing option value)[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]"
+message = "invalid statement syntax (missing option value)[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]"
 params = []
 [conditions.INVALID_TABLE_PATH]
 class = "condition"
@@ -3773,6 +3879,20 @@ params = [
   { name = "column", type = "identifier" },
 ]
 
+[conditions.NUMERIC_OVERFLOW]
+class = "condition"
+area = "sql_session"
+sqlstate = "22003"
+kind = "usage"
+retry = "never"
+http = 400
+message = "numeric overflow[, value <value>][, type <type>][: <cause>]"
+params = [
+  { name = "value", type = "value", optional = true },
+  { name = "type", type = "type_name", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.PARENT_REF_NOT_FOUND]
 class = "condition"
 area = "refs"
@@ -4208,6 +4328,19 @@ params = [
   { name = "cause", type = "cause" },
 ]
 
+[conditions.PREPARED_STATEMENT_NOT_FOUND]
+class = "condition"
+area = "sql_session"
+sqlstate = "26000"
+kind = "usage"
+retry = "never"
+http = 404
+message = "prepared statement not found[, value <value>][: <cause>]"
+params = [
+  { name = "value", type = "value", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.PROTOCOL_VERSION_MISMATCH]
 class = "condition"
 area = "postgres"
@@ -4365,6 +4498,18 @@ params = [
   { name = "value", type = "value" },
 ]
 
+[conditions.RESOURCES_EXHAUSTED]
+class = "condition"
+area = "engine_internals"
+sqlstate = "53000"
+kind = "failed"
+retry = "call"
+http = 503
+message = "resources exhausted[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.RETENTION_OUT_OF_RANGE]
 class = "condition"
 area = "refs"
@@ -4429,10 +4574,10 @@ kind = "usage"
 retry = "never"
 http = 404
 aligned = "spark:SCHEMA_NOT_FOUND"
-message = "schema <schema> not found: ref <ref>"
+message = "schema <schema> not found[, ref <ref>]"
 params = [
   { name = "schema", type = "qualified_name" },
-  { name = "ref", type = "ref_name" },
+  { name = "ref", type = "ref_name", optional = true },
 ]
 
 [conditions.SCHEMA_TABLES_NOT_REGISTERED]
@@ -4626,11 +4771,11 @@ kind = "usage"
 retry = "never"
 http = 409
 rules = ["TBL-1"]
-message = "table <table> already exists: ref <ref>, operation <operation>"
+message = "table <table> already exists[, ref <ref>][, operation <operation>]"
 params = [
   { name = "table", type = "qualified_name" },
-  { name = "ref", type = "ref_name" },
-  { name = "operation", type = "identifier" },
+  { name = "ref", type = "ref_name", optional = true },
+  { name = "operation", type = "identifier", optional = true },
 ]
 
 [conditions.TABLE_NOT_FOUND]
@@ -5184,6 +5329,19 @@ params = [
   { name = "partition_field", type = "identifier" },
   { name = "table", type = "qualified_name" },
   { name = "field", type = "identifier" },
+]
+
+[conditions.UNSUPPORTED_SQL_FEATURE]
+class = "condition"
+area = "sql_session"
+sqlstate = "0A000"
+kind = "usage"
+retry = "never"
+http = 400
+message = "unsupported sql feature[, feature <feature>][: <cause>]"
+params = [
+  { name = "feature", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
 ]
 
 [conditions.UNSUPPORTED_STREAMING_SELECT]

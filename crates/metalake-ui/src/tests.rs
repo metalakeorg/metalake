@@ -803,7 +803,9 @@ mod api {
         /// failure, and one not run. `fail` cannot be split, as a text the lake cannot read.
         fn run(&self, statement: Statement) -> api::Answer<'_, StepAnswers> {
             let answer = if statement.sql == "fail" {
-                Err(Fault::new(metalake_errors::InvalidStatementSyntax::new("fail")))
+                Err(Fault::new(
+                    metalake_errors::InvalidStatementSyntax::new().statement("fail"),
+                ))
             } else {
                 let said = format!("{:?}|{}", statement.branch, statement.limit());
                 let step = |index: usize, sql: &str, ms: Option<u64>, outcome: StepOutcome| StepAnswer {
@@ -840,7 +842,7 @@ mod api {
                         2,
                         "select nope",
                         Some(1),
-                        StepOutcome::Failed(Fault::new(metalake_errors::ColumnNotFound::new("nope", "t"))),
+                        StepOutcome::Failed(Fault::new(metalake_errors::ColumnNotFound::new("nope").table("t"))),
                     ),
                     step(3, "drop table t", None, StepOutcome::Skipped),
                 ];

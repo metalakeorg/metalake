@@ -82,7 +82,8 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
             }
             if words.keyword().as_deref() != Some("AS") {
                 return Err(Error::new(
-                    metalake_errors::InvalidStatementSyntax::new(text)
+                    metalake_errors::InvalidStatementSyntax::new()
+                        .statement(text)
                         .expected("CREATE PIPELINE name [WITH (…)] AS INSERT INTO …")
                         .pipeline_verb(),
                 ));
@@ -99,7 +100,8 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
                 Some("RESUME") => Verb::Resume(name),
                 _ => {
                     return Err(Error::new(
-                        metalake_errors::InvalidStatementSyntax::new(text)
+                        metalake_errors::InvalidStatementSyntax::new()
+                            .statement(text)
                             .expected("ALTER PIPELINE name SUSPEND, or RESUME")
                             .pipeline_verb(),
                     ));
@@ -112,7 +114,8 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
                 words.keyword();
                 if words.keyword().as_deref() != Some("EXISTS") {
                     return Err(Error::new(
-                        metalake_errors::InvalidStatementSyntax::new(text)
+                        metalake_errors::InvalidStatementSyntax::new()
+                            .statement(text)
                             .expected("DROP PIPELINE [IF EXISTS] name")
                             .pipeline_verb(),
                     ));
@@ -135,7 +138,8 @@ pub fn verb_of(text: &str) -> Result<Option<Verb>> {
 fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<()> {
     if words.next() != Some(Token::LParen) {
         return Err(Error::new(
-            metalake_errors::InvalidStatementSyntax::new(words.text())
+            metalake_errors::InvalidStatementSyntax::new()
+                .statement(words.text())
                 .expected("WITH (parallelism = 2, empty_target = true)")
                 .pipeline_options(),
         ));
@@ -143,14 +147,16 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
     loop {
         let key = words.keyword().ok_or_else(|| {
             Error::new(
-                metalake_errors::InvalidStatementSyntax::new(words.text())
+                metalake_errors::InvalidStatementSyntax::new()
+                    .statement(words.text())
                     .expected("name = value")
                     .pipeline_options(),
             )
         })?;
         if words.next() != Some(Token::Eq) {
             return Err(Error::new(
-                metalake_errors::InvalidStatementSyntax::new(words.text())
+                metalake_errors::InvalidStatementSyntax::new()
+                    .statement(words.text())
                     .expected(format!("{} = value", key.to_ascii_lowercase()))
                     .pipeline_options(),
             ));
@@ -161,7 +167,8 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
             Some(Token::SingleQuotedString(s)) => s.to_ascii_lowercase(),
             _ => {
                 return Err(Error::new(
-                    metalake_errors::InvalidStatementSyntax::new(words.text())
+                    metalake_errors::InvalidStatementSyntax::new()
+                        .statement(words.text())
                         .key([key.to_ascii_lowercase()])
                         .missing_option_value(),
                 ));
@@ -205,7 +212,8 @@ fn pipeline_options(words: &mut Words, options: &mut PipelineOptions) -> Result<
             Some(Token::RParen) => return Ok(()),
             _ => {
                 return Err(Error::new(
-                    metalake_errors::InvalidStatementSyntax::new(words.text())
+                    metalake_errors::InvalidStatementSyntax::new()
+                        .statement(words.text())
                         .expected(", or )")
                         .pipeline_options(),
                 ));

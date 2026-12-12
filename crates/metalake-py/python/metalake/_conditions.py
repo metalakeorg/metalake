@@ -38,6 +38,19 @@ class AmbiguousPostgresCredential(MetaLakeError):
     class_: ClassVar[str] = "condition"
 
 
+class AmbiguousReference(UsageError):
+    """AMBIGUOUS_REFERENCE: ambiguous reference[, column <column>][: <cause>]
+
+    SQLSTATE 42702 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "AMBIGUOUS_REFERENCE"
+    sqlstate: ClassVar[str] = "42702"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class AmbiguousTimePoint(UsageError):
     """AMBIGUOUS_TIME_POINT: ambiguous time point: ref <ref>
 
@@ -385,7 +398,7 @@ class CannotWritePipelineSource(UsageError):
 
 
 class CatalogAlreadyExists(UsageError):
-    """CATALOG_ALREADY_EXISTS: catalog <catalog> already exists: ref <ref>
+    """CATALOG_ALREADY_EXISTS: catalog <catalog> already exists[, ref <ref>]
 
     SQLSTATE 42P04 · usage · never retried · HTTP 400.
     """
@@ -411,7 +424,7 @@ class CatalogNotEmpty(UsageError):
 
 
 class CatalogNotFound(UsageError):
-    """CATALOG_NOT_FOUND: catalog <catalog> not found: ref <ref>
+    """CATALOG_NOT_FOUND: catalog <catalog> not found[, ref <ref>]
 
     SQLSTATE 3D000 · usage · never retried · HTTP 404.
     """
@@ -504,7 +517,7 @@ class ColumnAlreadyExists(UsageError):
 
 
 class ColumnNotFound(UsageError):
-    """COLUMN_NOT_FOUND: column <column> not found: table <table>[, usage <usage>][, path <path>]
+    """COLUMN_NOT_FOUND: column <column> not found[, table <table>][, usage <usage>][, path <path>]
 
     SQLSTATE 42703 · usage · never retried · HTTP 404.
     Subconditions: FIELD_ID.
@@ -935,6 +948,19 @@ class FieldTypeConflict(ConflictError):
     rules: ClassVar[tuple[str, ...]] = ("TYP-3",)
 
 
+class FileFormatInvalid(UsageError):
+    """FILE_FORMAT_INVALID: file format invalid[, path <path>][: <cause>]
+
+    SQLSTATE 22P04 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "FILE_FORMAT_INVALID"
+    sqlstate: ClassVar[str] = "22P04"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class FilterValueTypeMismatch(UsageError):
     """FILTER_VALUE_TYPE_MISMATCH: filter value type mismatch: value <value>, column <column>, type <type>, expected <expected>
 
@@ -945,6 +971,19 @@ class FilterValueTypeMismatch(UsageError):
     sqlstate: ClassVar[str] = "42804"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
+class FunctionNotFound(UsageError):
+    """FUNCTION_NOT_FOUND: function not found[, function <function>][: <cause>]
+
+    SQLSTATE 42883 · usage · never retried · HTTP 404.
+    """
+
+    name: ClassVar[str] = "FUNCTION_NOT_FOUND"
+    sqlstate: ClassVar[str] = "42883"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
     class_: ClassVar[str] = "condition"
 
 
@@ -1263,6 +1302,19 @@ class InternalErrorWrite(MetaLakeError):
     class_: ClassVar[str] = "internal"
 
 
+class InvalidArgumentValue(UsageError):
+    """INVALID_ARGUMENT_VALUE: invalid argument value[, function <function>][, value <value>][: <cause>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_ARGUMENT_VALUE"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidArrowMapType(UsageError):
     """INVALID_ARROW_MAP_TYPE: invalid arrow map type <type>: column <column>
 
@@ -1412,6 +1464,19 @@ class InvalidCommitSummary(UsageError):
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
     rules: ClassVar[tuple[str, ...]] = ("CMT-12",)
+
+
+class InvalidConfiguration(UsageError):
+    """INVALID_CONFIGURATION: invalid configuration[, option <option>][, value <value>][: <cause>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_CONFIGURATION"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
 
 
 class InvalidConnectionString(MetaLakeError):
@@ -1630,6 +1695,19 @@ class InvalidFieldType(UsageError):
     http: ClassVar[int] = 400
     class_: ClassVar[str] = "condition"
     rules: ClassVar[tuple[str, ...]] = ("TYP-1",)
+
+
+class InvalidFunctionArguments(UsageError):
+    """INVALID_FUNCTION_ARGUMENTS: invalid function arguments[, function <function>][: <cause>]
+
+    SQLSTATE 42883 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_FUNCTION_ARGUMENTS"
+    sqlstate: ClassVar[str] = "42883"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
 
 
 class InvalidIcebergServerUrl(UsageError):
@@ -1864,6 +1942,19 @@ class InvalidPipelineOption(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidQuery(UsageError):
+    """INVALID_QUERY: invalid query[: <cause>]
+
+    SQLSTATE 42000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_QUERY"
+    sqlstate: ClassVar[str] = "42000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidRefName(UsageError):
     """INVALID_REF_NAME: invalid ref <ref> name
 
@@ -1991,8 +2082,21 @@ class InvalidSortOrder(UsageError):
     rules: ClassVar[tuple[str, ...]] = ("TBL-4",)
 
 
+class InvalidStatementParameter(UsageError):
+    """INVALID_STATEMENT_PARAMETER: invalid statement parameter[, value <value>][: <cause>]
+
+    SQLSTATE 42P02 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_STATEMENT_PARAMETER"
+    sqlstate: ClassVar[str] = "42P02"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class InvalidStatementSyntax(UsageError):
-    """INVALID_STATEMENT_SYNTAX: invalid statement <statement> syntax[, clause <clause>][, expected <expected>][, kind <kind>][, key <key>]
+    """INVALID_STATEMENT_SYNTAX: invalid statement syntax[, statement <statement>][, clause <clause>][, expected <expected>][, kind <kind>][, key <key>][: <cause>]
 
     SQLSTATE 42601 · usage · never retried · HTTP 400.
     Subconditions: PIPELINE, PIPELINE_VERB, PIPELINE_OPTIONS, MISSING_OPTION_VALUE.
@@ -2745,6 +2849,19 @@ class NotNullViolation(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class NumericOverflow(UsageError):
+    """NUMERIC_OVERFLOW: numeric overflow[, value <value>][, type <type>][: <cause>]
+
+    SQLSTATE 22003 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "NUMERIC_OVERFLOW"
+    sqlstate: ClassVar[str] = "22003"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class ParentRefNotFound(UsageError):
     """PARENT_REF_NOT_FOUND: parent ref <ref> not found: parent <parent>
 
@@ -3104,6 +3221,19 @@ class PostgresTlsSetupFailed(MetaLakeError):
     class_: ClassVar[str] = "boundary"
 
 
+class PreparedStatementNotFound(UsageError):
+    """PREPARED_STATEMENT_NOT_FOUND: prepared statement not found[, value <value>][: <cause>]
+
+    SQLSTATE 26000 · usage · never retried · HTTP 404.
+    """
+
+    name: ClassVar[str] = "PREPARED_STATEMENT_NOT_FOUND"
+    sqlstate: ClassVar[str] = "26000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
+    class_: ClassVar[str] = "condition"
+
+
 class ProtocolVersionMismatch(MetaLakeError):
     """PROTOCOL_VERSION_MISMATCH: protocol version mismatch: action <action>, value <value>[, protocol version <protocol_version>]
 
@@ -3227,6 +3357,19 @@ class RegisterPartitionConflict(ConflictError):
     class_: ClassVar[str] = "condition"
 
 
+class ResourcesExhausted(MetaLakeError):
+    """RESOURCES_EXHAUSTED: resources exhausted[: <cause>]
+
+    SQLSTATE 53000 · failed · retry the call · HTTP 503.
+    """
+
+    name: ClassVar[str] = "RESOURCES_EXHAUSTED"
+    sqlstate: ClassVar[str] = "53000"
+    retry: ClassVar[str] = "call"
+    http: ClassVar[int] = 503
+    class_: ClassVar[str] = "condition"
+
+
 class RetentionOutOfRange(UsageError):
     """RETENTION_OUT_OF_RANGE: retention out of range: value <value>, expected <expected>, count <count>[, kind <kind>]
 
@@ -3269,7 +3412,7 @@ class RowPositionOutOfRange(UsageError):
 
 
 class SchemaNotFound(UsageError):
-    """SCHEMA_NOT_FOUND: schema <schema> not found: ref <ref>
+    """SCHEMA_NOT_FOUND: schema <schema> not found[, ref <ref>]
 
     SQLSTATE 3F000 · usage · never retried · HTTP 404.
     """
@@ -3453,7 +3596,7 @@ class StorageWriteFailed(MetaLakeError):
 
 
 class TableAlreadyExists(UsageError):
-    """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
+    """TABLE_ALREADY_EXISTS: table <table> already exists[, ref <ref>][, operation <operation>]
 
     SQLSTATE 42P07 · usage · never retried · HTTP 409.
     """
@@ -3956,6 +4099,19 @@ class UnsupportedRegisterPartition(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class UnsupportedSqlFeature(UsageError):
+    """UNSUPPORTED_SQL_FEATURE: unsupported sql feature[, feature <feature>][: <cause>]
+
+    SQLSTATE 0A000 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "UNSUPPORTED_SQL_FEATURE"
+    sqlstate: ClassVar[str] = "0A000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+
+
 class UnsupportedStreamingSelect(UsageError):
     """UNSUPPORTED_STREAMING_SELECT: unsupported streaming select: url <url>, statement <statement>
 
@@ -4143,6 +4299,7 @@ class WriteColumnsMismatch(UsageError):
 CONDITIONS: dict[str, type[MetaLakeError]] = {
     "AMBIGUOUS_CHANGE_FEED_START": AmbiguousChangeFeedStart,
     "AMBIGUOUS_POSTGRES_CREDENTIAL": AmbiguousPostgresCredential,
+    "AMBIGUOUS_REFERENCE": AmbiguousReference,
     "AMBIGUOUS_TIME_POINT": AmbiguousTimePoint,
     "ARROW_BATCH_BUILD_FAILED": ArrowBatchBuildFailed,
     "ARROW_CAST_FAILED": ArrowCastFailed,
@@ -4210,7 +4367,9 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "FIELD_CONFLICT": FieldConflict,
     "FIELD_PARENT_NOT_FOUND": FieldParentNotFound,
     "FIELD_TYPE_CONFLICT": FieldTypeConflict,
+    "FILE_FORMAT_INVALID": FileFormatInvalid,
     "FILTER_VALUE_TYPE_MISMATCH": FilterValueTypeMismatch,
+    "FUNCTION_NOT_FOUND": FunctionNotFound,
     "HISTORY_LIMIT_OUT_OF_RANGE": HistoryLimitOutOfRange,
     "HOME_DIRECTORY_NOT_FOUND": HomeDirectoryNotFound,
     "ICEBERG_ACCESS_DENIED": IcebergAccessDenied,
@@ -4234,6 +4393,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INTERNAL_ERROR_READ": InternalErrorRead,
     "INTERNAL_ERROR_TASK": InternalErrorTask,
     "INTERNAL_ERROR_WRITE": InternalErrorWrite,
+    "INVALID_ARGUMENT_VALUE": InvalidArgumentValue,
     "INVALID_ARROW_MAP_TYPE": InvalidArrowMapType,
     "INVALID_ARTIFACT_PATH": InvalidArtifactPath,
     "INVALID_CATALOG_NAME": InvalidCatalogName,
@@ -4245,6 +4405,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_CLUSTER_KEY": InvalidClusterKey,
     "INVALID_COLUMN_DEFAULT": InvalidColumnDefault,
     "INVALID_COMMIT_SUMMARY": InvalidCommitSummary,
+    "INVALID_CONFIGURATION": InvalidConfiguration,
     "INVALID_CONNECTION_STRING": InvalidConnectionString,
     "INVALID_CONNECTOR_COLUMNS": InvalidConnectorColumns,
     "INVALID_CONNECTOR_OPTION": InvalidConnectorOption,
@@ -4261,6 +4422,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_ENGINE_URL": InvalidEngineUrl,
     "INVALID_ENGINE_VARIABLE": InvalidEngineVariable,
     "INVALID_FIELD_TYPE": InvalidFieldType,
+    "INVALID_FUNCTION_ARGUMENTS": InvalidFunctionArguments,
     "INVALID_ICEBERG_SERVER_URL": InvalidIcebergServerUrl,
     "INVALID_IDEMPOTENCY_VERSION": InvalidIdempotencyVersion,
     "INVALID_IDEMPOTENCY_VERSION_COLUMN": InvalidIdempotencyVersionColumn,
@@ -4278,6 +4440,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_PARTITION_TRANSFORM": InvalidPartitionTransform,
     "INVALID_PIPELINE_NAME": InvalidPipelineName,
     "INVALID_PIPELINE_OPTION": InvalidPipelineOption,
+    "INVALID_QUERY": InvalidQuery,
     "INVALID_REF_NAME": InvalidRefName,
     "INVALID_REF_START": InvalidRefStart,
     "INVALID_REGISTER_PARTITION_FIELD": InvalidRegisterPartitionField,
@@ -4287,6 +4450,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_RETENTION_SCOPE": InvalidRetentionScope,
     "INVALID_SESSION_OPTION_VALUE": InvalidSessionOptionValue,
     "INVALID_SORT_ORDER": InvalidSortOrder,
+    "INVALID_STATEMENT_PARAMETER": InvalidStatementParameter,
     "INVALID_STATEMENT_SYNTAX": InvalidStatementSyntax,
     "INVALID_TABLE_PATH": InvalidTablePath,
     "INVALID_TYPE_PARAMETER": InvalidTypeParameter,
@@ -4343,6 +4507,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "NOTEBOOK_START_FAILED": NotebookStartFailed,
     "NOTEBOOK_UNAVAILABLE": NotebookUnavailable,
     "NOT_NULL_VIOLATION": NotNullViolation,
+    "NUMERIC_OVERFLOW": NumericOverflow,
     "PARENT_REF_NOT_FOUND": ParentRefNotFound,
     "PARQUET_READ_FAILED": ParquetReadFailed,
     "PARQUET_WRITE_FAILED": ParquetWriteFailed,
@@ -4370,6 +4535,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "POSTGRES_POOL_TIMEOUT": PostgresPoolTimeout,
     "POSTGRES_SERIALIZATION_FAILED": PostgresSerializationFailed,
     "POSTGRES_TLS_SETUP_FAILED": PostgresTlsSetupFailed,
+    "PREPARED_STATEMENT_NOT_FOUND": PreparedStatementNotFound,
     "PROTOCOL_VERSION_MISMATCH": ProtocolVersionMismatch,
     "PYTHON_EXCEPTION_BUILD_FAILED": PythonExceptionBuildFailed,
     "PYTHON_LIBRARY_NOT_INSTALLED": PythonLibraryNotInstalled,
@@ -4379,6 +4545,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "REF_START_NOT_RETAINED": RefStartNotRetained,
     "REGISTER_FILES_NOT_FOUND": RegisterFilesNotFound,
     "REGISTER_PARTITION_CONFLICT": RegisterPartitionConflict,
+    "RESOURCES_EXHAUSTED": ResourcesExhausted,
     "RETENTION_OUT_OF_RANGE": RetentionOutOfRange,
     "ROW_KEY_VIOLATION": RowKeyViolation,
     "ROW_POSITION_OUT_OF_RANGE": RowPositionOutOfRange,
@@ -4434,6 +4601,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "UNSUPPORTED_PIPELINE_STATEMENT": UnsupportedPipelineStatement,
     "UNSUPPORTED_PROJECTED_PARTITION_TYPE": UnsupportedProjectedPartitionType,
     "UNSUPPORTED_REGISTER_PARTITION": UnsupportedRegisterPartition,
+    "UNSUPPORTED_SQL_FEATURE": UnsupportedSqlFeature,
     "UNSUPPORTED_STREAMING_SELECT": UnsupportedStreamingSelect,
     "UNSUPPORTED_TABLE_CLAUSE": UnsupportedTableClause,
     "UNSUPPORTED_TYPE": UnsupportedType,
@@ -4454,6 +4622,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
 __all__ = [
     "AmbiguousChangeFeedStart",
     "AmbiguousPostgresCredential",
+    "AmbiguousReference",
     "AmbiguousTimePoint",
     "ArrowBatchBuildFailed",
     "ArrowCastFailed",
@@ -4522,7 +4691,9 @@ __all__ = [
     "FieldConflict",
     "FieldParentNotFound",
     "FieldTypeConflict",
+    "FileFormatInvalid",
     "FilterValueTypeMismatch",
+    "FunctionNotFound",
     "HistoryLimitOutOfRange",
     "HomeDirectoryNotFound",
     "IcebergAccessDenied",
@@ -4546,6 +4717,7 @@ __all__ = [
     "InternalErrorRead",
     "InternalErrorTask",
     "InternalErrorWrite",
+    "InvalidArgumentValue",
     "InvalidArrowMapType",
     "InvalidArtifactPath",
     "InvalidCatalogName",
@@ -4557,6 +4729,7 @@ __all__ = [
     "InvalidClusterKey",
     "InvalidColumnDefault",
     "InvalidCommitSummary",
+    "InvalidConfiguration",
     "InvalidConnectionString",
     "InvalidConnectorColumns",
     "InvalidConnectorOption",
@@ -4573,6 +4746,7 @@ __all__ = [
     "InvalidEngineUrl",
     "InvalidEngineVariable",
     "InvalidFieldType",
+    "InvalidFunctionArguments",
     "InvalidIcebergServerUrl",
     "InvalidIdempotencyVersion",
     "InvalidIdempotencyVersionColumn",
@@ -4590,6 +4764,7 @@ __all__ = [
     "InvalidPartitionTransform",
     "InvalidPipelineName",
     "InvalidPipelineOption",
+    "InvalidQuery",
     "InvalidRefName",
     "InvalidRefStart",
     "InvalidRegisterPartitionField",
@@ -4599,6 +4774,7 @@ __all__ = [
     "InvalidRetentionScope",
     "InvalidSessionOptionValue",
     "InvalidSortOrder",
+    "InvalidStatementParameter",
     "InvalidStatementSyntax",
     "InvalidTablePath",
     "InvalidTypeParameter",
@@ -4655,6 +4831,7 @@ __all__ = [
     "NotNullViolation",
     "NotebookStartFailed",
     "NotebookUnavailable",
+    "NumericOverflow",
     "ParentRefNotFound",
     "ParquetReadFailed",
     "ParquetWriteFailed",
@@ -4682,6 +4859,7 @@ __all__ = [
     "PostgresPoolTimeout",
     "PostgresSerializationFailed",
     "PostgresTlsSetupFailed",
+    "PreparedStatementNotFound",
     "ProtocolVersionMismatch",
     "PythonExceptionBuildFailed",
     "PythonLibraryNotInstalled",
@@ -4691,6 +4869,7 @@ __all__ = [
     "RefStartNotRetained",
     "RegisterFilesNotFound",
     "RegisterPartitionConflict",
+    "ResourcesExhausted",
     "RetentionOutOfRange",
     "RowKeyViolation",
     "RowPositionOutOfRange",
@@ -4746,6 +4925,7 @@ __all__ = [
     "UnsupportedPipelineStatement",
     "UnsupportedProjectedPartitionType",
     "UnsupportedRegisterPartition",
+    "UnsupportedSqlFeature",
     "UnsupportedStreamingSelect",
     "UnsupportedTableClause",
     "UnsupportedType",

@@ -848,7 +848,9 @@ fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::res
             .and_then(|i| i.parse::<i32>().ok());
         let Some(ty) = id.and_then(|i| fields.get(&i)) else {
             return Err(Error::new(
-                ColumnNotFound::new(column.name().as_str(), table.name()).usage("register"),
+                ColumnNotFound::new(column.name().as_str())
+                    .table(table.name())
+                    .usage("register"),
             ));
         };
         if let Ok(file) = spec_type(column.data_type())

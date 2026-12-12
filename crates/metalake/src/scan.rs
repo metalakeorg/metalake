@@ -184,7 +184,7 @@ impl Scan {
                 let name = name.as_ref();
                 all.field_with_name(name)
                     .cloned()
-                    .map_err(|_| Error::new(ColumnNotFound::new(name, self.table.name())))
+                    .map_err(|_| Error::new(ColumnNotFound::new(name).table(self.table.name())))
             })
             .collect::<Result<Vec<_>>>()?;
         self.columns = Arc::new(Schema::new(fields));
@@ -217,7 +217,7 @@ impl Scan {
             .fields()
             .iter()
             .find(|f| f.parent_field_id.is_none() && f.name == column)
-            .ok_or_else(|| Error::new(ColumnNotFound::new(column, self.table.name())))?
+            .ok_or_else(|| Error::new(ColumnNotFound::new(column).table(self.table.name())))?
             .clone();
         let encode = |v: Option<Scalar<'_>>| match v {
             None => Ok(None),

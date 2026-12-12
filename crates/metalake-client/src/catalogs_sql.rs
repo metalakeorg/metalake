@@ -42,7 +42,7 @@ pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
         (Some("CREATE"), Some("CATALOG")) => {
             let if_not_exists = words.take("IF");
             if if_not_exists && !(words.take("NOT") && words.take("EXISTS")) {
-                return Err(Error::new(InvalidStatementSyntax::new(text)));
+                return Err(Error::new(InvalidStatementSyntax::new().statement(text)));
             }
             CatalogVerb::Create {
                 name: words.name("a catalog")?,
@@ -52,7 +52,7 @@ pub fn catalog_verb_of(text: &str) -> Result<Option<CatalogVerb>> {
         (Some("DROP"), Some("CATALOG")) => {
             let if_exists = words.take("IF");
             if if_exists && !words.take("EXISTS") {
-                return Err(Error::new(InvalidStatementSyntax::new(text)));
+                return Err(Error::new(InvalidStatementSyntax::new().statement(text)));
             }
             CatalogVerb::Drop {
                 name: words.name("a catalog")?,
@@ -93,7 +93,7 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
                 if if_not_exists {
                     return rows("name", vec![name]);
                 }
-                return Err(Error::new(CatalogAlreadyExists::new(name, on.name().to_string())));
+                return Err(Error::new(CatalogAlreadyExists::new(name).r#ref(on.name().to_string())));
             }
             on.writable()?;
             on.transaction().create_namespace(&[&name]).commit().await?;
@@ -104,7 +104,7 @@ pub async fn run(on: &Ref, verb: CatalogVerb) -> Result<Prepared> {
                 if if_exists {
                     return rows("deleted", Vec::new());
                 }
-                return Err(Error::new(CatalogNotFound::new(name, on.name().to_string())));
+                return Err(Error::new(CatalogNotFound::new(name).r#ref(on.name().to_string())));
             }
             let inside = on
                 .namespaces()

@@ -21,12 +21,16 @@ fn raw(name: &str, params: &[(&str, &str)]) -> Raw {
 fn builders_render_the_message_and_name_the_condition() {
     let cases: Vec<(Error, &str, &str)> = vec![
         (
-            TableAlreadyExists::new("test.default.orders", "main", "create").into(),
+            TableAlreadyExists::new("test.default.orders")
+                .r#ref("main")
+                .operation("create")
+                .into(),
             "TABLE_ALREADY_EXISTS",
             "table test.default.orders already exists: ref main, operation create",
         ),
         (
-            ColumnNotFound::new("amount", "test.default.orders")
+            ColumnNotFound::new("amount")
+                .table("test.default.orders")
                 .path("s3://lake/t")
                 .field_id()
                 .into(),
@@ -123,7 +127,7 @@ fn metadata_comes_from_the_catalog_row() {
 
 #[test]
 fn the_site_is_where_the_constructor_was_called() {
-    let e = ColumnNotFound::new("c", "t");
+    let e = ColumnNotFound::new("c").table("t");
     assert!(e.site().file().ends_with("canon.rs"));
     assert_eq!(e.site().line(), line!() - 2);
     let e = InternalErrorCommit::table_not_found();
@@ -168,8 +172,8 @@ fn decoding_rejects_what_the_catalog_does_not_have() {
             "COLUMN_NOT_FOUND has no parameter color",
         ),
         (
-            raw("COLUMN_NOT_FOUND", &[("column", "c")]),
-            "COLUMN_NOT_FOUND requires table",
+            raw("COLUMN_NOT_FOUND", &[("table", "t")]),
+            "COLUMN_NOT_FOUND requires column",
         ),
         (
             raw("LAKE_CORRUPTED.REF_PARENT_CYCLE", &[("seq", "forty")]),

@@ -165,7 +165,7 @@ impl Lake {
             .await?
             .into_iter()
             .find(|n| n.namespace == wanted)
-            .ok_or_else(|| Error::new(SchemaNotFound::new(schema.join("."), on)))?;
+            .ok_or_else(|| Error::new(SchemaNotFound::new(schema.join(".")).r#ref(on)))?;
         let mut size = Size::default();
         let mut tables = Vec::new();
         for name in named.tables().await?.into_iter().filter(|t| t.namespace == wanted) {

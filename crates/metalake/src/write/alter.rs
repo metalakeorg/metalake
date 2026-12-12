@@ -262,7 +262,7 @@ fn column(fields: &BTreeMap<i32, Field>, table: &str, name: &str) -> Result<i32>
         .values()
         .find(|f| f.parent_field_id.is_none() && f.name == name)
         .map(|f| f.field_id)
-        .ok_or_else(|| Error::new(ColumnNotFound::new(name, table)))
+        .ok_or_else(|| Error::new(ColumnNotFound::new(name).table(table)))
 }
 
 /// A field of a partition spec (TBL-3), with its id once it has one.
@@ -312,7 +312,7 @@ fn resolve(fields: &BTreeMap<i32, Field>, table: &str, term: &PartitionTerm) -> 
         PartitionSource::Column(name) => column(fields, table, name)?,
         PartitionSource::FieldId(id) if fields.contains_key(id) => *id,
         PartitionSource::FieldId(id) => {
-            return Err(Error::new(ColumnNotFound::new(id.to_string(), table).field_id()));
+            return Err(Error::new(ColumnNotFound::new(id.to_string()).table(table).field_id()));
         }
     };
     let source = &fields[&source_id];

@@ -26,7 +26,7 @@ class BuildFeatureNotEnabled(MetaLakeError):
 
 
 class ColumnNotFound(UsageError):
-    """COLUMN_NOT_FOUND: column <column> not found: table <table>[, usage <usage>][, path <path>]
+    """COLUMN_NOT_FOUND: column <column> not found[, table <table>][, usage <usage>][, path <path>]
 
     SQLSTATE 42703 · usage · never retried · HTTP 404.
     Subconditions: FIELD_ID.
@@ -190,7 +190,7 @@ class StorageListFailed(MetaLakeError):
 
 
 class TableAlreadyExists(UsageError):
-    """TABLE_ALREADY_EXISTS: table <table> already exists: ref <ref>, operation <operation>
+    """TABLE_ALREADY_EXISTS: table <table> already exists[, ref <ref>][, operation <operation>]
 
     SQLSTATE 42P07 · usage · never retried · HTTP 409.
     """
