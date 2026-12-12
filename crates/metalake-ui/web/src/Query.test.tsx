@@ -276,7 +276,9 @@ describe("QueryPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
     const turns = within(await screen.findByRole("navigation", { name: "Results of the statements" }));
     expect(turns.getByText(/Result 2 of 3/)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("metalake (conflict): [TABLE_SNAPSHOT_CONFLICT] a write conflicts with another");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "metalake (conflict): [TABLE_SNAPSHOT_CONFLICT] a write conflicts with another",
+    );
     fireEvent.click(turns.getByRole("button", { name: "Previous result" }));
     expect(screen.getByRole("table", { name: "Rows" })).toBeInTheDocument();
     expect(asked).toHaveLength(1);
@@ -286,13 +288,17 @@ describe("QueryPage", () => {
     page();
     write("refuse");
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("metalake (usage): [INVALID_STATEMENT_SYNTAX] the text cannot be read");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "metalake (usage): [INVALID_STATEMENT_SYNTAX] the text cannot be read",
+    );
   });
 
   it("says a failure as the command line does", async () => {
     page();
     write("fail");
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("metalake (conflict): [TABLE_SNAPSHOT_CONFLICT] a write conflicts with another");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "metalake (conflict): [TABLE_SNAPSHOT_CONFLICT] a write conflicts with another",
+    );
   });
 });

@@ -6,6 +6,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight, CircleCheck, CircleMinus, CircleX } from "lucide-react";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Failure, type Fault, LIMIT, type Step, said } from "./client";
+import { Details } from "./Details";
 import { type Result, show, toJson } from "./result";
 
 /**
@@ -56,9 +57,7 @@ function Said({ state }: { state: Run }) {
     case "empty":
       return <p className={QUIET}>There is nothing to run.</p>;
     case "failed":
-      return (
-        <Fails kind={state.error instanceof Failure ? state.error.fault.kind : undefined} text={said(state.error)} />
-      );
+      return <Fails fault={state.error instanceof Failure ? state.error.fault : undefined} text={said(state.error)} />;
     case "running":
     case "cancelled":
     case "done":
@@ -66,12 +65,15 @@ function Said({ state }: { state: Run }) {
   }
 }
 
-/** A failure, as the command line says it. */
-function Fails({ kind, text }: { kind: string | undefined; text: string }) {
+/** A failure, as the command line says it, and its details folded under it. */
+function Fails({ fault, text }: { fault: Fault | undefined; text: string }) {
   return (
-    <p role="alert" className="p-4 font-mono text-red-700 text-xs dark:text-red-400">
-      metalake{kind ? ` (${kind})` : ""}: {text}
-    </p>
+    <div role="alert" className="p-4 font-mono text-red-700 text-xs dark:text-red-400">
+      <p>
+        metalake{fault ? ` (${fault.kind})` : ""}: {text}
+      </p>
+      {fault && <Details fault={fault} />}
+    </div>
   );
 }
 
@@ -183,7 +185,7 @@ function Answer({ step, turns }: { step: Step; turns: ReactNode }) {
             {took}
           </div>
         )}
-        <Fails kind={fault?.kind} text={fault ? said(fault) : "it failed"} />
+        <Fails fault={fault} text={fault ? said(fault) : "it failed"} />
       </>
     );
   }

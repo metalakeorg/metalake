@@ -52,7 +52,7 @@ export function Notice({ title, children }: { title: string; children: ReactNode
   return (
     <section role="alert" className="mx-auto mt-16 max-w-lg px-4">
       <h1 className="font-semibold text-lg">{title}</h1>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{children}</p>
+      <div className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{children}</div>
     </section>
   );
 }
