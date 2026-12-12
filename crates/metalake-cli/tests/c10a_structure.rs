@@ -65,7 +65,7 @@ fn init_password_refused() {
     assert!(output.stdout.is_empty());
     let message = text(&output.stderr);
     assert!(
-        message.contains("PGPASSWORD") && !message.contains("secret"),
+        message.contains("UNEXPECTED_CONNECTION_STRING_CREDENTIAL") && !message.contains("secret"),
         "{message}"
     );
     assert!(!dir.join("metalake.toml").exists());
@@ -76,7 +76,7 @@ fn init_existing_lake_refused() {
     let (dir, schema) = lake();
     let before = fs::read(dir.join("metalake.toml")).unwrap();
     let output = run(&dir, &["init", &url(), "data", "--schema", &unique()]);
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     assert!(text(&output.stderr).contains("already exists"));
     assert_eq!(fs::read(dir.join("metalake.toml")).unwrap(), before);
     assert!(ok(&dir, &["status"]).contains(&schema));
@@ -237,7 +237,7 @@ fn unsupported_table_options_refused() {
         "create or replace table db.t (k bigint)",
     ] {
         let output = run(&dir, &["sql", statement]);
-        assert_eq!(output.status.code(), Some(1), "{statement}");
+        assert_eq!(output.status.code(), Some(2), "{statement}");
         assert!(
             text(&output.stderr).contains("unsupported"),
             "{statement}: {}",

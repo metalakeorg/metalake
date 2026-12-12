@@ -350,7 +350,7 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(ventas.partition, [("dt".to_string(), "date".to_string())]);
     assert_eq!(table("clientes").report.as_ref().unwrap().registered, 1);
     assert_eq!(table("raros").report.as_ref().unwrap().refused[0].rule, "parquet");
-    assert!(table("otra.db").error.as_deref().unwrap().contains("schema of its own"));
+    assert!(table("otra.db").error.as_deref().unwrap().contains("(hive database)"));
     assert!(main.table(&["curated"], "ventas").await.is_ok());
     assert_eq!(
         refused_as(main.table(&["curated"], "raros").await).as_deref(),
@@ -384,7 +384,7 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     let parted = register_schema(&main, &storage, &schema("/wh/hive/curated.db/ventas")).await;
     let parted = parted.unwrap_err();
     let report = &parted;
-    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE");
+    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED");
     assert!(
         report.param("path").is_some_and(|p| p.starts_with("dt=")),
         "partitioned: {parted}"
@@ -392,7 +392,7 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     let own = register_schema(&main, &storage, &schema("/wh/hive/curated.db/clientes")).await;
     let own = own.unwrap_err();
     let report = &own;
-    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE");
+    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT");
     assert_eq!(report.param("path").as_deref(), Some("000000_0"), "files of its own");
     Ok(())
 }

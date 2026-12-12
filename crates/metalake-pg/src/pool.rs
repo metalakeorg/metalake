@@ -301,7 +301,10 @@ impl Pool {
 
     fn failure(&self, e: deadpool_postgres::PoolError) -> Error {
         match e {
-            deadpool_postgres::PoolError::Backend(e) => crate::entrada::postgres(e),
+            // Postgres's own answer (a password refused) is its condition; any other failure here is the connection
+            // not opening (TLS, the network), with all it says of why.
+            deadpool_postgres::PoolError::Backend(e) if e.as_db_error().is_some() => crate::entrada::postgres(e),
+            deadpool_postgres::PoolError::Backend(e) => Error::new(PostgresConnectFailed::new(Cause::of_chain(e))),
             deadpool_postgres::PoolError::Timeout(_) => {
                 let size = self.0.status().max_size;
                 Error::new(PostgresPoolTimeout::new(
