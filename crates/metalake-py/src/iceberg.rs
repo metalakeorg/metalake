@@ -142,7 +142,7 @@ impl PyIceberg {
     /// What `engine` (`pyiceberg`, `duckdb`, `spark`, `flink`, `trino`) needs to connect to the lake, its catalog named
     /// `name`: what fixes it as it starts and what sets it once running, in one dict, by the engine's own keys. For what
     /// MetaLake does not connect itself: a Spark Connect server, Trino, a file of one's own. Starts the lake's server.
-    #[pyo3(signature = (engine, *, name = "lake", uri = None, catalog = "default"))]
+    #[pyo3(signature = (engine, *, name = "lake", uri = None, catalog = "workspace"))]
     fn properties(
         &self,
         py: Python<'_>,
@@ -159,7 +159,7 @@ impl PyIceberg {
     /// what sets it once running, the statements that make the catalog, the libraries it loads. Starts the lake's
     /// server, and fetches the jars Flink is given as files. With `uri`, the lake's server elsewhere, as `metalake
     /// iceberg serve` there: nothing is started here, and the token is that server's, from METALAKE_ICEBERG_TOKEN.
-    #[pyo3(signature = (engine, *, name = "lake", uri = None, catalog = "default"))]
+    #[pyo3(signature = (engine, *, name = "lake", uri = None, catalog = "workspace"))]
     fn profile(
         &self,
         py: Python<'_>,
@@ -184,7 +184,7 @@ impl PyIceberg {
 
     /// A PyIceberg catalog of the lake, named `name`. Polars' `scan_iceberg` and Daft take it as it is. It follows the
     /// ref `lake` is on, at each call; given `ref`, it stays on that one.
-    #[pyo3(signature = (*, name = "lake", r#ref = None, catalog = "default"))]
+    #[pyo3(signature = (*, name = "lake", r#ref = None, catalog = "workspace"))]
     fn pyiceberg<'py>(
         &self,
         py: Python<'py>,
@@ -199,7 +199,7 @@ impl PyIceberg {
     /// A DuckDB connection with the lake's catalog `catalog` attached as `name`, its schemas DuckDB's (I7): the one
     /// given, or a new one. It follows the ref `lake` is on, at each statement; given `ref`, it stays on that one, as two
     /// refs, or two catalogs, attached side by side do.
-    #[pyo3(signature = (connection = None, *, name = "lake", r#ref = None, catalog = "default"))]
+    #[pyo3(signature = (connection = None, *, name = "lake", r#ref = None, catalog = "workspace"))]
     fn duckdb<'py>(
         &self,
         py: Python<'py>,
@@ -216,7 +216,7 @@ impl PyIceberg {
     /// with Iceberg. A session that runs already gets only what can be set once running, the catalog; one started
     /// without Iceberg is refused, with what it needs at start.
     /// Its catalog follows the ref `lake` is on, at each statement; given `ref`, it stays on that one.
-    #[pyo3(signature = (session = None, *, name = "lake", r#ref = None, catalog = "default"))]
+    #[pyo3(signature = (session = None, *, name = "lake", r#ref = None, catalog = "workspace"))]
     fn spark<'py>(
         &self,
         py: Python<'py>,
@@ -233,7 +233,7 @@ impl PyIceberg {
     /// `streaming`. The lake's jars, fetched once into `~/.metalake/jars`, go on the classpath PyFlink starts with;
     /// one that started without them is refused, with what it needs at start.
     /// Its catalog follows the ref `lake` is on, at each statement; given `ref`, it stays on that one.
-    #[pyo3(signature = (environment = None, *, name = "lake", streaming = false, r#ref = None, catalog = "default"))]
+    #[pyo3(signature = (environment = None, *, name = "lake", streaming = false, r#ref = None, catalog = "workspace"))]
     fn flink<'py>(
         &self,
         py: Python<'py>,

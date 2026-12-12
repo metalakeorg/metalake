@@ -388,7 +388,7 @@ pub struct Mark {
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct Statement {
     pub sql: String,
-    /// The branch every name reads and writes on, which no name says (I7): `demo.t` is `default.demo.t` on it. By
+    /// The branch every name reads and writes on, which no name says (I7): `demo.t` is `workspace.demo.t` on it. By
     /// default, `main`.
     #[serde(default)]
     pub branch: Option<String>,

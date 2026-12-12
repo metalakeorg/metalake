@@ -23,7 +23,7 @@ test("a table made on the lake is listed at once, and a branch made is in the se
   await expect(assets.getByRole("combobox", { name: "Branch" })).toHaveValue("main");
   const name = `live_${Date.now()}`;
   execSync(`${lake} sql "create schema ${name}; create table ${name}.t (k bigint)"`);
-  // No reload: the lake's event makes the page read its catalog again. The schema is in the catalog `default` (I7).
+  // No reload: the lake's event makes the page read its catalog again. The schema is in the catalog `workspace` (I7).
   await expect(assets.getByRole("list", { name: `default.${name}` })).toContainText("t");
   execSync(`${lake} branch create ${name}`);
   await expect(assets.getByRole("option", { name })).toBeAttached({ timeout: 15_000 });

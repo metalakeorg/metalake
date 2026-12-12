@@ -45,7 +45,7 @@ def test_merge(lake, case, on_ref):
     merged = lake.merge(branch, message="the merge", author="ana")
     assert isinstance(merged, metalake.Merged)
     assert merged.outcome == "merged" and merged.commit
-    assert merged.merged == [f"default.default.{table}"]
+    assert merged.merged == [f"workspace.default.{table}"]
     assert rows(lake, table) == [(1,), (2,)]
     latest = lake.log()[0]
     assert (latest.message, latest.author, latest.seq) == ("the merge", "ana", merged.commit)
@@ -57,7 +57,7 @@ def test_check_preserves_state(lake, case, on_ref):
         lake.table(table).append(frame(2))
     checked = lake.merge(branch, check=True)
     assert checked.outcome == "would merge" and checked.commit is None
-    assert checked.merged == [f"default.default.{table}"]
+    assert checked.merged == [f"workspace.default.{table}"]
     assert rows(lake, table) == [(1,)]
 
 
@@ -92,7 +92,7 @@ def test_selected_tables(lake, case, on_ref):
         lake.table(table).append(frame(2))
         lake.table(other).append(frame(3))
     merged = lake.merge(two, tables=[f"default.{table}"])
-    assert merged.merged == [f"default.default.{table}"]
+    assert merged.merged == [f"workspace.default.{table}"]
     assert rows(lake, table) == [(1,), (2,)]
     assert rows(lake, other) == []
 

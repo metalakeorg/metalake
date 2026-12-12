@@ -64,7 +64,7 @@ async fn month_to_day_in_sql() {
         .branch("main")
         .await
         .unwrap()
-        .table(&["default", "demo"], "e")
+        .table(&["workspace", "demo"], "e")
         .await
         .unwrap();
     assert_eq!(table.spec_id(), Some(2), "spec 1 by months(ts), spec 2 by days(ts)");
@@ -113,7 +113,7 @@ async fn month_to_day_in_sql() {
         .branch("main")
         .await
         .unwrap()
-        .table(&["default", "demo"], "e")
+        .table(&["workspace", "demo"], "e")
         .await
         .unwrap();
     assert_eq!(table.spec_id(), Some(2));
@@ -124,7 +124,7 @@ async fn month_to_day_in_sql() {
         .branch("main")
         .await
         .unwrap()
-        .table(&["default", "demo"], "e")
+        .table(&["workspace", "demo"], "e")
         .await
         .unwrap();
     assert_eq!(table.specs()[&table.spec_id().unwrap()], json!([]));

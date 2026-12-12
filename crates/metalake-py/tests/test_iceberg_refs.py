@@ -92,8 +92,8 @@ def test_a_table_loaded_before_a_move_never_lands_on_the_ref_it_was_loaded_from(
 def test_the_profile_names_the_catalog_and_the_ref(lake):
     """The warehouse is `catalog@ref` (I7); `default` on `main` asks for none."""
     lake.on("ventas_ana")
-    assert lake.iceberg.properties("pyiceberg")["warehouse"] == "default@ventas_ana"
-    assert any("ATTACH 'default@ventas_ana'" in s for s in lake.iceberg.profile("duckdb").statements)
+    assert lake.iceberg.properties("pyiceberg")["warehouse"] == "workspace@ventas_ana"
+    assert any("ATTACH 'workspace@ventas_ana'" in s for s in lake.iceberg.profile("duckdb").statements)
     assert lake.iceberg.properties("pyiceberg", catalog="ventas")["warehouse"] == "ventas@ventas_ana"
     lake.on("main")
     assert "warehouse" not in lake.iceberg.properties("pyiceberg")

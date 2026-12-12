@@ -21,11 +21,11 @@ test("a table's view: its columns, rows, sample and snapshots, and a commit seen
   const catalog = page.getByRole("region", { name: "Branch main" });
   await expect(catalog.getByRole("table", { name: "Schemas" })).toContainText(name);
 
-  // The schema, then its table, from the tree: in the catalog `default` (I7).
+  // The schema, then its table, from the tree: in the catalog `workspace` (I7).
   const assets = page.getByRole("complementary", { name: "Assets" });
   await assets.getByRole("button", { name, exact: true }).click();
   await expect(
-    page.getByRole("region", { name: `Schema default.${name}` }).getByRole("table", { name: "Tables" }),
+    page.getByRole("region", { name: `Schema workspace.${name}` }).getByRole("table", { name: "Tables" }),
   ).toContainText("t");
   await assets
     .getByRole("list", { name: `default.${name}` })

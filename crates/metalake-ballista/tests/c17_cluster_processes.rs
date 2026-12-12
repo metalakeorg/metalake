@@ -80,10 +80,10 @@ async fn binaries_answer_as_a_local_session() -> Result<(), Box<dyn std::error::
     let shape = batch(0..1).schema();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(NewTable {
-            namespace: &["default", "db"],
+            namespace: &["workspace", "db"],
             name: "t",
             schema: &shape,
             location: None,
@@ -92,7 +92,7 @@ async fn binaries_answer_as_a_local_session() -> Result<(), Box<dyn std::error::
             properties: vec![("inline.max-bytes", "0")],
         })?;
     tx.commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     for at in 0..4 {
         let mut writer = TableWriter::new(&catalog, &t, storage.clone(), WriteOptions::default())?;
         writer.write(&batch(at * 25..at * 25 + 25)).await?;

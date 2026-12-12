@@ -29,7 +29,7 @@ pub enum Verb {
     Init(Init),
     /// Says what the lake is: its catalog, versions, warehouse and refs.
     Status,
-    /// Runs SQL, in DataFusion's dialect: tables are `[[catalog.]schema.]table`, by default `default.default`, on `main`
+    /// Runs SQL, in DataFusion's dialect: tables are `[[catalog.]schema.]table`, by default `workspace.default`, on `main`
     /// until `USE BRANCH` says another ref.
     Sql(Sql),
     /// Lists every branch and tag.
@@ -339,7 +339,7 @@ pub struct IcebergConnect {
     #[arg(long = "ref", value_name = "REF", default_value = "main")]
     pub on: String,
     /// The lake's catalog the engine sees: its schemas are the engine's namespaces, as `lake.demo.t` (I7).
-    #[arg(long, value_name = "CATALOG", default_value = "default")]
+    #[arg(long, value_name = "CATALOG", default_value = "workspace")]
     pub catalog: String,
 }
 

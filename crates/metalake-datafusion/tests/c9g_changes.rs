@@ -35,10 +35,10 @@ async fn lake() -> Lake {
     ]);
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(NewTable {
-            namespace: &["default", "db"],
+            namespace: &["workspace", "db"],
             name: "t",
             schema: &shape,
             location: None,
@@ -85,7 +85,7 @@ fn row(what: &str, key: i64, seq: i64) -> (String, i64, i64) {
 /// The commit a statement made, once a second old, as the feed delivers it (CHG-1).
 async fn committed(lake: &Lake, sql: &str) -> i64 {
     lake.run(sql).await.unwrap();
-    let t = lake.main.table(&["default", "db"], "t").await.unwrap();
+    let t = lake.main.table(&["workspace", "db"], "t").await.unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(1150)).await;
     t.snapshot_id().expect("a commit")
 }
@@ -103,7 +103,7 @@ async fn chg3_table_changes_range() {
         [row("insert", 3, two)]
     );
     assert_eq!(
-        lake.rows(&format!("select * from table_changes('default.db.t', {two})"))
+        lake.rows(&format!("select * from table_changes('workspace.db.t', {two})"))
             .await,
         [row("delete", 1, three)]
     );
@@ -211,7 +211,7 @@ async fn table_changes_refusals() {
     let refused = lake.run(sql).await.unwrap_err();
     let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
     assert_eq!(r.condition().name(), "TABLE_NOT_FOUND");
-    assert_eq!(r.param("table").as_deref(), Some("default.db.missing"));
+    assert_eq!(r.param("table").as_deref(), Some("workspace.db.missing"));
 }
 
 #[tokio::test]

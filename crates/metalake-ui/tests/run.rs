@@ -15,7 +15,7 @@ fn url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL: run CRATE=metalake-ui bash sql/test.sh")
 }
 
-/// A lake on the tests' Postgres, in a directory of its own, with the schema `db` of the catalog `default`.
+/// A lake on the tests' Postgres, in a directory of its own, with the schema `db` of the catalog `workspace`.
 async fn lake() -> (Lake, std::path::PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let schema = format!("ui_run_{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -32,7 +32,7 @@ async fn lake() -> (Lake, std::path::PathBuf) {
     .expect("a lake");
     let main = lake.catalog.branch("main").await.unwrap();
     main.transaction()
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace", "db"])
         .commit()
         .await
         .unwrap();

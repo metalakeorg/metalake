@@ -67,7 +67,7 @@ async fn lakes() -> Result<Lakes, Box<dyn std::error::Error>> {
     let main = catalog.branch("main").await?;
     let shape = shape();
     let new = |name, properties| NewTable {
-        namespace: &["default", "db"],
+        namespace: &["workspace", "db"],
         name,
         schema: &shape,
         location: None,
@@ -77,21 +77,21 @@ async fn lakes() -> Result<Lakes, Box<dyn std::error::Error>> {
     };
     let (tx, t_id) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new("t", vec![("inline.max-bytes", "0")]))?;
     tx.commit().await?;
     let (tx, _) = main.transaction().create_table(new("u", vec![]))?;
     tx.commit().await?;
     for (name, keys) in [("t", 0..10), ("u", 5..15)] {
-        let table = main.table(&["default", "db"], name).await?;
+        let table = main.table(&["workspace", "db"], name).await?;
         let mut writer = TableWriter::new(&catalog, &table, storage.clone(), WriteOptions::default())?;
         writer.write(&batch(keys)).await?;
         main.transaction().append(writer.finish().await?).commit().await?;
     }
 
     // `s` becomes `label`: the same field id, the files keep their old name.
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     let s = t.fields().iter().find(|f| f.name == "s").unwrap();
     let renamed = json!({"field_id": s.field_id, "parent_field_id": s.parent_field_id, "position": s.position,
                          "name": "label", "type": "string", "required": s.required});
@@ -103,7 +103,7 @@ async fn lakes() -> Result<Lakes, Box<dyn std::error::Error>> {
         ..Default::default()
     };
     Protocol::new(&schema).commit(&pool.get().await?, &commit).await?;
-    let before = main.table(&["default", "db"], "t").await?.seq();
+    let before = main.table(&["workspace", "db"], "t").await?.seq();
 
     let here = MetaLake::new(catalog, storage.clone()).await?;
     here.context()?

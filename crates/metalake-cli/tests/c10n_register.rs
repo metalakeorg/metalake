@@ -179,7 +179,7 @@ fn c10n_register_a_schema() {
     let tables: Vec<&str> = rows.iter().map(|r| r["table"].as_str().unwrap()).collect();
     assert_eq!(
         tables,
-        ["default.curated.clientes", "default.curated.ventas"],
+        ["workspace.curated.clientes", "workspace.curated.ventas"],
         "{rows:?}"
     );
     assert_eq!(rows[1]["partition"], "dt date");

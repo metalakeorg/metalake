@@ -50,7 +50,10 @@ fn cases() -> Vec<(u64, Report)> {
     // client and core: the site builds the condition; it crosses the terminal
     got.push((
         2,
-        built("TABLE_NOT_FOUND", &[("table", "default.default.nope"), ("ref", "main")]),
+        built(
+            "TABLE_NOT_FOUND",
+            &[("table", "workspace.default.nope"), ("ref", "main")],
+        ),
     ));
     for n in [3, 4] {
         got.push((
@@ -73,7 +76,7 @@ fn cases() -> Vec<(u64, Report)> {
     got.push((5, report(datafusion::decode(field))));
     let missing = built(
         "TABLE_NOT_FOUND.AT_STATEMENT_START",
-        &[("table", "default.default.missing"), ("ref", "main")],
+        &[("table", "workspace.default.missing"), ("ref", "main")],
     );
     let through = DataFusionError::Context("planning".into(), Box::new(datafusion::tunnel(missing)));
     got.push((6, report(datafusion::decode(through))));
@@ -98,7 +101,11 @@ fn cases() -> Vec<(u64, Report)> {
     }
     let exists = d(
         "TABLE_ALREADY_EXISTS",
-        &[("table", "default.default.t"), ("ref", "main"), ("operation", "create")],
+        &[
+            ("table", "workspace.default.t"),
+            ("ref", "main"),
+            ("operation", "create"),
+        ],
     );
     got.push((
         11,

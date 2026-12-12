@@ -48,10 +48,10 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
     let shape = batch(0..1).schema();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(NewTable {
-            namespace: &["default", "db"],
+            namespace: &["workspace", "db"],
             name: "t",
             schema: &shape,
             location: None,
@@ -72,7 +72,7 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
 
 impl Lake {
     async fn table(&self) -> Result<Table, metalake::Error> {
-        self.main.table(&["default", "db"], "t").await
+        self.main.table(&["workspace", "db"], "t").await
     }
 
     async fn write(&self, keys: std::ops::Range<i64>, row_group_rows: usize) -> Result<(), metalake::Error> {

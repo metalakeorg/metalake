@@ -443,7 +443,7 @@ export interface components {
         /** @description What to run: a text of statements, in order, each committed before the next, as `metalake sql` runs one. */
         Statement: {
             /**
-             * @description The branch every name reads and writes on, which no name says (I7): `demo.t` is `default.demo.t` on it. By
+             * @description The branch every name reads and writes on, which no name says (I7): `demo.t` is `workspace.demo.t` on it. By
              *     default, `main`.
              */
             branch?: string | null;

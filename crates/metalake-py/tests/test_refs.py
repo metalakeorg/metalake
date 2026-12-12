@@ -70,7 +70,7 @@ def test_new_ref_in_information_schema(lake, on_ref):
     lake.branch("shown")
     assert "shown" not in listed(lake)
     with on_ref(lake, "shown"):
-        assert "default" in listed(lake)
+        assert "workspace" in listed(lake)
 
 
 def test_delete_branch_name_not_reused(lake):
@@ -116,7 +116,7 @@ def test_on_ref_names_without_ref(lake):
     lake.table("t").append(pl.DataFrame({"k": [7]}))
     lake.sql("insert into t values (8)")
     assert keys(lake, "t") == sorted([*main, 7, 8])
-    assert (lake.table("t").name, lake.table("t").ref) == ("default.default.t", "worked")
+    assert (lake.table("t").name, lake.table("t").ref) == ("workspace.default.t", "worked")
     # `main.default.t` is the catalog `main` now, not the ref: there is none.
     with pytest.raises(metalake.MetaLakeError):
         keys(lake, "main.default.t")
@@ -127,7 +127,7 @@ def test_on_ref_names_without_ref(lake):
         lake.sql("select k from table_changes('t', 0)")
     lake.on("main")
     assert keys(lake, "t") == main
-    assert (lake.table("t").name, lake.table("t").ref) == ("default.default.t", "main")
+    assert (lake.table("t").name, lake.table("t").ref) == ("workspace.default.t", "main")
 
 
 def test_on_tag_reads_as_tagged(lake):

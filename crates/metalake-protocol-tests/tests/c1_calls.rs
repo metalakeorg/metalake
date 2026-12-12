@@ -800,3 +800,35 @@ fn driver_dependency_limited_to_sdk() {
     users.sort();
     assert_eq!(users, ["metalake-pg", "metalake-protocol-tests"]);
 }
+
+/// A catalog is given on `main` the catalog and the schema a name without them is in (I7), once: seeding it again
+/// changes nothing, and neither does seeding one that has them already, as a lake installed before is when migrated.
+#[tokio::test]
+async fn seed_gives_main_the_default_catalog_and_schema_once() -> Result<(), Error> {
+    let on = connect().await?;
+    let schema = fresh_schema("c1");
+    install_protocol(&on, &schema).await?;
+    let p = Protocol::new(&schema);
+    // The harness's catalog has the namespace `db` of its own: only those under `workspace` are the seed's.
+    let seeded = |rows: Vec<metalake_pg::records::NamespaceRow>| {
+        rows.into_iter()
+            .map(|n| n.namespace)
+            .filter(|n| n[0] == "workspace")
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(seeded(p.namespaces(&on, "main").await?), Vec::<Vec<String>>::new());
+    assert!(metalake_pg::seed(&p, &on).await?, "a new catalog has neither");
+    assert_eq!(
+        seeded(p.namespaces(&on, "main").await?),
+        [
+            vec!["workspace".to_string()],
+            vec!["workspace".to_string(), "default".to_string()]
+        ]
+    );
+    assert!(!metalake_pg::seed(&p, &on).await?, "the second time, nothing");
+    assert_eq!(seeded(p.namespaces(&on, "main").await?).len(), 2);
+
+    on.batch_execute(&format!("drop schema {} cascade", quote_ident(&schema)))
+        .await?;
+    Ok(())
+}

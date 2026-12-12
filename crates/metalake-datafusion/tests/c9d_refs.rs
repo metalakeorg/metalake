@@ -37,11 +37,11 @@ async fn lake(tables: &[&str]) -> Result<(Catalog, Ref, Storage, String), Error>
     let shape = batch(0..1).schema();
     let mut tx = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"]);
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"]);
     for name in tables {
         (tx, _) = tx.create_table(NewTable {
-            namespace: &["default", "db"],
+            namespace: &["workspace", "db"],
             name,
             schema: &shape,
             location: None,
@@ -61,7 +61,7 @@ async fn files(
     name: &str,
     keys: std::ops::Range<i64>,
 ) -> Result<Vec<FileAdd>, Error> {
-    let t = on.table(&["default", "db"], name).await?;
+    let t = on.table(&["workspace", "db"], name).await?;
     let mut writer = TableWriter::new(catalog, &t, storage.clone(), WriteOptions::default())?;
     writer.write(&batch(keys)).await?;
     writer.finish().await
@@ -93,10 +93,10 @@ async fn sql_branches_tags_time_travel() -> Result<(), Box<dyn std::error::Error
     let (catalog, main, storage, schema) = lake(&["t"]).await?;
     let context = MetaLake::new(catalog.clone(), storage).await?.context()?;
     context.sql("insert into db.t values (1), (2)").await?.collect().await?;
-    let first = main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let first = main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
     main.at(first).create_tag("v1").await?;
     context.sql("insert into db.t values (3)").await?.collect().await?;
-    let second = main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let second = main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
     main.create_branch("dev").await?;
 
     // A branch, written apart; a tag stays. The same name on each ref the session is on.
@@ -203,7 +203,7 @@ async fn branch_inherited_read_one_ref_per_statement() -> Result<(), Box<dyn std
     context.sql("insert into db.a values (3)").await?.collect().await?;
 
     // Untouched on the branch: read at the branch's base, not at the older snapshot, below which it sees nothing.
-    let inherited = dev.table(&["default", "db"], "a").await?;
+    let inherited = dev.table(&["workspace", "db"], "a").await?;
     assert!(inherited.seq() > inherited.snapshot_id().unwrap());
     assert_eq!(keys_on(&context, "dev", "db.a").await?, [1, 2]);
 
@@ -214,7 +214,7 @@ async fn branch_inherited_read_one_ref_per_statement() -> Result<(), Box<dyn std
     // Once the branch writes the table, it reads its own snapshot, and a read of it is a point that stays.
     MetaLake::on_ref(&context, "dev");
     context.sql("insert into db.a values (4)").await?.collect().await?;
-    let own = dev.table(&["default", "db"], "a").await?;
+    let own = dev.table(&["workspace", "db"], "a").await?;
     assert_eq!(Some(own.seq()), own.snapshot_id());
     assert_eq!(keys(&context, "db.a").await?, [1, 2, 4]);
     assert_eq!(keys_on(&context, "main", "db.a").await?, [1, 2, 3]);

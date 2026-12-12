@@ -41,7 +41,7 @@ fn merge_branch() {
     // A check changes nothing, and says what would happen.
     let check = answer(&dir, &["merge", "dev", "--check"]);
     assert_eq!(check["outcome"], "would merge");
-    assert_eq!(check["merged"][0], "default.db.t");
+    assert_eq!(check["merged"][0], "workspace.db.t");
     assert!(check["commit"].is_null());
     assert_eq!(rows(&dir, "main", "db.t"), "k\n1\n2\n");
 
@@ -147,13 +147,13 @@ fn merge_selected_table() {
     sql(&dir, "use branch dev; insert into db.u values (2)", "csv");
 
     let merged = answer(&dir, &["merge", "dev", "--table", "db.t"]);
-    assert_eq!(merged["merged"], serde_json::json!(["default.db.t"]));
-    assert_eq!(merged["rebased"], serde_json::json!(["default.db.u"]));
+    assert_eq!(merged["merged"], serde_json::json!(["workspace.db.t"]));
+    assert_eq!(merged["rebased"], serde_json::json!(["workspace.db.u"]));
     assert_eq!(rows(&dir, "main", "db.t"), "k\n1\n2\n3\n");
     assert_eq!(rows(&dir, "main", "db.u"), "k\n1\n");
     assert_eq!(rows(&dir, "dev", "db.u"), "k\n1\n2\n");
 
-    // `plain` is now a name, `default.default.plain` (I7): an empty part is what is malformed.
+    // `plain` is now a name, `workspace.default.plain` (I7): an empty part is what is malformed.
     assert_eq!(run(&dir, &["merge", "dev", "--table", "db..t"]).status.code(), Some(2));
     assert_eq!(run(&dir, &["merge", "dev", "--table", "plain"]).status.code(), Some(2));
     assert_eq!(

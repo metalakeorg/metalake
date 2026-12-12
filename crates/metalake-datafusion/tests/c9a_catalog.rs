@@ -115,9 +115,9 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     let shape = shape();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
-        .create_table(new_table(&["default", "db"], "t", &shape, vec![]))?;
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
+        .create_table(new_table(&["workspace", "db"], "t", &shape, vec![]))?;
     tx.commit().await?;
     // A catalog of its own, with a schema of two levels.
     let (tx, _) = main
@@ -132,17 +132,17 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     // The catalogs are the first levels of the namespaces, on the session's ref; no name says a ref.
     let lake = MetaLake::new(catalog, storage).await?;
     let context = lake.context()?;
-    assert_eq!(names(&context).await?, ["a.b.c.u", "default.db.t"]);
+    assert_eq!(names(&context).await?, ["a.b.c.u", "workspace.db.t"]);
     let t = context.table("db.t").await?;
     let fields: Vec<&str> = t.schema().fields().iter().map(|f| f.name().as_str()).collect();
     assert_eq!(fields, ["k", "s", "x", "n"]);
     assert_eq!(long(&context, r#"select count(*) from a."b.c".u"#).await?, 0);
-    assert_eq!(long(&context, "select count(*) from default.db.t").await?, 0);
+    assert_eq!(long(&context, "select count(*) from workspace.db.t").await?, 0);
 
     // A table created after the picture is found by name at once, and listed after a refresh.
     let (tx, _) = main
         .transaction()
-        .create_table(new_table(&["default", "db"], "later", &shape, vec![]))?;
+        .create_table(new_table(&["workspace", "db"], "later", &shape, vec![]))?;
     tx.commit().await?;
     assert_eq!(long(&context, "select count(*) from db.later").await?, 0);
     assert_eq!(names(&context).await?.len(), 2);
@@ -152,7 +152,7 @@ async fn catalogs_on_the_session_ref_and_table_resolution() -> Result<(), Box<dy
     // On the branch, the same names read the branch, which has no `later`.
     MetaLake::on_ref(&context, "dev");
     assert_eq!(MetaLake::current_ref(&context), "dev");
-    assert_eq!(names(&context).await?, ["a.b.c.u", "default.db.t"]);
+    assert_eq!(names(&context).await?, ["a.b.c.u", "workspace.db.t"]);
     assert_eq!(long(&context, "select count(*) from db.t").await?, 0);
     assert!(context.sql("select * from db.later").await.is_err());
     MetaLake::on_ref(&context, "main");
@@ -172,27 +172,27 @@ async fn aggregates_from_statistics() -> Result<(), Box<dyn std::error::Error>> 
     let shape = shape();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table(
-            &["default", "db"],
+            &["workspace", "db"],
             "t",
             &shape,
             vec![("inline.max-bytes", "0")],
         ))?;
     tx.commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     append(&catalog, &main, &storage, &t, 0..10).await?;
     append(&catalog, &main, &storage, &t, 10..25).await?;
     let (tx, _) = main
         .transaction()
-        .create_table(new_table(&["default", "db"], "small", &shape, vec![]))?;
+        .create_table(new_table(&["workspace", "db"], "small", &shape, vec![]))?;
     tx.commit().await?;
-    let small = main.table(&["default", "db"], "small").await?;
+    let small = main.table(&["workspace", "db"], "small").await?;
     append(&catalog, &main, &storage, &small, 5..8).await?;
     let (tx, _) = main
         .transaction()
-        .create_table(new_table(&["default", "db"], "none", &shape, vec![]))?;
+        .create_table(new_table(&["workspace", "db"], "none", &shape, vec![]))?;
     tx.commit().await?;
 
     let context = MetaLake::new(catalog, storage).await?.context()?;
@@ -239,16 +239,16 @@ async fn inexact_statistics_not_used() -> Result<(), Box<dyn std::error::Error>>
     let shape = shape();
     let (tx, table_id) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table(
-            &["default", "db"],
+            &["workspace", "db"],
             "t",
             &shape,
             vec![("inline.max-bytes", "0")],
         ))?;
     tx.commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     append(&catalog, &main, &storage, &t, 0..10).await?;
 
     // Floats are never exact: Parquet leaves NaN out of its bounds.
@@ -292,7 +292,7 @@ async fn inexact_statistics_not_used() -> Result<(), Box<dyn std::error::Error>>
     assert!(reads(&context, "select max(extra) from db.t").await?, "absent");
 
     // A delete may have taken a bound: the count stays exact, the bounds do not.
-    let now = main.table(&["default", "db"], "t").await?;
+    let now = main.table(&["workspace", "db"], "t").await?;
     let tasks: Vec<_> = Scan::new(&catalog, &now).plan().await?.try_collect().await?;
     let mut deletes = Deletes::new();
     deletes.insert(tasks[0].file_id, 0);
@@ -311,16 +311,16 @@ async fn planning_cost() -> Result<(), Box<dyn std::error::Error>> {
     let shape = shape();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table(
-            &["default", "db"],
+            &["workspace", "db"],
             "t",
             &shape,
             vec![("inline.max-bytes", "0")],
         ))?;
     tx.commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     for at in 0..300 {
         append(&catalog, &main, &storage, &t, at..at + 1).await?;
     }

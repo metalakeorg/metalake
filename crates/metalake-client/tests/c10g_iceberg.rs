@@ -29,7 +29,7 @@ async fn lake(names: &[&str]) -> (Lake, PathBuf) {
     .expect("a lake");
     let main = lake.catalog.branch("main").await.unwrap();
     main.transaction()
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace", "db"])
         .commit()
         .await
         .unwrap();
@@ -38,7 +38,7 @@ async fn lake(names: &[&str]) -> (Lake, PathBuf) {
         let (tx, _) = main
             .transaction()
             .create_table(NewTable {
-                namespace: &["default", "db"],
+                namespace: &["workspace", "db"],
                 name,
                 schema: &shape,
                 location: None,
@@ -54,7 +54,7 @@ async fn lake(names: &[&str]) -> (Lake, PathBuf) {
 
 /// The value of the property of `name` on `on`.
 async fn value(on: &Ref, name: &str) -> Option<String> {
-    let t = on.table(&["default", "db"], name).await.unwrap();
+    let t = on.table(&["workspace", "db"], name).await.unwrap();
     let definition = on.definition(&t, None).await.unwrap();
     definition["properties"][ICEBERG_METADATA].as_str().map(str::to_string)
 }
@@ -134,7 +134,7 @@ async fn rest6_status_reports_unwritten_commits() {
     let status = lake.iceberg().status("main").await.unwrap();
     assert_eq!(status.len(), 1, "only the table set: {status:?}");
     let a = &status[0];
-    assert_eq!(a.table, "default.db.a");
+    assert_eq!(a.table, "workspace.db.a");
     assert_eq!(
         (a.head, a.written, a.metadata.as_deref()),
         (Some(seq), None, None),
@@ -146,7 +146,7 @@ async fn rest6_status_reports_unwritten_commits() {
     // a metadata file that serves the head, as the service writes it: nothing behind
     let main = lake.catalog.branch("main").await.unwrap();
     let location = main
-        .table(&["default", "db"], "a")
+        .table(&["workspace", "db"], "a")
         .await
         .unwrap()
         .location()

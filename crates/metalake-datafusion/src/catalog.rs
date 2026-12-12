@@ -175,7 +175,7 @@ impl MetaLake {
     }
 
     /// A session over this catalog, with `information_schema`, on `main` until [`MetaLake::on_ref`] says another, and
-    /// reading unqualified tables from `default.default`.
+    /// reading unqualified tables from `workspace.default`.
     pub fn context(&self) -> Result<SessionContext, DataFusionError> {
         // The catalogs are the lake's, on the session's ref: DataFusion makes none of its own, here or in a session
         // rebuilt from this one.

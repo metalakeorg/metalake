@@ -4,7 +4,7 @@
 //! process and not this one ([`LocalFailure::Stopped`]). A `metalake` built alone has no Python, and says so.
 //!
 //! The lake reaches the engine as a notebook's does: its Iceberg server on this machine, started if it is not. Each of
-//! the lake's catalogs is attached by its own name, as Spark and Flink are given them; then `USE "default"."default"`,
+//! the lake's catalogs is attached by its own name, as Spark and Flink are given them; then `USE "workspace"."default"`,
 //! so that `ventas.eu.t`, `demo.t` and `t` are the same tables they are on the lake's own engine.
 
 use std::sync::{Arc, OnceLock};
@@ -111,8 +111,8 @@ pub(crate) async fn run_local(lake: &Lake, on: &str, using: &Using) -> Result<Pr
             }
         }
     }
-    // A name without its catalog is in `default.default`, as on the lake's own engine (I7): a bare `t` is
-    // `default.default.t`, and `demo.t` the schema `demo`'s. A ref without that schema has no such names: DuckDB
+    // A name without its catalog is in `workspace.default`, as on the lake's own engine (I7): a bare `t` is
+    // `workspace.default.t`, and `demo.t` the schema `demo`'s. A ref without that schema has no such names: DuckDB
     // says the table is not there, as the lake's own engine does.
     let (catalog, schema) = (metalake::path::DEFAULT_CATALOG, metalake::path::DEFAULT_NAMESPACE);
     if namespaces.iter().any(|row| row.namespace == [catalog, schema]) {

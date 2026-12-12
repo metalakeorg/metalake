@@ -242,7 +242,7 @@ fn maintain_ref_and_table_filter() {
     let done = maintain(&dir, &["compact", "--ref", "dev", "--table", "db.t"]);
     assert_eq!(done.len(), 1);
     assert_eq!(done[0]["ref"], "dev");
-    assert_eq!(done[0]["table"], "default.db.t");
+    assert_eq!(done[0]["table"], "workspace.db.t");
     assert!(done[0]["result"].is_i64());
     assert_eq!(count(&dir, "dev"), ALL);
 

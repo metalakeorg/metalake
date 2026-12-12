@@ -23,7 +23,7 @@ async fn with_totals(lake: &Lake) {
         .main
         .transaction()
         .create_table(NewTable {
-            namespace: &["default", "shop"],
+            namespace: &["workspace", "shop"],
             name: "totals",
             schema: &schema,
             location: None,
@@ -124,5 +124,5 @@ async fn resolve_read_and_written_refused() {
     .unwrap_err();
     let r = refused.downcast_ref::<Report>().expect("a condition");
     assert_eq!(r.condition().name(), "CANNOT_WRITE_PIPELINE_SOURCE");
-    assert_eq!(r.param("table").as_deref(), Some("default.shop.orders"));
+    assert_eq!(r.param("table").as_deref(), Some("workspace.shop.orders"));
 }

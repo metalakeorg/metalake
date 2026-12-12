@@ -5,14 +5,14 @@ import { CatalogPage } from "./Catalog";
 import { problem } from "./test/problem";
 import { SAMPLE } from "./views";
 
-/** A lake of a branch and a tag, each with a table of its own, in the schema `shop` of the catalog `default` (I7). */
+/** A lake of a branch and a tag, each with a table of its own, in the schema `shop` of the catalog `workspace` (I7). */
 const LAKE: Record<string, unknown> = {
   "/api/v1/refs": [
     { name: "main", kind: "branch", parent: null, fork_seq: null, created_seq: 1, protected: true },
     { name: "v1", kind: "tag", parent: "main", fork_seq: 3, created_seq: 5, protected: false },
   ],
-  "/api/v1/refs/main/tables": [{ namespace: ["default", "shop"], name: "customers" }],
-  "/api/v1/refs/v1/tables": [{ namespace: ["default", "shop"], name: "customers_then" }],
+  "/api/v1/refs/main/tables": [{ namespace: ["workspace", "shop"], name: "customers" }],
+  "/api/v1/refs/v1/tables": [{ namespace: ["workspace", "shop"], name: "customers_then" }],
   "/api/v1/refs/main": {
     name: "main",
     kind: "branch",
@@ -22,17 +22,17 @@ const LAKE: Record<string, unknown> = {
     protected: true,
     warehouse: "file:///lake/data",
     size: { tables: 1, rows: 3, bytes: 2048 },
-    schemas: [{ namespace: ["default", "shop"], size: { tables: 1, rows: 3, bytes: 2048 } }],
+    schemas: [{ namespace: ["workspace", "shop"], size: { tables: 1, rows: 3, bytes: 2048 } }],
   },
   // A schema's levels travel joined by U+001F, escaped in the path.
-  "/api/v1/refs/main/schemas/default%1Fshop": {
-    namespace: ["default", "shop"],
+  "/api/v1/refs/main/schemas/workspace%1Fshop": {
+    namespace: ["workspace", "shop"],
     properties: { owner_team: "sales" },
     size: { tables: 1, rows: 3, bytes: 2048 },
     tables: [{ name: "customers", rows: 3, bytes: 2048, changed_at: "2026-11-14T10:00:00Z" }],
   },
-  "/api/v1/refs/main/tables/default%1Fshop/customers": {
-    namespace: ["default", "shop"],
+  "/api/v1/refs/main/tables/workspace%1Fshop/customers": {
+    namespace: ["workspace", "shop"],
     name: "customers",
     id: "0e0c4a",
     location: "file:///lake/data/shop/customers",
@@ -51,7 +51,7 @@ const LAKE: Record<string, unknown> = {
     properties: {},
     iceberg: null,
   },
-  "/api/v1/refs/main/tables/default%1Fshop/customers/snapshots": [
+  "/api/v1/refs/main/tables/workspace%1Fshop/customers/snapshots": [
     { id: 77, parent: 76, operation: "append", committed_at: "2026-11-14T10:00:00Z" },
   ],
   "/api/v1/refs/main/commits": [
@@ -92,7 +92,7 @@ describe("CatalogPage", () => {
   it("shows the tree of the branch picked, and of a tag of it picked", async () => {
     page();
     const assets = within(screen.getByRole("complementary", { name: "Assets" }));
-    expect(await assets.findByRole("list", { name: "default.shop" })).toHaveTextContent("customers");
+    expect(await assets.findByRole("list", { name: "workspace.shop" })).toHaveTextContent("customers");
     await assets.findByRole("option", { name: "v1" });
     fireEvent.change(await assets.findByRole("combobox", { name: "Tag" }), { target: { value: "v1" } });
     expect(await assets.findByText("customers_then")).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe("CatalogPage", () => {
     const overview = within(view);
     expect(overview.getByText("file:///lake/data")).toBeInTheDocument();
     expect(overview.getAllByText("2.0 KB").length).toBeGreaterThan(0);
-    expect(within(overview.getByRole("table", { name: "Schemas" })).getByText("default.shop")).toBeInTheDocument();
+    expect(within(overview.getByRole("table", { name: "Schemas" })).getByText("workspace.shop")).toBeInTheDocument();
 
     fireEvent.click(overview.getByRole("tab", { name: "History" }));
     const history = within(await overview.findByRole("table", { name: "Commits" }));
@@ -115,9 +115,9 @@ describe("CatalogPage", () => {
   it("shows a schema picked in the tree: its tables, and its properties", async () => {
     page();
     const assets = within(screen.getByRole("complementary", { name: "Assets" }));
-    await assets.findByRole("list", { name: "default.shop" });
+    await assets.findByRole("list", { name: "workspace.shop" });
     fireEvent.click(assets.getByRole("button", { name: "shop" }));
-    const view = within(await screen.findByRole("region", { name: "Schema default.shop" }));
+    const view = within(await screen.findByRole("region", { name: "Schema workspace.shop" }));
     expect(within(await view.findByRole("table", { name: "Tables" })).getByText("customers")).toBeInTheDocument();
     fireEvent.click(view.getByRole("tab", { name: "Details" }));
     expect(within(view.getByRole("table", { name: "Properties" })).getByText("sales")).toBeInTheDocument();
@@ -126,12 +126,12 @@ describe("CatalogPage", () => {
   it("shows a table picked in the tree: its columns, what it holds, and its snapshots", async () => {
     page();
     const assets = within(screen.getByRole("complementary", { name: "Assets" }));
-    await assets.findByRole("list", { name: "default.shop" });
+    await assets.findByRole("list", { name: "workspace.shop" });
     fireEvent.click(assets.getByRole("button", { name: "customers" }));
-    const view = within(await screen.findByRole("region", { name: "Table default.shop.customers" }));
-    expect(view.getByText("main.default.shop")).toBeInTheDocument();
+    const view = within(await screen.findByRole("region", { name: "Table workspace.shop.customers" }));
+    expect(view.getByText("main.workspace.shop")).toBeInTheDocument();
     // Its sample names its catalog, its schema and itself, and runs on the ref: no name says a ref (I7).
-    const sample = { sql: `select * from "default"."shop"."customers" limit ${SAMPLE}`, branch: "main" };
+    const sample = { sql: `select * from "workspace"."shop"."customers" limit ${SAMPLE}`, branch: "main" };
     await vi.waitFor(() => expect(asked).toContainEqual(expect.objectContaining(sample)));
     expect(view.getByRole("heading", { level: 1 })).toHaveTextContent("customerstable");
     const columns = within(await view.findByRole("table", { name: "Columns" }));
@@ -147,9 +147,9 @@ describe("CatalogPage", () => {
   it("shows a ref's catalog again when the ref is picked again", async () => {
     page();
     const assets = within(screen.getByRole("complementary", { name: "Assets" }));
-    await assets.findByRole("list", { name: "default.shop" });
+    await assets.findByRole("list", { name: "workspace.shop" });
     fireEvent.click(assets.getByRole("button", { name: "shop" }));
-    await screen.findByRole("region", { name: "Schema default.shop" });
+    await screen.findByRole("region", { name: "Schema workspace.shop" });
     fireEvent.change(await assets.findByRole("combobox", { name: "Tag" }), { target: { value: "v1" } });
     await assets.findByText("customers_then");
     fireEvent.change(assets.getByRole("combobox", { name: "Tag" }), { target: { value: "" } });

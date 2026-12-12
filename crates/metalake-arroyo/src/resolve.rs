@@ -381,7 +381,7 @@ mod tests {
         let refused = names_of("INSERT INTO shop.t SELECT * FROM shop.t").unwrap_err();
         let r = refused.downcast_ref::<Report>().expect("a condition");
         assert_eq!(r.condition().name(), "CANNOT_WRITE_PIPELINE_SOURCE");
-        assert_eq!(r.param("table").as_deref(), Some("default.shop.t"));
+        assert_eq!(r.param("table").as_deref(), Some("workspace.shop.t"));
     }
 
     #[test]

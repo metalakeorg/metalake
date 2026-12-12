@@ -38,7 +38,7 @@ fn simple(keys: std::ops::Range<i64>) -> RecordBatch {
 
 fn new_table<'a>(name: &'a str, schema: &'a Schema, properties: Vec<(&'a str, &'a str)>) -> NewTable<'a> {
     NewTable {
-        namespace: &["default", "db"],
+        namespace: &["workspace", "db"],
         name,
         schema,
         location: None,
@@ -102,11 +102,11 @@ async fn scan_matches_core_with_vectors_and_inline() -> Result<(), Box<dyn std::
     let shape = simple(0..1).schema();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table("t", &shape, vec![("inline.max-bytes", "1024")]))?;
     tx.commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     // A file of four row groups, one small enough to be inline, and a third with no vector.
     let groups = WriteOptions {
         row_group_rows: 25,
@@ -123,7 +123,7 @@ async fn scan_matches_core_with_vectors_and_inline() -> Result<(), Box<dyn std::
         WriteOptions::default(),
     )
     .await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     let tasks: Vec<_> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
     let stored = tasks
         .iter()
@@ -140,7 +140,7 @@ async fn scan_matches_core_with_vectors_and_inline() -> Result<(), Box<dyn std::
     }
     deletes.insert(inline.file_id, 1);
     main.transaction().delete(&t, &storage, deletes).commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
 
     let context = MetaLake::new(catalog.clone(), storage.clone()).await?.context()?;
     for sql in [
@@ -215,11 +215,11 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
     let first = before();
     let (tx, table_id) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table("t", first.schema_ref(), vec![("inline.max-bytes", "0")]))?;
     tx.commit().await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     write(&catalog, &main, &storage, &t, first, WriteOptions::default()).await?;
 
     // A rename, three promotions, one of them inside a list, a drop, a column with a default, one without, one with
@@ -270,7 +270,7 @@ async fn schema_evolution_old_files() -> Result<(), Box<dyn std::error::Error>> 
     };
     p.commit(&session, &again).await?;
 
-    let now = main.table(&["default", "db"], "t").await?;
+    let now = main.table(&["workspace", "db"], "t").await?;
     let context = MetaLake::new(catalog.clone(), storage.clone()).await?.context()?;
     for sql in [
         "select * from db.t order by k",
@@ -294,20 +294,20 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
     let shape = simple(0..1).schema();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table("big", &shape, vec![("inline.max-bytes", "0")]))?;
     tx.commit().await?;
     let (tx, _) = main
         .transaction()
         .create_table(new_table("small", &shape, vec![("inline.max-bytes", "0")]))?;
     tx.commit().await?;
-    let big = main.table(&["default", "db"], "big").await?;
+    let big = main.table(&["workspace", "db"], "big").await?;
     for at in 0..6 {
         let keys = at * 100..at * 100 + 50;
         write(&catalog, &main, &storage, &big, simple(keys), WriteOptions::default()).await?;
     }
-    let small = main.table(&["default", "db"], "small").await?;
+    let small = main.table(&["workspace", "db"], "small").await?;
     write(
         &catalog,
         &main,
@@ -358,20 +358,20 @@ async fn measure_after_pruning() -> Result<(), Box<dyn std::error::Error>> {
     let shape = simple(0..1).schema();
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(new_table("big", &shape, vec![("inline.max-bytes", "0")]))?;
     tx.commit().await?;
     let (tx, _) = main
         .transaction()
         .create_table(new_table("small", &shape, vec![("inline.max-bytes", "0")]))?;
     tx.commit().await?;
-    let big = main.table(&["default", "db"], "big").await?;
+    let big = main.table(&["workspace", "db"], "big").await?;
     for at in 0..6 {
         let keys = at * 100..at * 100 + 50;
         write(&catalog, &main, &storage, &big, simple(keys), WriteOptions::default()).await?;
     }
-    let small = main.table(&["default", "db"], "small").await?;
+    let small = main.table(&["workspace", "db"], "small").await?;
     write(
         &catalog,
         &main,

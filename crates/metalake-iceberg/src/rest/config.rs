@@ -46,7 +46,7 @@ fn is_a_location(warehouse: &str) -> bool {
 
 /// What a client is told to connect to the warehouse it asks for (I7): `catalog`, `catalog@ref` or
 /// `catalog@session:<id>`, by its prefix in `overrides`, so that the client's own configuration does not override it
-/// (I6). None asked for, or a location, is the catalog `default` on `main`, under no prefix; a catalog the ref has not,
+/// (I6). None asked for, or a location, is the catalog `workspace` on `main`, under no prefix; a catalog the ref has not,
 /// or a ref the lake has not, is refused rather than read as another.
 pub(crate) async fn config(Shared(state): Shared<State>, Query(asked): Query<Asked>) -> Result<Json<Value>, Failure> {
     let asked = asked
@@ -58,7 +58,7 @@ pub(crate) async fn config(Shared(state): Shared<State>, Query(asked): Query<Ask
         Some(warehouse) => {
             let (catalog, on) = match warehouse.split_once('@') {
                 Some((catalog, on)) => (catalog, on),
-                // A session asked for as before catalogs (I6): in the catalog `default`.
+                // A session asked for as before catalogs (I6): in the catalog `workspace`.
                 None if warehouse.starts_with(SESSION) => ("", warehouse),
                 None => (warehouse, MAIN),
             };

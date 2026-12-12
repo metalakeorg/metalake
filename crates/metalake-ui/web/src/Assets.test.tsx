@@ -4,10 +4,10 @@ import { Assets, byCatalog, byNamespace, identifier } from "./Assets";
 
 /** A lake's tables (I7): a namespace's first level is its catalog, the levels after it its schema. */
 const TABLES = [
-  { namespace: ["default", "sales"], name: "orders" },
-  { namespace: ["default", "default"], name: "t" },
-  { namespace: ["default", "sales"], name: "customers" },
-  { namespace: ["default", "sales", "eu"], name: "orders" },
+  { namespace: ["workspace", "sales"], name: "orders" },
+  { namespace: ["workspace", "default"], name: "t" },
+  { namespace: ["workspace", "sales"], name: "customers" },
+  { namespace: ["workspace", "sales", "eu"], name: "orders" },
   { namespace: ["ventas", "eu"], name: "pedidos" },
 ];
 
@@ -41,10 +41,10 @@ describe("byNamespace", () => {
 
   it("groups by namespace, both in name order", () => {
     expect(byNamespace(TABLES)).toEqual([
-      ["default.default", ["t"], ["default", "default"]],
-      ["default.sales", ["customers", "orders"], ["default", "sales"]],
-      ["default.sales.eu", ["orders"], ["default", "sales", "eu"]],
       ["ventas.eu", ["pedidos"], ["ventas", "eu"]],
+      ["workspace.default", ["t"], ["workspace", "default"]],
+      ["workspace.sales", ["customers", "orders"], ["workspace", "sales"]],
+      ["workspace.sales.eu", ["orders"], ["workspace", "sales", "eu"]],
     ]);
   });
 });
@@ -52,22 +52,22 @@ describe("byNamespace", () => {
 describe("byCatalog", () => {
   it("groups the schemas by their catalog, the first level, both in name order", () => {
     expect(byCatalog(TABLES)).toEqual([
+      ["ventas", [["eu", ["pedidos"], ["ventas", "eu"]]]],
       [
-        "default",
+        "workspace",
         [
-          ["default", ["t"], ["default", "default"]],
-          ["sales", ["customers", "orders"], ["default", "sales"]],
-          ["sales.eu", ["orders"], ["default", "sales", "eu"]],
+          ["default", ["t"], ["workspace", "default"]],
+          ["sales", ["customers", "orders"], ["workspace", "sales"]],
+          ["sales.eu", ["orders"], ["workspace", "sales", "eu"]],
         ],
       ],
-      ["ventas", [["eu", ["pedidos"], ["ventas", "eu"]]]],
     ]);
   });
 
   it("holds a catalog with no schema, and a schema with no tables, empty", () => {
-    expect(byCatalog([], [["ventas"], ["default", "demo"]])).toEqual([
-      ["default", [["demo", [], ["default", "demo"]]]],
+    expect(byCatalog([], [["ventas"], ["workspace", "demo"]])).toEqual([
       ["ventas", []],
+      ["workspace", [["demo", [], ["workspace", "demo"]]]],
     ]);
   });
 });
@@ -76,7 +76,7 @@ describe("Assets", () => {
   it("lists the tables of the branch by namespace", () => {
     render(<Assets branches={["main", "dev"]} branch="dev" onBranch={() => {}} tables={TABLES} />);
     expect(screen.getByRole("combobox", { name: "Branch" })).toHaveValue("dev");
-    const sales = within(screen.getByRole("list", { name: "default.sales" }));
+    const sales = within(screen.getByRole("list", { name: "workspace.sales" }));
     expect(sales.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["customers", "orders"]);
   });
 
@@ -87,17 +87,17 @@ describe("Assets", () => {
     const below = (node: Element | null | undefined) =>
       [...(node?.querySelectorAll(":scope > div > details") ?? [])].map((d) => d.querySelector("summary"));
     const catalogs = below(ref);
-    expect(catalogs.map((s) => s?.textContent)).toEqual(["▸default", "▸ventas"]);
-    expect(below(catalogs[0]?.parentElement).map((s) => s?.textContent)).toEqual(["▸default", "▸sales", "▸sales.eu"]);
-    expect(below(catalogs[1]?.parentElement).map((s) => s?.textContent)).toEqual(["▸eu"]);
+    expect(catalogs.map((s) => s?.textContent)).toEqual(["▸ventas", "▸workspace"]);
+    expect(below(catalogs[1]?.parentElement).map((s) => s?.textContent)).toEqual(["▸default", "▸sales", "▸sales.eu"]);
+    expect(below(catalogs[0]?.parentElement).map((s) => s?.textContent)).toEqual(["▸eu"]);
   });
 
   it("puts a table in the editor by its catalog, its schema and its name: no ref", () => {
     const onInsert = vi.fn();
     render(<Assets branches={["main", "dev"]} branch="dev" onBranch={() => {}} tables={TABLES} onInsert={onInsert} />);
-    const eu = within(screen.getByRole("list", { name: "default.sales.eu" }));
+    const eu = within(screen.getByRole("list", { name: "workspace.sales.eu" }));
     fireEvent.click(eu.getByRole("button", { name: "Put orders in the editor" }));
-    expect(onInsert).toHaveBeenCalledWith('default."sales.eu".orders');
+    expect(onInsert).toHaveBeenCalledWith('workspace."sales.eu".orders');
   });
 
   it("tells the page which branch was picked", () => {

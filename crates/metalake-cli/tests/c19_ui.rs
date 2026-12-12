@@ -144,8 +144,8 @@ fn refs_and_tables_of_branch() {
         names.sort();
         names
     };
-    assert_eq!(names("main"), ["default.sales.orders"]);
-    assert_eq!(names("dev"), ["default.default.only_dev", "default.sales.orders"]);
+    assert_eq!(names("main"), ["workspace.sales.orders"]);
+    assert_eq!(names("dev"), ["workspace.default.only_dev", "workspace.sales.orders"]);
     // REF_NOT_FOUND: not found, 404.
     assert_eq!(get(port, "/api/v1/refs/nope/tables", Some(TOKEN)).0, 404);
     ui.kill().unwrap();
@@ -274,7 +274,7 @@ fn sql_on_branch_writes_and_reads() {
     let fault: serde_json::Value = serde_json::from_slice(&body).unwrap();
     // A problem (RFC 9457): its message, the detail, names the table.
     assert!(
-        fault["detail"].as_str().unwrap().contains("default.default.t"),
+        fault["detail"].as_str().unwrap().contains("workspace.default.t"),
         "{fault}"
     );
     ui.kill().unwrap();
@@ -310,7 +310,7 @@ fn catalog_details_of_ref_schema_and_table() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|s| s["namespace"] == serde_json::json!(["default", "shop"]))
+        .find(|s| s["namespace"] == serde_json::json!(["workspace", "shop"]))
         .unwrap();
     assert_eq!(shop["size"]["rows"], 3);
 
@@ -318,12 +318,12 @@ fn catalog_details_of_ref_schema_and_table() {
     assert_eq!(commits.as_array().unwrap().len(), 2);
     assert_eq!(commits[0]["operation"], "append");
 
-    let schema = read("/api/v1/refs/main/schemas/default%1Fshop");
+    let schema = read("/api/v1/refs/main/schemas/workspace%1Fshop");
     assert_eq!(schema["tables"][0]["name"], "customers");
     assert_eq!(schema["tables"][0]["rows"], 3);
     assert!(schema["tables"][0]["changed_at"].is_string(), "{schema}");
 
-    let table = read("/api/v1/refs/main/tables/default%1Fshop/customers");
+    let table = read("/api/v1/refs/main/tables/workspace%1Fshop/customers");
     let columns: Vec<_> = table["columns"]
         .as_array()
         .unwrap()
@@ -336,7 +336,7 @@ fn catalog_details_of_ref_schema_and_table() {
     assert!(table["bytes"].as_i64().unwrap() > 0, "{table}");
     assert!(table["location"].as_str().unwrap().contains("customers"), "{table}");
 
-    let snapshots = read("/api/v1/refs/main/tables/default%1Fshop/customers/snapshots");
+    let snapshots = read("/api/v1/refs/main/tables/workspace%1Fshop/customers/snapshots");
     assert!(snapshots.as_array().unwrap().len() >= 2, "{snapshots}");
 
     // The tag: the lake as it was when tagged, two rows.
@@ -345,7 +345,7 @@ fn catalog_details_of_ref_schema_and_table() {
         (then["kind"].as_str(), then["size"]["rows"].as_i64()),
         (Some("tag"), Some(2))
     );
-    assert_eq!(read("/api/v1/refs/then/tables/default%1Fshop/customers")["rows"], 2);
+    assert_eq!(read("/api/v1/refs/then/tables/workspace%1Fshop/customers")["rows"], 2);
 
     // What does not exist is said, not answered empty.
     let (code, _) = get(port, "/api/v1/refs/main/schemas/nowhere", Some(TOKEN));

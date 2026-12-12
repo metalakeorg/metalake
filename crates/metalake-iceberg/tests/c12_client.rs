@@ -25,7 +25,7 @@ fn fresh_schema() -> String {
     )
 }
 
-/// A catalog with namespaces in it: schemas of the catalog `default`, which a client that asks for no warehouse sees
+/// A catalog with namespaces in it: schemas of the catalog `workspace`, which a client that asks for no warehouse sees
 /// from the schema down (I7).
 async fn catalog(schema: &str) -> Result<(), Box<dyn std::error::Error>> {
     let config = CatalogConfig::new(url(), schema).warehouse("memory:///wh");
@@ -33,10 +33,10 @@ async fn catalog(schema: &str) -> Result<(), Box<dyn std::error::Error>> {
     let main = catalog.branch("main").await?;
     let tx = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
-        .create_namespace(&["default", "db", "sub"]);
-    tx.create_namespace(&["default", "other"]).commit().await?;
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
+        .create_namespace(&["workspace", "db", "sub"]);
+    tx.create_namespace(&["workspace", "other"]).commit().await?;
     catalog.close();
     Ok(())
 }

@@ -23,7 +23,7 @@ const TAKEOVER: Duration = Duration::from_secs(40);
 
 /// The directory of table `name`.
 fn table_dir(directory: &Path, name: &str) -> PathBuf {
-    let found = std::fs::read_dir(directory.join("default").join("db"))
+    let found = std::fs::read_dir(directory.join("workspace").join("db"))
         .into_iter()
         .flatten()
         .flatten()
@@ -81,7 +81,7 @@ async fn eventually(within: Duration, done: impl Fn() -> bool) -> bool {
 }
 
 async fn mark(on: &Ref, name: &str, value: &str) -> Result<(), Failure> {
-    let t = on.table(&["default", "db"], name).await?;
+    let t = on.table(&["workspace", "db"], name).await?;
     let marked = json!({"properties": {KEY: value}});
     on.transaction().define(t.id(), marked).commit().await?;
     Ok(())
@@ -91,7 +91,7 @@ async fn mark(on: &Ref, name: &str, value: &str) -> Result<(), Failure> {
 async fn commit(catalog: &Catalog, on: &Ref, storage: &Storage, name: &str, k: i64) -> Result<i64, Failure> {
     append(catalog, on, storage, name, k..k + 1).await?;
     Ok(on
-        .table(&["default", "db"], name)
+        .table(&["workspace", "db"], name)
         .await?
         .snapshot_id()
         .expect("a snapshot"))
@@ -102,7 +102,10 @@ async fn lake(names: &[&str]) -> Result<(String, Catalog, Ref, Storage, PathBuf)
     let schema = fresh_schema();
     let (catalog, storage, directory) = local_catalog(&schema).await?;
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default", "db"]).commit().await?;
+    main.transaction()
+        .create_namespace(&["workspace", "db"])
+        .commit()
+        .await?;
     for name in names {
         create(&main, name, "0", vec![]).await?;
     }

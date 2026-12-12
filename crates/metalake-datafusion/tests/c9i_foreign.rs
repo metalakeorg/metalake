@@ -57,10 +57,10 @@ async fn c9i_hive_files_with_sql() -> Result<(), Box<dyn std::error::Error>> {
                       {"field-id": 3, "names": ["dt"]}]"#;
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(NewTable {
-            namespace: &["default", "db"],
+            namespace: &["workspace", "db"],
             name: "ventas",
             schema: &shape,
             location: None,
@@ -69,7 +69,7 @@ async fn c9i_hive_files_with_sql() -> Result<(), Box<dyn std::error::Error>> {
             properties: vec![(PROPERTY, mapping), ("inline.max-bytes", "0")],
         })?;
     tx.commit().await?;
-    let table = main.table(&["default", "db"], "ventas").await?;
+    let table = main.table(&["workspace", "db"], "ventas").await?;
 
     let mut adds = Vec::new();
     for (day, keys, values) in [

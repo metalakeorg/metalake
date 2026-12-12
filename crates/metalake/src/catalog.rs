@@ -318,6 +318,15 @@ impl Catalog {
         self.inner.pool.get().await
     }
 
+    /// Gives `main` the catalog and the schema a name without them is in, those of them it has not (I7): what a new
+    /// lake is given. Answers whether it committed.
+    ///
+    /// # Errors
+    /// Postgres failure, or the commit refused.
+    pub async fn seed(&self) -> Result<bool> {
+        Ok(metalake_pg::seed(self.protocol(), &self.session().await?).await?)
+    }
+
     pub(crate) fn protocol(&self) -> &Protocol {
         &self.inner.protocol
     }

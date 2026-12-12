@@ -187,7 +187,7 @@ fn local_warehouse_round_trip() {
 fn unqualified_table_resolution() {
     let (dir, _) = lake();
     sql(&dir, "create table t (k int); insert into t values (7)", "csv");
-    assert_eq!(sql(&dir, "select k from default.default.t", "csv"), "k\n7\n");
+    assert_eq!(sql(&dir, "select k from workspace.default.t", "csv"), "k\n7\n");
 }
 
 #[test]

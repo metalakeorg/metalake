@@ -31,7 +31,7 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
         Field::new("s", DataType::Utf8, true),
     ]);
     let table = |name| NewTable {
-        namespace: &["default", "db"],
+        namespace: &["workspace", "db"],
         name,
         schema: &shape,
         location: None,
@@ -41,8 +41,8 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
     };
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(table("t"))?;
     let (tx, _) = tx.create_table(table("changes"))?;
     tx.commit().await?;
@@ -74,7 +74,7 @@ async fn merge_into_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     lake.run("insert into db.t values (1, 10, 'a'), (2, 20, 'b'), (3, 30, 'c')")
         .await?;
     lake.run("insert into db.t values (4, 40, 'd')").await?;
-    let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let before = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
     lake.run("insert into db.changes values (1, 11, 'keep'), (2, 22, 'gone'), (5, 50, 'new'), (6, null, 'new')")
         .await?;
 
@@ -95,7 +95,7 @@ async fn merge_into_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     assert!(inserted[0].column(0).is_null(0));
 
     // One commit: the sequence before it is as it was, and the one before the merge's is `before`.
-    let latest = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let latest = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
     assert_ne!(latest, before);
     MetaLake::on_ref(&lake.context, &format!("main@{}", latest - 1));
     assert_eq!(lake.rows("db.t").await?, [(1, 10), (2, 20), (3, 30), (4, 40)]);
@@ -128,14 +128,14 @@ async fn merge_into_noop_skips_commit() -> Result<(), Box<dyn std::error::Error>
     let lake = lake().await?;
     lake.run("insert into db.t values (1, 1, 'a')").await?;
     lake.main.create_branch("dev").await?;
-    let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id();
+    let before = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id();
 
     // An empty source, and a source that matches no clause.
     let sql = "merge into db.t t using db.changes c on t.k = c.k when matched then delete";
     assert_eq!(lake.run(sql).await?, 0);
     let sql = "merge into db.t t using (select 9 as k) c on t.k = c.k when matched then delete";
     assert_eq!(lake.run(sql).await?, 0);
-    assert_eq!(lake.main.table(&["default", "db"], "t").await?.snapshot_id(), before);
+    assert_eq!(lake.main.table(&["workspace", "db"], "t").await?.snapshot_id(), before);
 
     // From values, on a branch; no list of columns inserts them all.
     MetaLake::on_ref(&lake.context, "dev");
@@ -168,13 +168,13 @@ async fn merge_into_duplicate_match_refused() -> Result<(), Box<dyn std::error::
     lake.run("insert into db.t values (1, 1, 'a'), (2, 2, 'b')").await?;
     lake.run("insert into db.changes values (1, 10, 'x'), (1, 20, 'y')")
         .await?;
-    let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id();
+    let before = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id();
     for action in ["update set n = c.n", "delete"] {
         let sql = format!("merge into db.t t using db.changes c on t.k = c.k when matched then {action}");
         assert!(lake.context.sql(&sql).await?.collect().await.is_err(), "{action}");
     }
     assert_eq!(lake.rows("db.t").await?, [(1, 1), (2, 2)]);
-    assert_eq!(lake.main.table(&["default", "db"], "t").await?.snapshot_id(), before);
+    assert_eq!(lake.main.table(&["workspace", "db"], "t").await?.snapshot_id(), before);
 
     // A clause that takes only one of them is no double match; two inserts of one key are the source's to say.
     let sql = "merge into db.t t using db.changes c on t.k = c.k

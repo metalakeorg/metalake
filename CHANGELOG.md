@@ -3,6 +3,13 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## Unreleased
+
+### Upgrading from 0.11.0
+
+- **A name without its catalog is in `workspace`, not `default`.** `t` is `workspace.default.t` and `demo.t` is `workspace.demo.t`. A new lake is given `workspace` and `workspace.default`; a lake made before keeps its catalog `default`, whose tables are read by their whole name (`default.demo.t`). The Iceberg warehouse without a catalog, `--catalog` and Python's `catalog=` mean `workspace`
+- **A catalog installed with `metalake_pg::init` can be given them too**, as `metalake init` gives them: `metalake_pg::seed`, which changes nothing the second time
+
 ## 0.11.0
 
 Released on 2026-12-11.

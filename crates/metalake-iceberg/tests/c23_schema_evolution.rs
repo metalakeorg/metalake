@@ -72,7 +72,10 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let schema = fresh_schema();
     let (catalog, storage, directory) = local_catalog(&schema).await?;
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default", "db"]).commit().await?;
+    main.transaction()
+        .create_namespace(&["workspace", "db"])
+        .commit()
+        .await?;
     create(&main, "t", "0", vec![]).await?;
     append(&catalog, &main, &storage, "t", 0..3).await?;
     let (_server, uri) = server(&schema)?;
@@ -106,7 +109,7 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let fields = current_fields(&answer["metadata"]);
     assert_eq!(names(&fields), ["k", "label"]);
     assert_eq!(fields[0]["required"], false);
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     assert_eq!(
         t.fields().iter().map(|f| f.field_id).collect::<Vec<_>>(),
         [1, 2],
@@ -143,7 +146,7 @@ async fn ice6_schema_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let (status, answer) = request(&uri, "POST", TABLE, Some(dropped))?;
     assert_eq!(status, 200, "{answer}");
     assert_eq!(names(&current_fields(&answer["metadata"])), ["k"]);
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     assert_eq!(t.fields().len(), 1);
     catalog.close();
     let _ = std::fs::remove_dir_all(&directory);

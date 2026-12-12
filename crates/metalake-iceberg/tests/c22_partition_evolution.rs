@@ -44,7 +44,10 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
     let schema = fresh_schema();
     let (catalog, storage, directory) = local_catalog(&schema).await?;
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default", "db"]).commit().await?;
+    main.transaction()
+        .create_namespace(&["workspace", "db"])
+        .commit()
+        .await?;
     create(&main, "t", "0", vec![("k", "truncate[10]")]).await?;
     append(&catalog, &main, &storage, "t", 0..5).await?;
     let (_server, uri) = server(&schema)?;
@@ -81,7 +84,7 @@ async fn ice6_spec_evolves_as_spark_sends_it() -> Result<(), Failure> {
 
     // Files written now take spec 1; those written before keep spec 0.
     append(&catalog, &main, &storage, "t", 10..13).await?;
-    let t = main.table(&["default", "db"], "t").await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
     let tasks: Vec<_> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
     let mut specs: Vec<(i32, i64)> = tasks.iter().map(|f| (f.spec_id, f.record_count)).collect();
     specs.sort();

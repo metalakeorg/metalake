@@ -45,7 +45,7 @@ async fn init_catalog_on_pg_cluster() -> Result<(), Box<dyn std::error::Error>> 
     println!("catalog {:?}", began.elapsed());
     assert_eq!(catalog.versions().format_version, "0");
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default"]).commit().await?;
+    main.transaction().create_namespace(&["workspace"]).commit().await?;
     assert!(main.as_of(std::time::SystemTime::now()).tables().await?.is_empty());
     drop(catalog);
 
@@ -183,7 +183,7 @@ async fn server_crash_recovery() -> Result<(), Box<dyn std::error::Error>> {
     let config = CatalogConfig::new(connection, "metalake").warehouse("memory:///lake");
     let catalog = Catalog::init(config, None).await?;
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default"]).commit().await?;
+    main.transaction().create_namespace(&["workspace"]).commit().await?;
     let committed = main.history(10).await?;
     assert_eq!(committed.len(), 1);
     drop(catalog);

@@ -8,7 +8,6 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use metalake::environment::{self, has_password, storage_options, without_password};
-use metalake::path::{DEFAULT_CATALOG, DEFAULT_NAMESPACE};
 use metalake::{Auth, Catalog, CatalogConfig, Storage};
 use metalake_errors::{
     AmbiguousPostgresCredential, CannotUseCloudCredentialOnLocalPostgres, Cause, EngineAlreadyExists,
@@ -602,13 +601,8 @@ impl Lake {
                 return Err(e);
             }
         };
-        let main = catalog.branch("main").await?;
-        // The catalog and the schema a name without them is in (I7): `t` is `default.default.t`.
-        main.transaction()
-            .create_namespace(&[DEFAULT_CATALOG])
-            .create_namespace(&[DEFAULT_CATALOG, DEFAULT_NAMESPACE])
-            .commit()
-            .await?;
+        // The catalog and the schema a name without them is in (I7): `t` is `workspace.default.t`.
+        catalog.seed().await?;
         Ok(Self { catalog, location })
     }
 

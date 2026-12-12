@@ -102,7 +102,7 @@ fn log_table_filter() {
     let of_t = log(&dir, &["--table", "db.t"]);
     assert_eq!(of_t.len(), 3, "{of_t:?}");
 
-    // `plain` is now a name, `default.default.plain` (I7): an empty part is what is malformed.
+    // `plain` is now a name, `workspace.default.plain` (I7): an empty part is what is malformed.
     assert_eq!(run(&dir, &["log", "--table", "db..u"]).status.code(), Some(2));
     assert_eq!(run(&dir, &["log", "--table", "plain"]).status.code(), Some(2));
     assert_eq!(run(&dir, &["log", "--table", "db.none"]).status.code(), Some(2));

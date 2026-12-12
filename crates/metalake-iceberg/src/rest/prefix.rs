@@ -11,7 +11,7 @@
 //! Its namespaces are then the ones in it, from the schema down, as an engine names them: `lake.demo.t`. Without it, the
 //! catalog is `default`.
 //!
-//! A request with no prefix is on `main`, in the catalog `default`. The prefix is the server's to choose and the client's to use as given:
+//! A request with no prefix is on `main`, in the catalog `workspace`. The prefix is the server's to choose and the client's to use as given:
 //! DuckDB, PyIceberg and Iceberg's Java client join it to their routes without encoding it again. A ref's name, or a
 //! session's id, may hold any character, `/` and `%` among them, so it is encoded whole, and decoded once here.
 
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(prefix_of("a%2Fb", DEFAULT_CATALOG), "refs/a%252Fb");
     }
 
-    /// A catalog other than `default` goes on the prefix, any name it may take whole (I7).
+    /// A catalog other than `workspace` goes on the prefix, any name it may take whole (I7).
     #[test]
     fn i7_a_catalog_is_a_segment_after_the_ref() {
         for catalog in ["ventas", "a.b", "with space", "x/y"] {

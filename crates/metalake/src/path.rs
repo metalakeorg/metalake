@@ -12,10 +12,9 @@ use metalake_errors::InvalidRefName;
 
 /// The ref a session is on until it says another.
 pub const MAIN: &str = "main";
-/// The catalog a name without one is in: the first level of its namespace.
-pub const DEFAULT_CATALOG: &str = "default";
-/// The schema a name without one is in, in its catalog.
-pub const DEFAULT_NAMESPACE: &str = "default";
+/// The catalog and the schema a name without them is in: those a new catalog is given on `main`
+/// ([`metalake_pg::seed`]).
+pub use metalake_pg::{DEFAULT_CATALOG, DEFAULT_NAMESPACE};
 /// What separates the levels of a nested namespace, in a name and in an engine's schema name.
 pub const NAMESPACE_SEPARATOR: char = '.';
 /// What separates a ref from a point in it, a sequence or a time: `main@1234`. A ref's name holds none (BR-4).
@@ -35,7 +34,7 @@ pub fn check_ref_name(name: &str) -> crate::Result<()> {
     Ok(())
 }
 
-/// A table's name, on a ref: `t` is `default.default.t`, `s.t` is `default.s.t`, `c.s.t` is in catalog `c`, and
+/// A table's name, on a ref: `t` is `workspace.default.t`, `s.t` is `workspace.s.t`, `c.s.t` is in catalog `c`, and
 /// `c.a.b.t` in the schema `a.b` of `c`. The ref is not in the name: whoever reads it says it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TablePath {
@@ -164,16 +163,16 @@ mod tests {
     fn i7_parse_defaults_and_levels() {
         assert_eq!(
             TablePath::parse("t").unwrap(),
-            name("main", &["default", "default"], "t")
+            name("main", &["workspace", "default"], "t")
         );
-        assert_eq!(TablePath::parse("s.t").unwrap(), name("main", &["default", "s"], "t"));
+        assert_eq!(TablePath::parse("s.t").unwrap(), name("main", &["workspace", "s"], "t"));
         assert_eq!(TablePath::parse("c.s.t").unwrap(), name("main", &["c", "s"], "t"));
         assert_eq!(
             TablePath::parse("c.a.b.t").unwrap(),
             name("main", &["c", "a", "b"], "t")
         );
         assert_eq!(TablePath::parse("c.a.b.t").unwrap().to_string(), "c.a.b.t");
-        assert_eq!(TablePath::parse("t").unwrap().to_string(), "default.default.t");
+        assert_eq!(TablePath::parse("t").unwrap().to_string(), "workspace.default.t");
     }
 
     /// A session on another ref: every name is on it, whatever it says.
@@ -181,11 +180,11 @@ mod tests {
     fn i7_parse_on_another_ref() {
         assert_eq!(
             TablePath::parse_on("t", "dev").unwrap(),
-            name("dev", &["default", "default"], "t")
+            name("dev", &["workspace", "default"], "t")
         );
         assert_eq!(
             TablePath::parse_on("s.t", "dev").unwrap(),
-            name("dev", &["default", "s"], "t")
+            name("dev", &["workspace", "s"], "t")
         );
         assert_eq!(
             TablePath::parse_on("c.s.t", "dev").unwrap(),
@@ -230,7 +229,7 @@ mod tests {
         assert_eq!((path.catalog_name(), path.schema_name().as_str()), ("c", "a.b"));
         assert_eq!(
             TablePath::from_parts("main", None, None, r#"we"ird"#).quoted(),
-            r#""default"."default"."we""ird""#
+            r#""workspace"."default"."we""ird""#
         );
     }
 }

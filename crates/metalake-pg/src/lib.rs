@@ -14,6 +14,7 @@ mod install;
 mod pool;
 pub mod records;
 pub mod requirements;
+mod seed;
 mod session;
 mod sources;
 pub mod tls;
@@ -25,6 +26,7 @@ pub use error::Error;
 pub use install::{Roles, init, migrate};
 pub use pool::{Credential, Listener, Password, Pool, PooledSession, Target};
 pub use requirements::check_commit_time;
+pub use seed::{DEFAULT_CATALOG, DEFAULT_NAMESPACE, seed};
 pub use session::Session;
 pub use sources::{quote_ident, render};
 pub use version::{

@@ -171,14 +171,14 @@ impl Target {
         self
     }
 
-    /// This target, seeing the lake's catalog `catalog`: `default` asks for no warehouse of its own (I7).
+    /// This target, seeing the lake's catalog `catalog`: `workspace` asks for no warehouse of its own (I7).
     pub fn in_catalog(mut self, catalog: &str) -> Target {
         self.catalog = (catalog != metalake::path::DEFAULT_CATALOG).then(|| catalog.to_string());
         self
     }
 
     /// The `warehouse` the engine asks the server for: `catalog@ref`, or `catalog@session:<id>` (I6, I7); none for the
-    /// catalog `default` on `main`, which a client that asks for no warehouse sees.
+    /// catalog `workspace` on `main`, which a client that asks for no warehouse sees.
     pub fn asks(&self) -> Option<String> {
         let catalog = self.catalog.as_deref().unwrap_or(metalake::path::DEFAULT_CATALOG);
         match (&self.catalog, &self.on) {
@@ -567,11 +567,11 @@ mod tests {
             catalog: None,
         };
         let asked = [
-            (Engine::PyIceberg, "warehouse: \"default@ventas_ana\""),
-            (Engine::DuckDb, "ATTACH 'default@ventas_ana' AS \"lake\" ("),
-            (Engine::Spark, "spark.sql.catalog.lake.warehouse default@ventas_ana"),
-            (Engine::Flink, "'warehouse' = 'default@ventas_ana'"),
-            (Engine::Trino, "iceberg.rest-catalog.warehouse=default@ventas_ana"),
+            (Engine::PyIceberg, "warehouse: \"workspace@ventas_ana\""),
+            (Engine::DuckDb, "ATTACH 'workspace@ventas_ana' AS \"lake\" ("),
+            (Engine::Spark, "spark.sql.catalog.lake.warehouse workspace@ventas_ana"),
+            (Engine::Flink, "'warehouse' = 'workspace@ventas_ana'"),
+            (Engine::Trino, "iceberg.rest-catalog.warehouse=workspace@ventas_ana"),
         ];
         for (engine, said) in asked {
             let on = profile(engine, "lake", &target.clone().on("ventas_ana"))
@@ -586,10 +586,10 @@ mod tests {
             );
         }
         let quoted = profile(Engine::DuckDb, "lake", &target.on("ana's")).unwrap().render();
-        assert!(quoted.contains("ATTACH 'default@ana''s' AS \"lake\""), "{quoted}");
+        assert!(quoted.contains("ATTACH 'workspace@ana''s' AS \"lake\""), "{quoted}");
     }
 
-    /// A catalog other than `default` is asked for with the ref, or alone on `main` (I7).
+    /// A catalog other than `workspace` is asked for with the ref, or alone on `main` (I7).
     #[test]
     fn i7_each_engine_asks_for_its_catalog() {
         let target = Target {
@@ -612,7 +612,7 @@ mod tests {
             target.clone().in_session("k1").in_catalog("ventas").asks().as_deref(),
             Some("ventas@session:k1")
         );
-        assert_eq!(target.clone().in_catalog("default").asks(), None);
+        assert_eq!(target.clone().in_catalog("workspace").asks(), None);
         let duckdb = profile(Engine::DuckDb, "lake", &target.in_catalog("ventas"))
             .unwrap()
             .render();
@@ -637,11 +637,11 @@ mod tests {
         .in_session("k1");
         assert!(target.follows_a_session());
         let asked = [
-            (Engine::PyIceberg, "warehouse: \"default@session:k1\""),
-            (Engine::DuckDb, "ATTACH 'default@session:k1' AS \"lake\" ("),
-            (Engine::Spark, "spark.sql.catalog.lake.warehouse default@session:k1"),
-            (Engine::Flink, "'warehouse' = 'default@session:k1'"),
-            (Engine::Trino, "iceberg.rest-catalog.warehouse=default@session:k1"),
+            (Engine::PyIceberg, "warehouse: \"workspace@session:k1\""),
+            (Engine::DuckDb, "ATTACH 'workspace@session:k1' AS \"lake\" ("),
+            (Engine::Spark, "spark.sql.catalog.lake.warehouse workspace@session:k1"),
+            (Engine::Flink, "'warehouse' = 'workspace@session:k1'"),
+            (Engine::Trino, "iceberg.rest-catalog.warehouse=workspace@session:k1"),
         ];
         for (engine, said) in asked {
             let rendered = profile(engine, "lake", &target).unwrap().render();

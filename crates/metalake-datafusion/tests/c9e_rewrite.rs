@@ -39,7 +39,7 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
         Field::new("s", DataType::Utf8, true),
     ]);
     let table = |name| NewTable {
-        namespace: &["default", "db"],
+        namespace: &["workspace", "db"],
         name,
         schema: &shape,
         location: None,
@@ -49,8 +49,8 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
     };
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(table("t"))?;
     let (tx, _) = tx.create_table(table("source"))?;
     tx.commit().await?;
@@ -96,7 +96,7 @@ impl Lake {
     }
 
     async fn tasks(&self) -> Result<Vec<ScanTask>, Error> {
-        let t = self.main.table(&["default", "db"], "t").await?;
+        let t = self.main.table(&["workspace", "db"], "t").await?;
         Scan::new(&self.catalog, &t).plan().await?.try_collect().await
     }
 }
@@ -108,7 +108,7 @@ async fn overwrite_replaces_all_rows() -> Result<(), Box<dyn std::error::Error>>
     lake.run("insert into db.t values (3, 3, 'c')").await?;
     lake.run("insert into db.source values (7, 7, 'x'), (8, 8, 'y')")
         .await?;
-    let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let before = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
     lake.main.create_branch("dev").await?;
 
     assert_eq!(lake.run("insert overwrite db.t select * from db.source").await?, 2);
@@ -146,12 +146,12 @@ async fn update_single_commit() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     lake.run("insert into db.t values (4, 40, 'a')").await?;
     lake.main.create_branch("dev").await?;
-    let before = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let before = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
 
     // Off the cluster key, across files, from the row itself.
     assert_eq!(lake.run("update db.t set n = n + 1 where s = 'a'").await?, 2);
     assert_eq!(lake.rows("db.t").await?, [(1, 11), (2, 20), (3, -1), (4, 41)]);
-    let latest = lake.main.table(&["default", "db"], "t").await?.snapshot_id().unwrap();
+    let latest = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id().unwrap();
     let tasks = lake.tasks().await?;
     assert_eq!(tasks.len(), 3, "the two files with vectors, and the new one");
     assert_eq!(tasks.iter().filter(|f| f.vector.is_some()).count(), 2);
@@ -173,9 +173,9 @@ async fn update_single_commit() -> Result<(), Box<dyn std::error::Error>> {
     assert!(nulls[0].column(0).is_null(0));
 
     // A filter null for a row does not match it; nothing matching is no commit; a branch is apart.
-    let latest = lake.main.table(&["default", "db"], "t").await?.snapshot_id();
+    let latest = lake.main.table(&["workspace", "db"], "t").await?.snapshot_id();
     assert_eq!(lake.run("update db.t set n = 0 where n > 1000").await?, 0);
-    assert_eq!(lake.main.table(&["default", "db"], "t").await?.snapshot_id(), latest);
+    assert_eq!(lake.main.table(&["workspace", "db"], "t").await?.snapshot_id(), latest);
     lake.on("dev");
     assert_eq!(lake.run("update db.t set n = 0").await?, 4);
     assert_eq!(lake.rows("db.t").await?, [(1, 0), (2, 0), (3, 0), (4, 0)]);
@@ -238,7 +238,7 @@ async fn delete_retries_vector_union() -> Result<(), Box<dyn std::error::Error>>
     lake.run("insert into db.t values (1, 1, 'a'), (2, 2, 'b'), (3, 3, 'c'), (4, 4, 'd')")
         .await?;
     let main = &lake.main;
-    let read = main.table(&["default", "db"], "t").await?;
+    let read = main.table(&["workspace", "db"], "t").await?;
     let file = lake.tasks().await?[0].file_id;
     let at = |position| {
         let mut deletes = Deletes::new();

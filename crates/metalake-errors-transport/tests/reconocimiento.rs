@@ -71,11 +71,11 @@ fn every_example_comes_back_as_its_condition() {
 
 #[test]
 fn an_error_in_a_container_is_read_as_the_error_it_holds() {
-    let inner = DataFusionError::Plan("table 'default.ventas.no_existe' not found".to_owned());
+    let inner = DataFusionError::Plan("table 'workspace.ventas.no_existe' not found".to_owned());
     let wrapped = DataFusionError::Context("planning".to_owned(), Box::new(inner));
     let Ok(Inbound::Report(report)) = datafusion::decode(wrapped) else {
         panic!("decodes");
     };
     assert_eq!(report.condition().name(), "TABLE_NOT_FOUND");
-    assert_eq!(report.param("table").as_deref(), Some("default.ventas.no_existe"));
+    assert_eq!(report.param("table").as_deref(), Some("workspace.ventas.no_existe"));
 }

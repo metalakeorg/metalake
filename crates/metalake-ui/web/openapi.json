@@ -1359,7 +1359,7 @@
               "string",
               "null"
             ],
-            "description": "The branch every name reads and writes on, which no name says (I7): `demo.t` is `default.demo.t` on it. By\ndefault, `main`."
+            "description": "The branch every name reads and writes on, which no name says (I7): `demo.t` is `workspace.demo.t` on it. By\ndefault, `main`."
           },
           "limit": {
             "type": [

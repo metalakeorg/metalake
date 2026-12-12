@@ -387,7 +387,7 @@ fn a_spark_named_and_checked_end_to_end() {
             let stdout = text(&output.stdout);
             serde_json::from_str(stdout.lines().last().expect(&stdout)).unwrap()
         };
-        let count = "using spark_test select count(*) as n from default.db.t";
+        let count = "using spark_test select count(*) as n from workspace.db.t";
 
         // Read by the name MetaLake gives it, the catalog first.
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 2);
@@ -396,7 +396,10 @@ fn a_spark_named_and_checked_end_to_end() {
         // Spark's INSERT answers no rows.
         let inserted = with_token(
             &dir,
-            &["sql", "using spark_test insert into default.db.t values (3, 'c', 2.5)"],
+            &[
+                "sql",
+                "using spark_test insert into workspace.db.t values (3, 'c', 2.5)",
+            ],
         );
         assert!(
             inserted.status.success(),
@@ -413,7 +416,7 @@ fn a_spark_named_and_checked_end_to_end() {
         // On a branch, Spark writes the branch alone.
         let on_dev = format!(
             "create branch dev; use branch dev; \
-             using spark_test insert into default.db.t values (4, 'd', 3.5); {count}"
+             using spark_test insert into workspace.db.t values (4, 'd', 3.5); {count}"
         );
         assert_eq!(last(&["sql", &on_dev, "--format", "json"])["n"], 4);
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 3, "main is as it was");

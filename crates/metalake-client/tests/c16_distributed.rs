@@ -35,7 +35,7 @@ async fn lake() -> (Lake, PathBuf) {
     .expect("a lake");
     let main = lake.catalog.branch("main").await.unwrap();
     main.transaction()
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace", "db"])
         .commit()
         .await
         .unwrap();
@@ -46,7 +46,7 @@ async fn lake() -> (Lake, PathBuf) {
     let (tx, _) = main
         .transaction()
         .create_table(NewTable {
-            namespace: &["default", "db"],
+            namespace: &["workspace", "db"],
             name: "t",
             schema: &shape,
             location: None,

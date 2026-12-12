@@ -44,7 +44,7 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
     let storage = Storage::in_memory();
     let shape = shape();
     let table = |name| NewTable {
-        namespace: &["default", "db"],
+        namespace: &["workspace", "db"],
         name,
         schema: &shape,
         location: None,
@@ -54,8 +54,8 @@ async fn lake() -> Result<Lake, Box<dyn std::error::Error>> {
     };
     let (tx, _) = main
         .transaction()
-        .create_namespace(&["default"])
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
         .create_table(table("t"))?;
     let (tx, _) = tx.create_table(NewTable {
         properties: vec![],
@@ -111,13 +111,13 @@ impl Lake {
     }
 
     async fn table(&self, name: &str) -> Result<Table, Error> {
-        self.main.table(&["default", "db"], name).await
+        self.main.table(&["workspace", "db"], name).await
     }
 
     /// How many rows `name` had just before its latest commit: with what a statement wrote gone, it wrote in one.
     async fn rows_before_last_commit(&self, name: &str) -> Result<u64, Box<dyn std::error::Error>> {
         let seq = self.table(name).await?.snapshot_id().unwrap();
-        let then = self.main.at(seq - 1).table(&["default", "db"], name).await?;
+        let then = self.main.at(seq - 1).table(&["workspace", "db"], name).await?;
         Ok(self.files(&then).await?.iter().map(|f| f.record_count as u64).sum())
     }
 
@@ -187,7 +187,7 @@ async fn create_table_as_select_in_one_commit() -> Result<(), Box<dyn std::error
     let before = lake
         .main
         .at(copy.snapshot_id().unwrap() - 1)
-        .table(&["default", "db"], "copy")
+        .table(&["workspace", "db"], "copy")
         .await;
     assert_not_found(&before, "copy");
 
@@ -307,7 +307,7 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(
         lake.main
             .at(b.seq() - 1)
-            .table(&["default", "db"], "b")
+            .table(&["workspace", "db"], "b")
             .await?
             .fields()
             .len(),
@@ -336,12 +336,12 @@ async fn alter_table_in_one_commit_each() -> Result<(), Box<dyn std::error::Erro
         (
             "alter table db.b add column y int first",
             "UNSUPPORTED_TABLE_CLAUSE",
-            ("table", "default.db.b"),
+            ("table", "workspace.db.b"),
         ),
         (
             "alter table db.nope add column z int",
             "TABLE_NOT_FOUND",
-            ("table", "default.db.nope"),
+            ("table", "workspace.db.nope"),
         ),
     ] {
         let refused = run(sql).await.expect_err(sql);

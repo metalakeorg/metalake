@@ -93,11 +93,11 @@ mod tests {
         names.iter().map(|n| TablePath::parse(n).unwrap()).collect()
     }
 
-    /// `default.shop.customers` is `shop.customers`: one table by two spellings (I7).
+    /// `workspace.shop.customers` is `shop.customers`: one table by two spellings (I7).
     #[test]
     fn i7_reads_and_writes() {
         let names = names_of(
-            "INSERT INTO shop.totals SELECT o.customer, count(*) FROM shop.orders o              JOIN default.shop.customers c ON o.customer = c.name GROUP BY o.customer",
+            "INSERT INTO shop.totals SELECT o.customer, count(*) FROM shop.orders o              JOIN workspace.shop.customers c ON o.customer = c.name GROUP BY o.customer",
             "main",
         )
         .unwrap();
@@ -130,12 +130,12 @@ mod tests {
             (
                 "INSERT INTO s SELECT * FROM s",
                 "CANNOT_WRITE_PIPELINE_SOURCE",
-                Some(("table", "default.default.s")),
+                Some(("table", "workspace.default.s")),
             ),
             (
-                "INSERT INTO default.db.s SELECT * FROM db.s",
+                "INSERT INTO workspace.db.s SELECT * FROM db.s",
                 "CANNOT_WRITE_PIPELINE_SOURCE",
-                Some(("table", "default.db.s")),
+                Some(("table", "workspace.db.s")),
             ),
             (
                 "CREATE TABLE x (a int)",

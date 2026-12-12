@@ -34,14 +34,14 @@ fn request(uri: &str, method: &str, path: &str, body: Option<Value>) -> Result<(
     Ok((status, serde_json::from_str(payload).unwrap_or(Value::Null)))
 }
 
-/// A lake with schema `db` of the catalog `default` and catalog `ventas` with schema `eu` on `main`, branches `dev` and
+/// A lake with schema `db` of the catalog `workspace` and catalog `ventas` with schema `eu` on `main`, branches `dev` and
 /// `feature/x` and tag `v1` from it, and the server on it.
 async fn served() -> Result<(common::Running, String), Failure> {
     let schema = fresh_schema();
     let (catalog, _, _) = local_catalog(&schema).await?;
     let main = catalog.branch("main").await?;
     main.transaction()
-        .create_namespace(&["default", "db"])
+        .create_namespace(&["workspace", "db"])
         .create_namespace(&["ventas"])
         .create_namespace(&["ventas", "eu"])
         .commit()
@@ -59,13 +59,16 @@ async fn i7_config_hands_the_prefix_of_the_catalog_and_ref_a_warehouse_names() -
     for (warehouse, overrides) in [
         ("", json!({})),
         ("?warehouse=", json!({})),
-        // The catalog `default` on `main` is what no warehouse is: no prefix.
+        // The catalog `workspace` on `main` is what no warehouse is: no prefix.
         ("?warehouse=default", json!({})),
-        ("?warehouse=default@main", json!({})),
-        ("?warehouse=default@dev", json!({"prefix": "refs/dev"})),
+        ("?warehouse=workspace@main", json!({})),
+        ("?warehouse=workspace@dev", json!({"prefix": "refs/dev"})),
         ("?warehouse=@dev", json!({"prefix": "refs/dev"})),
-        ("?warehouse=default@v1", json!({"prefix": "refs/v1"})),
-        ("?warehouse=default@feature%2Fx", json!({"prefix": "refs/feature%2Fx"})),
+        ("?warehouse=workspace@v1", json!({"prefix": "refs/v1"})),
+        (
+            "?warehouse=workspace@feature%2Fx",
+            json!({"prefix": "refs/feature%2Fx"}),
+        ),
         // Another catalog, on `main` or on a ref.
         ("?warehouse=ventas", json!({"prefix": "refs/main/catalogs/ventas"})),
         ("?warehouse=ventas@dev", json!({"prefix": "refs/dev/catalogs/ventas"})),
@@ -124,7 +127,10 @@ async fn written() -> Result<(common::Running, String), Failure> {
     let schema = fresh_schema();
     let (catalog, storage, _) = local_catalog(&schema).await?;
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default", "db"]).commit().await?;
+    main.transaction()
+        .create_namespace(&["workspace", "db"])
+        .commit()
+        .await?;
     create(&catalog.branch("main").await?, "t", "0", vec![]).await?;
     append(&catalog, &catalog.branch("main").await?, &storage, "t", 0..2).await?;
     let main = catalog.branch("main").await?;
@@ -242,7 +248,10 @@ async fn with_token() -> Result<String, Failure> {
     let schema = fresh_schema();
     let (catalog, storage, _) = local_catalog(&schema).await?;
     let main = catalog.branch("main").await?;
-    main.transaction().create_namespace(&["default", "db"]).commit().await?;
+    main.transaction()
+        .create_namespace(&["workspace", "db"])
+        .commit()
+        .await?;
     create(&catalog.branch("main").await?, "t", "0", vec![]).await?;
     append(&catalog, &catalog.branch("main").await?, &storage, "t", 0..2).await?;
     catalog.branch("main").await?.create_branch("dev").await?;
@@ -294,13 +303,13 @@ async fn i6_a_session_prefix_follows_the_ref_the_session_is_on() -> Result<(), F
     );
     assert_eq!(say(&uri, "k1", "nope", Some(TOKEN))?.0, 404, "a ref the lake has not");
     assert_eq!(
-        get(&uri, "/v1/config?warehouse=default@session:k1")?.0,
+        get(&uri, "/v1/config?warehouse=workspace@session:k1")?.0,
         400,
         "a session that has said no ref"
     );
     assert_eq!(say(&uri, "k1", "main", Some(TOKEN))?.0, 200);
 
-    let (status, config) = get(&uri, "/v1/config?warehouse=default@session:k1")?;
+    let (status, config) = get(&uri, "/v1/config?warehouse=workspace@session:k1")?;
     assert_eq!(status, 200, "{config}");
     assert_eq!(config["overrides"]["prefix"], "sessions/k1");
 

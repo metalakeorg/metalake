@@ -74,7 +74,7 @@ def test_catalogs_from_lake_sql(lake):
     """A lake's catalogs (I7), the level above a schema, on the ref the session is on."""
     assert rows(lake.sql("create catalog ventas")) == [{"name": "ventas"}]
     lake.sql("create schema ventas.eu; create table ventas.eu.t (k bigint); insert into ventas.eu.t values (1)")
-    assert {r["name"] for r in rows(lake.sql("show catalogs"))} >= {"default", "ventas"}
+    assert {r["name"] for r in rows(lake.sql("show catalogs"))} >= {"workspace", "ventas"}
     assert count(lake, "ventas.eu.t") == 1
     with pytest.raises(metalake.UsageError, match="catalog ventas not empty"):
         lake.sql("drop catalog ventas")
