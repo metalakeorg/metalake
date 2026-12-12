@@ -3,6 +3,21 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.11.1
+
+Released on 2026-12-12.
+
+Pipelines run in an Arroyo cluster deployed on its own, for clients with no machine of their own to run them on.
+
+### Pipelines
+
+- **Run pipelines in an Arroyo cluster with `METALAKE_ARROYO_URL`.** `CREATE`, `ALTER … SUSPEND|RESUME`, `DESCRIBE` and `DROP PIPELINE` drive the cluster through its REST API; the cluster's own environment is the lake's catalog and storage ([#108](https://github.com/metalakeorg/metalake/pull/108))
+- **Sign in to a cluster behind Google's identity with `METALAKE_ARROYO_AUTH=gcp-iam`.** An ID token of the client's own identity for the cluster's URL, as Cloud Run takes it; sent only over https ([#108](https://github.com/metalakeorg/metalake/pull/108))
+
+### Fixes
+
+- **Fix a catalog connection that does not open saying only that it failed.** It is `POSTGRES_CONNECT_FAILED`, with why
+
 ## 0.11.0
 
 Released on 2026-12-11.
