@@ -1,0 +1,3 @@
+# The harness image and Polaris's log stay in the results bucket.
+*/image/*.tar.gz
+*/service/polaris.log

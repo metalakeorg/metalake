@@ -1,0 +1,18 @@
+[09:26:40] service host, session 20261212T091615Z-09d6aeef, commit 09d6aeefb135932cbedb66c4a963994ca7112c60
+[09:27:04] Polaris's role and database
+NOTICE:  database "polaris" does not exist, skipping
+NOTICE:  role "polaris" does not exist, skipping
+[09:27:05] realm
+bootstrap: schema polaris_schema owned by polaris
+bootstrap: realm POLARIS
+2026-12-12 09:27:07,081 WARN  [io.quarkus.config] (main) Unrecognized configuration key "quarkus.smallrye-health.check."io.quarkus.mongodb.health.MongoHealthCheck".enabled" was provided; it will be ignored; verify that the dependency extension for this configuration is set or that you did not make a typo
+Realm 'POLARIS' successfully bootstrapped.
+Bootstrap completed successfully.
+[09:27:08] Polaris
+[09:27:09] catalog
+bootstrap: waiting for http://q5-polaris:8182/q/health/ready
+bootstrap: catalog q5 at s3://metalake-eval-<account>-data/q5/polaris
+{"type":"INTERNAL","name":"q5","properties":{"default-base-location":"s3://metalake-eval-<account>-data/q5/polaris"},"createTimestamp":1797067634371,"lastUpdateTimestamp":0,"entityVersion":1,"storageConfigInfo":{"allowedKmsKeys":[],"encryptionKeys":[],"decryptionKeys":[],"region":"us-east-1","stsUnavailable":true,"pathStyleAccess":false,"storageType":"S3","allowedLocations":["s3://metalake-eval-<account>-data/q5/polaris/"]}}bootstrap: CATALOG_MANAGE_CONTENT to catalog_admin, catalog_admin to service_admin
+bootstrap: done
+[09:27:16] Polaris is up; credential in /metalake-eval-q5/polaris-credential
+fatal error: An error occurred (AccessDenied) when calling the ListObjectsV2 operation: User: arn:aws:sts::<account>:assumed-role/metalake-eval-q5-service/i-024adc6995b2bc505 is not authorized to perform: s3:ListBucket on resource: "arn:aws:s3:::metalake-eval-<account>-results" because no identity-based policy allows the s3:ListBucket action

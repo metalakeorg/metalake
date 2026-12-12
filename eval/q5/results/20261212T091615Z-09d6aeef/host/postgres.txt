@@ -1,0 +1,6 @@
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+off
+5000
+on

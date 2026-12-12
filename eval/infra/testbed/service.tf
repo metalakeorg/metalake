@@ -22,6 +22,13 @@ data "aws_iam_policy_document" "service" {
     resources = ["arn:aws:s3:::${local.data_bucket}/*"]
   }
 
+  # Its record goes to the results bucket with `aws s3 sync`, which lists the bucket first.
+  statement {
+    sid       = "ListResults"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::${local.results_bucket}"]
+  }
+
   # The session's script and image come from the results bucket, as the engine host's do.
   statement {
     sid       = "ReadResults"
