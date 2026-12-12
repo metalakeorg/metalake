@@ -20,6 +20,13 @@ export class Failure extends Error {
   }
 }
 
+/** A failure as the command line says it: `[CONDITION] message`; an error that is no fault, by its message. */
+export function said(error: Error | Fault): string {
+  if (error instanceof Failure) return said(error.fault);
+  if (error instanceof Error) return error.message;
+  return `[${error.condition}] ${error.detail}`;
+}
+
 /** Every request bears the run's token; a refusal of it is `Unauthorized`, which the frame says. */
 const bearer: Middleware = {
   onRequest({ request }) {

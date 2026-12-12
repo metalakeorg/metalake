@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Column, tableDetails } from "./client";
+import { type Column, said, tableDetails } from "./client";
 import { CatalogIcon, RefIcon, SchemaIcon, TableIcon, TypeIcon } from "./icons";
 import { CATALOG } from "./live";
 
@@ -242,7 +242,7 @@ function Tables({
   if (failure) {
     return (
       <p role="alert" className="px-1 text-red-700 text-xs dark:text-red-400">
-        metalake: {failure.message}
+        metalake: {said(failure)}
       </p>
     );
   }
@@ -381,7 +381,7 @@ function Columns({
     queryFn: () => tableDetails(on, levels, name),
   });
   if (details.error) {
-    return <p className="py-0.5 pl-8 text-red-700 text-xs dark:text-red-400">metalake: {details.error.message}</p>;
+    return <p className="py-0.5 pl-8 text-red-700 text-xs dark:text-red-400">metalake: {said(details.error)}</p>;
   }
   if (!details.data) return <p className="py-0.5 pl-8 text-xs text-zinc-500">Reading the columns…</p>;
   const all = details.data.columns;

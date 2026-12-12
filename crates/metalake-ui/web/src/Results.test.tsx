@@ -66,7 +66,7 @@ describe("Results' statements", () => {
   it("shows one result at a time, opening on the one that failed, and turns them with the arrows", () => {
     render(<Results state={done(created, write, failed, skipped)} />);
     expect(turns().getByText(/Result 3 of 4/)).toHaveAttribute("title", "select nope");
-    expect(screen.getByRole("alert")).toHaveTextContent("metalake (usage): no column nope");
+    expect(screen.getByRole("alert")).toHaveTextContent("metalake (usage): [COLUMN_NOT_FOUND] no column nope");
 
     fireEvent.click(turns().getByRole("button", { name: "Previous result" }));
     expect(turns().getByText(/Result 2 of 4/)).toBeInTheDocument();
