@@ -6,12 +6,13 @@
 id = "q5"
 title = "Multi-table commit latency against the number of tables"
 question = "How long does one atomic commit of one file to each of k tables take, from k = 1 to 1,000, in MetaLake and in Iceberg on Apache Polaris?"
-status = "draft"                     # draft | frozen
+status = "frozen"                    # draft | frozen
 registered = "2026-12-11"
 metalake = "0.10.2"                  # PyPI's latest; 0.10.3 changed DuckDB alone and its release failed
 polaris = "1.9.1"                    # its multi-table commit at tag apache-polaris-1.9.1: IcebergCatalogHandler.commitTransaction
 iceberg = "1.12.0"                   # Polaris 1.9.1's Iceberg; the client's RESTCatalog.commitTransaction
-harness_commit = ""                  # the harness frozen with this file
+harness_commit = "63c6467ea540ec03088a551e1179e60f7b0b706c"  # the harness frozen with this file
+frozen = "2026-12-12"
 study = "research/multi-table-commits.md: the Götz et al. paper (PVLDB 19(11), Fig. 12) and Polaris's code, read before this file"
 
 [[hypothesis]]
