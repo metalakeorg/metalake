@@ -28,6 +28,13 @@ pub fn gcloud_default_file() -> Option<std::path::PathBuf> {
     gcp::default_file()
 }
 
+/// An ID token of the client's Google identity for `audience`, a service's URL, as Cloud Run takes it from a caller it
+/// lets invoke the service: the identity application default credentials find, as `gcp-iam` signs in to Cloud SQL.
+#[cfg(feature = "gcs")]
+pub async fn google_id_token(audience: &str) -> crate::Result<String> {
+    Ok(gcp::Gcp::from_env().id_token(audience).await?.value)
+}
+
 /// How a client signs in to its catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Auth {

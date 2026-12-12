@@ -206,13 +206,22 @@ impl Runner {
 }
 
 impl Handle {
-    /// Whether it is on this machine, where it can be asked about and stopped.
+    /// Whether it is on this machine, where it can be asked about and stopped; or in the cluster this client runs its
+    /// pipelines in.
     pub fn here(&self) -> bool {
-        self.host == host()
+        match self.kind {
+            RunnerKind::Remote => super::remote::Remote::from_env()
+                .ok()
+                .flatten()
+                .is_some_and(|own| own.url() == self.host.trim_end_matches('/')),
+            _ => self.host == host(),
+        }
     }
 
+    /// Whether its process or container runs: a cluster's pipeline is asked about through its API, never here.
     pub fn alive(&self) -> bool {
         match self.kind {
+            RunnerKind::Remote => false,
             // A process that ended is a zombie until its parent reaps it, which a long-lived parent, as a Python
             // program, may never do: it still answers a signal, and is not running.
             RunnerKind::Process => {
@@ -235,6 +244,7 @@ impl Handle {
     /// Stops it with a final checkpoint, and waits for it; past the time it has for one, it is killed.
     pub fn stop(&self) -> Result<()> {
         match self.kind {
+            RunnerKind::Remote => Ok(()),
             RunnerKind::Process => {
                 let _ = Command::new("kill").args(["-TERM", &self.id]).status();
                 let since = Instant::now();
@@ -267,6 +277,7 @@ impl Handle {
     /// The last lines of its log.
     pub fn log(&self, home: &Path) -> String {
         let text = match self.kind {
+            RunnerKind::Remote => String::new(),
             RunnerKind::Process => fs::read_to_string(home.join(LOG)).unwrap_or_default(),
             RunnerKind::Docker => docker(&["logs", "--tail", &TAIL.to_string(), &self.id])
                 .map(|o| {

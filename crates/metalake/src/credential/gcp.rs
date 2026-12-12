@@ -108,7 +108,14 @@ impl Gcp {
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_secs();
-                let assertion = jwt(&client_email, &private_key, &private_key_id, &token_uri, now)?;
+                let assertion = jwt(
+                    &client_email,
+                    &private_key,
+                    &private_key_id,
+                    &token_uri,
+                    now,
+                    Asked::Scope(SCOPE),
+                )?;
                 let form = [
                     ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
                     ("assertion", assertion.as_str()),
@@ -143,6 +150,90 @@ impl Gcp {
                 http::token(&http::json(request, "gcp-iam", "metadata-server").await?, "gcp-iam")
             }
         }
+    }
+}
+
+/// What a service account's JWT asks its token service for.
+#[derive(Clone, Copy)]
+enum Asked<'a> {
+    /// An access token, for a scope.
+    Scope(&'a str),
+    /// An ID token, for an audience: a service that takes Google's identity, as Cloud Run does.
+    Audience(&'a str),
+}
+
+/// How long an ID token is kept: Google's last an hour.
+const ID_TOKEN_LIFE: std::time::Duration = std::time::Duration::from_secs(55 * 60);
+
+impl Gcp {
+    /// An ID token of the identity for `audience`, a service's URL: a service account's JWT exchanged at its token
+    /// service, a user's refresh token, or the metadata server's.
+    /// <https://cloud.google.com/run/docs/authenticating/service-to-service>
+    pub(crate) async fn id_token(&self, audience: &str) -> metalake_pg::Result<Password> {
+        let client = http::client();
+        let body = match self.identity.clone()? {
+            Some(Identity::ServiceAccount {
+                client_email,
+                private_key,
+                private_key_id,
+                token_uri,
+            }) => {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs();
+                let assertion = jwt(
+                    &client_email,
+                    &private_key,
+                    &private_key_id,
+                    &token_uri,
+                    now,
+                    Asked::Audience(audience),
+                )?;
+                let form = [
+                    ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
+                    ("assertion", assertion.as_str()),
+                ];
+                http::json(client.post(&token_uri).form(&form), "gcp-iam", "token-service").await?
+            }
+            // A user's ID token is for gcloud's client, which Cloud Run takes from a user it lets invoke.
+            Some(Identity::AuthorizedUser {
+                client_id,
+                client_secret,
+                refresh_token,
+                token_uri,
+            }) => {
+                let form = [
+                    ("grant_type", "refresh_token"),
+                    ("client_id", client_id.as_str()),
+                    ("client_secret", client_secret.as_str()),
+                    ("refresh_token", refresh_token.as_str()),
+                ];
+                http::json(client.post(&token_uri).form(&form), "gcp-iam", "token-service").await?
+            }
+            None => {
+                let url = format!(
+                    "{}/computeMetadata/v1/instance/service-accounts/default/identity",
+                    self.metadata
+                );
+                let request = client
+                    .get(&url)
+                    .query(&[("audience", audience), ("format", "full")])
+                    .header("Metadata-Flavor", "Google");
+                // The metadata server answers the token itself, which reads as a JSON string.
+                http::json(request, "gcp-iam", "metadata-server").await?
+            }
+        };
+        let value = body["id_token"]
+            .as_str()
+            .or(body.as_str())
+            .filter(|t| !t.is_empty())
+            .ok_or_else(|| error(failed("gcp-iam").part("id_token").malformed_answer()))?
+            .to_string();
+        Ok(Password {
+            value,
+            expires: Some(std::time::Instant::now() + ID_TOKEN_LIFE),
+        })
     }
 }
 
@@ -189,12 +280,22 @@ fn gcloud_dir(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBu
     Some(base.join("gcloud"))
 }
 
-/// A service account's JWT for its token service, for an hour from `now`.
-fn jwt(email: &str, key_pem: &str, key_id: &str, audience: &str, now: u64) -> metalake_pg::Result<String> {
+/// A service account's JWT for its token service, for an hour from `now`: `asked` is what the token it is exchanged for
+/// is for, the scope of an access token or the audience of an ID token.
+fn jwt(
+    email: &str,
+    key_pem: &str,
+    key_id: &str,
+    audience: &str,
+    now: u64,
+    asked: Asked<'_>,
+) -> metalake_pg::Result<String> {
     let header = serde_json::json!({"alg": "RS256", "typ": "JWT", "kid": key_id});
-    let claims = serde_json::json!({
-        "iss": email, "scope": SCOPE, "aud": audience, "iat": now, "exp": now + 3600,
-    });
+    let mut claims = serde_json::json!({"iss": email, "aud": audience, "iat": now, "exp": now + 3600});
+    match asked {
+        Asked::Scope(scope) => claims["scope"] = scope.into(),
+        Asked::Audience(target) => claims["target_audience"] = target.into(),
+    }
     let signed = format!(
         "{}.{}",
         URL_SAFE_NO_PAD.encode(header.to_string()),
@@ -256,7 +357,15 @@ mod tests {
 
     #[test]
     fn jwt_signed_for_cloud_sql() {
-        let token = jwt("a@p.iam.gserviceaccount.com", KEY, "k1", TOKEN_URI, 1000).unwrap();
+        let token = jwt(
+            "a@p.iam.gserviceaccount.com",
+            KEY,
+            "k1",
+            TOKEN_URI,
+            1000,
+            Asked::Scope(SCOPE),
+        )
+        .unwrap();
         let parts: Vec<&str> = token.split('.').collect();
         let claims: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
         assert_eq!(claims["scope"], SCOPE);
@@ -322,6 +431,38 @@ mod tests {
         let request = got.recv().unwrap().to_ascii_lowercase();
         assert!(
             request.contains("service-accounts/default/token?scopes=https%3a%2f%2fwww.googleapis.com"),
+            "{request}"
+        );
+        assert!(request.contains("metadata-flavor: google"));
+    }
+
+    #[tokio::test]
+    async fn id_token_of_a_service_account_for_an_audience() {
+        let (address, got) = http::tests::answering(200, r#"{"id_token":"eyJ.id.t"}"#);
+        let token = account(&format!("{address}/token"))
+            .id_token("https://pipelines.run.app")
+            .await
+            .unwrap();
+        assert_eq!(token.value, "eyJ.id.t");
+        let request = got.recv().unwrap();
+        let assertion = request.rsplit("assertion=").next().unwrap();
+        let claims: serde_json::Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(assertion.split('.').nth(1).unwrap()).unwrap()).unwrap();
+        assert_eq!(claims["target_audience"], "https://pipelines.run.app");
+        assert!(claims.get("scope").is_none(), "{claims}");
+    }
+
+    #[tokio::test]
+    async fn id_token_of_the_metadata_server() {
+        let (address, got) = http::tests::answering(200, "eyJ.meta.t");
+        let gcp = Gcp {
+            identity: Ok(None),
+            metadata: address,
+        };
+        assert_eq!(gcp.id_token("https://p.run.app").await.unwrap().value, "eyJ.meta.t");
+        let request = got.recv().unwrap().to_ascii_lowercase();
+        assert!(
+            request.contains("service-accounts/default/identity?audience=https%3a%2f%2fp.run.app&format=full"),
             "{request}"
         );
         assert!(request.contains("metadata-flavor: google"));

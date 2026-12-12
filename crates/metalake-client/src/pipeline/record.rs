@@ -31,14 +31,17 @@ pub enum RunnerKind {
     Process,
     /// The same, in a container of Arroyo's image.
     Docker,
+    /// A pipeline of an Arroyo cluster, through its API.
+    Remote,
 }
 
-/// Where a pipeline runs: its process or its container, on a machine.
+/// Where a pipeline runs: its process or its container, on a machine; or its pipeline (`pl_…`), in a cluster.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: RunnerKind,
-    /// A process id, or a container's name.
+    /// A process id, a container's name, or a cluster's pipeline id.
     pub id: String,
+    /// The machine, or the cluster's URL.
     pub host: String,
 }
 

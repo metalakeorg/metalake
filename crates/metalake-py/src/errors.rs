@@ -12,7 +12,8 @@ const RECONNECT: &str = "if its server stopped, `connect` again";
 pub fn to_python(py: Python<'_>, error: Error) -> PyErr {
     let raised = (|| -> PyResult<PyErr> {
         let exception = metalake_errors_transport::codec::python::project(py, &error)?;
-        if error.is("POSTGRES_CONNECTION_LOST") {
+        // A server that stopped is a connection lost while in use, or one that no longer opens.
+        if error.is("POSTGRES_CONNECTION_LOST") || error.is("POSTGRES_CONNECT_FAILED") {
             exception.value(py).call_method1("add_note", (RECONNECT,))?;
         }
         Ok(exception)
