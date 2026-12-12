@@ -29,24 +29,43 @@ const WAIT: Duration = Duration::from_secs(60);
 const ERRORS: usize = 10;
 
 /// What a job is, as Arroyo says it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     /// Scheduled or running.
     Running,
     /// Running, and recovering from what failed: it goes on once that works.
     Retrying,
-    /// Stopped, finished or failed: no job runs it.
-    Down,
+    /// Stopped or finished: clearing its stop runs it again from its checkpoint.
+    Stopped,
+    /// Failed past its retries: only a restart runs it again.
+    Failed,
 }
 
 impl Phase {
     /// Arroyo's states of a job (`arroyo-controller`'s state machine).
     fn of(state: &str) -> Self {
         match state {
-            "Stopped" | "Finished" | "Failed" => Self::Down,
+            "Stopped" | "Finished" => Self::Stopped,
+            "Failed" => Self::Failed,
             "Recovering" | "Failing" => Self::Retrying,
             _ => Self::Running,
         }
+    }
+}
+
+/// A pipeline's newest job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Job {
+    pub id: String,
+    pub phase: Phase,
+    /// Whether it was asked to run: a stopped job asked to run is starting.
+    pub running_desired: bool,
+}
+
+impl Job {
+    /// Whether it runs, or is starting to.
+    pub fn running(&self) -> bool {
+        matches!(self.phase, Phase::Running | Phase::Retrying) || (self.phase == Phase::Stopped && self.running_desired)
     }
 }
 
@@ -122,25 +141,39 @@ impl Remote {
         })
     }
 
-    /// Its newest job: its id and what it is, if it has one.
-    pub async fn job(&self, id: &str) -> Result<Option<(String, Phase)>> {
-        let jobs = self
-            .call(reqwest::Method::GET, &format!("/pipelines/{id}/jobs"), None, "state")
+    /// Its newest job; none when the cluster has no such pipeline, or it no job. A cluster that does not answer is an
+    /// error, never a job stopped.
+    pub async fn job(&self, id: &str) -> Result<Option<Job>> {
+        let (status, said) = self
+            .send(reqwest::Method::GET, &format!("/pipelines/{id}/jobs"), None, "state")
             .await?;
+        match status {
+            200..=299 => {}
+            404 => return Ok(None),
+            _ => return Err(refused(status, &said, "state")),
+        }
+        let jobs: Value = serde_json::from_str(&said)
+            .map_err(|e| Error::new(PipelineRunnerCommandFailed::new(Cause::of(e)).action("state")))?;
         Ok(jobs["data"].as_array().and_then(|jobs| jobs.first()).and_then(|job| {
-            let state = job["state"].as_str()?;
-            Some((job["id"].as_str()?.to_string(), Phase::of(state)))
+            Some(Job {
+                id: job["id"].as_str()?.to_string(),
+                phase: Phase::of(job["state"].as_str()?),
+                running_desired: job["runningDesired"]
+                    .as_bool()
+                    .or(job["running_desired"].as_bool())
+                    .unwrap_or(false),
+            })
         }))
     }
 
-    /// Whether a job runs it, recovering included.
-    pub async fn alive(&self, id: &str) -> bool {
-        matches!(self.job(id).await, Ok(Some((_, Phase::Running | Phase::Retrying))))
+    /// Whether a job runs it, or is starting to.
+    pub async fn running(&self, id: &str) -> Result<bool> {
+        Ok(self.job(id).await?.is_some_and(|job| job.running()))
     }
 
     /// The last errors its newest job logged, oldest first.
     pub async fn log(&self, id: &str) -> String {
-        let Ok(Some((job, _))) = self.job(id).await else {
+        let Ok(Some(Job { id: job, .. })) = self.job(id).await else {
             return String::new();
         };
         let Ok(errors) = self
@@ -178,14 +211,20 @@ impl Remote {
         let since = Instant::now();
         while since.elapsed() < STOPPING {
             match self.job(id).await? {
-                Some((_, Phase::Running | Phase::Retrying)) => tokio::time::sleep(Duration::from_millis(500)).await,
+                Some(job) if matches!(job.phase, Phase::Running | Phase::Retrying) => {
+                    tokio::time::sleep(Duration::from_millis(500)).await
+                }
                 _ => return Ok(()),
             }
         }
         self.patch_stop(id, "immediate").await?;
         let since = Instant::now();
         while since.elapsed() < WAIT {
-            if !self.alive(id).await {
+            if !self
+                .job(id)
+                .await?
+                .is_some_and(|job| matches!(job.phase, Phase::Running | Phase::Retrying))
+            {
                 return Ok(());
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -196,9 +235,37 @@ impl Remote {
         )))))
     }
 
-    /// Runs it again from its last checkpoint.
-    pub async fn resume(&self, id: &str) -> Result<()> {
-        self.patch_stop(id, "none").await
+    /// Runs it again from its last checkpoint, and says whether it started it: a stopped job by clearing its stop, a
+    /// failed one by a restart that keeps its state. A pipeline the cluster no longer has is refused: a new one would
+    /// start from its sources' snapshot and write again what its target holds.
+    pub async fn resume(&self, id: &str) -> Result<bool> {
+        let Some(job) = self.job(id).await? else {
+            return Err(Error::new(
+                PipelineRunnerCommandFailed::new(Cause::foreign(format!(
+                    "the cluster at {} no longer has pipeline {id}, nor its checkpoints: drop it and create it again",
+                    self.url
+                )))
+                .action("resume"),
+            ));
+        };
+        match job.phase {
+            _ if job.running() => Ok(false),
+            Phase::Failed => {
+                self.patch_stop(id, "none").await?;
+                self.call(
+                    reqwest::Method::POST,
+                    &format!("/pipelines/{id}/restart"),
+                    Some(json!({})),
+                    "resume",
+                )
+                .await?;
+                Ok(true)
+            }
+            _ => {
+                self.patch_stop(id, "none").await?;
+                Ok(true)
+            }
+        }
     }
 
     /// Deletes it, once its job is stopped: a pipeline already gone is deleted.
@@ -241,6 +308,13 @@ impl Remote {
         action: &str,
     ) -> Result<(u16, String)> {
         let failed = |cause: Cause| Error::new(PipelineRunnerCommandFailed::new(cause).action(action));
+        // A token is a bearer's: it goes only where TLS keeps it, or to this machine.
+        if self.google && !self.url.starts_with("https://") && !loopback(&self.url) {
+            return Err(failed(Cause::foreign(format!(
+                "{ARROYO_AUTH}=gcp-iam sends an ID token, which goes only over https: {} is not",
+                self.url
+            ))));
+        }
         let client = reqwest::Client::builder()
             .timeout(WAIT)
             .build()
@@ -258,6 +332,11 @@ impl Remote {
         let text = answer.text().await.map_err(|e| failed(Cause::of(e)))?;
         Ok((status, text))
     }
+}
+
+/// Whether a URL is this machine's.
+fn loopback(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")))
 }
 
 /// What the cluster said refusing a call: its status, and its `error` when it answers one, as Arroyo's API does.
@@ -287,9 +366,35 @@ mod tests {
         for state in ["Recovering", "Failing"] {
             assert_eq!(Phase::of(state), Phase::Retrying, "{state}");
         }
-        for state in ["Stopped", "Finished", "Failed"] {
-            assert_eq!(Phase::of(state), Phase::Down, "{state}");
+        for state in ["Stopped", "Finished"] {
+            assert_eq!(Phase::of(state), Phase::Stopped, "{state}");
         }
+        assert_eq!(Phase::of("Failed"), Phase::Failed);
+    }
+
+    #[test]
+    fn running_includes_a_stopped_job_asked_to_run() {
+        let job = |phase, running_desired| Job {
+            id: "job_1".into(),
+            phase,
+            running_desired,
+        };
+        assert!(job(Phase::Running, true).running());
+        assert!(job(Phase::Retrying, false).running());
+        assert!(job(Phase::Stopped, true).running(), "starting");
+        assert!(!job(Phase::Stopped, false).running());
+        assert!(!job(Phase::Failed, true).running(), "only a restart runs it");
+    }
+
+    #[tokio::test]
+    async fn no_token_over_plain_http() {
+        let refused = Remote::new("http://pipelines.example.com", true)
+            .job("pl_1")
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains("only over https"), "{refused}");
+        assert!(loopback("http://localhost:5115") && !loopback("http://10.0.0.1:5115"));
     }
 
     #[test]

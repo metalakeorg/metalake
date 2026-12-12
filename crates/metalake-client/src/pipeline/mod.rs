@@ -30,7 +30,7 @@ pub use sql::{Verb, rows, state_name, verb_of};
 pub use statement::{Names, names_of};
 
 use crate::pipeline::record::{Desired, Handle, Record, Records, RunnerKind, check_name};
-use crate::pipeline::remote::{Phase, Remote};
+use crate::pipeline::remote::{Job, Phase, Remote};
 use crate::pipeline::runner::{Launch, Runner};
 use crate::{Details, Error, Lake, Result, Session, TablePath};
 
@@ -238,23 +238,20 @@ impl Lake {
                 let mut record = records.get(name).await?;
                 if let Some(handle) = &record.runner {
                     here(handle, name)?;
-                    if alive(handle).await {
+                    // A cluster's pipeline runs its job again from its checkpoint, by the cluster's own pipeline: one
+                    // created anew would start from its sources' snapshot.
+                    if handle.kind == RunnerKind::Remote {
+                        let started = Remote::of(handle)?.resume(&handle.id).await?;
+                        record.desired = Desired::Running;
+                        records.put(&record).await?;
+                        return Ok((record, started));
+                    }
+                    if handle.alive() {
                         record.desired = Desired::Running;
                         records.put(&record).await?;
                         return Ok((record, false));
                     }
-                    // A cluster's pipeline starts its job again from its checkpoint; one the cluster no longer has
-                    // is created anew.
-                    if handle.kind == RunnerKind::Remote {
-                        let remote = Remote::of(handle)?;
-                        if remote.job(&handle.id).await.is_ok_and(|job| job.is_some()) {
-                            remote.resume(&handle.id).await?;
-                            record.desired = Desired::Running;
-                            records.put(&record).await?;
-                            return Ok((record, true));
-                        }
-                    }
-                    removed(handle).await;
+                    handle.remove();
                 }
                 self.run(&records, &mut record).await?;
                 Ok((record, true))
@@ -365,11 +362,13 @@ impl Lake {
             (Desired::Running, Some(handle)) if handle.kind == RunnerKind::Remote => {
                 let remote = Remote::of(handle)?;
                 match remote.job(&handle.id).await {
-                    Ok(Some((_, Phase::Running))) => PipelineState::Running,
-                    Ok(Some((_, Phase::Retrying))) => PipelineState::Failing {
+                    Ok(Some(job)) if job.running() && job.phase != Phase::Retrying => PipelineState::Running,
+                    Ok(Some(Job {
+                        phase: Phase::Retrying, ..
+                    })) => PipelineState::Failing {
                         log: remote.log(&handle.id).await,
                     },
-                    Ok(Some((_, Phase::Down))) => PipelineState::Failed {
+                    Ok(Some(_)) => PipelineState::Failed {
                         log: remote.log(&handle.id).await,
                     },
                     Ok(None) => PipelineState::Failed {
@@ -434,11 +433,12 @@ fn here(handle: &Handle, name: &str) -> Result<()> {
     )))
 }
 
-/// Whether it runs: its process or container, or its job in the cluster.
+/// Whether it runs, while a new one settles: its process or container, or its job in the cluster. A cluster that does
+/// not answer ends the wait, and its state then says why.
 async fn alive(handle: &Handle) -> bool {
     match handle.kind {
         RunnerKind::Remote => match Remote::of(handle) {
-            Ok(remote) => remote.alive(&handle.id).await,
+            Ok(remote) => remote.running(&handle.id).await.unwrap_or(false),
             Err(_) => false,
         },
         _ => handle.alive(),
@@ -460,10 +460,11 @@ async fn removed(handle: &Handle) {
 /// Stops it, off the runtime's threads: a final checkpoint takes its time.
 async fn stopped(handle: Handle) -> Result<()> {
     if handle.kind == RunnerKind::Remote {
+        // Stopped only once the cluster says so: one that does not answer leaves it as it was, and the error says why.
         let remote = Remote::of(&handle)?;
-        return match remote.alive(&handle.id).await {
-            true => remote.stop(&handle.id).await,
-            false => Ok(()),
+        return match remote.job(&handle.id).await? {
+            Some(job) if job.running() => remote.stop(&handle.id).await,
+            _ => Ok(()),
         };
     }
     if !handle.alive() {
