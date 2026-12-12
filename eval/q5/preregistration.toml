@@ -62,7 +62,8 @@ work = "one PostgreSQL transaction locks the k heads, writes k data_file rows an
 id = "P"
 name = "polaris"
 client = "Iceberg Java 1.12.0, RESTCatalog against Polaris 1.9.1"
-commit = "per table, a fast append of its file staged in that table's transaction; then one RESTCatalog.commitTransaction of the k table commits: POST /v1/{prefix}/transactions/commit"
+commit = "per table, a fast append of its file staged in that table's transaction, the k tables staged at once by stage_threads threads; then one RESTCatalog.commitTransaction of the k table commits: POST /v1/{prefix}/transactions/commit"
+stage_threads = 32                   # P's best case: what remains of its latency is Polaris's; the pattern of Polaris's own test stages one table after another
 work = "the client writes a manifest and a manifest list per table to S3; Polaris, per table, reads the entity, reads the current metadata.json from S3 and writes a new one; then one PostgreSQL transaction updates the k entities if their versions are unchanged"
 persistence = "relational-jdbc on PostgreSQL; polaris_schema created before bootstrap"
 server = "Polaris on its own host, as a catalog service is deployed"
@@ -82,7 +83,7 @@ seeding_check = "every table of both systems exists and holds no file; otherwise
 warmup_commits = 20                  # per system and level, discarded
 commits = 200                        # per system and level, measured
 order = "blocks of (system, level) shuffled with the design seed; within a block, commits one after another"
-run_timeout_minutes = 360            # per block
+run_timeout_minutes = 600            # per block; both hosts power off after 720 minutes, the testbed's most
 
 [measures]
 t_commit_ms = "per commit, by the boundary; median, p95, p99 and max per system and level"
@@ -123,7 +124,7 @@ out = [
 [open]
 # Settled by a pilot before the file is frozen; each answer is written here.
 items = [
-  "the commits per block at k = 1,000 for P, if a block exceeds run_timeout_minutes: the stand-in took about 0.1 s per table per commit, which at k = 1,000 makes about 100 s a commit and 6 h a block",
+  "the commits per block at k = 1,000 for P, if a block would exceed run_timeout_minutes: P10 and P100 run first in the seed's order, and their seconds per table say whether P1000 fits before it starts",
 ]
 settled = [
   "Polaris's storage credentials: by default its own FileIO asks STS for subscoped credentials twice per table in a commit (LocalIcebergCatalog.java:2162, 2294; AwsCredentialsStorageIntegration.java:223-261 at apache-polaris-1.9.1); the catalog is created with stsUnavailable = true, Polaris's documented setting for S3 without STS, so no STS call is in the commit and Polaris writes with its host's role",

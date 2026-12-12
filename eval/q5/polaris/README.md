@@ -31,6 +31,7 @@ Every command prints one JSON answer as its last stdout line; exit 0 when `ok`, 
 seed  --uri U --warehouse W --credential ID:SECRET --namespace NS --k K
 run   --uri U --warehouse W --credential ID:SECRET --namespace NS --k K --warmup W --commits N --out F.jsonl
       [--probe JDBC_URL --probe-password-env ENV --role POLARIS_DB_ROLE] [--counters http://polaris-host:9100/]
+      [--stage-threads N]   (32 by default: the k tables are staged at once, P's best case)
 check --uri U --warehouse W --credential ID:SECRET --namespace NS --k K --expected N
 ```
 
@@ -40,7 +41,8 @@ Catalog properties: `uri`, `warehouse`, `credential`, `scope=PRINCIPAL_ROLE:ALL`
 `client.region` from `AWS_REGION`.
 
 One commit of `run`, in order: probe read, counters read, clock start; per table
-`table.newTransaction()` + `newFastAppend().appendFile(file).commit()` (manifest and manifest list to S3); staging
+`table.newTransaction()` + `newFastAppend().appendFile(file).commit()` (manifest and manifest list to S3), the k
+tables at once on a pool of `--stage-threads` threads made before the clock; staging
 clock; per table `TableCommit.create(id, tx.startMetadata(), tx.currentMetadata())`; one
 `commitTransaction(commits)`; clock stop; counters read; probe read; then every table's `refresh()`. The `DataFile`
 objects (path, size, statistics) are built before the clock, as an engine holds its files' statistics before it

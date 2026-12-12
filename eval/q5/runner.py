@@ -157,6 +157,8 @@ def block(args, log: Log, clients: Clients, catalog: Catalog, system: str, k: in
         run += ["--count-network"]
     if system == "P" and args.counters:
         run += ["--counters", args.counters]
+    if system == "P":
+        run += ["--stage-threads", str(args.stage_threads)]
     started = datetime.now(UTC).isoformat(timespec="milliseconds")
     answer, stderr = ({"error": "seeding failed"}, "") if not seeded.get("ok") else clients.ask(
         system, *run, timeout=args.timeout)
@@ -221,6 +223,7 @@ def main(argv: list[str] | None = None) -> Path:
     warmup = procedure["warmup_commits"] if args.warmup is None else args.warmup
     measured = procedure["commits"] if args.measured is None else args.measured
     args.timeout = args.timeout or procedure["run_timeout_minutes"] * 60
+    args.stage_threads = next(c["stage_threads"] for c in design["case"] if c["id"] == "P")
     args.commits.mkdir(parents=True, exist_ok=True)
 
     session = uuid.uuid4().hex[:8]

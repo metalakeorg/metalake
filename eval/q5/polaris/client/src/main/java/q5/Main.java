@@ -25,6 +25,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.apache.iceberg.BaseTransaction;
 import org.apache.iceberg.CatalogProperties;
 import org.apache.iceberg.DataFile;
@@ -152,6 +155,7 @@ public final class Main {
     Path out = Path.of(req(a, "out"));
     Probe probe = a.containsKey("probe") ? new Probe(a) : null;
     Counters counters = a.containsKey("counters") ? new Counters(a.get("counters")) : null;
+    int threads = a.containsKey("stage-threads") ? intArg(a, "stage-threads") : 32;
 
     int failed = 0;
     int warmupFailed = 0;
@@ -166,6 +170,8 @@ public final class Main {
         ids.add(id);
         tables.add(catalog.loadTable(id));
       }
+      // the pool exists before the clock: P's client stages its tables at once, its best case
+      ExecutorService pool = Executors.newFixedThreadPool(threads);
 
       for (int i = 0; i < warmup + commits; i++) {
         boolean isWarmup = i < warmup;
@@ -195,11 +201,26 @@ public final class Main {
         long staged = -1;
         try {
           List<TableCommit> tcs = new ArrayList<>(k);
-          List<Transaction> txs = new ArrayList<>(k);
+          List<Future<Transaction>> staging = new ArrayList<>(k);
           for (int j = 0; j < k; j++) {
-            Transaction tx = tables.get(j).newTransaction();
-            tx.newFastAppend().appendFile(files.get(j)).commit();
-            txs.add(tx);
+            Table t = tables.get(j);
+            DataFile f = files.get(j);
+            staging.add(
+                pool.submit(
+                    () -> {
+                      Transaction tx = t.newTransaction();
+                      tx.newFastAppend().appendFile(f).commit();
+                      return tx;
+                    }));
+          }
+          List<Transaction> txs = new ArrayList<>(k);
+          for (Future<Transaction> f : staging) {
+            try {
+              txs.add(f.get());
+            } catch (java.util.concurrent.ExecutionException e) {
+              // the commit's own error, not the pool's wrapper
+              throw e.getCause() instanceof Exception c ? c : e;
+            }
           }
           staged = System.nanoTime();
           for (int j = 0; j < k; j++) {
@@ -227,6 +248,7 @@ public final class Main {
         line.put("t_commit_ms", round(totalMs));
         line.put("t_stage_ms", stageMs);
         line.put("t_request_ms", requestMs);
+        line.put("stage_threads", threads);
         line.put("seq", null);
         line.put("pg_calls", pg0 == null ? null : (long) (pg1[0] - pg0[0]));
         line.put("pg_exec_ms", pg0 == null ? null : round(pg1[1] - pg0[1]));
@@ -244,10 +266,15 @@ public final class Main {
           }
         }
         // the reload stays outside the clock; a failure here is an error of the harness, not of a commit
+        List<Future<?>> reloads = new ArrayList<>(k);
         for (Table t : tables) {
-          t.refresh();
+          reloads.add(pool.submit(t::refresh));
+        }
+        for (Future<?> r : reloads) {
+          r.get();
         }
       }
+      pool.shutdown();
 
       Map<String, Object> end = new LinkedHashMap<>();
       end.put("event", "end");
@@ -336,6 +363,8 @@ public final class Main {
     p.put(CatalogProperties.URI, req(a, "uri"));
     p.put(CatalogProperties.WAREHOUSE_LOCATION, req(a, "warehouse"));
     p.put("credential", req(a, "credential"));
+    // enough connections for every staging thread, so the pool never waits on the HTTP client
+    p.put("http-client.apache.max-connections", "128");
     p.put("scope", "PRINCIPAL_ROLE:ALL");
     // the values Iceberg 1.12.0 would infer, stated so it does not warn about inferring them
     p.put("rest.auth.type", "oauth2");

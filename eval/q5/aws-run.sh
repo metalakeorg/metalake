@@ -20,8 +20,8 @@ TF=${TERRAFORM:-terraform}
 AWS=${AWS_CLI:-aws}
 export AWS_REGION=${AWS_REGION:-us-east-1} MSYS2_ENV_CONV_EXCL='*' AWS_PAGER=""
 PARAMETER=/metalake-eval-q5/polaris-credential
-# Both hosts power off after this long, whatever the session does: size it to the session before launching.
-TFVARS=(-var experiment=q5 -var service_host=true -var "max_lifetime_minutes=${Q5_LIFETIME_MINUTES:-360}")
+# Both hosts power off after this long, whatever the session does: 12 h, the testbed's most, for a session of about 5.
+TFVARS=(-var experiment=q5 -var service_host=true -var "max_lifetime_minutes=${Q5_LIFETIME_MINUTES:-720}")
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 aws_() { "$AWS" --region "$AWS_REGION" "$@" | tr -d '\r'; }
