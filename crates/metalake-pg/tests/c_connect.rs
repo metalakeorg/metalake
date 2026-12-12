@@ -172,7 +172,7 @@ async fn each_connection_opens_with_the_password_of_its_time() {
 
     turns.next(Err("no identity"));
     let refused = pool.get().await.unwrap_err();
-    assert!(refused.to_string().contains("the catalog's credential"), "{refused}");
+    assert!(refused.to_string().contains("no identity"), "{refused}");
 
     drop(first);
     turns.next(Err("no identity still"));

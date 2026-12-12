@@ -282,6 +282,25 @@ impl Cause {
         }
     }
 
+    /// A cause from a foreign error whose own text leaves out why (a driver's "error performing TLS handshake"): its
+    /// text followed by each error below it, `: ` between them, and the error kept.
+    pub fn of_chain(error: impl StdError + Send + Sync + 'static) -> Self {
+        let mut text = error.to_string();
+        let mut below = error.source();
+        while let Some(e) = below {
+            let said = e.to_string();
+            if !text.contains(&said) {
+                text.push_str(": ");
+                text.push_str(&said);
+            }
+            below = e.source();
+        }
+        Self {
+            text,
+            source: Some(Arc::new(error)),
+        }
+    }
+
     /// A cause that is a foreign system's own words, with no error object to keep: what a process printed, what a
     /// service answered, what a library said as text. Never a sentence of ours: a situation of ours is a condition, its
     /// reason or a parameter, so there is no `From<&str>` and `.cause("…")` does not compile.

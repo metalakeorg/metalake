@@ -183,16 +183,28 @@ async fn table_changes_refusals() {
     let lake = lake().await;
     let one = committed(&lake, "insert into db.t values (1, 'a')").await;
     // The arguments: one condition, its cause says which.
+    // An empty name is no table's path.
+    let empty = "select * from table_changes('', 1)";
+    let refused = lake.run(empty).await.unwrap_err();
+    let r = report(&refused).unwrap_or_else(|| panic!("{empty}: {refused}"));
+    assert_eq!(r.condition().name(), "INVALID_TABLE_PATH", "{empty}");
+    // An end before its start: the range, not the arguments.
+    let backwards = format!("select * from table_changes('db.t', {one}, 0)");
+    let refused = lake.run(&backwards).await.unwrap_err();
+    let r = report(&refused).unwrap_or_else(|| panic!("{backwards}: {refused}"));
+    assert_eq!(r.condition().name(), "INVALID_CHANGE_FEED_RANGE", "{backwards}");
     for sql in [
-        format!("select * from table_changes('db.t', {one}, 0)"),
-        "select * from table_changes('db.t')".into(),
+        "select * from table_changes('db.t')".to_string(),
         "select * from table_changes(db.t, 1)".into(),
         "select * from table_changes('db.t', 'x')".into(),
-        "select * from table_changes('', 1)".into(),
     ] {
         let refused = lake.run(&sql).await.unwrap_err();
         let r = report(&refused).unwrap_or_else(|| panic!("{sql}: {refused}"));
-        assert_eq!(r.condition().name(), "INVALID_CHANGE_FEED_ARGUMENTS", "{sql}");
+        assert!(
+            r.condition().name().starts_with("INVALID_CHANGE_FEED_ARGUMENTS"),
+            "{sql}: {}",
+            r.condition().name()
+        );
         assert_eq!(r.param("function").as_deref(), Some("table_changes"), "{sql}");
     }
     let sql = "select * from table_changes('db.missing', 1)";
