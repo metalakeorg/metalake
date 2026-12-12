@@ -2929,6 +2929,19 @@ class PartitionFieldNotFound(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class PermissionDenied(UsageError):
+    """PERMISSION_DENIED: permission denied[: <cause>]
+
+    SQLSTATE 42501 · usage · never retried · HTTP 403.
+    """
+
+    name: ClassVar[str] = "PERMISSION_DENIED"
+    sqlstate: ClassVar[str] = "42501"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
 class PipelineAlreadyExists(UsageError):
     """PIPELINE_ALREADY_EXISTS: pipeline <pipeline> already exists
 
@@ -3272,6 +3285,20 @@ class PythonLibraryNotInstalled(MetaLakeError):
     sqlstate: ClassVar[str] = "0A000"
     retry: ClassVar[str] = "never"
     http: ClassVar[int] = 500
+    class_: ClassVar[str] = "condition"
+
+
+class RefAlreadyExists(UsageError):
+    """REF_ALREADY_EXISTS: ref already exists[, ref <ref>][, kind <kind>][: <cause>]
+
+    SQLSTATE 42710 · usage · never retried · HTTP 409.
+    Subconditions: DELETED.
+    """
+
+    name: ClassVar[str] = "REF_ALREADY_EXISTS"
+    sqlstate: ClassVar[str] = "42710"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
     class_: ClassVar[str] = "condition"
 
 
@@ -4513,6 +4540,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "PARQUET_WRITE_FAILED": ParquetWriteFailed,
     "PARTITION_FIELD_ALREADY_EXISTS": PartitionFieldAlreadyExists,
     "PARTITION_FIELD_NOT_FOUND": PartitionFieldNotFound,
+    "PERMISSION_DENIED": PermissionDenied,
     "PIPELINE_ALREADY_EXISTS": PipelineAlreadyExists,
     "PIPELINE_ENGINE_FAILED": PipelineEngineFailed,
     "PIPELINE_HOST_MISMATCH": PipelineHostMismatch,
@@ -4539,6 +4567,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "PROTOCOL_VERSION_MISMATCH": ProtocolVersionMismatch,
     "PYTHON_EXCEPTION_BUILD_FAILED": PythonExceptionBuildFailed,
     "PYTHON_LIBRARY_NOT_INSTALLED": PythonLibraryNotInstalled,
+    "REF_ALREADY_EXISTS": RefAlreadyExists,
     "REF_DROP_NOT_CONFIRMED": RefDropNotConfirmed,
     "REF_NOT_FOUND": RefNotFound,
     "REF_READ_ONLY": RefReadOnly,
@@ -4837,6 +4866,7 @@ __all__ = [
     "ParquetWriteFailed",
     "PartitionFieldAlreadyExists",
     "PartitionFieldNotFound",
+    "PermissionDenied",
     "PipelineAlreadyExists",
     "PipelineEngineFailed",
     "PipelineHostMismatch",
@@ -4863,6 +4893,7 @@ __all__ = [
     "ProtocolVersionMismatch",
     "PythonExceptionBuildFailed",
     "PythonLibraryNotInstalled",
+    "RefAlreadyExists",
     "RefDropNotConfirmed",
     "RefNotFound",
     "RefReadOnly",

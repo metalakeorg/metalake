@@ -17,6 +17,10 @@ begin
   if strpos(name, '@') > 0 then
     perform invalid(format('%s is not a valid ref name: @ separates a ref from a point (BR-4)', name));
   end if;
+  -- BR-3: a ref's name is never reused, a deleted ref's included.
+  if exists (select 1 from ref x where x.name = create_ref.name) then
+    perform invalid(format('ref %s already exists (BR-3)', name));
+  end if;
   select * into parent from ref x where x.ref_id = p for update;
   if parent.ref_id is null or parent.deleted then
     perform invalid(format('ref %s cannot be forked', p));

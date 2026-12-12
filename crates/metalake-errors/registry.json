@@ -6330,6 +6330,16 @@
     "cause": "cause"
    }
   },
+  "PERMISSION_DENIED": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42501",
+   "estado": "activo",
+   "firma": {
+    "cause": "cause"
+   }
+  },
   "PIPELINE_ALREADY_EXISTS": {
    "tipo": "condicion",
    "claves": [
@@ -6899,6 +6909,25 @@
     "E0582"
    ],
    "sqlstate": "0A000",
+   "estado": "activo"
+  },
+  "REF_ALREADY_EXISTS": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42710",
+   "estado": "activo",
+   "firma": {
+    "ref": "ref_name",
+    "kind": "identifier",
+    "cause": "cause"
+   }
+  },
+  "REF_ALREADY_EXISTS.DELETED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42710",
    "estado": "activo"
   },
   "REF_DROP_NOT_CONFIRMED": {

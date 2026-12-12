@@ -6009,6 +6009,14 @@ fn every_constructor_builds_its_condition() {
             "partition field amount not found: table test.default.orders",
         ),
         (
+            PermissionDenied::new()
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "PERMISSION_DENIED",
+            "permission denied: connection reset: retried, gave up",
+        ),
+        (PermissionDenied::new().into(), "PERMISSION_DENIED", "permission denied"),
+        (
             PipelineAlreadyExists::new("amount").into(),
             "PIPELINE_ALREADY_EXISTS",
             "pipeline amount already exists",
@@ -6623,6 +6631,35 @@ fn every_constructor_builds_its_condition() {
             PythonLibraryNotInstalled::new("amount").too_old().into(),
             "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
             "python library amount not installed (too old)",
+        ),
+        (
+            RefAlreadyExists::new()
+                .r#ref("main")
+                .kind("amount")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "REF_ALREADY_EXISTS",
+            "ref already exists: ref main, kind amount: connection reset: retried, gave up",
+        ),
+        (
+            RefAlreadyExists::new().into(),
+            "REF_ALREADY_EXISTS",
+            "ref already exists",
+        ),
+        (
+            RefAlreadyExists::new()
+                .r#ref("main")
+                .kind("amount")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .deleted()
+                .into(),
+            "REF_ALREADY_EXISTS.DELETED",
+            "ref already exists (deleted): ref main, kind amount: connection reset: retried, gave up",
+        ),
+        (
+            RefAlreadyExists::new().deleted().into(),
+            "REF_ALREADY_EXISTS.DELETED",
+            "ref already exists (deleted)",
         ),
         (
             RefDropNotConfirmed::new("main").kind("amount").into(),

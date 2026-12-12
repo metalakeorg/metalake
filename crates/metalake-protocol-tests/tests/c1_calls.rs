@@ -567,6 +567,41 @@ async fn refusal_error_kind_and_rule() -> Result<(), Error> {
     Ok(())
 }
 
+/// A parameter of a refusal's condition, in its wire form.
+fn param(e: &metalake_pg::Error, name: &str) -> Option<String> {
+    e.condition()
+        .params()
+        .into_iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, v)| v)
+}
+
+/// BR-3: a ref's name is never reused. A second ref of a live ref's name, or of a deleted one's, is refused with its
+/// condition and the name, before anything is written.
+#[tokio::test]
+async fn br3_a_ref_name_is_never_reused() -> Result<(), Error> {
+    let on = connect().await?;
+    let schema = fresh_schema("c1");
+    install_protocol(&on, &schema).await?;
+    let p = Protocol::new(&schema);
+    let dev = p.create_ref(&on, &CreateRef::branch("dev", 1)).await?;
+
+    let again = p.create_ref(&on, &CreateRef::branch("dev", 1)).await.unwrap_err();
+    assert_eq!(again.condition().name(), "REF_ALREADY_EXISTS", "{again}");
+    assert_eq!(param(&again, "ref").as_deref(), Some("dev"), "{again}");
+    assert_eq!(param(&again, "kind").as_deref(), Some("branch"), "{again}");
+    assert_eq!(again.rule(), Some("BR-3"), "{again}");
+
+    p.delete_ref(&on, dev).await?;
+    let deleted = p.create_ref(&on, &CreateRef::branch("dev", 1)).await.unwrap_err();
+    assert_eq!(deleted.condition().name(), "REF_ALREADY_EXISTS.DELETED", "{deleted}");
+    assert_eq!(param(&deleted, "ref").as_deref(), Some("dev"), "{deleted}");
+
+    on.batch_execute(&format!("drop schema {} cascade", quote_ident(&schema)))
+        .await?;
+    Ok(())
+}
+
 /// A read of a long history pays for what it returns: from each head, through at most `depth` snapshots, once each.
 #[tokio::test]
 async fn chg3_tombstones_and_new_base() -> Result<(), Error> {

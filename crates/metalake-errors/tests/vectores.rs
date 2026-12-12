@@ -5567,6 +5567,12 @@ const CASES: &[Case] = &[
         "partition field amount not found: table test.default.orders",
     ),
     (
+        "PERMISSION_DENIED",
+        &[("cause", "connection reset: retried, gave up")],
+        "permission denied: connection reset: retried, gave up",
+    ),
+    ("PERMISSION_DENIED", &[], "permission denied"),
+    (
         "PIPELINE_ALREADY_EXISTS",
         &[("pipeline", "amount")],
         "pipeline amount already exists",
@@ -6151,6 +6157,26 @@ const CASES: &[Case] = &[
         &[("library", "amount")],
         "python library amount not installed (too old)",
     ),
+    (
+        "REF_ALREADY_EXISTS",
+        &[
+            ("ref", "main"),
+            ("kind", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "ref already exists: ref main, kind amount: connection reset: retried, gave up",
+    ),
+    ("REF_ALREADY_EXISTS", &[], "ref already exists"),
+    (
+        "REF_ALREADY_EXISTS.DELETED",
+        &[
+            ("ref", "main"),
+            ("kind", "amount"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "ref already exists (deleted): ref main, kind amount: connection reset: retried, gave up",
+    ),
+    ("REF_ALREADY_EXISTS.DELETED", &[], "ref already exists (deleted)"),
     (
         "REF_DROP_NOT_CONFIRMED",
         &[("ref", "main"), ("kind", "amount")],

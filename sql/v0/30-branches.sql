@@ -17,6 +17,13 @@ begin
                                           create_ref.name),
       'INVALID_REF_NAME', jsonb_build_object('ref', create_ref.name));
   end if;
+  -- BR-3: a ref's name is never reused, a deleted ref's included, so that a name denotes one ref, past or present.
+  select * into p from ref x where x.name = create_ref.name;
+  if p.ref_id is not null then
+    perform refuse_invalid('BR-3', format('ref %s already exists', create_ref.name),
+      case when p.deleted then 'REF_ALREADY_EXISTS.DELETED' else 'REF_ALREADY_EXISTS' end,
+      jsonb_build_object('ref', create_ref.name, 'kind', p.kind));
+  end if;
   perform lock_ref(parent);
   select * into p from ref x where x.ref_id = parent;
   if p.ref_id is null or p.deleted then

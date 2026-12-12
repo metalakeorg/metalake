@@ -4653,6 +4653,21 @@ begin
     )::text;
 end $$;
 
+-- PERMISSION_DENIED: SQLSTATE 42501 · usage · never. Optional: cause.
+create or replace function @schema@.raise_permission_denied(
+  cause text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42501',
+    message = @schema@.render('permission denied[: <cause>]', jsonb_build_object('cause', cause)),
+    detail = jsonb_build_object(
+      'condition', 'PERMISSION_DENIED',
+      'params', jsonb_strip_nulls(jsonb_build_object('cause', cause))
+    )::text;
+end $$;
+
 -- PIPELINE_ALREADY_EXISTS: SQLSTATE 42710 · usage · never.
 create or replace function @schema@.raise_pipeline_already_exists(pipeline text) returns void
 language plpgsql as $$
@@ -5159,6 +5174,32 @@ begin
       'params', jsonb_strip_nulls(jsonb_build_object(
         'library', library, 'operation', operation, 'extra', extra, 'expected', expected, 'value', value
       ))
+    )::text;
+end $$;
+
+-- REF_ALREADY_EXISTS: SQLSTATE 42710 · usage · never. Optional: ref, kind, cause. Subconditions, by `reason`: DELETED.
+create or replace function @schema@.raise_ref_already_exists(
+  ref text default null,
+  kind text default null,
+  cause text default null,
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'DELETED' then 'ref already exists (deleted)[, ref <ref>][, kind <kind>][: <cause>]'
+    else 'ref already exists[, ref <ref>][, kind <kind>][: <cause>]'
+  end;
+begin
+  if reason is not null and reason not in ('DELETED') then
+    raise exception 'REF_ALREADY_EXISTS has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '42710',
+    message = @schema@.render(template, jsonb_build_object('ref', ref, 'kind', kind, 'cause', cause)),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'REF_ALREADY_EXISTS' else 'REF_ALREADY_EXISTS.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('ref', ref, 'kind', kind, 'cause', cause))
     )::text;
 end $$;
 

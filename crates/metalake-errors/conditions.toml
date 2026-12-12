@@ -3970,6 +3970,18 @@ params = [
   { name = "cause", type = "cause", optional = true },
 ]
 
+[conditions.PERMISSION_DENIED]
+class = "condition"
+area = "postgres"
+sqlstate = "42501"
+kind = "usage"
+retry = "never"
+http = 403
+message = "permission denied[: <cause>]"
+params = [
+  { name = "cause", type = "cause", optional = true },
+]
+
 [conditions.PIPELINE_ALREADY_EXISTS]
 class = "condition"
 area = "pipelines"
@@ -4390,6 +4402,24 @@ params = []
 
 [conditions.PYTHON_LIBRARY_NOT_INSTALLED.sub.TOO_OLD]
 message = "python library <library> not installed (too old)[, operation <operation>][, extra <extra>][, expected <expected>][, value <value>]"
+params = []
+
+[conditions.REF_ALREADY_EXISTS]
+class = "condition"
+area = "refs"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 409
+message = "ref already exists[, ref <ref>][, kind <kind>][: <cause>]"
+params = [
+  { name = "ref", type = "ref_name", optional = true },
+  { name = "kind", type = "identifier", optional = true },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.REF_ALREADY_EXISTS.sub.DELETED]
+message = "ref already exists (deleted)[, ref <ref>][, kind <kind>][: <cause>]"
 params = []
 
 [conditions.REF_DROP_NOT_CONFIRMED]

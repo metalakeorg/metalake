@@ -1574,6 +1574,12 @@ export interface PartitionFieldNotFound {
   params: { partition_field: string; table: string; column?: string; field?: string; cause?: string };
 }
 
+/** `PERMISSION_DENIED`: permission denied[: <cause>] */
+export interface PermissionDenied {
+  condition: 'PERMISSION_DENIED';
+  params: { cause?: string };
+}
+
 /** `PIPELINE_ALREADY_EXISTS`: pipeline <pipeline> already exists */
 export interface PipelineAlreadyExists {
   condition: 'PIPELINE_ALREADY_EXISTS';
@@ -1749,6 +1755,14 @@ export interface PythonLibraryNotInstalled {
     | 'PYTHON_LIBRARY_NOT_INSTALLED.MISSING'
     | 'PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD';
   params: { library: string; operation?: string; extra?: string; expected?: string; value?: string };
+}
+
+/** `REF_ALREADY_EXISTS`: ref already exists[, ref <ref>][, kind <kind>][: <cause>] */
+export interface RefAlreadyExists {
+  condition:
+    | 'REF_ALREADY_EXISTS'
+    | 'REF_ALREADY_EXISTS.DELETED';
+  params: { ref?: string; kind?: string; cause?: string };
 }
 
 /** `REF_DROP_NOT_CONFIRMED`: ref <ref> drop not confirmed[, kind <kind>] */
@@ -2472,6 +2486,7 @@ export type Condition =
   | ParquetWriteFailed
   | PartitionFieldAlreadyExists
   | PartitionFieldNotFound
+  | PermissionDenied
   | PipelineAlreadyExists
   | PipelineEngineFailed
   | PipelineHostMismatch
@@ -2498,6 +2513,7 @@ export type Condition =
   | ProtocolVersionMismatch
   | PythonExceptionBuildFailed
   | PythonLibraryNotInstalled
+  | RefAlreadyExists
   | RefDropNotConfirmed
   | RefNotFound
   | RefReadOnly
@@ -2794,6 +2810,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'PARQUET_WRITE_FAILED',
   'PARTITION_FIELD_ALREADY_EXISTS',
   'PARTITION_FIELD_NOT_FOUND',
+  'PERMISSION_DENIED',
   'PIPELINE_ALREADY_EXISTS',
   'PIPELINE_ENGINE_FAILED',
   'PIPELINE_HOST_MISMATCH',
@@ -2820,6 +2837,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'PROTOCOL_VERSION_MISMATCH',
   'PYTHON_EXCEPTION_BUILD_FAILED',
   'PYTHON_LIBRARY_NOT_INSTALLED',
+  'REF_ALREADY_EXISTS',
   'REF_DROP_NOT_CONFIRMED',
   'REF_NOT_FOUND',
   'REF_READ_ONLY',
