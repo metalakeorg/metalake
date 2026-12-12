@@ -49,8 +49,8 @@ pub use metalake::path::split_point;
 pub use metalake::register::{Refusal, Report, SchemaReport, TableOutcome};
 pub use metalake::{Auth, CommitEntry, Mark, Marks, Retention, SnapshotEntry, TableName, Watch};
 pub use pipeline::{
-    ARROYO, ARROYO_IMAGE, Names, Pipeline, PipelineOptions, PipelineState, Verb, names_of, rows as pipeline_rows,
-    state_name, verb_of,
+    ARROYO, ARROYO_AUTH, ARROYO_IMAGE, ARROYO_URL, Names, Pipeline, PipelineOptions, PipelineState, Verb, names_of,
+    rows as pipeline_rows, state_name, verb_of,
 };
 pub use refs::{RefInfo, RefKind, table};
 pub use register::{RegisterRequest, RegisterSchemaRequest};

@@ -3,11 +3,13 @@
 //! where the catalog is, the tables' connections and the pipeline's state are the lake's, found as every other face finds
 //! them.
 //!
-//! A pipeline is kept in the lake (its record and its checkpoints), and runs on the machine that started it. Suspended,
+//! A pipeline is kept in the lake (its record and its checkpoints), and runs on the machine that started it, or in the
+//! Arroyo cluster `METALAKE_ARROYO_URL` names, which every client reaching it shares (H4). Suspended,
 //! it stops with a checkpoint; resumed, it goes on from it. A new pipeline starts from what its sources hold, so a table
 //! it writes must have no rows yet, or be emptied first with `empty_target`: what it holds is then what the query gives.
 
 mod record;
+mod remote;
 mod runner;
 pub(crate) mod sql;
 mod statement;
@@ -22,11 +24,13 @@ use metalake_errors::{
     Cause, InternalErrorTask, InvalidPipelineOption, PipelineAlreadyExists, PipelineHostMismatch,
     PipelineTargetNotEmpty,
 };
+pub use remote::{ARROYO_AUTH, ARROYO_URL};
 pub use runner::{ARROYO, ARROYO_IMAGE};
 pub use sql::{Verb, rows, state_name, verb_of};
 pub use statement::{Names, names_of};
 
-use crate::pipeline::record::{Desired, Handle, Record, Records, check_name};
+use crate::pipeline::record::{Desired, Handle, Record, Records, RunnerKind, check_name};
+use crate::pipeline::remote::{Phase, Remote};
 use crate::pipeline::runner::{Launch, Runner};
 use crate::{Details, Error, Lake, Result, Session, TablePath};
 
@@ -179,12 +183,12 @@ impl Lake {
     /// Starts its runner and keeps it in its record; a runner whose record could not be kept is stopped, since nothing
     /// could find it to stop it after.
     async fn run(&self, records: &Records, record: &mut Record) -> Result<()> {
-        let handle = self.launch(records, record)?;
+        let handle = self.launch(records, record).await?;
         record.runner = Some(handle.clone());
         record.desired = Desired::Running;
         if let Err(e) = records.put(record).await {
             let _ = stopped(handle.clone()).await;
-            handle.remove();
+            removed(&handle).await;
             return Err(e);
         }
         Ok(())
@@ -234,12 +238,23 @@ impl Lake {
                 let mut record = records.get(name).await?;
                 if let Some(handle) = &record.runner {
                     here(handle, name)?;
-                    if handle.alive() {
+                    if alive(handle).await {
                         record.desired = Desired::Running;
                         records.put(&record).await?;
                         return Ok((record, false));
                     }
-                    handle.remove();
+                    // A cluster's pipeline starts its job again from its checkpoint; one the cluster no longer has
+                    // is created anew.
+                    if handle.kind == RunnerKind::Remote {
+                        let remote = Remote::of(handle)?;
+                        if remote.job(&handle.id).await.is_ok_and(|job| job.is_some()) {
+                            remote.resume(&handle.id).await?;
+                            record.desired = Desired::Running;
+                            records.put(&record).await?;
+                            return Ok((record, true));
+                        }
+                    }
+                    removed(handle).await;
                 }
                 self.run(&records, &mut record).await?;
                 Ok((record, true))
@@ -261,7 +276,7 @@ impl Lake {
                 if let Some(handle) = &record.runner {
                     here(handle, name)?;
                     stopped(handle.clone()).await?;
-                    handle.remove();
+                    removed(handle).await;
                 }
                 records.delete(name).await
             })
@@ -272,9 +287,15 @@ impl Lake {
         Ok(())
     }
 
-    /// Starts the pipeline's runner, with what it needs from this client.
-    fn launch(&self, records: &Records, record: &Record) -> Result<Handle> {
+    /// Starts the pipeline's runner, with what it needs from this client: in the cluster this client names, its query
+    /// and where its state is, since the catalog and the storage are the cluster's own.
+    async fn launch(&self, records: &Records, record: &Record) -> Result<Handle> {
         let state = records.state(&record.name);
+        if let Some(remote) = Remote::from_env()? {
+            return remote
+                .create(&record.name, &record.query, record.parallelism, &state, &record.on)
+                .await;
+        }
         let home = runner::home(&state)?;
         let warehouse = self.warehouse()?;
         // Arroyo takes a local state as a path, and a URL only for an object store.
@@ -328,7 +349,7 @@ impl Lake {
     async fn settle(&self, records: &Records, record: Record) -> Result<Pipeline> {
         if let Some(handle) = &record.runner {
             let since = Instant::now();
-            while since.elapsed() < SETTLING && handle.alive() {
+            while since.elapsed() < SETTLING && alive(handle).await {
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
         }
@@ -341,6 +362,22 @@ impl Lake {
             (Desired::Running, Some(handle)) if !handle.here() => PipelineState::Elsewhere {
                 host: handle.host.clone(),
             },
+            (Desired::Running, Some(handle)) if handle.kind == RunnerKind::Remote => {
+                let remote = Remote::of(handle)?;
+                match remote.job(&handle.id).await {
+                    Ok(Some((_, Phase::Running))) => PipelineState::Running,
+                    Ok(Some((_, Phase::Retrying))) => PipelineState::Failing {
+                        log: remote.log(&handle.id).await,
+                    },
+                    Ok(Some((_, Phase::Down))) => PipelineState::Failed {
+                        log: remote.log(&handle.id).await,
+                    },
+                    Ok(None) => PipelineState::Failed {
+                        log: "its cluster has no job for it".to_string(),
+                    },
+                    Err(e) => PipelineState::Failed { log: e.to_string() },
+                }
+            }
             (Desired::Running, Some(handle)) if handle.alive() => {
                 let log = handle.log(&runner::home(&records.state(&record.name))?);
                 match runner::retrying(&log, SystemTime::now()) {
@@ -397,8 +434,38 @@ fn here(handle: &Handle, name: &str) -> Result<()> {
     )))
 }
 
+/// Whether it runs: its process or container, or its job in the cluster.
+async fn alive(handle: &Handle) -> bool {
+    match handle.kind {
+        RunnerKind::Remote => match Remote::of(handle) {
+            Ok(remote) => remote.alive(&handle.id).await,
+            Err(_) => false,
+        },
+        _ => handle.alive(),
+    }
+}
+
+/// What is left of it: its container, or its pipeline in the cluster.
+async fn removed(handle: &Handle) {
+    match handle.kind {
+        RunnerKind::Remote => {
+            if let Ok(remote) = Remote::of(handle) {
+                let _ = remote.delete(&handle.id).await;
+            }
+        }
+        _ => handle.remove(),
+    }
+}
+
 /// Stops it, off the runtime's threads: a final checkpoint takes its time.
 async fn stopped(handle: Handle) -> Result<()> {
+    if handle.kind == RunnerKind::Remote {
+        let remote = Remote::of(&handle)?;
+        return match remote.alive(&handle.id).await {
+            true => remote.stop(&handle.id).await,
+            false => Ok(()),
+        };
+    }
     if !handle.alive() {
         return Ok(());
     }
