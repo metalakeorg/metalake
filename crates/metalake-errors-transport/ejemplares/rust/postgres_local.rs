@@ -7,15 +7,21 @@
 use crate::codec::predicado::{Match, Target, When};
 
 /// `[[boundary.postgres-local.match]]`, in order: the first that holds wins.
-pub const MATCH: [Match; 2] = [
+pub static MATCH: [Match; 2] = [
     Match {
         slot: Some("lanzamiento"),
         when: When::Present(true),
+        on: None,
+        pattern: None,
+        params: &[],
         target: Target::Condition("POSTGRES_BINARY_RUN_FAILED"),
     },
     Match {
         slot: Some("estado-de-salida"),
         when: When::Present(true),
+        on: None,
+        pattern: None,
+        params: &[],
         target: Target::Condition("POSTGRES_BINARY_RUN_FAILED"),
     },
 ];

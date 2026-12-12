@@ -41,6 +41,14 @@ pub struct MatchRow {
     pub slot: Option<String>,
     /// Its predicate.
     pub pred: Pred,
+    /// The slot whose text `pattern` is matched against.
+    pub on: Option<String>,
+    /// A foreign error's template, as a regular expression matched whole.
+    pub pattern: Option<String>,
+    /// The parameters its groups give, in order.
+    pub params: Vec<String>,
+    /// An example of the text, which the pattern must match.
+    pub example: Option<String>,
     /// Where it leads.
     pub target: Target,
 }
@@ -259,7 +267,21 @@ impl Reader {
                 }
             };
             let slot = row.get("slot").and_then(Node::as_str).map(str::to_owned);
-            matches.push(MatchRow { slot, pred, target });
+            let text = |k: &str| row.get(k).and_then(Node::as_str).map(str::to_owned);
+            let params = row
+                .get("params")
+                .and_then(Node::as_array)
+                .map(|a| a.iter().filter_map(Node::as_str).map(str::to_owned).collect())
+                .unwrap_or_default();
+            matches.push(MatchRow {
+                slot,
+                pred,
+                on: text("on"),
+                pattern: text("pattern"),
+                params,
+                example: text("example"),
+                target,
+            });
         }
         let mut projects = Vec::new();
         for (i, row) in self.rows(b, "project", &at).into_iter().enumerate() {

@@ -7,20 +7,29 @@
 use crate::codec::predicado::{Match, Target, Value, When};
 
 /// `[[boundary.trino.match]]`, in order: the first that holds wins.
-pub const MATCH: [Match; 3] = [
+pub static MATCH: [Match; 3] = [
     Match {
         slot: Some("status-http"),
         when: When::Is(&[Value::Integer(401), Value::Integer(403)]),
+        on: None,
+        pattern: None,
+        params: &[],
         target: Target::Condition("ENGINE_ACCESS_DENIED"),
     },
     Match {
         slot: Some("status-http"),
         when: When::Present(false),
+        on: None,
+        pattern: None,
+        params: &[],
         target: Target::Condition("ENGINE_UNAVAILABLE"),
     },
     Match {
         slot: None,
         when: When::Otherwise,
+        on: None,
+        pattern: None,
+        params: &[],
         target: Target::Condition("ENGINE_STATEMENT_FAILED"),
     },
 ];

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use datafusion_common::{DataFusionError, SchemaError};
 
 use crate::codec::Undecoded;
-use crate::codec::entrada::{Inbound, Value, build, decide, unforeseen};
+use crate::codec::entrada::{Inbound, Value, build, decide_with, unforeseen};
 use crate::generado::datafusion::MATCH;
 use crate::report::Report;
 
@@ -93,15 +93,23 @@ impl std::error::Error for SharedError {
     }
 }
 
-/// DataFusion's own error: its variant, as the slot `variantes-propias` of `[[boundary.datafusion.match]]` reads it,
-/// decides the condition; what its fields name are the values (CT10: DataFusion's text is the cause, never the key).
+/// DataFusion's own error, out of the containers DataFusion wraps it in on the way (`Context`, `Diagnostic`, `Shared`):
+/// its variant (the slot `variantes-propias`) and its message (the slot `mensaje`) decide the condition by the rows of
+/// `[[boundary.datafusion.match]]`; what the template's groups and the error's fields name are the values. The text
+/// DataFusion said, whole, is the cause.
 fn own(error: &DataFusionError) -> Result<Inbound, Undecoded> {
+    let cause = error.to_string();
+    let error = root(error);
     let variant = variant(error);
-    let target = decide(&MATCH, |slot| {
-        (slot == "variantes-propias").then_some(Value::Text(&variant))
+    let message = message(error);
+    let (target, captured) = decide_with(&MATCH, |slot| match slot {
+        "variantes-propias" => Some(Value::Text(&variant)),
+        "mensaje" => Some(Value::Text(&message)),
+        _ => None,
     })
     .ok_or_else(|| unforeseen("datafusion"))?;
-    let mut values = vec![("cause", error.to_string())];
+    let mut values = vec![("cause", cause)];
+    values.extend(captured);
     if let DataFusionError::SchemaError(schema, _) = error
         && let SchemaError::FieldNotFound { field, .. } = schema.as_ref()
     {
@@ -111,6 +119,30 @@ fn own(error: &DataFusionError) -> Result<Inbound, Undecoded> {
         }
     }
     build(target, &values)
+}
+
+/// The error a container holds, down to the first that is none: what DataFusion itself said.
+fn root(error: &DataFusionError) -> &DataFusionError {
+    match error {
+        DataFusionError::Context(_, inner) | DataFusionError::Diagnostic(_, inner) => root(inner),
+        DataFusionError::Shared(inner) => root(inner),
+        other => other,
+    }
+}
+
+/// The message of an error of DataFusion as its variant holds it, without the prefix its `Display` adds: what the
+/// inventory's templates are the templates of.
+fn message(error: &DataFusionError) -> String {
+    match error {
+        DataFusionError::Plan(s)
+        | DataFusionError::Execution(s)
+        | DataFusionError::NotImplemented(s)
+        | DataFusionError::Internal(s)
+        | DataFusionError::Configuration(s)
+        | DataFusionError::ResourcesExhausted(s) => s.clone(),
+        DataFusionError::SchemaError(e, _) => e.to_string(),
+        other => other.to_string(),
+    }
 }
 
 /// The variant of an error of DataFusion as the contract names it: `Variant`, or `Variant::Inner` when its first

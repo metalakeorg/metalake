@@ -8,7 +8,7 @@
 use metalake_errors::{CATALOG, Cause, Error, Raw, UnknownCondition};
 
 use crate::codec::Undecoded;
-pub use crate::codec::predicado::{Match, Target, Value, When, decide};
+pub use crate::codec::predicado::{Example, Match, Target, Value, When, decide, decide_with};
 use crate::report::Report;
 
 /// What an inbound codec gives.

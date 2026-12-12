@@ -222,6 +222,18 @@ definition = "predicado de un match: la ranura llega (true) o no llega (false)"
 es = "si no"
 definition = "el último match de una frontera: se cumple siempre"
 
+[word.on]
+es = "en"
+definition = "la ranura de texto en que un match con pattern lee la plantilla"
+
+[word.pattern]
+es = "patrón"
+definition = "la plantilla de un error ajeno, tal como la da el inventario de su versión fijada, como expresión regular que encaja con el texto entero; sus grupos dan parámetros"
+
+[word.example]
+es = "ejemplo"
+definition = "un texto con que se comprueba un pattern: encaja con él, y ninguna fila anterior se cumple con él"
+
 [word.budget]
 es = "presupuesto"
 definition = "los bytes que caben en una ranura; más allá, el códec deja fuera partes enteras y lo dice (R6)"

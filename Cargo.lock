@@ -3467,6 +3467,7 @@ dependencies = [
  "metalake-errors-gen",
  "parquet",
  "pyo3",
+ "regex",
  "serde_json",
  "toml_edit",
 ]

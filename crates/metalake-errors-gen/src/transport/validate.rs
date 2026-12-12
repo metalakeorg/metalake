@@ -1,4 +1,4 @@
-//! The contract's rules (K1–K15): every problem of `transport.toml` against its schema, the catalog and the glossary,
+//! The contract's rules (K1–K16): every problem of `transport.toml` against its schema, the catalog and the glossary,
 //! with where it is. An ERROR stops the generator, as a problem of `conditions.toml` does; a WARNING is reviewed; a
 //! NOTE informs (K9). The port of the workshop's `validar-contrato.py`.
 //!
@@ -129,7 +129,19 @@ pub const ADMITS: &[(&str, &[&str])] = &[
 ];
 
 /// The fields of a `match` row and of a `project` row (besides the slot a `project` row gives).
-pub const MATCH_FIELDS: &[&str] = &["slot", "is", "mark", "present", "otherwise", "condition", "gap"];
+pub const MATCH_FIELDS: &[&str] = &[
+    "slot",
+    "is",
+    "mark",
+    "present",
+    "otherwise",
+    "on",
+    "pattern",
+    "params",
+    "example",
+    "condition",
+    "gap",
+];
 const PROJECT_FIELDS: &[&str] = &["part", "is", "otherwise"];
 const TOP: &[&str] = &["standard", "part", "boundary", "gap", "vector"];
 const BOUNDARY_EXTRA: &[&str] = &["encode", "decode", "mark", "gap", "match", "project"];
@@ -430,40 +442,14 @@ impl<'a> V<'a> {
             tested.insert(slot);
             self.used_slot.insert((std, slot));
             let shape = self.slot_shape(std, slot).to_owned();
-            if let Some(is) = m.get("is") {
-                let integer = shape == "integer";
-                let ok = is.as_array().is_some_and(|a| {
-                    !a.is_empty()
-                        && a.iter().all(|x| {
-                            if integer {
-                                x.as_integer().is_some()
-                            } else {
-                                x.as_str().is_some()
-                            }
-                        })
-                });
-                if !ok {
-                    let want = if integer { "enteros" } else { "textos" };
-                    self.error(
-                        "K11",
-                        &wm,
-                        format!("is tiene que ser una lista no vacía de {want} (la ranura {slot} es {shape})"),
-                    );
-                }
-            }
-            if let Some(mark) = m.get("mark")
-                && (!["text", "identifier"].contains(&shape.as_str()) || mark.as_str().is_none_or(str::is_empty))
-            {
-                self.error(
-                    "K11",
-                    &wm,
-                    format!("mark es un texto no vacío, y solo en una ranura de texto ({slot} es {shape})"),
-                );
-            }
-            if m.get("present").is_some_and(|p| p.as_bool().is_none()) {
-                self.error("K11", &wm, "present es true o false");
+            self.slot_values(&wm, m, slot, &shape);
+        }
+        for m in &rows {
+            if let Some(on) = m.get("on").and_then(Node::as_str) {
+                tested.insert(on);
             }
         }
+        self.patterns(w, std, &rows, &discriminator);
         let mut dups: BTreeSet<&String> = BTreeSet::new();
         for (i, s) in seen.iter().enumerate() {
             if seen[..i].contains(s) {
@@ -476,6 +462,189 @@ impl<'a> V<'a> {
                 format!("{w}.match"),
                 format!("dos match con el mismo predicado {{{d}}}: el segundo no se cumple nunca"),
             );
+        }
+    }
+
+    /// K11: the values a row tests its slot with (`is`, `mark`, `present`) fit the slot's shape.
+    fn slot_values(&mut self, wm: &str, m: &Table, slot: &str, shape: &str) {
+        if let Some(is) = m.get("is") {
+            let integer = shape == "integer";
+            let ok = is.as_array().is_some_and(|a| {
+                !a.is_empty()
+                    && a.iter().all(|x| {
+                        if integer {
+                            x.as_integer().is_some()
+                        } else {
+                            x.as_str().is_some()
+                        }
+                    })
+            });
+            if !ok {
+                let want = if integer { "enteros" } else { "textos" };
+                self.error(
+                    "K11",
+                    wm,
+                    format!("is tiene que ser una lista no vacía de {want} (la ranura {slot} es {shape})"),
+                );
+            }
+        }
+        if let Some(mark) = m.get("mark")
+            && (!["text", "identifier"].contains(&shape) || mark.as_str().is_none_or(str::is_empty))
+        {
+            self.error(
+                "K11",
+                wm,
+                format!("mark es un texto no vacío, y solo en una ranura de texto ({slot} es {shape})"),
+            );
+        }
+        if m.get("present").is_some_and(|p| p.as_bool().is_none()) {
+            self.error("K11", wm, "present es true o false");
+        }
+    }
+
+    /// The parameters of a condition (`NAME` or `NAME.REASON`): every one it declares, and the required ones.
+    fn condition_params(&self, name: &str) -> Option<(BTreeSet<String>, BTreeSet<String>)> {
+        let (base, reason) = name.split_once('.').map_or((name, None), |(b, r)| (b, Some(r)));
+        let c = self.catalog.conditions.iter().find(|c| c.name == base)?;
+        let sub = reason.and_then(|r| c.subs.iter().find(|s| s.name == r));
+        let all = c.params.iter().chain(sub.map_or(&[][..], |s| &s.params[..]));
+        let declared = all.clone().map(|p| p.name.clone()).collect();
+        let required = all.filter(|p| !p.optional).map(|p| p.name.clone()).collect();
+        Some((declared, required))
+    }
+
+    /// K16: a row with a pattern reads a foreign error's template whole, from a text slot of its discriminator; its
+    /// pattern compiles and matches its own example whole; each group gives a parameter the condition declares, and
+    /// the required ones are given; no earlier row takes its example.
+    fn patterns(&mut self, w: &str, std: &'a str, rows: &[&'a Table], discriminator: &[&str]) {
+        let mut compiled: Vec<Option<regex::Regex>> = Vec::new();
+        for (i, m) in rows.iter().enumerate() {
+            let wm = format!("{w}.match[{i}]");
+            let pattern = m.get("pattern").and_then(Node::as_str);
+            let on = m.get("on").and_then(Node::as_str);
+            let params = texts(m.get("params"));
+            let example = m.get("example").and_then(Node::as_str);
+            let Some(pattern) = pattern else {
+                if on.is_some() || !params.is_empty() || example.is_some() {
+                    self.error("K16", &wm, "on, params y example solo van con pattern");
+                }
+                compiled.push(None);
+                continue;
+            };
+            match on {
+                Some(on) if discriminator.contains(&on) => {
+                    self.used_slot.insert((std, on));
+                    let shape = self.slot_shape(std, on).to_owned();
+                    if !["text", "identifier"].contains(&shape.as_str()) {
+                        self.error("K16", &wm, format!("pattern lee una ranura de texto ({on} es {shape})"));
+                    }
+                }
+                Some(on) => self.error(
+                    "K16",
+                    &wm,
+                    format!("on «{on}» no está en el discriminator de la frontera"),
+                ),
+                None => self.error("K16", &wm, "un pattern dice en qué ranura lee (on)"),
+            }
+            let re = match regex::Regex::new(pattern) {
+                Ok(re) => re,
+                Err(e) => {
+                    self.error("K16", &wm, format!("pattern no compila: {e}"));
+                    compiled.push(None);
+                    continue;
+                }
+            };
+            if !pattern.trim_start_matches("(?s)").starts_with('^') || !pattern.ends_with('$') {
+                self.error(
+                    "K16",
+                    &wm,
+                    "un pattern encaja con el texto entero: empieza por ^ y acaba en $",
+                );
+            }
+            if re.captures_len() - 1 != params.len() {
+                self.error(
+                    "K16",
+                    &wm,
+                    format!(
+                        "pattern tiene {} grupos y params {} nombres",
+                        re.captures_len() - 1,
+                        params.len()
+                    ),
+                );
+            }
+            match example {
+                Some(example) if !re.is_match(example) => {
+                    self.error("K16", &wm, format!("pattern no encaja con su ejemplo «{example}»"));
+                }
+                Some(_) => {}
+                None => self.error("K16", &wm, "un pattern lleva el ejemplo con que se comprueba (example)"),
+            }
+            if let Some(name) = m.get("condition").and_then(Node::as_str)
+                && let Some((declared, required)) = self.condition_params(name)
+            {
+                for p in &params {
+                    if !declared.contains(*p) {
+                        self.error("K16", &wm, format!("params da «{p}», que {name} no declara"));
+                    }
+                }
+                let given: BTreeSet<&str> = params.iter().copied().chain(["cause"]).collect();
+                for r in &required {
+                    if !given.contains(r.as_str()) {
+                        self.error("K16", &wm, format!("{name} requiere «{r}», que ningún grupo da"));
+                    }
+                }
+            }
+            compiled.push(Some(re));
+        }
+        self.pattern_shadows(w, rows, &compiled);
+    }
+
+    /// K16: no earlier row takes a row's example: its slot holds its first `is`, its `on` holds the example.
+    fn pattern_shadows(&mut self, w: &str, rows: &[&'a Table], compiled: &[Option<regex::Regex>]) {
+        for (i, m) in rows.iter().enumerate() {
+            let (Some(example), Some(slot)) = (
+                m.get("example").and_then(Node::as_str),
+                m.get("slot").and_then(Node::as_str),
+            ) else {
+                continue;
+            };
+            let value = m
+                .get("is")
+                .and_then(Node::as_array)
+                .and_then(|a| a.first())
+                .and_then(Node::as_str);
+            let on = m.get("on").and_then(Node::as_str);
+            let holds = |j: usize| {
+                let r = rows[j];
+                let rslot = r.get("slot").and_then(Node::as_str);
+                let given = |s: Option<&str>| match s {
+                    Some(s) if Some(s) == on => Some(example),
+                    Some(s) if s == slot => value,
+                    _ => None,
+                };
+                let pred = if r.get("otherwise").is_some() {
+                    true
+                } else if let Some(is) = r.get("is").and_then(Node::as_array) {
+                    given(rslot).is_some_and(|v| is.iter().any(|x| x.as_str() == Some(v)))
+                } else if let Some(mark) = r.get("mark").and_then(Node::as_str) {
+                    given(rslot).is_some_and(|v| v.starts_with(mark))
+                } else if let Some(p) = r.get("present").and_then(Node::as_bool) {
+                    given(rslot).is_some() == p
+                } else {
+                    false
+                };
+                pred && match (&compiled[j], r.get("on").and_then(Node::as_str)) {
+                    (Some(re), ron) => given(ron).is_some_and(|t| re.is_match(t)),
+                    (None, _) => r.get("pattern").is_none(),
+                }
+            };
+            if let Some(first) = (0..i).find(|&j| holds(j)) {
+                self.error(
+                    "K16",
+                    format!("{w}.match[{i}]"),
+                    format!("match[{first}] se cumple antes con su ejemplo: esta fila no se cumple nunca"),
+                );
+            }
         }
     }
 

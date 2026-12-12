@@ -49,24 +49,82 @@ pub enum Target {
     Gap(&'static str),
 }
 
-/// A `match` row: the slot it tests (none for `otherwise`), its predicate, and where it leads.
+/// A `match` row: the slot it tests (none for `otherwise`), its predicate, and where it leads. A row may also hold a
+/// `pattern` on the text of the slot `on`: the template of a foreign error, as the inventory of its pinned version
+/// gives it, whose groups give the `params` they name, in order (a template is matched whole, never read for meaning).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Match {
     /// The slot of the discriminator.
     pub slot: Option<&'static str>,
     /// The predicate.
     pub when: When,
+    /// The slot whose text `pattern` is matched against.
+    pub on: Option<&'static str>,
+    /// The template, as a regular expression matched whole.
+    pub pattern: Option<&'static str>,
+    /// The parameters its groups give, in order.
+    pub params: &'static [&'static str],
     /// Its `condition` or its `gap`.
     pub target: Target,
+}
+
+/// A `match` row with a pattern, as the inventory gave it: what the slot holds, an example of the text, and the
+/// values its groups give. The generator writes them; a test puts each through [`decide_with`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Example {
+    /// The row of `MATCH` it is for.
+    pub row: usize,
+    /// The value of the row's slot (its first `is`).
+    pub slot: &'static str,
+    /// The example of the text.
+    pub text: &'static str,
+    /// The parameters the row gives for it.
+    pub params: &'static [(&'static str, &'static str)],
 }
 
 /// The target of the first row that holds, given the value of each slot; none when no row holds (the codec says
 /// so: it does not guess, CT10).
 #[must_use]
 pub fn decide<'a>(rows: &[Match], slot: impl Fn(&str) -> Option<Value<'a>>) -> Option<Target> {
-    rows.iter()
-        .find(|row| row.when.holds(row.slot.and_then(&slot)))
-        .map(|row| row.target)
+    decide_with(rows, slot).map(|(target, _)| target)
+}
+
+/// [`decide`], with the values the groups of the row's pattern gave, by the parameter each names.
+#[must_use]
+pub fn decide_with<'a>(
+    rows: &[Match],
+    slot: impl Fn(&str) -> Option<Value<'a>>,
+) -> Option<(Target, Vec<(&'static str, String)>)> {
+    rows.iter().find_map(|row| {
+        if !row.when.holds(row.slot.and_then(&slot)) {
+            return None;
+        }
+        let Some(pattern) = row.pattern else {
+            return Some((row.target, Vec::new()));
+        };
+        let Some(Value::Text(text)) = row.on.and_then(&slot) else {
+            return None;
+        };
+        let captures = compiled(pattern).captures(text)?;
+        let values = row
+            .params
+            .iter()
+            .enumerate()
+            .filter_map(|(i, name)| captures.get(i + 1).map(|m| (*name, m.as_str().to_owned())))
+            .collect();
+        Some((row.target, values))
+    })
+}
+
+/// A pattern of a generated table, compiled once. The generator compiled each already, and refuses one that does not.
+fn compiled(pattern: &'static str) -> regex::Regex {
+    static CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<&'static str, regex::Regex>>> =
+        std::sync::LazyLock::new(Default::default);
+    let mut cache = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    cache
+        .entry(pattern)
+        .or_insert_with(|| regex::Regex::new(pattern).expect("the generator compiled every pattern"))
+        .clone()
 }
 
 /// A `project` row: the slot it gives a value to, the part of the capsule it tests (none for `otherwise`), its

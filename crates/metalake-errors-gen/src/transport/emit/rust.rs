@@ -96,6 +96,9 @@ fn uses(b: &Boundary) -> Option<String> {
     if !b.matches.is_empty() {
         uses.extend(["Match", "Target"]);
     }
+    if b.matches.iter().any(|m| m.pattern.is_some() && m.example.is_some()) {
+        uses.push("Example");
+    }
     if !b.projects.is_empty() {
         uses.push("Project");
     }
@@ -200,16 +203,20 @@ fn match_table(b: &Boundary) -> String {
                 Target::Condition(c) => format!("Target::Condition({c:?})"),
                 Target::Gap(g) => format!("Target::Gap({g:?})"),
             };
+            let params: Vec<String> = m.params.iter().map(|p| format!("{p:?}")).collect();
             format!(
-                "Match {{ slot: {}, when: {}, target: {target} }}",
+                "Match {{ slot: {}, when: {}, on: {}, pattern: {}, params: &[{}], target: {target} }}",
                 some(m.slot.as_ref()),
-                when(&m.pred)
+                when(&m.pred),
+                some(m.on.as_ref()),
+                some(m.pattern.as_ref()),
+                params.join(", ")
             )
         })
         .collect();
     format!(
         "/// `[[boundary.{}.match]]`, in order: the first that holds wins.
-pub const MATCH: [Match; {}] = [{}];
+pub static MATCH: [Match; {}] = [{}];
 ",
         b.id,
         rows.len(),
@@ -261,6 +268,46 @@ pub const LOSS: [&str; {}] = [{}];
     )
 }
 
+/// `EXAMPLES`: per row with a pattern, its example and the values its groups give, as the generator's own reading of
+/// the pattern finds them. A test puts each through the codec's reader: the two must agree.
+fn example_table(b: &Boundary) -> Option<String> {
+    let rows: Vec<String> = b
+        .matches
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| {
+            let (pattern, example) = (m.pattern.as_ref()?, m.example.as_ref()?);
+            let slot = match &m.pred {
+                Pred::Is(values) => match values.first()? {
+                    Lit::Text(t) => t.clone(),
+                    Lit::Integer(n) => n.to_string(),
+                },
+                _ => String::new(),
+            };
+            let caps = regex::Regex::new(pattern).ok()?.captures(example)?;
+            let params: Vec<String> = m
+                .params
+                .iter()
+                .enumerate()
+                .filter_map(|(k, p)| caps.get(k + 1).map(|v| format!("({p:?}, {:?})", v.as_str())))
+                .collect();
+            Some(format!(
+                "Example {{ row: {i}, slot: {slot:?}, text: {example:?}, params: &[{}] }}",
+                params.join(", ")
+            ))
+        })
+        .collect();
+    (!rows.is_empty()).then(|| {
+        format!(
+            "/// The examples of the rows with a pattern, and what their groups give.
+pub static EXAMPLES: [Example; {}] = [{}];
+",
+            rows.len(),
+            rows.join(", ")
+        )
+    })
+}
+
 /// The file of one boundary, or none when the contract gives it no table.
 fn boundary(c: &Contract, b: &Boundary) -> Option<String> {
     let std = c.standard(&b.standard)?;
@@ -272,6 +319,7 @@ fn boundary(c: &Contract, b: &Boundary) -> Option<String> {
     if !b.matches.is_empty() {
         items.push(match_table(b));
     }
+    items.extend(example_table(b));
     items.extend(project_table(std, b));
     if !b.loss.is_empty() {
         items.push(loss_table(b));

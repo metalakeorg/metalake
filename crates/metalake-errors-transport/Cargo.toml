@@ -21,6 +21,7 @@ python-embed = ["python", "pyo3/auto-initialize"]
 
 [dependencies]
 metalake-errors = { path = "../metalake-errors" }
+regex = "1"
 serde_json.workspace = true
 datafusion-common = { version = "55.2", default-features = false, optional = true }
 arrow-schema = { workspace = true, optional = true }

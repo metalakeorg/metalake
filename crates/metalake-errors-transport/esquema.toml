@@ -75,7 +75,7 @@ foreign_keys = [
 [table.match]
 path = "boundary.*.match[]"
 primary_key = ["boundary", "#"]
-fields = { slot = "ref:slot", is = "list<text|integer>", mark = "text", present = "boolean", otherwise = "boolean", condition = "ref:condition", gap = "ref:gap" }
+fields = { slot = "ref:slot", is = "list<text|integer>", mark = "text", present = "boolean", otherwise = "boolean", on = "ref:slot", pattern = "text", params = "list<text>", example = "text", condition = "ref:condition", gap = "ref:gap" }
 one_of = [["is", "mark", "present", "otherwise"], ["condition", "gap"]]
 foreign_keys = [
   { fields = ["slot"], reference = "slot", scope = "discriminator" },
@@ -170,5 +170,6 @@ K7 = "toda fila definida se cita: cada standard lo usa una frontera; cada slot, 
 K11 = "los match de una frontera son predicados, no prosa: cada uno tiene exactamente un predicado (is, mark, present u otherwise) y un destino (condition o gap); prueba una ranura de su discriminator; los valores de is tienen el shape de la ranura; mark solo en una ranura de texto; otherwise es el último y no hay dos match iguales"
 K13 = "una proyección de salida es total y cerrada: cada fila da exactamente una ranura de su estándar que su códec encode escribe; prueba una parte que el códec lleva, de las cinco que tienen valores cerrados (condition.name, condition.kind, condition.retry, condition.class, condition.http), con valores de esa parte; el valor tiene el shape de la ranura; por cada ranura, otherwise es la última fila, o los is de una parte cerrada cubren todos sus valores; no hay dos filas iguales"
 K14 = "en un códec, una parte va a una ranura o, si la ranura es json (un contenedor), a un miembro suyo: «ranura.miembro»; el orden de las filas de un códec es el orden del cable (G4)"
+K16 = "un match con pattern lee la plantilla de un error ajeno entera (^…$), tal como la da el inventario de su versión fijada: en la ranura de texto on de su discriminator; compila y encaja con su example; tiene un grupo por cada nombre de params, cada uno un parámetro que su condición declara, y da los obligatorios; ninguna fila anterior se cumple con su example"
 K15 = "budget es un número positivo de bytes, solo en una ranura de texto, json o lista que escribe algún códec encode (G2)"
 K12 = "cada clave del fichero es una palabra del glosario, el id de una ranura de un estándar, el id de una frontera o de un hueco o el nombre de una condición"

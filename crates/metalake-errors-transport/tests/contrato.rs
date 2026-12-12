@@ -40,9 +40,21 @@ fn rows(boundary: &str) -> Vec<Match> {
                 (None, Some(g)) => Target::Gap(text(g)),
                 _ => panic!("a row leads to a condition or a gap"),
             };
+            let params: Vec<&'static str> = row
+                .get("params")
+                .and_then(Item::as_array)
+                .map(|a| {
+                    a.iter()
+                        .map(|v| &*Box::leak(v.as_str().expect("text").to_owned().into_boxed_str()))
+                        .collect()
+                })
+                .unwrap_or_default();
             Match {
                 slot: row.get("slot").map(text),
                 when,
+                on: row.get("on").map(text),
+                pattern: row.get("pattern").map(text),
+                params: Box::leak(params.into_boxed_slice()),
                 target,
             }
         })

@@ -13,9 +13,12 @@ pub const MARK: &str = "metalake-raw ";
 pub const BUDGET: usize = 8192;
 
 /// `[[boundary.arroyo.match]]`, in order: the first that holds wins.
-pub const MATCH: [Match; 1] = [Match {
+pub static MATCH: [Match; 1] = [Match {
     slot: None,
     when: When::Otherwise,
+    on: None,
+    pattern: None,
+    params: &[],
     target: Target::Condition("PIPELINE_ENGINE_FAILED"),
 }];
 
