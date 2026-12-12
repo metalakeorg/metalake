@@ -120,7 +120,11 @@ fn newer_catalog_refused() {
 
     let refused = run(&dir, &["migrate"]);
     assert_eq!(refused.status.code(), Some(1));
-    assert!(text(&refused.stderr).contains("newer"), "{}", text(&refused.stderr));
+    assert!(
+        text(&refused.stderr).contains("PROTOCOL_VERSION_MISMATCH"),
+        "{}",
+        text(&refused.stderr)
+    );
 
     // It touched nothing.
     postgres(&format!(
@@ -247,7 +251,7 @@ fn maintain_ref_and_table_filter() {
     assert_eq!(every, ["main", "dev"]);
 
     let tag = run(&dir, &["maintain", "compact", "--ref", "q3"]);
-    assert_eq!(tag.status.code(), Some(1));
+    assert_eq!(tag.status.code(), Some(2));
     let wide = run(&dir, &["maintain", "expire", "--table", "db.t"]);
     assert_eq!(wide.status.code(), Some(2));
     let all = run(&dir, &["maintain", "--ref", "dev"]);
@@ -269,6 +273,6 @@ fn retain_validates_policy() {
     assert_eq!(run(&dir, &["retain", "main", "--max-age", "é"]).status.code(), Some(2));
     assert_eq!(
         run(&dir, &["retain", "nothing", "--max-age", "1d"]).status.code(),
-        Some(1)
+        Some(2)
     );
 }

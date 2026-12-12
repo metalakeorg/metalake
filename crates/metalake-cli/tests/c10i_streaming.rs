@@ -315,7 +315,7 @@ fn ingest_version_going_back_refused() {
     let output = ingest_slowly(&dir, &args, &[("{\"k\": 10}", pause), ("{\"k\": 9}", pause)]);
     assert!(!output.status.success());
     assert!(
-        text(&output.stderr).contains("do not go back"),
+        text(&output.stderr).contains("STALE_IDEMPOTENCY_VERSION"),
         "{}",
         text(&output.stderr)
     );

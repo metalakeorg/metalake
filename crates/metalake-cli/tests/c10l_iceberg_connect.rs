@@ -98,7 +98,11 @@ fn connect_refuses_bad_names() {
         .output()
         .unwrap();
     assert!(!bad.status.success());
-    assert!(text(&bad.stderr).contains("catalog's name"), "{}", text(&bad.stderr));
+    assert!(
+        text(&bad.stderr).contains("INVALID_ENGINE_CATALOG_NAME"),
+        "{}",
+        text(&bad.stderr)
+    );
 }
 
 /// For a server elsewhere (`--uri`): the profile names it and starts nothing here, bearing the token that server was
@@ -135,7 +139,7 @@ fn connect_profile_for_a_server_elsewhere() {
         text(&without.stdout)
     );
     assert!(
-        text(&without.stderr).contains("does not write it"),
+        text(&without.stderr).contains("read only, variable METALAKE_ICEBERG_TOKEN"),
         "{}",
         text(&without.stderr)
     );

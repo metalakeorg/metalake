@@ -96,7 +96,7 @@ async fn rest9_on_commit_missing_table_refuses_all() {
         .on_commit("main", &["db.a", "db.nowhere"])
         .await
         .unwrap_err();
-    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Failed);
+    assert_eq!(refused.condition().kind(), metalake_errors::Kind::Usage);
     let r = &refused;
     assert_eq!(r.condition().name(), "TABLE_NOT_FOUND.IN_TABLE_LIST");
     assert_eq!(r.param("table").as_deref(), Some("db.nowhere"));

@@ -38,7 +38,7 @@ fn log_order() {
     assert_eq!(log(&dir, &["--limit", "1"]).len(), 1);
     assert_eq!(log(&dir, &["--limit", "1"])[0], all[0]);
     assert_eq!(run(&dir, &["log", "--limit", "-1"]).status.code(), Some(2));
-    assert_eq!(run(&dir, &["log", "nothing"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["log", "nothing"]).status.code(), Some(2));
 
     // For a person, under the same columns.
     let text = ok(&dir, &["log", "--format", "csv"]);
@@ -104,6 +104,6 @@ fn log_table_filter() {
 
     // `plain` is now a name, `default.default.plain` (I7): an empty part is what is malformed.
     assert_eq!(run(&dir, &["log", "--table", "db..u"]).status.code(), Some(2));
-    assert_eq!(run(&dir, &["log", "--table", "plain"]).status.code(), Some(1));
-    assert_eq!(run(&dir, &["log", "--table", "db.none"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["log", "--table", "plain"]).status.code(), Some(2));
+    assert_eq!(run(&dir, &["log", "--table", "db.none"]).status.code(), Some(2));
 }

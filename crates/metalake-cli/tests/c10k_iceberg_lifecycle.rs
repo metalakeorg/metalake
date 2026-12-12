@@ -119,7 +119,7 @@ fn stop_external_lake_keeps_server() {
     // The lake's Postgres is not its own: `metalake stop` is refused, and stops nothing.
     let output = common::metalake(&dir).arg("stop").output().unwrap();
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("no Postgres of its own"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("LOCAL_POSTGRES_NOT_FOUND"));
     assert!(answers(&running), "its Iceberg server still runs");
     assert!(stop(&dir));
 }

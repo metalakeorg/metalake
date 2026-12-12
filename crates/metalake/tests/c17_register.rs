@@ -392,7 +392,10 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     let own = register_schema(&main, &storage, &schema("/wh/hive/curated.db/clientes")).await;
     let own = own.unwrap_err();
     let report = &own;
-    assert_eq!(report.condition().name(), "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT");
+    assert_eq!(
+        report.condition().name(),
+        "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT"
+    );
     assert_eq!(report.param("path").as_deref(), Some("000000_0"), "files of its own");
     Ok(())
 }

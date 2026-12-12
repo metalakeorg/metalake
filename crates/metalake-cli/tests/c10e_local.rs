@@ -164,7 +164,7 @@ fn init_validates_warehouse() {
     assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0, "the check leaves nothing");
 
     let again = run(&lake.0, &["init", "./lake"]);
-    assert_eq!(again.status.code(), Some(1));
+    assert_eq!(again.status.code(), Some(2));
     assert!(ok(&lake.0, &["status"]).contains(&url), "the first still stands");
 
     // A store that cannot be written is said at once, with no cluster and no file left.
@@ -174,7 +174,7 @@ fn init_validates_warehouse() {
     let refused = run(&bad, &["init", "./lake", &file_url(&blocked)]);
     assert_eq!(refused.status.code(), Some(1));
     assert!(
-        text(&refused.stderr).contains("cannot be written"),
+        text(&refused.stderr).contains("WAREHOUSE_PROBE_FAILED"),
         "{}",
         text(&refused.stderr)
     );
@@ -193,8 +193,12 @@ fn stop_refuses_external_postgres() {
     let dir = directory();
     fs::write(dir.join("metalake.toml"), "postgres = \"host=nowhere\"\n").unwrap();
     let refused = run(&dir, &["stop"]);
-    assert_eq!(refused.status.code(), Some(1));
-    assert!(text(&refused.stderr).contains("no Postgres of its own"));
+    assert_eq!(refused.status.code(), Some(2));
+    assert!(
+        text(&refused.stderr).contains("LOCAL_POSTGRES_NOT_FOUND"),
+        "{}",
+        text(&refused.stderr)
+    );
 
     let empty = directory();
     let without = run(&empty, &["init", "postgresql://u@h/db"]);

@@ -56,7 +56,7 @@ fn merge_branch() {
 
     // A tag is no branch.
     ok(&dir, &["tag", "create", "q3"]);
-    assert_eq!(run(&dir, &["merge", "q3"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["merge", "q3"]).status.code(), Some(2));
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn merge_conflict_exit_code() {
         assert!(refused.stdout.is_empty(), "{args:?}");
         let failure: Value = serde_json::from_slice(&refused.stderr).unwrap();
         assert_eq!(failure["kind"], "conflict", "{args:?}");
-        assert_eq!(failure["params"]["rule"], "MRG-5", "{args:?}: {failure}");
+        assert!(ruled(&failure, "MRG-5"), "{args:?}: {failure}");
     }
     assert_eq!(rows(&dir, "main", "db.t"), "k\n7\n");
 }
@@ -155,10 +155,10 @@ fn merge_selected_table() {
 
     // `plain` is now a name, `default.default.plain` (I7): an empty part is what is malformed.
     assert_eq!(run(&dir, &["merge", "dev", "--table", "db..t"]).status.code(), Some(2));
-    assert_eq!(run(&dir, &["merge", "dev", "--table", "plain"]).status.code(), Some(1));
+    assert_eq!(run(&dir, &["merge", "dev", "--table", "plain"]).status.code(), Some(2));
     assert_eq!(
         run(&dir, &["merge", "dev", "--table", "db.nothing"]).status.code(),
-        Some(1)
+        Some(2)
     );
 }
 
@@ -176,10 +176,17 @@ fn mrg7_cross_table_commit_requires_split() {
     let refused = run(&dir, &["merge", "dev", "--table", "db.t", "--format", "json"]);
     assert_eq!(refused.status.code(), Some(3), "{}", text(&refused.stderr));
     let failure: Value = serde_json::from_slice(&refused.stderr).unwrap();
-    assert_eq!(failure["params"]["rule"], "MRG-7", "{failure}");
+    assert!(ruled(&failure, "MRG-7"), "{failure}");
     assert_eq!(rows(&dir, "main", "db.t"), "k\n1\n2\n");
 
     answer(&dir, &["merge", "dev", "--table", "db.t", "--split"]);
     assert_eq!(rows(&dir, "main", "db.t"), "k\n1\n2\n3\n");
     assert_eq!(rows(&dir, "main", "db.u"), "k\n1\n");
+}
+
+/// Whether a failure's problem carries `rule` as the protocol said it: among its frames.
+fn ruled(failure: &Value, rule: &str) -> bool {
+    failure["frames"]
+        .as_array()
+        .is_some_and(|frames| frames.iter().any(|f| f["value"] == rule))
 }

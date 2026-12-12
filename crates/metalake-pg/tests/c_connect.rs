@@ -59,7 +59,7 @@ async fn verify_full_checks_the_name() {
 
     let by_address = format!("host={address} port={port} user=postgres sslmode=verify-full sslrootcert={ca}");
     let refused = connect(&by_address).await.unwrap_err();
-    assert!(refused.contains("NotValidForName"), "{refused}");
+    assert!(refused.contains("not valid for name"), "{refused}");
 }
 
 #[tokio::test]
