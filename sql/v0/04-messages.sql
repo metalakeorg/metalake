@@ -512,7 +512,7 @@ create function @schema@.condition_template(condition text) returns text languag
     when 'PYTHON_LIBRARY_NOT_INSTALLED.MISSING' then 'python library <library> not installed (missing)[, operation <operation>][, extra <extra>][, expected <expected>][, value <value>]'
     when 'PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD' then 'python library <library> not installed (too old)[, operation <operation>][, extra <extra>][, expected <expected>][, value <value>]'
     when 'REF_ALREADY_EXISTS' then 'ref already exists[, ref <ref>][, kind <kind>][: <cause>]'
-    when 'REF_ALREADY_EXISTS.DELETED' then 'ref already exists (deleted)[, ref <ref>][, kind <kind>][: <cause>]'
+    when 'REF_ALREADY_EXISTS.DELETED' then 'ref[ <ref>] was deleted, and a ref''s name is never reused[, kind <kind>][: <cause>]'
     when 'REF_DROP_NOT_CONFIRMED' then 'ref <ref> drop not confirmed[, kind <kind>]'
     when 'REF_DROP_NOT_CONFIRMED.CLI' then 'ref <ref> drop not confirmed (cli)[, kind <kind>]'
     when 'REF_DROP_NOT_CONFIRMED.SQL' then 'ref <ref> drop not confirmed (sql)[, kind <kind>]'

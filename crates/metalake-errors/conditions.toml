@@ -4419,7 +4419,7 @@ params = [
 ]
 
 [conditions.REF_ALREADY_EXISTS.sub.DELETED]
-message = "ref already exists (deleted)[, ref <ref>][, kind <kind>][: <cause>]"
+message = "ref[ <ref>] was deleted, and a ref's name is never reused[, kind <kind>][: <cause>]"
 params = []
 
 [conditions.REF_DROP_NOT_CONFIRMED]

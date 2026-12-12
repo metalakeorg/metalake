@@ -6174,9 +6174,13 @@ const CASES: &[Case] = &[
             ("kind", "amount"),
             ("cause", "connection reset: retried, gave up"),
         ],
-        "ref already exists (deleted): ref main, kind amount: connection reset: retried, gave up",
+        "ref main was deleted: and a ref's name is never reused, kind amount: connection reset: retried, gave up",
     ),
-    ("REF_ALREADY_EXISTS.DELETED", &[], "ref already exists (deleted)"),
+    (
+        "REF_ALREADY_EXISTS.DELETED",
+        &[],
+        "ref was deleted: and a ref's name is never reused",
+    ),
     (
         "REF_DROP_NOT_CONFIRMED",
         &[("ref", "main"), ("kind", "amount")],

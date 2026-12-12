@@ -5187,7 +5187,7 @@ create or replace function @schema@.raise_ref_already_exists(
 language plpgsql as $$
 declare
   template text := case reason
-    when 'DELETED' then 'ref already exists (deleted)[, ref <ref>][, kind <kind>][: <cause>]'
+    when 'DELETED' then 'ref[ <ref>] was deleted, and a ref''s name is never reused[, kind <kind>][: <cause>]'
     else 'ref already exists[, ref <ref>][, kind <kind>][: <cause>]'
   end;
 begin
