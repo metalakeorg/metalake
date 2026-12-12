@@ -1,6 +1,6 @@
 -- Generated from conditions.toml and transport.toml by metalake-errors-gen: do not edit.
 -- Boundary: postgres (medium wire, direction inbound, control both_ours, fidelity lossless).
--- Standard: postgres-errorresponse. Discriminator: D, then C.
+-- Standard: postgres-errorresponse. Discriminator: D, then C, then n.
 
 -- AMBIGUOUS_CHANGE_FEED_START: SQLSTATE 22023 · usage · never.
 create or replace function @schema@.raise_ambiguous_change_feed_start("table" text) returns void

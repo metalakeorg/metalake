@@ -1,6 +1,7 @@
 //! The postgres codec, written by hand: an error of Postgres back into a report (CT1). The protocol's own errors
 //! carry the condition's `Raw` in `D` (raised by the generated `raise_<condition>` functions, `sql/raise.sql`) and
-//! come back whole; any other error of Postgres goes through the generated table of its SQLSTATE.
+//! come back whole; any other error of Postgres goes through the generated table of its SQLSTATE and the constraint it
+//! broke.
 
 use metalake_errors::{Cause, Error, Raw};
 use serde_json::Value;
@@ -22,6 +23,8 @@ pub enum Failure<'a> {
         message: &'a str,
         /// `D`: the detail.
         detail: Option<&'a str>,
+        /// `n`: the constraint a 23xxx broke, when there is one.
+        constraint: Option<&'a str>,
     },
     /// The connection was lost.
     Closed(Cause),
@@ -39,6 +42,7 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
             sqlstate,
             message,
             detail,
+            constraint,
         } => {
             if let Some(raw) = detail.and_then(raw_of) {
                 let condition = Error::decode(&raw).unwrap_or_else(|_| unknown(&raw));
@@ -49,8 +53,12 @@ pub fn decode(failure: Failure<'_>) -> Result<Inbound, Undecoded> {
                 }
                 return Ok(Inbound::Report(report));
             }
-            let target = decide(&MATCH, |slot| (slot == "C").then_some(Slot::Text(sqlstate)))
-                .ok_or_else(|| unforeseen("postgres"))?;
+            let target = decide(&MATCH, |slot| match slot {
+                "C" => Some(Slot::Text(sqlstate)),
+                "n" => constraint.map(Slot::Text),
+                _ => None,
+            })
+            .ok_or_else(|| unforeseen("postgres"))?;
             let mut values = vec![
                 ("postgres_sqlstate", sqlstate.to_owned()),
                 ("cause", message.to_owned()),

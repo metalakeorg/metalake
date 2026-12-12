@@ -16,6 +16,7 @@ pub fn postgres(error: tokio_postgres::Error) -> Report {
             sqlstate: db.code().code(),
             message: db.message(),
             detail: db.detail(),
+            constraint: db.constraint(),
         }),
         None => decode(Failure::Closed(Cause::of(error))),
     };

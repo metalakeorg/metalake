@@ -129,6 +129,7 @@ fn postgres_raw_in_detail_comes_back_whole() {
         sqlstate: "55000",
         message: "cannot drop ref main",
         detail: Some(r#"{"condition": "CANNOT_DROP_REF", "params": {"ref": "main"}}"#),
+        constraint: None,
     })
     .expect("decodes");
     let r = report(inbound);
@@ -145,6 +146,7 @@ fn postgres_own_errors_are_their_reserve_conditions() {
         sqlstate: "23505",
         message: "duplicate key value violates unique constraint \"ref_name_key\"",
         detail: Some("Key (name)=(dev) already exists."),
+        constraint: None,
     })
     .expect("decodes");
     let r = report(inbound);
@@ -154,6 +156,7 @@ fn postgres_own_errors_are_their_reserve_conditions() {
         sqlstate: "40001",
         message: "could not serialize access due to concurrent update",
         detail: None,
+        constraint: None,
     })
     .expect("decodes");
     let r = report(serialization);
@@ -163,6 +166,7 @@ fn postgres_own_errors_are_their_reserve_conditions() {
             sqlstate: "40001",
             message: "metalake conflict: the file was removed",
             detail: Some("CMT-7"),
+            constraint: None,
         })
         .expect("decodes"),
     );
@@ -189,6 +193,7 @@ fn postgres_unknown_raw_is_kept() {
         sqlstate: "55000",
         message: "x",
         detail: Some(r#"{"condition": "CANNOT_DROP_EVERYTHING", "params": {}}"#),
+        constraint: None,
     });
     let r = report(decoded.expect("decodes"));
     assert_eq!(r.condition().name(), "UNKNOWN_CONDITION");

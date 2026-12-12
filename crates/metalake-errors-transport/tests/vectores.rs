@@ -100,6 +100,7 @@ fn every_vector_of_a_rust_boundary_holds() {
                 sqlstate: get("C"),
                 message: get("M"),
                 detail: Some(get("D")),
+                constraint: None,
             });
             match inbound {
                 Ok(Inbound::Report(r)) => {

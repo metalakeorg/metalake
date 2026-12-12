@@ -400,6 +400,7 @@ is = ["SQL::ParserError"]
 condition = "INVALID_STATEMENT_SYNTAX"
 
 
+
 # >>> generado por reglas-frontera.py desde frontera-datafusion.json (912 plantillas, 8 variantes): no editar
 
 [[boundary.datafusion.match]]
@@ -8815,7 +8816,7 @@ direction = "inbound"
 control = "both_ours"
 fidelity = "lossless"
 standard = "postgres-errorresponse"
-discriminator = ["D", "C"]
+discriminator = ["D", "C", "n"]
 loss = []
 
 [boundary.postgres.encode]
@@ -8830,10 +8831,44 @@ raw = "D"
 # the raw object of D carries with the condition.
 "frames.object" = "C"
 
+# >>> generado por reglas-frontera.py desde frontera-postgres.json (7 filas, 28 valores): no editar
+
+[[boundary.postgres.match]]
+slot = "n"
+is = ["ref_name_key"]
+condition = "REF_ALREADY_EXISTS"
+
+[[boundary.postgres.match]]
+slot = "n"
+is = ["namespace_live"]
+condition = "POSTGRES_SERIALIZATION_FAILED"
+
 [[boundary.postgres.match]]
 slot = "C"
-is = ["40001", "40P01"]
+is = ["40000", "40001", "40P01", "72000"]
 condition = "POSTGRES_SERIALIZATION_FAILED"
+
+[[boundary.postgres.match]]
+slot = "C"
+is = ["08000", "08001", "08003", "08004", "08006", "08007", "08P01", "40003", "57P01", "57P02", "57P04", "57P05"]
+condition = "POSTGRES_CONNECTION_LOST"
+
+[[boundary.postgres.match]]
+slot = "C"
+is = ["28000", "28P01", "3D000", "57P03"]
+condition = "POSTGRES_CONNECT_FAILED"
+
+[[boundary.postgres.match]]
+slot = "C"
+is = ["53000", "53100", "53200", "53300", "53400"]
+condition = "RESOURCES_EXHAUSTED"
+
+[[boundary.postgres.match]]
+slot = "C"
+is = ["42501"]
+condition = "PERMISSION_DENIED"
+# <<< generado
+
 
 [[boundary.postgres.match]]
 slot = "C"

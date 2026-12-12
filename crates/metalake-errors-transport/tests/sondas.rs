@@ -92,6 +92,7 @@ fn cases() -> Vec<(u64, Report)> {
                 sqlstate: "55000",
                 message: "cannot drop ref main",
                 detail: Some(&drop),
+                constraint: None,
             })),
         ));
     }
@@ -105,6 +106,7 @@ fn cases() -> Vec<(u64, Report)> {
             sqlstate: "42P07",
             message: "",
             detail: Some(&exists),
+            constraint: None,
         })),
     ));
     let untracked = d("COMMIT_TIME_NOT_TRACKED", &[("postgres", "lake")]);
@@ -114,6 +116,7 @@ fn cases() -> Vec<(u64, Report)> {
             sqlstate: "0A000",
             message: "",
             detail: Some(&untracked),
+            constraint: None,
         })),
     ));
     // a foreign library: the driver cannot connect
@@ -163,6 +166,7 @@ fn the_legacy_probes_arrive_as_their_condition() {
         sqlstate: "23505",
         message: "duplicate key",
         detail: None,
+        constraint: None,
     });
     let Ok(Inbound::Report(unique)) = unique else {
         panic!("{unique:?}")
