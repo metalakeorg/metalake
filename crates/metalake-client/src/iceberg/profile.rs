@@ -151,7 +151,7 @@ pub struct Target {
     /// The ref the engine is on (I6): a ref's name, which it stays on; `session:<id>`, a session, whose ref it follows
     /// request by request; none for `main`.
     pub on: Option<String>,
-    /// The catalog of the lake the engine sees (I7), whose schemas are its namespaces: none for `default`.
+    /// The catalog of the lake the engine sees (I7), whose schemas are its namespaces: none for `workspace`.
     pub catalog: Option<String>,
 }
 

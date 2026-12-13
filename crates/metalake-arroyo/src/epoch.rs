@@ -163,10 +163,7 @@ mod tests {
         stored["version"] = json!(3);
         let error = SinkEpoch::from_bytes(&serde_json::to_vec(&stored).unwrap()).unwrap_err();
         assert!(error.is("INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD"), "{error}");
-        assert!(
-            error.param("value").as_deref() == Some("3"),
-            "{error:?}"
-        );
+        assert!(error.param("value").as_deref() == Some("3"), "{error:?}");
     }
 
     #[test]

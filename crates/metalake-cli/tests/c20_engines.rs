@@ -563,7 +563,7 @@ fn a_flink_named_and_checked_end_to_end() {
             serde_json::from_str(stdout.lines().last().expect(&stdout)).unwrap()
         };
         // `default` is a word Flink's SQL keeps: quoted.
-        let count = "using flink_test select count(*) as n from `default`.db.t";
+        let count = "using flink_test select count(*) as n from `workspace`.db.t";
 
         // Read by the name MetaLake gives it, the catalog first.
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 2);
@@ -573,7 +573,7 @@ fn a_flink_named_and_checked_end_to_end() {
             &dir,
             &[
                 "sql",
-                "using flink_test insert into `default`.db.t values (cast(3 as bigint), 'c', cast(2.5 as double))",
+                "using flink_test insert into `workspace`.db.t values (cast(3 as bigint), 'c', cast(2.5 as double))",
             ],
         );
         assert!(inserted.status.success(), "{}\n{}", text(&inserted.stderr), logs());
@@ -585,7 +585,7 @@ fn a_flink_named_and_checked_end_to_end() {
         // On a branch, Flink writes the branch alone.
         let on_dev = format!(
             "create branch dev; use branch dev; \
-             using flink_test insert into `default`.db.t values (cast(4 as bigint), 'd', cast(3.5 as double)); {count}"
+             using flink_test insert into `workspace`.db.t values (cast(4 as bigint), 'd', cast(3.5 as double)); {count}"
         );
         assert_eq!(last(&["sql", &on_dev, "--format", "json"])["n"], 4);
         assert_eq!(last(&["sql", count, "--format", "json"])["n"], 3, "main is as it was");
@@ -596,7 +596,7 @@ fn a_flink_named_and_checked_end_to_end() {
             &[
                 "sql",
                 "using flink_test; SET 'execution.runtime-mode' = 'streaming'; \
-                 select count(*) from `default`.db.t",
+                 select count(*) from `workspace`.db.t",
             ],
         );
         assert!(!streaming.status.success());

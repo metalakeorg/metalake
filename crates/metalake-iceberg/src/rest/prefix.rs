@@ -9,7 +9,7 @@
 //!
 //! Either may go on with `/catalogs/<name>`: the catalog of the lake the client sees, a namespace's first level (I7).
 //! Its namespaces are then the ones in it, from the schema down, as an engine names them: `lake.demo.t`. Without it, the
-//! catalog is `default`.
+//! catalog is `workspace`.
 //!
 //! A request with no prefix is on `main`, in the catalog `workspace`. The prefix is the server's to choose and the client's to use as given:
 //! DuckDB, PyIceberg and Iceberg's Java client join it to their routes without encoding it again. A ref's name, or a
@@ -47,7 +47,7 @@ pub(crate) fn session_prefix(id: &str, catalog: &str) -> String {
     format!("{SESSIONS}/{}{}", utf8_percent_encode(id, SEGMENT), in_catalog(catalog))
 }
 
-/// What a prefix ends with for `catalog`: nothing for `default`.
+/// What a prefix ends with for `catalog`: nothing for `workspace`.
 fn in_catalog(catalog: &str) -> String {
     match catalog == DEFAULT_CATALOG {
         true => String::new(),
