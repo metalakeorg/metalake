@@ -3,6 +3,14 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.12.2
+
+Released on 2026-12-13.
+
+### Fixes
+
+- **`register`: files that carry Parquet field ids keep them.** Were renumbered, and columns could read each other's values. Ids that disagree with the table or between files: `INVALID_REGISTER_FIELD_ID`
+
 ## 0.12.1
 
 Released on 2026-12-13.
