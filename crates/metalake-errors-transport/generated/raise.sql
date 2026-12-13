@@ -5362,6 +5362,47 @@ begin
     )::text;
 end $$;
 
+-- REMOTE_PATH_CREDENTIAL_UNRESOLVED: SQLSTATE 28000 · failed · never. Optional: cause. Subconditions, by `reason`:
+-- NOT_FOUND, FAILED.
+create or replace function @schema@.raise_remote_path_credential_unresolved(
+  credential text,
+  url text,
+  cause text default null,
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'NOT_FOUND' then 'remote path credential <credential> unresolved (not found): url <url>[: <cause>]'
+    when 'FAILED' then 'remote path credential <credential> unresolved (failed): url <url>[: <cause>]'
+    else 'remote path credential <credential> unresolved: url <url>[: <cause>]'
+  end;
+begin
+  if reason is not null and reason not in ('NOT_FOUND', 'FAILED') then
+    raise exception 'REMOTE_PATH_CREDENTIAL_UNRESOLVED has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '28000',
+    message = @schema@.render(template, jsonb_build_object('credential', credential, 'url', url, 'cause', cause)),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'REMOTE_PATH_CREDENTIAL_UNRESOLVED' else 'REMOTE_PATH_CREDENTIAL_UNRESOLVED.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('credential', credential, 'url', url, 'cause', cause))
+    )::text;
+end $$;
+
+-- REMOTE_PATH_READ_ONLY: SQLSTATE 25006 · usage · never.
+create or replace function @schema@.raise_remote_path_read_only(url text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '25006',
+    message = @schema@.render('remote path read only: url <url>', jsonb_build_object('url', url)),
+    detail = jsonb_build_object(
+      'condition', 'REMOTE_PATH_READ_ONLY',
+      'params', jsonb_strip_nulls(jsonb_build_object('url', url))
+    )::text;
+end $$;
+
 -- RESOURCES_EXHAUSTED: SQLSTATE 53000 · failed · call. Optional: cause.
 create or replace function @schema@.raise_resources_exhausted(
   cause text default null

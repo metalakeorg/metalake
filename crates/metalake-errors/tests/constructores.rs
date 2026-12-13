@@ -6835,6 +6835,58 @@ fn every_constructor_builds_its_condition() {
             "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
         ),
         (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+            "remote path credential amount unresolved: url https://engine.example:8443: connection reset: retried, gave up",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+            "remote path credential amount unresolved: url https://engine.example:8443",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .not_found()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+            "remote path credential amount unresolved (not found): url https://engine.example:8443: connection reset: retried, gave up",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .not_found()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+            "remote path credential amount unresolved (not found): url https://engine.example:8443",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .failed()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+            "remote path credential amount unresolved (failed): url https://engine.example:8443: connection reset: retried, gave up",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .failed()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+            "remote path credential amount unresolved (failed): url https://engine.example:8443",
+        ),
+        (
+            RemotePathReadOnly::new("https://engine.example:8443").into(),
+            "REMOTE_PATH_READ_ONLY",
+            "remote path read only: url https://engine.example:8443",
+        ),
+        (
+            RemotePathReadOnly::new("https://engine.example:8443").into(),
+            "REMOTE_PATH_READ_ONLY",
+            "remote path read only: url https://engine.example:8443",
+        ),
+        (
             ResourcesExhausted::new()
                 .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
                 .into(),

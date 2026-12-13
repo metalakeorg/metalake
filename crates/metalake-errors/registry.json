@@ -7143,6 +7143,42 @@
     "partition_field": "identifier!"
    }
   },
+  "REMOTE_PATH_CREDENTIAL_UNRESOLVED": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo",
+   "firma": {
+    "credential": "identifier!",
+    "url": "url!",
+    "cause": "cause"
+   }
+  },
+  "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_READ_ONLY": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "25006",
+   "estado": "activo",
+   "firma": {
+    "url": "url!"
+   }
+  },
   "RESOURCES_EXHAUSTED": {
    "tipo": "condicion",
    "claves": [],

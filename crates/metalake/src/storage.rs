@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use bytes::Bytes;
+use futures_util::future::BoxFuture;
 use futures_util::{StreamExt, TryStreamExt, stream};
 #[cfg(not(feature = "hdfs"))]
 use metalake_errors::BuildFeatureNotEnabled;
@@ -26,6 +27,43 @@ pub struct Listed {
     pub size: u64,
     /// Seconds since it was last written.
     pub age: i64,
+}
+
+/// A prefix of a store outside the warehouse whose files tables may reference and read, never write (a remote path):
+/// `s3://acme/datos/`. Its credential is a reference the lake's host resolves, never a secret.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemotePath {
+    pub id: uuid::Uuid,
+    pub name: String,
+    /// Scheme, authority and prefix, ending in `/`.
+    pub url: String,
+    pub credential: String,
+}
+
+/// What a store under a remote path is opened with: `object_store`'s options (`aws_access_key_id`, `region`…), and
+/// when they stop being valid.
+#[derive(Clone, PartialEq, Eq)]
+pub struct StoreCredential {
+    pub options: Vec<(String, String)>,
+    /// None: they do not expire.
+    pub expires_at: Option<SystemTime>,
+}
+
+impl std::fmt::Debug for StoreCredential {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let keys: Vec<&str> = self.options.iter().map(|(k, _)| k.as_str()).collect();
+        f.debug_struct("StoreCredential")
+            .field("options", &keys)
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
+}
+
+/// Resolves a remote path's credential, a reference the catalog keeps, into what opens its store. The lake's host
+/// implements it: a client from its own configuration, a service from where it keeps its credentials. A credential it
+/// does not know is `REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND`; one it knows and cannot obtain, `.FAILED`.
+pub trait CredentialResolver: Send + Sync + std::fmt::Debug {
+    fn resolve<'a>(&'a self, credential: &'a str, url: &'a str) -> BoxFuture<'a, Result<StoreCredential>>;
 }
 
 /// The store of a location, and the URL prefix of every path in it.

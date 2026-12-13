@@ -6360,6 +6360,58 @@ const CASES: &[Case] = &[
         "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
     ),
     (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+        &[
+            ("credential", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "remote path credential amount unresolved: url https://engine.example:8443: connection reset: retried, gave up",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+        &[("credential", "amount"), ("url", "https://engine.example:8443")],
+        "remote path credential amount unresolved: url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+        &[
+            ("credential", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "remote path credential amount unresolved (not found): url https://engine.example:8443: connection reset: retried, gave up",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+        &[("credential", "amount"), ("url", "https://engine.example:8443")],
+        "remote path credential amount unresolved (not found): url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+        &[
+            ("credential", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "remote path credential amount unresolved (failed): url https://engine.example:8443: connection reset: retried, gave up",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+        &[("credential", "amount"), ("url", "https://engine.example:8443")],
+        "remote path credential amount unresolved (failed): url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_READ_ONLY",
+        &[("url", "https://engine.example:8443")],
+        "remote path read only: url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_READ_ONLY",
+        &[("url", "https://engine.example:8443")],
+        "remote path read only: url https://engine.example:8443",
+    ),
+    (
         "RESOURCES_EXHAUSTED",
         &[("cause", "connection reset: retried, gave up")],
         "resources exhausted: connection reset: retried, gave up",

@@ -1820,6 +1820,21 @@ export interface RegisterPartitionConflict {
   params: { partition_field: string; table: string; expected: string; value: string };
 }
 
+/** `REMOTE_PATH_CREDENTIAL_UNRESOLVED`: remote path credential <credential> unresolved: url <url>[: <cause>] */
+export interface RemotePathCredentialUnresolved {
+  condition:
+    | 'REMOTE_PATH_CREDENTIAL_UNRESOLVED'
+    | 'REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND'
+    | 'REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED';
+  params: { credential: string; url: string; cause?: string };
+}
+
+/** `REMOTE_PATH_READ_ONLY`: remote path read only: url <url> */
+export interface RemotePathReadOnly {
+  condition: 'REMOTE_PATH_READ_ONLY';
+  params: { url: string };
+}
+
 /** `RESOURCES_EXHAUSTED`: resources exhausted[: <cause>] */
 export interface ResourcesExhausted {
   condition: 'RESOURCES_EXHAUSTED';
@@ -2531,6 +2546,8 @@ export type Condition =
   | RefStartNotRetained
   | RegisterFilesNotFound
   | RegisterPartitionConflict
+  | RemotePathCredentialUnresolved
+  | RemotePathReadOnly
   | ResourcesExhausted
   | RetentionOutOfRange
   | RowKeyViolation
@@ -2856,6 +2873,8 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'REF_START_NOT_RETAINED',
   'REGISTER_FILES_NOT_FOUND',
   'REGISTER_PARTITION_CONFLICT',
+  'REMOTE_PATH_CREDENTIAL_UNRESOLVED',
+  'REMOTE_PATH_READ_ONLY',
   'RESOURCES_EXHAUSTED',
   'RETENTION_OUT_OF_RANGE',
   'ROW_KEY_VIOLATION',

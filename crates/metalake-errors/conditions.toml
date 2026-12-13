@@ -4556,6 +4556,40 @@ params = [
   { name = "value", type = "value" },
 ]
 
+[conditions.REMOTE_PATH_CREDENTIAL_UNRESOLVED]
+class = "condition"
+area = "storage"
+sqlstate = "28000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "remote path credential <credential> unresolved: url <url>[: <cause>]"
+params = [
+  { name = "credential", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.REMOTE_PATH_CREDENTIAL_UNRESOLVED.sub.NOT_FOUND]
+message = "remote path credential <credential> unresolved (not found): url <url>[: <cause>]"
+params = []
+
+[conditions.REMOTE_PATH_CREDENTIAL_UNRESOLVED.sub.FAILED]
+message = "remote path credential <credential> unresolved (failed): url <url>[: <cause>]"
+params = []
+
+[conditions.REMOTE_PATH_READ_ONLY]
+class = "condition"
+area = "storage"
+sqlstate = "25006"
+kind = "usage"
+retry = "never"
+http = 403
+message = "remote path read only: url <url>"
+params = [
+  { name = "url", type = "url" },
+]
+
 [conditions.RESOURCES_EXHAUSTED]
 class = "condition"
 area = "engine_internals"

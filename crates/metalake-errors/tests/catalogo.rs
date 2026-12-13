@@ -298,6 +298,8 @@ const EXPECTED: &[&str] = &[
     "REF_START_NOT_RETAINED|condition|refs|22023|usage|never|400|-|RET-6|ref <ref> start not retained: point <point>, parent <parent>|ref:ref_name:r,point:point:r,parent:ref_name:r|",
     "REGISTER_FILES_NOT_FOUND|condition|register|58P01|failed|never|500|-||register files not found: path <path>|path:path:r|",
     "REGISTER_PARTITION_CONFLICT|condition|register|40001|conflict|transaction|409|-||register partition conflict: table <table>, expected <expected>, value <value>, partition field <partition_field>|partition_field:identifier:r,table:qualified_name:r,expected:value:r,value:value:r|",
+    "REMOTE_PATH_CREDENTIAL_UNRESOLVED|condition|storage|28000|failed|never|500|-||remote path credential <credential> unresolved: url <url>[: <cause>]|credential:identifier:r,url:url:r,cause:cause:o|NOT_FOUND=remote path credential <credential> unresolved (not found): url <url>[: <cause>]=;FAILED=remote path credential <credential> unresolved (failed): url <url>[: <cause>]=",
+    "REMOTE_PATH_READ_ONLY|condition|storage|25006|usage|never|403|-||remote path read only: url <url>|url:url:r|",
     "RESOURCES_EXHAUSTED|condition|engine_internals|53000|failed|call|503|-||resources exhausted[: <cause>]|cause:cause:o|",
     "RETENTION_OUT_OF_RANGE|condition|refs|22023|usage|never|400|-||retention out of range: value <value>, expected <expected>, count <count>[, kind <kind>]|value:value:r,expected:value:r,count:number:r,kind:identifier:o|",
     "ROW_KEY_VIOLATION|condition|writes|23000|usage|never|400|-||row <row> key violation[, key <key>][, ref <ref>]|row:number:r,key:list:o,ref:ref_name:o|NULLS=row <row> key violation (nulls)[, key <key>][, ref <ref>]=;DUPLICATES=row <row> key violation (duplicates)[, key <key>][, ref <ref>]=",

@@ -3399,6 +3399,33 @@ class RegisterPartitionConflict(ConflictError):
     class_: ClassVar[str] = "condition"
 
 
+class RemotePathCredentialUnresolved(MetaLakeError):
+    """REMOTE_PATH_CREDENTIAL_UNRESOLVED: remote path credential <credential> unresolved: url <url>[: <cause>]
+
+    SQLSTATE 28000 · failed · never retried · HTTP 500.
+    Subconditions: NOT_FOUND, FAILED.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_CREDENTIAL_UNRESOLVED"
+    sqlstate: ClassVar[str] = "28000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "condition"
+
+
+class RemotePathReadOnly(UsageError):
+    """REMOTE_PATH_READ_ONLY: remote path read only: url <url>
+
+    SQLSTATE 25006 · usage · never retried · HTTP 403.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_READ_ONLY"
+    sqlstate: ClassVar[str] = "25006"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
 class ResourcesExhausted(MetaLakeError):
     """RESOURCES_EXHAUSTED: resources exhausted[: <cause>]
 
@@ -4590,6 +4617,8 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "REF_START_NOT_RETAINED": RefStartNotRetained,
     "REGISTER_FILES_NOT_FOUND": RegisterFilesNotFound,
     "REGISTER_PARTITION_CONFLICT": RegisterPartitionConflict,
+    "REMOTE_PATH_CREDENTIAL_UNRESOLVED": RemotePathCredentialUnresolved,
+    "REMOTE_PATH_READ_ONLY": RemotePathReadOnly,
     "RESOURCES_EXHAUSTED": ResourcesExhausted,
     "RETENTION_OUT_OF_RANGE": RetentionOutOfRange,
     "ROW_KEY_VIOLATION": RowKeyViolation,
@@ -4917,6 +4946,8 @@ __all__ = [
     "RefStartNotRetained",
     "RegisterFilesNotFound",
     "RegisterPartitionConflict",
+    "RemotePathCredentialUnresolved",
+    "RemotePathReadOnly",
     "ResourcesExhausted",
     "RetentionOutOfRange",
     "RowKeyViolation",
