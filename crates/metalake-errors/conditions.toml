@@ -2830,6 +2830,34 @@ params = [
   { name = "from", type = "value", optional = true },
 ]
 
+[conditions.INVALID_REGISTER_FIELD_ID]
+class = "condition"
+area = "register"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+rules = ["ENG-3"]
+message = "invalid register field id: column <column>, value <value>[, expected <expected>][, path <path>]"
+params = [
+  { name = "column", type = "identifier" },
+  { name = "value", type = "value" },
+  { name = "expected", type = "value", optional = true },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.INVALID_REGISTER_FIELD_ID.sub.COLUMN_CONFLICT]
+message = "invalid register field id (column conflict): column <column>, value <value>[, expected <expected>][, path <path>]"
+params = []
+
+[conditions.INVALID_REGISTER_FIELD_ID.sub.ID_CONFLICT]
+message = "invalid register field id (id conflict): column <column>, value <value>[, expected <expected>][, path <path>]"
+params = []
+
+[conditions.INVALID_REGISTER_FIELD_ID.sub.NAME_MISMATCH]
+message = "invalid register field id (name mismatch): column <column>, value <value>[, expected <expected>][, path <path>]"
+params = []
+
 [conditions.INVALID_REGISTER_PARTITION_FIELD]
 class = "condition"
 area = "register"

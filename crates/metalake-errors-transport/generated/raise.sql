@@ -3241,6 +3241,40 @@ begin
     )::text;
 end $$;
 
+-- INVALID_REGISTER_FIELD_ID: SQLSTATE 22023 · usage · never. Optional: expected, path. Subconditions, by `reason`:
+-- COLUMN_CONFLICT, ID_CONFLICT, NAME_MISMATCH.
+create or replace function @schema@.raise_invalid_register_field_id(
+  "column" text,
+  value text,
+  expected text default null,
+  path text default null,
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'COLUMN_CONFLICT' then 'invalid register field id (column conflict): column <column>, value <value>[, expected <expected>][, path <path>]'
+    when 'ID_CONFLICT' then 'invalid register field id (id conflict): column <column>, value <value>[, expected <expected>][, path <path>]'
+    when 'NAME_MISMATCH' then 'invalid register field id (name mismatch): column <column>, value <value>[, expected <expected>][, path <path>]'
+    else 'invalid register field id: column <column>, value <value>[, expected <expected>][, path <path>]'
+  end;
+begin
+  if reason is not null and reason not in ('COLUMN_CONFLICT', 'ID_CONFLICT', 'NAME_MISMATCH') then
+    raise exception 'INVALID_REGISTER_FIELD_ID has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render(template, jsonb_build_object(
+      'column', "column", 'value', value, 'expected', expected, 'path', path
+    )),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'INVALID_REGISTER_FIELD_ID' else 'INVALID_REGISTER_FIELD_ID.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object(
+        'column', "column", 'value', value, 'expected', expected, 'path', path
+      ))
+    )::text;
+end $$;
+
 -- INVALID_REGISTER_PARTITION_FIELD: SQLSTATE 22023 · usage · never. Optional: column, type, value. Subconditions, by
 -- `reason`: MALFORMED, DEPTH_MISMATCH, UNSUPPORTED_TYPE.
 create or replace function @schema@.raise_invalid_register_partition_field(

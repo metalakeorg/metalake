@@ -1983,6 +1983,21 @@ class InvalidRefStart(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidRegisterFieldId(UsageError):
+    """INVALID_REGISTER_FIELD_ID: invalid register field id: column <column>, value <value>[, expected <expected>][, path <path>]
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: COLUMN_CONFLICT, ID_CONFLICT, NAME_MISMATCH.
+    """
+
+    name: ClassVar[str] = "INVALID_REGISTER_FIELD_ID"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("ENG-3",)
+
+
 class InvalidRegisterPartitionField(UsageError):
     """INVALID_REGISTER_PARTITION_FIELD: invalid register partition field <partition_field>[, column <column>][, type <type>][, value <value>]
 
@@ -4470,6 +4485,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_QUERY": InvalidQuery,
     "INVALID_REF_NAME": InvalidRefName,
     "INVALID_REF_START": InvalidRefStart,
+    "INVALID_REGISTER_FIELD_ID": InvalidRegisterFieldId,
     "INVALID_REGISTER_PARTITION_FIELD": InvalidRegisterPartitionField,
     "INVALID_REGISTER_SCHEMA_SOURCE": InvalidRegisterSchemaSource,
     "INVALID_REGISTER_SYNTAX": InvalidRegisterSyntax,
@@ -4796,6 +4812,7 @@ __all__ = [
     "InvalidQuery",
     "InvalidRefName",
     "InvalidRefStart",
+    "InvalidRegisterFieldId",
     "InvalidRegisterPartitionField",
     "InvalidRegisterSchemaSource",
     "InvalidRegisterSyntax",

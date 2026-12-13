@@ -4652,6 +4652,40 @@
     "from": "value"
    }
   },
+  "INVALID_REGISTER_FIELD_ID": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "column": "identifier!",
+    "value": "value!",
+    "expected": "value",
+    "path": "path"
+   }
+  },
+  "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_REGISTER_FIELD_ID.ID_CONFLICT": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
   "INVALID_REGISTER_PARTITION_FIELD": {
    "tipo": "condicion",
    "claves": [

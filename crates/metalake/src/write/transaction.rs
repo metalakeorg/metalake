@@ -13,9 +13,9 @@ use crate::catalog::Ref;
 use crate::error::{Error, Result};
 use crate::partition::Transform;
 use crate::scan::Scan;
-use crate::schema::spec_fields;
+use crate::schema::{spec_fields, spec_fields_keeping_ids};
 use crate::storage::Storage;
-use crate::table::Table;
+use crate::table::{Field, Table};
 use crate::vectors::Deletes;
 use crate::write::alter::{self, TableChange};
 use crate::write::delete::{self, TableDeletes};
@@ -169,9 +169,20 @@ impl Transaction {
     }
 
     /// Creates a table, and answers its id along with the transaction.
-    pub fn create_table(mut self, new: NewTable<'_>) -> Result<(Self, Uuid)> {
-        let id = Uuid::new_v4();
+    pub fn create_table(self, new: NewTable<'_>) -> Result<(Self, Uuid)> {
         let fields = spec_fields(new.schema)?;
+        self.create_table_of(new, fields)
+    }
+
+    /// Creates a table for files that exist already: a field whose column carries a Parquet field id takes it
+    /// ([`spec_fields_keeping_ids`]).
+    pub fn create_table_keeping_field_ids(self, new: NewTable<'_>) -> Result<(Self, Uuid)> {
+        let fields = spec_fields_keeping_ids(new.schema)?;
+        self.create_table_of(new, fields)
+    }
+
+    fn create_table_of(mut self, new: NewTable<'_>, fields: Vec<Field>) -> Result<(Self, Uuid)> {
+        let id = Uuid::new_v4();
         let column = |name: &str, what: &str| {
             fields
                 .iter()

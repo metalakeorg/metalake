@@ -4444,6 +4444,63 @@ fn every_constructor_builds_its_condition() {
             "invalid ref main start",
         ),
         (
+            InvalidRegisterFieldId::new("amount", "x, y: z")
+                .expected("x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .into(),
+            "INVALID_REGISTER_FIELD_ID",
+            "invalid register field id: column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z").into(),
+            "INVALID_REGISTER_FIELD_ID",
+            "invalid register field id: column amount, value x, y: z",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z")
+                .expected("x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .column_conflict()
+                .into(),
+            "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT",
+            "invalid register field id (column conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z")
+                .column_conflict()
+                .into(),
+            "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT",
+            "invalid register field id (column conflict): column amount, value x, y: z",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z")
+                .expected("x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .id_conflict()
+                .into(),
+            "INVALID_REGISTER_FIELD_ID.ID_CONFLICT",
+            "invalid register field id (id conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z").id_conflict().into(),
+            "INVALID_REGISTER_FIELD_ID.ID_CONFLICT",
+            "invalid register field id (id conflict): column amount, value x, y: z",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z")
+                .expected("x, y: z")
+                .path("s3://lake/t/f.parquet")
+                .name_mismatch()
+                .into(),
+            "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH",
+            "invalid register field id (name mismatch): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+        ),
+        (
+            InvalidRegisterFieldId::new("amount", "x, y: z").name_mismatch().into(),
+            "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH",
+            "invalid register field id (name mismatch): column amount, value x, y: z",
+        ),
+        (
             InvalidRegisterPartitionField::new("amount")
                 .column("amount")
                 .r#type("decimal(10,2)")

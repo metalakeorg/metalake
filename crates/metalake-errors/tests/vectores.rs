@@ -4192,6 +4192,66 @@ const CASES: &[Case] = &[
     ),
     ("INVALID_REF_START", &[("ref", "main")], "invalid ref main start"),
     (
+        "INVALID_REGISTER_FIELD_ID",
+        &[
+            ("column", "amount"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+        ],
+        "invalid register field id: column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID",
+        &[("column", "amount"), ("value", "x, y: z")],
+        "invalid register field id: column amount, value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT",
+        &[
+            ("column", "amount"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+        ],
+        "invalid register field id (column conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT",
+        &[("column", "amount"), ("value", "x, y: z")],
+        "invalid register field id (column conflict): column amount, value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID.ID_CONFLICT",
+        &[
+            ("column", "amount"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+        ],
+        "invalid register field id (id conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID.ID_CONFLICT",
+        &[("column", "amount"), ("value", "x, y: z")],
+        "invalid register field id (id conflict): column amount, value x, y: z",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH",
+        &[
+            ("column", "amount"),
+            ("value", "x, y: z"),
+            ("expected", "x, y: z"),
+            ("path", "s3://lake/t/f.parquet"),
+        ],
+        "invalid register field id (name mismatch): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
+    ),
+    (
+        "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH",
+        &[("column", "amount"), ("value", "x, y: z")],
+        "invalid register field id (name mismatch): column amount, value x, y: z",
+    ),
+    (
         "INVALID_REGISTER_PARTITION_FIELD",
         &[
             ("partition_field", "amount"),

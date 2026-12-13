@@ -1083,6 +1083,16 @@ export interface InvalidRefStart {
   params: { ref: string; point?: string; from?: string };
 }
 
+/** `INVALID_REGISTER_FIELD_ID`: invalid register field id: column <column>, value <value>[, expected <expected>][, path <path>] */
+export interface InvalidRegisterFieldId {
+  condition:
+    | 'INVALID_REGISTER_FIELD_ID'
+    | 'INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT'
+    | 'INVALID_REGISTER_FIELD_ID.ID_CONFLICT'
+    | 'INVALID_REGISTER_FIELD_ID.NAME_MISMATCH';
+  params: { column: string; value: string; expected?: string; path?: string };
+}
+
 /** `INVALID_REGISTER_PARTITION_FIELD`: invalid register partition field <partition_field>[, column <column>][, type <type>][, value <value>] */
 export interface InvalidRegisterPartitionField {
   condition:
@@ -2416,6 +2426,7 @@ export type Condition =
   | InvalidQuery
   | InvalidRefName
   | InvalidRefStart
+  | InvalidRegisterFieldId
   | InvalidRegisterPartitionField
   | InvalidRegisterSchemaSource
   | InvalidRegisterSyntax
@@ -2740,6 +2751,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_QUERY',
   'INVALID_REF_NAME',
   'INVALID_REF_START',
+  'INVALID_REGISTER_FIELD_ID',
   'INVALID_REGISTER_PARTITION_FIELD',
   'INVALID_REGISTER_SCHEMA_SOURCE',
   'INVALID_REGISTER_SYNTAX',
