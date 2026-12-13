@@ -13,7 +13,10 @@ fn template(segs: &[Seg], names: &[&str]) -> String {
 }
 
 fn params(ps: &[ParamSpec]) -> String {
-    ps.iter().map(|p| format!("{}:{}:{}", p.name, p.ty, if p.optional { "o" } else { "r" })).collect::<Vec<_>>().join(",")
+    ps.iter()
+        .map(|p| format!("{}:{}:{}", p.name, p.ty, if p.optional { "o" } else { "r" }))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 fn row(s: &Spec) -> String {
