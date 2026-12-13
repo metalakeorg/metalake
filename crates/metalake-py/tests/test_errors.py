@@ -40,7 +40,7 @@ def command(directory, *args):
         (["merge", "dev"], 3, lambda lake: lake.merge("dev"), metalake.ConflictError),
         (["maintain", "expire", "--table", "default.t"], 2, lambda lake: lake.maintain("expire", table="default.t"), metalake.UsageError),
         (["log", "nobody"], 2, lambda lake: lake.log("nobody"), metalake.UsageError),
-        (["sql", "select * from nowhere"], 2, lambda lake: lake.sql("select * from nowhere"), metalake.TableNotFound),
+        (["sql", "select * from nowhere"], 2, lambda lake: lake.sql("select * from nowhere"), metalake.UsageError),
     ],
 )
 def test_exit_code_matches_exception(lake, directory, args, code, call, exception):

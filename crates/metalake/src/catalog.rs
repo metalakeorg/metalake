@@ -324,7 +324,7 @@ impl Catalog {
     /// # Errors
     /// Postgres failure, or the commit refused.
     pub async fn seed(&self) -> Result<bool> {
-        Ok(metalake_pg::seed(self.protocol(), &self.session().await?).await?)
+        metalake_pg::seed(self.protocol(), &self.session().await?).await
     }
 
     pub(crate) fn protocol(&self) -> &Protocol {

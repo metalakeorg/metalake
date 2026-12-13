@@ -296,15 +296,15 @@ mod tests {
 
     #[test]
     fn insert_reads_sources_writes_sink() {
-        let query = "INSERT INTO main.shop.totals \
-                     SELECT o.customer, count(*), sum(o.amount) FROM main.shop.orders o \
+        let query = "INSERT INTO workspace.shop.totals \
+                     SELECT o.customer, count(*), sum(o.amount) FROM workspace.shop.orders o \
                      JOIN shop.customers c ON o.customer = c.id GROUP BY o.customer";
         assert_eq!(
             roles(query),
             [
-                ("main.shop.customers".into(), Role::Source),
-                ("main.shop.orders".into(), Role::Source),
-                ("main.shop.totals".into(), Role::Sink),
+                ("workspace.shop.customers".into(), Role::Source),
+                ("workspace.shop.orders".into(), Role::Source),
+                ("workspace.shop.totals".into(), Role::Sink),
             ]
         );
     }
@@ -316,15 +316,15 @@ mod tests {
             roles(query),
             [
                 ("dev.shop.orders".into(), Role::Source),
-                ("main.default.totals".into(), Role::Sink),
-                ("main.shop.returns".into(), Role::Source),
+                ("workspace.default.totals".into(), Role::Sink),
+                ("workspace.shop.returns".into(), Role::Source),
             ]
         );
-        let nested = names_of(r#"INSERT INTO main."a.b".t SELECT 1"#).unwrap();
+        let nested = names_of(r#"INSERT INTO workspace."a.b".t SELECT 1"#).unwrap();
         assert_eq!(
             nested[0].path.namespace,
-            ["a", "b"],
-            "a schema of several levels is a nested namespace"
+            ["workspace", "a", "b"],
+            "a schema of several levels is a nested namespace, under its catalog"
         );
     }
 
@@ -347,9 +347,9 @@ mod tests {
         assert_eq!(
             roles(query),
             [
-                ("main.shop.customers".into(), Role::Source),
-                ("main.shop.orders".into(), Role::Source),
-                ("main.shop.totals".into(), Role::Sink),
+                ("workspace.shop.customers".into(), Role::Source),
+                ("workspace.shop.orders".into(), Role::Source),
+                ("workspace.shop.totals".into(), Role::Sink),
             ],
             "a CTE's name is not a table"
         );
@@ -360,7 +360,7 @@ mod tests {
         let query = "CREATE TABLE events (id BIGINT) WITH (connector = 'kafka', topic = 'e', type = 'source', \
                      format = 'json'); \
                      INSERT INTO shop.totals SELECT id, count(*) FROM events GROUP BY id";
-        assert_eq!(roles(query), [("main.shop.totals".into(), Role::Sink)]);
+        assert_eq!(roles(query), [("workspace.shop.totals".into(), Role::Sink)]);
     }
 
     #[test]
@@ -369,9 +369,9 @@ mod tests {
         assert_eq!(
             roles(query),
             [
-                ("main.shop.a".into(), Role::Sink),
-                ("main.shop.b".into(), Role::Sink),
-                ("main.shop.x".into(), Role::Source),
+                ("workspace.shop.a".into(), Role::Sink),
+                ("workspace.shop.b".into(), Role::Sink),
+                ("workspace.shop.x".into(), Role::Source),
             ]
         );
     }
@@ -392,8 +392,8 @@ mod tests {
     #[test]
     fn read_and_written_by_two_spellings_refused() {
         for (query, table) in [
-            ("INSERT INTO shop.t SELECT * FROM main.shop.t", "main.shop.t"),
-            ("INSERT INTO t SELECT * FROM main.default.t", "main.default.t"),
+            ("INSERT INTO shop.t SELECT * FROM workspace.shop.t", "workspace.shop.t"),
+            ("INSERT INTO t SELECT * FROM workspace.default.t", "workspace.default.t"),
         ] {
             let refused = names_of(query).unwrap_err();
             let r = refused.downcast_ref::<Report>().expect("a condition");
@@ -408,8 +408,8 @@ mod tests {
         assert_eq!(
             roles(query),
             [
-                ("main.shop.orders".into(), Role::Source),
-                ("main.shop.totals".into(), Role::Sink),
+                ("workspace.shop.orders".into(), Role::Source),
+                ("workspace.shop.totals".into(), Role::Sink),
             ]
         );
     }

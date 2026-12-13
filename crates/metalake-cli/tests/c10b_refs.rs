@@ -138,8 +138,8 @@ fn ref_delete_requires_confirmation() {
 
     assert_eq!(
         run(&dir, &["branch", "create", "dev"]).status.code(),
-        Some(1),
-        "a name is not reused"
+        Some(2),
+        "a name is not reused (BR-3): a wrong use"
     );
     assert_eq!(run(&dir, &["branch", "delete", "main", "--yes"]).status.code(), Some(2));
 }

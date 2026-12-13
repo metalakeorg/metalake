@@ -201,7 +201,7 @@ mod tests {
         let error = SourceProgress::from_bytes(&serde_json::to_vec(&stored).unwrap()).unwrap_err();
         assert!(error.is("INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD"), "{error}");
         assert!(
-            error.param("cause").is_some_and(|c| c.contains("version 2")),
+            error.param("value").as_deref() == Some("2"),
             "{error:?}"
         );
         assert!(SourceProgress::from_bytes(b"not json").is_err());
