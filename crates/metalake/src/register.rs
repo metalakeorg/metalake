@@ -10,12 +10,14 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use arrow_schema::{Field as ArrowField, Schema};
+use std::sync::Arc;
+
+use arrow_schema::{DataType, Field as ArrowField, Fields, Schema};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use metalake_errors::{
-    Cause, ColumnNotFound, ColumnTypeMismatch, InternalErrorWrite, InvalidParquetFile, InvalidRegisterPartitionField,
-    InvalidRegisterSchemaSource, MissingRegisterSource, NameMappingNotFound, RegisterFilesNotFound,
-    RegisterPartitionConflict, UnsupportedRegisterPartition,
+    Cause, ColumnNotFound, ColumnTypeMismatch, InternalErrorWrite, InvalidParquetFile, InvalidRegisterFieldId,
+    InvalidRegisterPartitionField, InvalidRegisterSchemaSource, MissingRegisterSource, NameMappingNotFound,
+    RegisterFilesNotFound, RegisterPartitionConflict, UnsupportedRegisterPartition,
 };
 use parquet::arrow::parquet_to_arrow_schema;
 use parquet::file::metadata::{ParquetMetaData, ParquetMetaDataReader};
@@ -26,7 +28,7 @@ use crate::catalog::Ref;
 use crate::error::{Error, Result};
 use crate::mapping::{self, NameMapping};
 use crate::scan::Scan;
-use crate::schema::{self, spec_fields, spec_type};
+use crate::schema::{self, spec_fields_keeping_ids, spec_type};
 use crate::stats::{self, FileFacts};
 use crate::storage::{Listed, Storage};
 use crate::table::Table;
@@ -331,7 +333,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
         Some(table) => table,
         None => {
             let schema = merged.schema(&partition, source)?;
-            let fields = spec_fields(&schema)?;
+            let fields = spec_fields_keeping_ids(&schema)?;
             let mapping = NameMapping::of_fields(&fields).to_json();
             let partitioning: Vec<(&str, &str)> = partition.iter().map(|(c, _)| (*c, "identity")).collect();
             // The table's namespace and each above it that the ref lacks, in the same commit (NS-2).
@@ -343,7 +345,8 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
                     tx = tx.create_namespace(level);
                 }
             }
-            let (tx, id) = tx.create_table(NewTable {
+            // A column that carries a field id keeps it: it is read by it (ENG-3, step 1).
+            let (tx, id) = tx.create_table_keeping_field_ids(NewTable {
                 namespace: r.namespace,
                 name: r.name,
                 schema: &schema,
@@ -839,6 +842,30 @@ fn check_partitioning(table: &Table, declared: &[(&str, &str)]) -> Result<()> {
 
 /// Whether a file's columns are the table's: each top-level column named by the mapping, of the field's type.
 fn fits_table(table: &Table, mapping: &NameMapping, schema: &Schema) -> std::result::Result<(), Error> {
+    // A column that carries a field id is read by it (ENG-3, step 1), whatever the mapping says: the id must be the
+    // table's field of that name, or of a name it had.
+    for (path, id) in own_ids(schema) {
+        let column = path.join(".");
+        let Some(field) = table.fields().iter().find(|f| f.field_id == id) else {
+            return Err(Error::new(
+                ColumnNotFound::new(column.as_str())
+                    .table(table.name())
+                    .usage("register")
+                    .field_id(),
+            ));
+        };
+        let name = path.last().map(String::as_str).unwrap_or_default();
+        if !mapping
+            .names_of(id)
+            .is_some_and(|names| names.iter().any(|n| n == name))
+        {
+            return Err(Error::new(
+                InvalidRegisterFieldId::new(column.as_str(), id.to_string())
+                    .expected(field.name.as_str())
+                    .name_mismatch(),
+            ));
+        }
+    }
     let mapped = mapping.apply(schema);
     let fields: HashMap<i32, &str> = table.fields().iter().map(|f| (f.field_id, f.ty.as_str())).collect();
     for column in mapped.fields() {
@@ -870,14 +897,38 @@ struct Merged {
     at: HashMap<String, usize>,
     files: usize,
     seen: HashMap<String, usize>,
+    /// The field id each column's path carries in the files that give it one, and the path of each id.
+    ids: HashMap<Vec<String>, i32>,
+    paths: HashMap<i32, Vec<String>>,
 }
 
 impl Merged {
     fn add(&mut self, schema: &Schema) -> std::result::Result<(), Error> {
+        // Each column one id and each id one column, in this file and across the files.
+        let found = own_ids(schema);
+        let mut here: HashMap<i32, &Vec<String>> = HashMap::new();
+        for (path, id) in &found {
+            let refused = |other: &[String]| {
+                InvalidRegisterFieldId::new(path.join(".").as_str(), id.to_string()).expected(other.join(".").as_str())
+            };
+            if let Some(other) = here.insert(*id, path) {
+                return Err(Error::new(refused(other).id_conflict()));
+            }
+            if let Some(known) = self.ids.get(path).filter(|known| *known != id) {
+                return Err(Error::new(
+                    InvalidRegisterFieldId::new(path.join(".").as_str(), id.to_string())
+                        .expected(known.to_string())
+                        .column_conflict(),
+                ));
+            }
+            if let Some(other) = self.paths.get(id).filter(|other| *other != path) {
+                return Err(Error::new(refused(other).id_conflict()));
+            }
+        }
         for column in schema.fields() {
             if let Some(at) = self.at.get(column.name()) {
                 let known = &self.columns[at];
-                if known.data_type() != column.data_type() {
+                if stripped(known.data_type()) != stripped(column.data_type()) {
                     return Err(Error::new(ColumnTypeMismatch::new(
                         column.name().as_str(),
                         column.data_type().to_string(),
@@ -901,6 +952,10 @@ impl Merged {
             }
             *self.seen.entry(column.name().clone()).or_default() += 1;
         }
+        for (path, id) in found {
+            self.paths.insert(id, path.clone());
+            self.ids.insert(path, id);
+        }
         self.files += 1;
         Ok(())
     }
@@ -913,7 +968,7 @@ impl Merged {
             .values()
             .map(|c| {
                 let everywhere = self.seen.get(c.name()) == Some(&self.files);
-                c.clone().with_nullable(c.is_nullable() || !everywhere)
+                identified(c, vec![c.name().clone()], &self.ids).with_nullable(c.is_nullable() || !everywhere)
             })
             .collect();
         for (column, ty) in partition {
@@ -925,6 +980,82 @@ impl Merged {
             return Err(Error::new(RegisterFilesNotFound::new(source)));
         }
         Ok(Schema::new(fields))
+    }
+}
+
+/// The field id of each column of a file that carries one, by its path of names as the specification names them.
+fn own_ids(schema: &Schema) -> Vec<(Vec<String>, i32)> {
+    let mut found = Vec::new();
+    let mut stack: Vec<(Vec<String>, &ArrowField)> = schema
+        .fields()
+        .iter()
+        .map(|f| (vec![f.name().clone()], f.as_ref()))
+        .collect();
+    while let Some((path, field)) = stack.pop() {
+        for (name, child) in schema::children_of(field.data_type()) {
+            let mut under = path.clone();
+            under.push(name);
+            stack.push((under, child));
+        }
+        if let Some(id) = schema::own_id(field) {
+            found.push((path, id));
+        }
+    }
+    found.sort();
+    found
+}
+
+/// A column with the field ids the files give its path and what lies under it, and no other.
+fn identified(field: &ArrowField, path: Vec<String>, ids: &HashMap<Vec<String>, i32>) -> ArrowField {
+    let under = |name: &str| {
+        let mut path = path.clone();
+        path.push(name.to_string());
+        path
+    };
+    let ty = match field.data_type() {
+        DataType::Struct(fs) => DataType::Struct(
+            fs.iter()
+                .map(|c| identified(c, under(c.name()), ids))
+                .collect::<Fields>(),
+        ),
+        DataType::List(e) => DataType::List(Arc::new(identified(e, under("element"), ids))),
+        DataType::LargeList(e) => DataType::LargeList(Arc::new(identified(e, under("element"), ids))),
+        DataType::Map(entries, sorted) => match entries.data_type() {
+            DataType::Struct(kv) if kv.len() == 2 => {
+                let kv = Fields::from(vec![
+                    identified(&kv[0], under("key"), ids),
+                    identified(&kv[1], under("value"), ids),
+                ]);
+                DataType::Map(
+                    Arc::new(entries.as_ref().clone().with_data_type(DataType::Struct(kv))),
+                    *sorted,
+                )
+            }
+            _ => field.data_type().clone(),
+        },
+        other => other.clone(),
+    };
+    let mut metadata = field.metadata().clone();
+    metadata.remove(schema::FIELD_ID);
+    if let Some(id) = ids.get(&path) {
+        metadata.insert(schema::FIELD_ID.to_string(), id.to_string());
+    }
+    field.clone().with_data_type(ty).with_metadata(metadata)
+}
+
+/// A type with no field's metadata in it: two files' columns are of one type whatever ids they carry.
+fn stripped(ty: &DataType) -> DataType {
+    let bare = |f: &ArrowField| {
+        f.clone()
+            .with_data_type(stripped(f.data_type()))
+            .with_metadata(HashMap::new())
+    };
+    match ty {
+        DataType::Struct(fs) => DataType::Struct(fs.iter().map(|f| bare(f)).collect::<Fields>()),
+        DataType::List(e) => DataType::List(Arc::new(bare(e))),
+        DataType::LargeList(e) => DataType::LargeList(Arc::new(bare(e))),
+        DataType::Map(entries, sorted) => DataType::Map(Arc::new(bare(entries)), *sorted),
+        other => other.clone(),
     }
 }
 

@@ -94,6 +94,18 @@ impl NameMapping {
         found
     }
 
+    /// The names the mapping gives field `id`, wherever it lies; none when it does not map it.
+    pub fn names_of(&self, id: i32) -> Option<&[String]> {
+        let mut stack: Vec<&MappedField> = self.0.iter().collect();
+        while let Some(entry) = stack.pop() {
+            if entry.field_id == Some(id) {
+                return Some(&entry.names);
+            }
+            stack.extend(&entry.fields);
+        }
+        None
+    }
+
     /// `schema` with the field ids it lacks, from the mapping, by name: top-level columns, a struct's children, a
     /// list's element and a map's key and value, whatever names the file gives those three, as Iceberg reads them.
     /// A column that has an id keeps it (ENG-3, step 1); one the mapping does not name stays without, and so reads as

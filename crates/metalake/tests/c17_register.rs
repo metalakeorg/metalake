@@ -399,3 +399,77 @@ async fn c17_register_a_schema() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(report.param("path").as_deref(), Some("000000_0"), "files of its own");
     Ok(())
 }
+
+/// A file of two text columns that carries its own field ids, as an Iceberg writer leaves them.
+fn file_with_ids(first: i32, second: i32) -> Bytes {
+    let id = |id: i32| [("PARQUET:field_id".to_string(), id.to_string())].into_iter().collect();
+    let schema = Arc::new(Schema::new(vec![
+        Field::new("first", DataType::Utf8, true).with_metadata(id(first)),
+        Field::new("second", DataType::Utf8, true).with_metadata(id(second)),
+    ]));
+    let columns: Vec<ArrayRef> = vec![
+        Arc::new(StringArray::from(vec!["is-first"])),
+        Arc::new(StringArray::from(vec!["is-second"])),
+    ];
+    let mut bytes = Vec::new();
+    let mut writer = ArrowWriter::try_new(&mut bytes, schema.clone(), None).unwrap();
+    writer.write(&RecordBatch::try_new(schema, columns).unwrap()).unwrap();
+    writer.close().unwrap();
+    Bytes::from(bytes)
+}
+
+/// Files that carry field ids are read by them (ENG-3, step 1): the table takes their ids, so each column reads as
+/// itself. A file whose ids say other columns than the table's, or than another file's, is refused.
+#[tokio::test]
+async fn c17_register_keeps_the_files_field_ids() -> Result<(), Box<dyn std::error::Error>> {
+    let catalog = Catalog::init(
+        CatalogConfig::new(url(), fresh_schema()).warehouse("memory:///wh"),
+        None,
+    )
+    .await?;
+    let storage = Storage::from_store("memory:///wh", Arc::new(InMemory::new()))?;
+    let main = catalog.branch("main").await?;
+    let source = "memory:///wh/iceberg/crossed";
+    let request = Register {
+        source: Some(source),
+        namespace: &["db"],
+        name: "crossed",
+        partition: vec![],
+        adopt: false,
+        location: None,
+        check: false,
+        batch: BATCH,
+    };
+
+    // Two files whose ids disagree on a column: nothing registered.
+    storage.put(&format!("{source}/a.parquet"), file_with_ids(2, 1)).await?;
+    storage.put(&format!("{source}/b.parquet"), file_with_ids(3, 1)).await?;
+    let refused = register(&main, &storage, &request).await?;
+    assert_eq!(refused.refused.len(), 1, "{refused:?}");
+    assert_eq!(
+        refused.refused[0].condition,
+        "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT"
+    );
+    storage.delete(&format!("{source}/b.parquet")).await?;
+
+    // The table takes the files' ids, and each column reads its own values.
+    let report = register(&main, &storage, &request).await?;
+    assert!(report.created && report.refused.is_empty(), "{report:?}");
+    let table = main.table(&["db"], "crossed").await?;
+    let ids: Vec<(String, i32)> = table.fields().iter().map(|f| (f.name.clone(), f.field_id)).collect();
+    assert_eq!(ids, [("first".to_string(), 2), ("second".to_string(), 1)]);
+    let scan = Scan::new(&catalog, &table).columns(["first", "second"])?;
+    let batches: Vec<RecordBatch> = scan.read(scan.plan().await?, &storage).try_collect().await?;
+    let row: Vec<&str> = (0..2)
+        .map(|c| batches[0].column(c).as_string::<i32>().value(0))
+        .collect();
+    assert_eq!(row, ["is-first", "is-second"]);
+
+    // A later file whose ids cross the table's columns is refused, and the table holds what it held.
+    storage.put(&format!("{source}/c.parquet"), file_with_ids(1, 2)).await?;
+    let again = register(&main, &storage, &request).await?;
+    assert_eq!(again.refused.len(), 1, "{again:?}");
+    assert_eq!(again.refused[0].condition, "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH");
+    assert!(again.commits.is_empty());
+    Ok(())
+}

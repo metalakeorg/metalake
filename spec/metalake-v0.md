@@ -256,7 +256,9 @@ with Apache Iceberg 1.10.0
 - **ENG-4.** *0.5.* The name mapping is the table property `schema.name-mapping.default`, in Iceberg's format: a JSON
   array of `{"field-id": int, "names": [text], "fields": [...]}`, where several names may map to one id. A writer
   that adds files with no field ids sets it, in the same commit, for every field those files hold, and computes
-  their statistics (§8) through ENG-3.
+  their statistics (§8) through ENG-3. A column that carries a field id is read by it whatever the mapping says
+  (ENG-3, step 1): a writer adds a file written elsewhere only when each id its columns carry is the table's field
+  of that column's name, or of a name the mapping gives that field, and creates a table for such files with their ids.
 
 ## 7. Types and schemas
 

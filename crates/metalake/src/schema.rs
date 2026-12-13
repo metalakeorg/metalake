@@ -2,7 +2,7 @@
 //! how an engine holds it. This is the one place that translates, and every field carries its id in the metadata key
 //! Parquet and DataFusion read, `PARQUET:field_id`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use arrow_array::cast::AsArray;
@@ -100,67 +100,102 @@ pub fn arrow_type(ty: &str) -> Result<DataType> {
 /// the fields appear, depth first (a struct's children, a list's element, a map's key and value after their
 /// parent). Arrow types the specification has no type for are refused by name; cast them first.
 pub fn spec_fields(schema: &Schema) -> Result<Vec<Field>> {
+    fields_of(schema, false)
+}
+
+/// The fields of a new table whose files exist already: each field that carries a Parquet field id takes it, so that
+/// the files read by their own ids (ENG-3, step 1); the others draw theirs as [`spec_fields`] does, past those taken.
+/// The schema's ids are unique, as register finds them.
+pub fn spec_fields_keeping_ids(schema: &Schema) -> Result<Vec<Field>> {
+    fields_of(schema, true)
+}
+
+/// The ids of a new table's fields: their own, when kept, else the next not taken.
+struct Ids {
+    next: i32,
+    taken: HashSet<i32>,
+    keep: bool,
+}
+
+impl Ids {
+    fn draw(&mut self, own: Option<i32>) -> i32 {
+        if let Some(id) = own.filter(|_| self.keep) {
+            return id;
+        }
+        while self.taken.contains(&self.next) {
+            self.next += 1;
+        }
+        self.next += 1;
+        self.next - 1
+    }
+}
+
+/// A field's Parquet field id, if it carries one.
+pub fn own_id(field: &ArrowField) -> Option<i32> {
+    field.metadata().get(FIELD_ID).and_then(|id| id.parse().ok())
+}
+
+/// The children of a nested field as the specification names them: a struct's by name, a list's `element`, a map's
+/// `key` and `value`; none for a primitive or a map that is not one.
+pub fn children_of(ty: &DataType) -> Vec<(String, &ArrowField)> {
+    match ty {
+        DataType::Struct(fs) => fs.iter().map(|f| (f.name().clone(), f.as_ref())).collect(),
+        DataType::List(e) | DataType::LargeList(e) => vec![("element".into(), e.as_ref())],
+        DataType::Map(entries, _) => match entries.data_type() {
+            DataType::Struct(kv) if kv.len() == 2 => {
+                vec![("key".into(), kv[0].as_ref()), ("value".into(), kv[1].as_ref())]
+            }
+            _ => vec![],
+        },
+        _ => vec![],
+    }
+}
+
+fn fields_of(schema: &Schema, keep: bool) -> Result<Vec<Field>> {
+    let mut taken = HashSet::new();
+    if keep {
+        let mut stack: Vec<&ArrowField> = schema.fields().iter().map(|f| f.as_ref()).collect();
+        while let Some(f) = stack.pop() {
+            taken.extend(own_id(f));
+            stack.extend(children_of(f.data_type()).into_iter().map(|(_, c)| c));
+        }
+    }
+    let mut ids = Ids { next: 1, taken, keep };
     let mut fields = Vec::new();
-    let mut next = 1;
     for (i, f) in schema.fields().iter().enumerate() {
-        add_field(
-            &mut fields,
-            &mut next,
-            None,
-            i as i32 + 1,
-            f.name(),
-            f.data_type(),
-            f.is_nullable(),
-        )?;
+        add_field(&mut fields, &mut ids, None, i as i32 + 1, f.name(), f)?;
     }
     Ok(fields)
 }
 
 fn add_field(
     out: &mut Vec<Field>,
-    next: &mut i32,
+    ids: &mut Ids,
     parent: Option<i32>,
     position: i32,
     name: &str,
-    ty: &DataType,
-    nullable: bool,
+    field: &ArrowField,
 ) -> Result<()> {
-    let id = *next;
-    *next += 1;
-    let (spec, children): (String, Vec<(String, DataType, bool)>) = match ty {
-        DataType::Struct(fs) => (
-            "struct".into(),
-            fs.iter()
-                .map(|f| (f.name().clone(), f.data_type().clone(), f.is_nullable()))
-                .collect(),
-        ),
-        DataType::List(e) | DataType::LargeList(e) => (
-            "list".into(),
-            vec![("element".into(), e.data_type().clone(), e.is_nullable())],
-        ),
+    let (ty, nullable) = (field.data_type(), field.is_nullable());
+    let id = ids.draw(own_id(field));
+    let spec: String = match ty {
+        DataType::Struct(_) => "struct".into(),
+        DataType::List(_) | DataType::LargeList(_) => "list".into(),
         DataType::Map(entries, _) => match entries.data_type() {
-            DataType::Struct(kv) if kv.len() == 2 => (
-                "map".into(),
-                vec![
-                    ("key".into(), kv[0].data_type().clone(), false),
-                    ("value".into(), kv[1].data_type().clone(), kv[1].is_nullable()),
-                ],
-            ),
+            DataType::Struct(kv) if kv.len() == 2 => "map".into(),
             _ => {
                 return Err(Error::new(InvalidArrowMapType::new(ty.to_string(), name)));
             }
         },
-        primitive => (
-            spec_type(primitive).map_err(|e| {
-                Error::new(
-                    UnsupportedArrowType::new(ty.to_string())
-                        .column(name)
-                        .cause(Cause::of(e)),
-                )
-            })?,
-            Vec::new(),
-        ),
+        primitive => spec_type(primitive).map_err(|e| {
+            Error::new(
+                UnsupportedArrowType::new(ty.to_string())
+                    .column(name)
+                    .cause(Cause::of(e)),
+            )
+        })?,
     };
+    let map = spec == "map";
     out.push(Field {
         field_id: id,
         parent_field_id: parent,
@@ -172,8 +207,10 @@ fn add_field(
         initial_default: None,
         write_default: None,
     });
-    for (i, (child, ty, nullable)) in children.iter().enumerate() {
-        add_field(out, next, Some(id), i as i32 + 1, child, ty, *nullable)?;
+    for (i, (child, field)) in children_of(ty).into_iter().enumerate() {
+        // A map's key is required, whatever the Arrow field says.
+        let key = (map && i == 0).then(|| field.clone().with_nullable(false));
+        add_field(out, ids, Some(id), i as i32 + 1, &child, key.as_ref().unwrap_or(field))?;
     }
     Ok(())
 }
