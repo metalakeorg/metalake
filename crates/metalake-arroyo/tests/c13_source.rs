@@ -353,5 +353,9 @@ async fn restore_other_parallelism_refused() {
     let Err(error) = wider.handle.await.unwrap() else {
         panic!("a restore at another parallelism ran")
     };
-    assert!(error.to_string().contains("at 2 subtasks from 1"), "{error}");
+    let said = error.to_string();
+    assert!(
+        said.contains("unsupported pipeline parallelism change") && said.contains("value 2, expected 1"),
+        "{said}"
+    );
 }
