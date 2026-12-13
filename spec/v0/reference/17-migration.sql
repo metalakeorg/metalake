@@ -6,6 +6,7 @@
 -- namespace, and every parent of one, in which a table exists on main; on each other live branch, those in which a
 -- table exists only there. From 0.1 to 0.2: the objects of 04.6-collection.sql and collect_grace, no row changed.
 -- From 0.2 to 0.3: writer_version alone. From 0.3 to 0.5: owned_prefix, empty, and writer_version 4; no row changes.
+-- From 0.5 to 0.9: remote_path, empty, and writer_version 5; no row changes.
 -- Returns the sequence of the commit of 0.1, or NULL if the catalog was already at 0.1 or later.
 
 create function migrate() returns bigint language plpgsql as $$
@@ -17,11 +18,11 @@ declare
 begin
   perform 1 from ref where ref_id = 1 for update;
   v := coalesce((select value from meta where key = 'writer_version'), '0');
-  if v not in ('0', '1', '2', '3', '4') then
+  if v not in ('0', '1', '2', '3', '4', '5') then
     raise exception 'metalake unsupported: writer_version %', v using errcode = '0A000',
       detail = jsonb_build_object('condition', 'UNSUPPORTED_WRITER_VERSION', 'params', jsonb_build_object('catalog', current_schema(), 'value', v))::text;
   end if;
-  if v = '4' then
+  if v = '5' then
     return null;
   end if;
   if v = '0' then
@@ -66,6 +67,13 @@ begin
     prefix text not null,
     adopted_seq bigint not null,
     primary key (table_id, prefix));
-  insert into meta values ('writer_version', '4') on conflict (key) do update set value = '4';
+  -- 0.9: as 04.8-remote-paths.sql; no remote path exists before it (RP-2, RP-4).
+  create table if not exists remote_path (
+    id uuid primary key,
+    name text not null unique,
+    url text not null,
+    credential text not null,
+    created_seq bigint not null);
+  insert into meta values ('writer_version', '5') on conflict (key) do update set value = '5';
   return m;
 end $$;

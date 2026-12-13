@@ -257,6 +257,11 @@ begin
                        from (select distinct jsonb_array_elements_text(coalesce(e -> 'remove', '[]'))::bigint) y(id));
 
     if e ? 'create' then
+      -- RP-4: a table's location never lies under a remote path, nor holds one.
+      if exists (select 1 from remote_path p
+                  where under(p.url, e -> 'create' ->> 'location') or under(e -> 'create' ->> 'location', p.url)) then
+        perform invalid(format('RP-4: %s overlaps a remote path', e -> 'create' ->> 'location'));
+      end if;
       insert into tbl values (t, e -> 'create' ->> 'location', seq);
       insert into table_counter values (t,
         coalesce((select max((y ->> 'field_id')::int) from jsonb_array_elements(e -> 'fields') y), 0),
@@ -371,6 +376,10 @@ begin
            union all
            select 1 from data_file d where d.table_id = t and authority(d.path) = authority(x #>> '{}')) then
         perform invalid(format('OWN-2: %s is no prefix of a store the table holds files on', x));
+      end if;
+      -- RP-4: no prefix under a remote path, or holding one, is owned.
+      if exists (select 1 from remote_path p where under(p.url, x #>> '{}') or under(x #>> '{}', p.url)) then
+        perform invalid(format('RP-4: %s overlaps a remote path', x));
       end if;
       insert into owned_prefix values (t, rtrim(x #>> '{}', '/'), seq) on conflict do nothing;
     end loop;
