@@ -473,3 +473,64 @@ async fn c17_register_keeps_the_files_field_ids() -> Result<(), Box<dyn std::err
     assert!(again.commits.is_empty());
     Ok(())
 }
+
+/// A table registered from under a remote path: its files stay in the remote store, read through it, and the lake
+/// writes nothing there.
+#[tokio::test]
+async fn c17_register_from_a_remote_path() -> Result<(), Box<dyn std::error::Error>> {
+    use metalake::RemotePath;
+    use object_store::path::Path;
+    use object_store::{ObjectStoreExt, PutPayload};
+
+    let catalog = Catalog::init(
+        CatalogConfig::new(url(), fresh_schema()).warehouse("memory:///wh"),
+        None,
+    )
+    .await?;
+    let remote = Arc::new(InMemory::new());
+    for (path, bytes) in [
+        ("datos/ventas/dt=2024-01-02/part-0.parquet", hive_file(&[1, 2])),
+        ("datos/ventas/dt=2024-01-03/part-0.parquet", hive_file(&[3])),
+    ] {
+        remote.put(&Path::from(path), PutPayload::from(bytes)).await?;
+    }
+    let acme = RemotePath {
+        id: uuid::Uuid::new_v4(),
+        name: "acme".into(),
+        url: "memory://acme/datos/".into(),
+        credential: "acme".into(),
+    };
+    let storage =
+        Storage::from_store("memory:///wh", Arc::new(InMemory::new()))?.with_remote_store(acme, remote.clone());
+    let main = catalog.branch("main").await?;
+    let report = register(
+        &main,
+        &storage,
+        &Register {
+            source: Some("memory://acme/datos/ventas"),
+            ..request(false, false)
+        },
+    )
+    .await?;
+    assert!(report.created && report.registered == 2, "{report:?}");
+    assert_eq!(rows(&catalog, &storage).await?, [(1, 19724), (2, 19724), (3, 19725)]);
+
+    // The table's files are the remote store's own, where they were.
+    let table = main.table(&["db"], "ventas").await?;
+    let paths: Vec<String> = Scan::new(&catalog, &table)
+        .list()
+        .await?
+        .map_ok(|f| f.path.unwrap_or_default())
+        .try_collect()
+        .await?;
+    assert!(
+        paths.iter().all(|p| p.starts_with("memory://acme/datos/ventas/")),
+        "{paths:?}"
+    );
+    let refused = storage
+        .put("memory://acme/datos/ventas/x.parquet", Bytes::from_static(b"x"))
+        .await
+        .unwrap_err();
+    assert_eq!(common::condition(&refused).as_deref(), Some("REMOTE_PATH_READ_ONLY"));
+    Ok(())
+}

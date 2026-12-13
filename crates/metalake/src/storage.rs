@@ -14,9 +14,13 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use metalake_errors::BuildFeatureNotEnabled;
 #[cfg(feature = "hdfs")]
 use metalake_errors::MissingViewfsFallback;
-use metalake_errors::{Cause, StoragePathParseFailed, UrlParseFailed, WarehousePathMismatch};
+use metalake_errors::{
+    Cause, RemotePathCredentialUnresolved, RemotePathReadOnly, StoragePathParseFailed, UrlParseFailed,
+    WarehousePathMismatch,
+};
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
+use tokio::sync::OnceCell;
 
 use crate::error::{Error, Result};
 
@@ -66,12 +70,28 @@ pub trait CredentialResolver: Send + Sync + std::fmt::Debug {
     fn resolve<'a>(&'a self, credential: &'a str, url: &'a str) -> BoxFuture<'a, Result<StoreCredential>>;
 }
 
-/// The store of a location, and the URL prefix of every path in it.
+/// The store of a location, and the URL prefix of every path in it; and, when the host gives them, the remote paths
+/// whose files it reads, each in a store of its own.
 #[derive(Debug, Clone)]
 pub struct Storage {
     store: Arc<dyn ObjectStore>,
     /// The scheme and authority of the location, `gs://lake` or `file://`, which every path it holds starts with.
     base: String,
+    remote: Arc<Remote>,
+}
+
+/// The remote paths of a storage, shared by its clones.
+#[derive(Debug, Default)]
+struct Remote {
+    resolver: Option<Arc<dyn CredentialResolver>>,
+    /// Each remote path with its store, opened the first time a path under it is asked for; the longest first.
+    paths: Vec<(RemotePath, OnceCell<Arc<dyn ObjectStore>>)>,
+}
+
+/// Where a URL lies: in the warehouse's store, or under a remote path.
+enum Place<'a> {
+    Warehouse,
+    Remote(&'a RemotePath, &'a OnceCell<Arc<dyn ObjectStore>>),
 }
 
 impl Storage {
@@ -100,7 +120,11 @@ impl Storage {
                     .0,
             ),
         };
-        Ok(Self { store, base })
+        Ok(Self {
+            store,
+            base,
+            remote: Arc::default(),
+        })
     }
 
     /// A store the engine already has, for the paths under `location`, a URL.
@@ -109,6 +133,7 @@ impl Storage {
         Ok(Self {
             store,
             base: format!("{}://{}", url.scheme(), url.authority()),
+            remote: Arc::default(),
         })
     }
 
@@ -117,6 +142,89 @@ impl Storage {
         Self {
             store: Arc::new(object_store::memory::InMemory::new()),
             base: "memory://".into(),
+            remote: Arc::default(),
+        }
+    }
+
+    /// This storage, reading also the files under `paths`, each in a store opened with what `resolver` resolves its
+    /// credential into, the first time a path under it is asked for.
+    pub fn with_remote_paths(self, paths: Vec<RemotePath>, resolver: Arc<dyn CredentialResolver>) -> Self {
+        let mut paths: Vec<_> = paths.into_iter().map(|p| (p, OnceCell::new())).collect();
+        paths.sort_by_key(|(p, _)| std::cmp::Reverse(p.url.len()));
+        Self {
+            remote: Arc::new(Remote {
+                resolver: Some(resolver),
+                paths,
+            }),
+            ..self
+        }
+    }
+
+    /// This storage, reading also the files under `path` in `store`, a store the host already has, rooted as
+    /// `object_store` roots the store of its URL. The remote paths it had stay.
+    pub fn with_remote_store(self, path: RemotePath, store: Arc<dyn ObjectStore>) -> Self {
+        let mut paths: Vec<_> = self
+            .remote
+            .paths
+            .iter()
+            .map(|(p, cell)| (p.clone(), OnceCell::new_with(cell.get().cloned())))
+            .collect();
+        paths.push((path, OnceCell::new_with(Some(store))));
+        paths.sort_by_key(|(p, _)| std::cmp::Reverse(p.url.len()));
+        Self {
+            remote: Arc::new(Remote {
+                resolver: self.remote.resolver.clone(),
+                paths,
+            }),
+            ..self
+        }
+    }
+
+    /// Where `url` lies: under the longest remote path that holds it, a prefix ending at a `/` of it or the whole of
+    /// it; else in the warehouse's store, if it is on its scheme and authority.
+    fn place(&self, url: &str) -> Result<Place<'_>> {
+        for (path, store) in &self.remote.paths {
+            if url.starts_with(&path.url) || url == path.url.trim_end_matches('/') {
+                return Ok(Place::Remote(path, store));
+            }
+        }
+        let parsed = url::Url::parse(url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
+        if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
+            return Err(Error::new(WarehousePathMismatch::new(url, &self.base)));
+        }
+        Ok(Place::Warehouse)
+    }
+
+    /// The store `url` lies in, and its path there: the warehouse's, or a remote path's, opened if it is not yet.
+    pub async fn store_for(&self, url: &str) -> Result<(Arc<dyn ObjectStore>, Path)> {
+        let path = self.path(url)?;
+        match self.place(url)? {
+            Place::Warehouse => Ok((self.store.clone(), path)),
+            Place::Remote(remote, cell) => {
+                let store = cell.get_or_try_init(|| self.open(remote)).await?;
+                Ok((store.clone(), path))
+            }
+        }
+    }
+
+    /// The store of a remote path, with the options its credential resolves into.
+    async fn open(&self, remote: &RemotePath) -> Result<Arc<dyn ObjectStore>> {
+        let unresolved = || RemotePathCredentialUnresolved::new(remote.credential.as_str(), remote.url.as_str());
+        let Some(resolver) = &self.remote.resolver else {
+            return Err(Error::new(unresolved().not_found()));
+        };
+        let credential = resolver.resolve(&remote.credential, &remote.url).await?;
+        let url = url::Url::parse(&remote.url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
+        let (store, _) = object_store::parse_url_opts(&url, credential.options)
+            .map_err(|e| Error::new(unresolved().cause(Cause::of(e)).failed()))?;
+        Ok(Arc::from(store))
+    }
+
+    /// Refuses to write or delete under a remote path: the lake only reads there.
+    fn writable(&self, url: &str) -> Result<()> {
+        match self.place(url)? {
+            Place::Warehouse => Ok(()),
+            Place::Remote(..) => Err(Error::new(RemotePathReadOnly::new(url))),
         }
     }
 
@@ -150,16 +258,15 @@ impl Storage {
         &self.store
     }
 
-    /// The path in the store of `url`, which must be on this store's scheme and authority.
+    /// The path in its store of `url`, which must be on the warehouse's scheme and authority or under a remote path.
     pub fn path(&self, url: &str) -> Result<Path> {
+        self.place(url)?;
         let parsed = url::Url::parse(url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
-        if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
-            return Err(Error::new(WarehousePathMismatch::new(url, &self.base)));
-        }
         Path::from_url_path(parsed.path()).map_err(|e| Error::new(StoragePathParseFailed::new(url, Cause::of(e))))
     }
 
     pub async fn put(&self, url: &str, bytes: Bytes) -> Result<()> {
+        self.writable(url)?;
         self.store
             .put(&self.path(url)?, PutPayload::from(bytes))
             .await
@@ -172,8 +279,9 @@ impl Storage {
     }
 
     pub async fn get(&self, url: &str) -> Result<Bytes> {
-        self.store
-            .get(&self.path(url)?)
+        let (store, path) = self.store_for(url).await?;
+        store
+            .get(&path)
             .await
             .map_err(crate::storage::read_failed)?
             .bytes()
@@ -184,15 +292,14 @@ impl Storage {
     /// The last `length` bytes of an object of `size` bytes.
     pub async fn tail(&self, url: &str, size: u64, length: u64) -> Result<Bytes> {
         let range = size.saturating_sub(length)..size;
-        self.store
-            .get_range(&self.path(url)?, range)
-            .await
-            .map_err(crate::storage::read_failed)
+        let (store, path) = self.store_for(url).await?;
+        store.get_range(&path, range).await.map_err(crate::storage::read_failed)
     }
 
     /// Whether an object is there.
     pub async fn exists(&self, url: &str) -> Result<bool> {
-        match self.store.head(&self.path(url)?).await {
+        let (store, path) = self.store_for(url).await?;
+        match store.head(&path).await {
             Ok(_) => Ok(true),
             Err(object_store::Error::NotFound { .. }) => Ok(false),
             Err(e) => Err(metalake_errors_transport::report::Report::new(
@@ -217,8 +324,10 @@ impl Storage {
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64);
-        let prefix = self.path(location)?;
-        let found: Vec<_> = self.store.list(Some(&prefix)).try_collect().await.map_err(|e| {
+        let (store, prefix) = self.store_for(location).await?;
+        let parsed = url::Url::parse(location).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
+        let base = format!("{}://{}", parsed.scheme(), parsed.authority());
+        let found: Vec<_> = store.list(Some(&prefix)).try_collect().await.map_err(|e| {
             metalake_errors_transport::report::Report::new(metalake_errors::StorageListFailed::new(
                 metalake_errors::Cause::of(e),
             ))
@@ -226,7 +335,7 @@ impl Storage {
         Ok(found
             .into_iter()
             .map(|o| Listed {
-                url: format!("{}/{}", self.base, o.location),
+                url: format!("{base}/{}", o.location),
                 size: o.size,
                 age: now - o.last_modified.timestamp(),
             })
@@ -235,6 +344,7 @@ impl Storage {
 
     /// Deletes an object; deleting one that is not there is not an error, since sweeping may be repeated (RET-4).
     pub async fn delete(&self, url: &str) -> Result<()> {
+        self.writable(url)?;
         match self.store.delete(&self.path(url)?).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(e) => Err(crate::storage::read_failed(e)),
@@ -248,7 +358,7 @@ impl Storage {
         let mut pending = BTreeMap::new();
         let mut failed = None;
         for url in urls {
-            match self.path(url) {
+            match self.writable(url).and_then(|()| self.path(url)) {
                 Ok(path) => {
                     pending.insert(path, url);
                 }
@@ -363,5 +473,164 @@ mod listing {
             ]
         );
         assert!(found.iter().all(|o| o.age >= 0 && o.age < 60));
+    }
+}
+
+#[cfg(test)]
+mod remote {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use futures_util::FutureExt;
+    use object_store::memory::InMemory;
+
+    use super::*;
+
+    fn remote(name: &str, url: &str) -> RemotePath {
+        RemotePath {
+            id: uuid::Uuid::new_v4(),
+            name: name.into(),
+            url: url.into(),
+            credential: name.into(),
+        }
+    }
+
+    /// Resolves `known` into `options`, counting its calls; any other credential is not found.
+    #[derive(Debug)]
+    struct Counting {
+        known: &'static str,
+        options: Vec<(String, String)>,
+        calls: AtomicUsize,
+    }
+
+    impl CredentialResolver for Counting {
+        fn resolve<'a>(&'a self, credential: &'a str, url: &'a str) -> BoxFuture<'a, Result<StoreCredential>> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let found = (credential == self.known).then(|| StoreCredential {
+                options: self.options.clone(),
+                expires_at: None,
+            });
+            async move {
+                found.ok_or_else(|| Error::new(RemotePathCredentialUnresolved::new(credential, url).not_found()))
+            }
+            .boxed()
+        }
+    }
+
+    fn condition(e: &Error) -> String {
+        e.condition().name().to_string()
+    }
+
+    #[tokio::test]
+    async fn a_url_under_a_remote_path_reads_from_its_store() {
+        let store = Arc::new(InMemory::new());
+        store
+            .put(&Path::from("datos/ventas/a.parquet"), PutPayload::from_static(b"0123"))
+            .await
+            .unwrap();
+        let storage = Storage::in_memory().with_remote_store(remote("acme", "memory://acme/datos/"), store);
+        storage
+            .put("memory:///wh/t/b.parquet", Bytes::from_static(b"01"))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            storage.get("memory://acme/datos/ventas/a.parquet").await.unwrap(),
+            &b"0123"[..]
+        );
+        assert_eq!(
+            storage
+                .tail("memory://acme/datos/ventas/a.parquet", 4, 2)
+                .await
+                .unwrap(),
+            &b"23"[..]
+        );
+        assert!(storage.exists("memory://acme/datos/ventas/a.parquet").await.unwrap());
+        let listed = storage.listed("memory://acme/datos/ventas").await.unwrap();
+        assert_eq!(listed[0].url, "memory://acme/datos/ventas/a.parquet");
+        assert_eq!(
+            storage.url_of("memory://acme/datos/ventas/").unwrap(),
+            "memory://acme/datos/ventas"
+        );
+        // The warehouse is where it was.
+        assert_eq!(storage.get("memory:///wh/t/b.parquet").await.unwrap(), &b"01"[..]);
+    }
+
+    #[tokio::test]
+    async fn a_remote_path_holds_what_lies_under_it_at_a_slash_and_is_never_written() {
+        let storage =
+            Storage::in_memory().with_remote_store(remote("acme", "memory://acme/datos/"), Arc::new(InMemory::new()));
+        // A sibling that shares its text is not under it, nor is another bucket.
+        for outside in ["memory://acme/datos2/a.parquet", "memory://other/datos/a.parquet"] {
+            let refused = storage.path(outside).unwrap_err();
+            assert_eq!(condition(&refused), "WAREHOUSE_PATH_MISMATCH", "{outside}");
+        }
+        let url = "memory://acme/datos/a.parquet";
+        let refused = storage.put(url, Bytes::from_static(b"x")).await.unwrap_err();
+        assert_eq!(condition(&refused), "REMOTE_PATH_READ_ONLY");
+        assert_eq!(
+            condition(&storage.delete(url).await.unwrap_err()),
+            "REMOTE_PATH_READ_ONLY"
+        );
+        let (gone, failed) = storage.delete_all(&[url.to_string()]).await;
+        assert!(gone.is_empty());
+        assert_eq!(failed.map(|e| condition(&e)).as_deref(), Some("REMOTE_PATH_READ_ONLY"));
+    }
+
+    #[tokio::test]
+    async fn the_longest_remote_path_holding_a_url_is_its() {
+        let (outer, inner) = (Arc::new(InMemory::new()), Arc::new(InMemory::new()));
+        inner
+            .put(&Path::from("datos/hot/a"), PutPayload::from_static(b"inner"))
+            .await
+            .unwrap();
+        let storage = Storage::in_memory()
+            .with_remote_store(remote("outer", "memory://acme/datos/"), outer)
+            .with_remote_store(remote("inner", "memory://acme/datos/hot/"), inner);
+        assert_eq!(storage.get("memory://acme/datos/hot/a").await.unwrap(), &b"inner"[..]);
+    }
+
+    #[tokio::test]
+    async fn a_remote_store_is_opened_once_with_what_its_credential_resolves_into() {
+        let resolver = Arc::new(Counting {
+            known: "acme",
+            options: vec![],
+            calls: AtomicUsize::new(0),
+        });
+        let storage =
+            Storage::in_memory().with_remote_paths(vec![remote("acme", "memory:///acme/datos/")], resolver.clone());
+        for _ in 0..3 {
+            assert!(!storage.clone().exists("memory:///acme/datos/a").await.unwrap());
+        }
+        assert_eq!(resolver.calls.load(Ordering::SeqCst), 1);
+
+        // A credential the resolver does not know.
+        let unknown =
+            Storage::in_memory().with_remote_paths(vec![remote("other", "memory:///other/x/")], resolver.clone());
+        let refused = unknown.get("memory:///other/x/a").await.unwrap_err();
+        assert_eq!(condition(&refused), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND");
+
+        // A store object_store cannot open: the credential failed.
+        let unopened = Storage::in_memory().with_remote_paths(vec![remote("acme", "ftp://acme/x/")], resolver);
+        let refused = unopened.get("ftp://acme/x/a").await.unwrap_err();
+        assert_eq!(condition(&refused), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED");
+    }
+
+    #[cfg(feature = "s3")]
+    #[tokio::test]
+    async fn an_s3_remote_path_opens_with_its_options() {
+        let options = [
+            ("aws_access_key_id", "AKIA"),
+            ("aws_secret_access_key", "s"),
+            ("aws_region", "eu-west-1"),
+        ];
+        let resolver = Arc::new(Counting {
+            known: "acme",
+            options: options.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            calls: AtomicUsize::new(0),
+        });
+        let storage = Storage::in_memory().with_remote_paths(vec![remote("acme", "s3://acme/datos/")], resolver);
+        let (store, path) = storage.store_for("s3://acme/datos/ventas/a.parquet").await.unwrap();
+        assert_eq!(path.as_ref(), "datos/ventas/a.parquet");
+        assert_eq!(store.to_string(), "AmazonS3(acme)");
     }
 }

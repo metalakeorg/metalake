@@ -491,9 +491,9 @@ pub(crate) async fn vector(file_id: i64, at: Option<&TaskVector>, storage: &Stor
         (Some(blob), _) => DeletionVector::from_blob(blob)?,
         (None, Some(path)) => {
             let start = at.offset.unwrap_or(0) as u64;
-            let blob = storage
-                .store()
-                .get_range(&storage.path(path)?, start..start + at.size as u64)
+            let (store, path) = storage.store_for(path).await?;
+            let blob = store
+                .get_range(&path, start..start + at.size as u64)
                 .await
                 .map_err(crate::storage::read_failed)?;
             DeletionVector::from_blob(&blob)?
@@ -542,19 +542,44 @@ fn kept_groups(metadata: &ParquetMetaData, filter: &Filter, ids: &[Option<i32>])
 /// A file's bytes: inline, or an object, each range of which is a request.
 enum Source {
     Inline(Bytes),
-    Object { store: Arc<dyn ObjectStore>, path: Path },
+    /// An object, its store found by its URL at its first read, since a remote path's is opened then.
+    Object {
+        storage: Storage,
+        url: String,
+        opened: Option<(Arc<dyn ObjectStore>, Path)>,
+    },
 }
 
 impl Source {
     fn of(content: Option<Vec<u8>>, path: Option<&str>, file_id: i64, storage: &Storage) -> Result<Self> {
         match (content, path) {
             (Some(content), _) => Ok(Self::Inline(Bytes::from(content))),
-            (None, Some(path)) => Ok(Self::Object {
-                store: storage.store().clone(),
-                path: storage.path(path)?,
-            }),
+            (None, Some(path)) => {
+                storage.path(path)?;
+                Ok(Self::Object {
+                    storage: storage.clone(),
+                    url: path.to_string(),
+                    opened: None,
+                })
+            }
             (None, None) => Err(Error::new(InternalErrorRead::missing_file_content(file_id.to_string()))),
         }
+    }
+
+    /// The store and path of an object, found at its first read.
+    async fn opened(
+        storage: &Storage,
+        url: &str,
+        opened: &mut Option<(Arc<dyn ObjectStore>, Path)>,
+    ) -> parquet::errors::Result<(Arc<dyn ObjectStore>, Path)> {
+        if opened.is_none() {
+            let found = storage
+                .store_for(url)
+                .await
+                .map_err(metalake_errors_transport::codec::parquet::tunnel)?;
+            *opened = Some(found);
+        }
+        Ok(opened.clone().expect("opened above"))
     }
 }
 
@@ -599,7 +624,10 @@ impl AsyncFileReader for Source {
         async move {
             match self {
                 Self::Inline(bytes) => Ok(bytes.slice(range.start as usize..range.end as usize)),
-                Self::Object { store, path } => store.get_range(path, range).await.map_err(external),
+                Self::Object { storage, url, opened } => {
+                    let (store, path) = Self::opened(storage, url, opened).await?;
+                    store.get_range(&path, range).await.map_err(external)
+                }
             }
         }
         .boxed()
@@ -612,7 +640,10 @@ impl AsyncFileReader for Source {
                     .into_iter()
                     .map(|r| bytes.slice(r.start as usize..r.end as usize))
                     .collect()),
-                Self::Object { store, path } => store.get_ranges(path, &ranges).await.map_err(external),
+                Self::Object { storage, url, opened } => {
+                    let (store, path) = Self::opened(storage, url, opened).await?;
+                    store.get_ranges(&path, &ranges).await.map_err(external)
+                }
             }
         }
         .boxed()
