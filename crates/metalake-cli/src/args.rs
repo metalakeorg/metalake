@@ -91,6 +91,43 @@ pub enum Verb {
         #[command(subcommand)]
         verb: EngineVerb,
     },
+    /// Credentials of the lake's remote paths, which `CREATE REMOTE PATH … CREDENTIAL <name>` names. Named in the
+    /// lake's metalake.toml: options of the store, each given as it is or as the variable of the environment that holds
+    /// it, never a secret. Naming one reaches nothing.
+    Credential {
+        #[command(subcommand)]
+        verb: CredentialVerb,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CredentialVerb {
+    /// Names a credential in the lake's file, or names it again with these options.
+    Add(CredentialAdd),
+    /// Lists the credentials the lake's file names, a variable as `$VARIABLE`.
+    List,
+    /// Forgets a credential. A remote path that names it reads nothing until one of that name is given again.
+    Remove(CredentialName),
+}
+
+#[derive(Debug, Args)]
+pub struct CredentialName {
+    #[arg(value_name = "NAME")]
+    pub name: String,
+}
+
+#[derive(Debug, Args)]
+pub struct CredentialAdd {
+    /// How a remote path names it.
+    #[arg(value_name = "NAME")]
+    pub name: String,
+    /// An option of the store, as it is: `aws_region=eu-west-1`. What is not secret.
+    #[arg(long = "option", value_name = "KEY=VALUE")]
+    pub options: Vec<String>,
+    /// An option of the store from the environment: `aws_secret_access_key=ACME_SECRET`, the variable read when a
+    /// remote path's store is opened. The value itself is never written.
+    #[arg(long = "option-env", value_name = "KEY=VARIABLE")]
+    pub options_env: Vec<String>,
 }
 
 #[derive(Debug, Subcommand)]

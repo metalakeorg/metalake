@@ -77,21 +77,87 @@ pub struct Storage {
     store: Arc<dyn ObjectStore>,
     /// The scheme and authority of the location, `gs://lake` or `file://`, which every path it holds starts with.
     base: String,
-    remote: Arc<Remote>,
+    remote: RemotePaths,
 }
 
-/// The remote paths of a storage, shared by its clones.
+/// A remote path's store, opened the first time a path under it is asked for.
+type Opened = Arc<OnceCell<Arc<dyn ObjectStore>>>;
+
+/// The remote paths a host gives its storages, with the resolver of their credentials: one registry, shared by every
+/// storage given it and their clones, which a host sets again when the catalog's remote paths change.
+#[derive(Debug, Clone, Default)]
+pub struct RemotePaths {
+    inner: Arc<RemoteInner>,
+}
+
 #[derive(Debug, Default)]
-struct Remote {
+struct RemoteInner {
     resolver: Option<Arc<dyn CredentialResolver>>,
-    /// Each remote path with its store, opened the first time a path under it is asked for; the longest first.
-    paths: Vec<(RemotePath, OnceCell<Arc<dyn ObjectStore>>)>,
+    /// Each remote path with its store; the longest first.
+    paths: std::sync::RwLock<Vec<(RemotePath, Opened)>>,
+}
+
+impl RemotePaths {
+    /// None yet, their credentials resolved by `resolver`.
+    pub fn new(resolver: Arc<dyn CredentialResolver>) -> Self {
+        Self {
+            inner: Arc::new(RemoteInner {
+                resolver: Some(resolver),
+                paths: Default::default(),
+            }),
+        }
+    }
+
+    /// These remote paths from now on: a store already opened stays for a remote path that is the same.
+    pub fn set(&self, paths: Vec<RemotePath>) {
+        let mut held = self.inner.paths.write().expect("remote paths' lock");
+        let mut next: Vec<(RemotePath, Opened)> = paths
+            .into_iter()
+            .map(|p| {
+                let opened = held
+                    .iter()
+                    .find(|(q, _)| *q == p)
+                    .map(|(_, o)| o.clone())
+                    .unwrap_or_default();
+                (p, opened)
+            })
+            .collect();
+        next.sort_by_key(|(p, _)| std::cmp::Reverse(p.url.len()));
+        *held = next;
+    }
+
+    /// The remote path a URL lies under, the longest that holds it, if any.
+    pub fn holding(&self, url: &str) -> Option<RemotePath> {
+        self.held()
+            .into_iter()
+            .map(|(p, _)| p)
+            .find(|p| url.starts_with(&p.url) || url == p.url.trim_end_matches('/'))
+    }
+
+    /// What `path`'s credential resolves into, by this registry's resolver.
+    pub async fn resolve(&self, path: &RemotePath) -> Result<StoreCredential> {
+        let Some(resolver) = &self.inner.resolver else {
+            return Err(Error::new(
+                RemotePathCredentialUnresolved::new(path.credential.as_str(), path.url.as_str()).not_found(),
+            ));
+        };
+        resolver.resolve(&path.credential, &path.url).await
+    }
+
+    /// The remote paths, the longest first.
+    pub fn get(&self) -> Vec<RemotePath> {
+        self.held().into_iter().map(|(p, _)| p).collect()
+    }
+
+    fn held(&self) -> Vec<(RemotePath, Opened)> {
+        self.inner.paths.read().expect("remote paths' lock").clone()
+    }
 }
 
 /// Where a URL lies: in the warehouse's store, or under a remote path.
-enum Place<'a> {
+enum Place {
     Warehouse,
-    Remote(&'a RemotePath, &'a OnceCell<Arc<dyn ObjectStore>>),
+    Remote(RemotePath, Opened),
 }
 
 impl Storage {
@@ -123,7 +189,7 @@ impl Storage {
         Ok(Self {
             store,
             base,
-            remote: Arc::default(),
+            remote: RemotePaths::default(),
         })
     }
 
@@ -133,7 +199,7 @@ impl Storage {
         Ok(Self {
             store,
             base: format!("{}://{}", url.scheme(), url.authority()),
-            remote: Arc::default(),
+            remote: RemotePaths::default(),
         })
     }
 
@@ -142,57 +208,53 @@ impl Storage {
         Self {
             store: Arc::new(object_store::memory::InMemory::new()),
             base: "memory://".into(),
-            remote: Arc::default(),
+            remote: RemotePaths::default(),
         }
     }
 
     /// This storage, reading also the files under `paths`, each in a store opened with what `resolver` resolves its
     /// credential into, the first time a path under it is asked for.
     pub fn with_remote_paths(self, paths: Vec<RemotePath>, resolver: Arc<dyn CredentialResolver>) -> Self {
-        let mut paths: Vec<_> = paths.into_iter().map(|p| (p, OnceCell::new())).collect();
-        paths.sort_by_key(|(p, _)| std::cmp::Reverse(p.url.len()));
-        Self {
-            remote: Arc::new(Remote {
-                resolver: Some(resolver),
-                paths,
-            }),
-            ..self
-        }
+        let remote = RemotePaths::new(resolver);
+        remote.set(paths);
+        self.with_remote(remote)
+    }
+
+    /// This storage, reading also the files under the remote paths of `remote`, as they are when each is asked for:
+    /// what the host sets in it later, this storage and its clones see.
+    pub fn with_remote(self, remote: RemotePaths) -> Self {
+        Self { remote, ..self }
     }
 
     /// This storage, reading also the files under `path` in `store`, a store the host already has, rooted as
     /// `object_store` roots the store of its URL. The remote paths it had stay.
     pub fn with_remote_store(self, path: RemotePath, store: Arc<dyn ObjectStore>) -> Self {
-        let mut paths: Vec<_> = self
-            .remote
-            .paths
-            .iter()
-            .map(|(p, cell)| (p.clone(), OnceCell::new_with(cell.get().cloned())))
-            .collect();
-        paths.push((path, OnceCell::new_with(Some(store))));
+        let mut paths = self.remote.held();
+        paths.push((path, Arc::new(OnceCell::new_with(Some(store)))));
         paths.sort_by_key(|(p, _)| std::cmp::Reverse(p.url.len()));
-        Self {
-            remote: Arc::new(Remote {
-                resolver: self.remote.resolver.clone(),
-                paths,
+        let remote = RemotePaths {
+            inner: Arc::new(RemoteInner {
+                resolver: self.remote.inner.resolver.clone(),
+                paths: std::sync::RwLock::new(paths),
             }),
-            ..self
-        }
+        };
+        self.with_remote(remote)
     }
 
     /// Where `url` lies: under the longest remote path that holds it, a prefix ending at a `/` of it or the whole of
     /// it; else in the warehouse's store, if it is on its scheme and authority.
-    fn place(&self, url: &str) -> Result<Place<'_>> {
-        for (path, store) in &self.remote.paths {
+    fn place(&self, url: &str) -> Result<Place> {
+        let held = self.remote.held();
+        for (path, store) in &held {
             if url.starts_with(&path.url) || url == path.url.trim_end_matches('/') {
-                return Ok(Place::Remote(path, store));
+                return Ok(Place::Remote(path.clone(), store.clone()));
             }
         }
         let parsed = url::Url::parse(url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
             // Where it was looked for: the warehouse, and each remote path.
             let expected: Vec<&str> = std::iter::once(self.base.as_str())
-                .chain(self.remote.paths.iter().map(|(p, _)| p.url.as_str()))
+                .chain(held.iter().map(|(p, _)| p.url.as_str()))
                 .collect();
             return Err(Error::new(WarehousePathMismatch::new(url, expected.join(", "))));
         }
@@ -205,7 +267,7 @@ impl Storage {
         match self.place(url)? {
             Place::Warehouse => Ok((self.store.clone(), path)),
             Place::Remote(remote, cell) => {
-                let store = cell.get_or_try_init(|| self.open(remote)).await?;
+                let store = cell.get_or_try_init(|| self.open(&remote)).await?;
                 Ok((store.clone(), path))
             }
         }
@@ -214,7 +276,7 @@ impl Storage {
     /// The store of a remote path, with the options its credential resolves into.
     async fn open(&self, remote: &RemotePath) -> Result<Arc<dyn ObjectStore>> {
         let unresolved = || RemotePathCredentialUnresolved::new(remote.credential.as_str(), remote.url.as_str());
-        let Some(resolver) = &self.remote.resolver else {
+        let Some(resolver) = &self.remote.inner.resolver else {
             return Err(Error::new(unresolved().not_found()));
         };
         let credential = resolver.resolve(&remote.credential, &remote.url).await?;

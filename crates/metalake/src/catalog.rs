@@ -291,6 +291,49 @@ impl Catalog {
         self.inner.protocol.refs(&self.session().await?).await
     }
 
+    /// The catalog's remote paths, by name (§13.5).
+    pub async fn remote_paths(&self) -> Result<Vec<crate::RemotePath>> {
+        let rows = self.inner.protocol.remote_paths(&self.session().await?).await?;
+        Ok(rows
+            .into_iter()
+            .map(|r| crate::RemotePath {
+                id: r.id,
+                name: r.name,
+                url: r.url,
+                credential: r.credential,
+            })
+            .collect())
+    }
+
+    /// The catalog's remote paths as a registry a host gives its storages, their credentials resolved by `resolver`.
+    pub async fn remote(&self, resolver: std::sync::Arc<dyn crate::CredentialResolver>) -> Result<crate::RemotePaths> {
+        let remote = crate::RemotePaths::new(resolver);
+        remote.set(self.remote_paths().await?);
+        Ok(remote)
+    }
+
+    /// Creates a remote path by a commit on main (RP-1, RP-2, RP-5), and answers it.
+    pub async fn create_remote_path(&self, name: &str, url: &str, credential: &str) -> Result<crate::RemotePath> {
+        let session = self.session().await?;
+        let id = self
+            .inner
+            .protocol
+            .create_remote_path(&session, name, url, credential, "metalake")
+            .await?;
+        Ok(crate::RemotePath {
+            id,
+            name: name.into(),
+            url: url.into(),
+            credential: credential.into(),
+        })
+    }
+
+    /// Drops a remote path by a commit on main, refused while a row holds a path under it (RP-5); answers the commit.
+    pub async fn drop_remote_path(&self, name: &str) -> Result<i64> {
+        let session = self.session().await?;
+        self.inner.protocol.drop_remote_path(&session, name, "metalake").await
+    }
+
     async fn find(&self, name: &str, kind: &str) -> Result<Ref> {
         self.refs()
             .await?

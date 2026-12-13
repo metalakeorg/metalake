@@ -111,6 +111,8 @@ async fn run(cli: Cli) -> Result<(), Error> {
         Verb::Pipeline { verb } => commands::pipeline::run(verb, &Lake::open(dir).await?, &out).await,
         // Engines are named in the lake's file: no catalog is reached.
         Verb::Engine { verb } => commands::engine::run(verb, dir, &out).await,
+        // Credentials are named in the lake's file: no catalog is reached.
+        Verb::Credential { verb } => commands::credential::run(verb, dir, &out).await,
     }
 }
 

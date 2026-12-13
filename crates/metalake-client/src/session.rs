@@ -44,6 +44,8 @@ pub enum Step {
     Catalog(crate::catalogs_sql::CatalogVerb),
     /// `REGISTER TABLE`: files in place as a table's, on the session's branch.
     Register(crate::register_sql::RegisterVerb),
+    /// A remote path's verb (§13.5): `CREATE REMOTE PATH`, `DROP REMOTE PATH`, `SHOW REMOTE PATHS`.
+    RemotePath(crate::remote_path_sql::RemotePathVerb),
     /// `ALTER TABLE … ADD | DROP | REPLACE PARTITION FIELD`: a table's partitioning evolved, as Iceberg's SQL writes it.
     Partition(crate::partition_sql::PartitionVerb),
     /// `USING <engine> <statement>`: the statement is the engine's, sent to it as written.
@@ -62,6 +64,7 @@ impl Step {
             | Step::Ref(_)
             | Step::Catalog(_)
             | Step::Register(_)
+            | Step::RemotePath(_)
             | Step::Partition(_) => None,
             Step::Using(using) => Some(&using.engine),
             Step::Choose(engine) => (engine != crate::OWN).then_some(engine.as_str()),
@@ -87,6 +90,9 @@ pub(crate) fn client_verb(text: &str) -> Result<Option<Step>> {
     }
     if let Some(verb) = crate::register_sql::register_verb_of(text)? {
         return Ok(Some(Step::Register(verb)));
+    }
+    if let Some(verb) = crate::remote_path_sql::remote_path_verb_of(text)? {
+        return Ok(Some(Step::RemotePath(verb)));
     }
     if let Some(verb) = crate::partition_sql::partition_verb_of(text)? {
         return Ok(Some(Step::Partition(verb)));
@@ -493,6 +499,7 @@ impl Session {
                 let _ = self.engine.refresh().await;
                 answer
             }
+            Step::RemotePath(verb) => crate::remote_path_sql::run(&self.lake, verb).await,
             Step::Partition(verb) => {
                 // Folded as the session's `ALTER TABLE` folds its names.
                 let normalize = self
