@@ -3,12 +3,29 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
-## Unreleased
+## 0.12.0
+
+Released on 2026-12-13.
 
 ### Upgrading from 0.11.1
 
-- **A name without its catalog is in `workspace`, not `default`.** `t` is `workspace.default.t` and `demo.t` is `workspace.demo.t`. A new lake is given `workspace` and `workspace.default`; a lake made before keeps its catalog `default`, whose tables are read by their whole name (`default.demo.t`). The Iceberg warehouse without a catalog, `--catalog` and Python's `catalog=` mean `workspace`
-- **A catalog installed with `metalake_pg::init` can be given them too**, as `metalake init` gives them: `metalake_pg::seed`, which changes nothing the second time
+- **Default catalog: `workspace`, not `default`.** `t` is `workspace.default.t`; `demo.t` is `workspace.demo.t`. New lakes get `workspace` and `workspace.default`. Existing lakes keep `default`: name their tables in full (`default.demo.t`). The Iceberg warehouse without a catalog, `--catalog` and `catalog=` default to `workspace`
+- **DataFusion errors map to conditions.** `TABLE_NOT_FOUND`, `COLUMN_NOT_FOUND`, `FUNCTION_NOT_FOUND`, `INVALID_QUERY`… instead of `DATAFUSION_ERROR`. Wrong use exits 2, not 1; Python raises `UsageError`. `DATAFUSION_ERROR` remains for unrecognized errors
+- **Postgres errors map to conditions** by SQLSTATE and constraint, instead of `POSTGRES_ERROR`
+- **Ref names are never reused (BR-3).** `create_ref` returns `REF_ALREADY_EXISTS` (`.DELETED` for a deleted ref): SQLSTATE 22023, exit 2. Was Postgres 23505, exit 1
+
+### New conditions
+
+- `UNSUPPORTED_SQL_FEATURE`, `INVALID_QUERY`, `INVALID_ARGUMENT_VALUE`, `INVALID_FUNCTION_ARGUMENTS`, `FUNCTION_NOT_FOUND`, `PREPARED_STATEMENT_NOT_FOUND`, `INVALID_STATEMENT_PARAMETER`, `INVALID_CONFIGURATION`, `FILE_FORMAT_INVALID`, `NUMERIC_OVERFLOW`, `AMBIGUOUS_REFERENCE`, `RESOURCES_EXHAUSTED`, `PERMISSION_DENIED`, `REF_ALREADY_EXISTS`
+
+### UI
+
+- Errors show their condition: `metalake (usage): [TABLE_NOT_FOUND] …`
+- Collapsible details: SQLSTATE, retry, instance, `params`
+
+### Catalog installation
+
+- `metalake_pg::seed`: adds `workspace.default` to a catalog installed with `metalake_pg::init`. Idempotent
 
 ## 0.11.1
 
