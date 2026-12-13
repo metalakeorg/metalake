@@ -3773,6 +3773,7 @@ dependencies = [
 name = "metalake-errors-gen"
 version = "0.0.0"
 dependencies = [
+ "regex",
  "toml_edit 0.25.21+spec-1.1.0",
 ]
 
@@ -3783,6 +3784,7 @@ dependencies = [
  "metalake-errors",
  "metalake-errors-gen",
  "parquet",
+ "regex",
  "serde_json",
 ]
 
