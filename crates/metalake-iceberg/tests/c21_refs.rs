@@ -60,7 +60,7 @@ async fn i7_config_hands_the_prefix_of_the_catalog_and_ref_a_warehouse_names() -
         ("", json!({})),
         ("?warehouse=", json!({})),
         // The catalog `workspace` on `main` is what no warehouse is: no prefix.
-        ("?warehouse=default", json!({})),
+        ("?warehouse=workspace", json!({})),
         ("?warehouse=workspace@main", json!({})),
         ("?warehouse=workspace@dev", json!({"prefix": "refs/dev"})),
         ("?warehouse=@dev", json!({"prefix": "refs/dev"})),

@@ -81,7 +81,7 @@ select expect_error('select delete_ref(1)', '22023', 'main');
 select expect_error(format('select delete_ref(%s)', :k), '22023', 'a protected ref');
 select delete_ref(:b);
 select expect((select deleted from ref where ref_id = :b), 'deleted');
-select expect_error('select create_ref(''b'', 1)', '23505', 'the name of a deleted ref');
+select expect_error('select create_ref(''b'', 1)', '22023', 'the name of a deleted ref: refused before the constraint');
 
 -- case: a ref created or deleted notifies nothing, as a commit does not (0.8)
 -- rules: BR-5

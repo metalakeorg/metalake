@@ -223,7 +223,7 @@ fn sql_script_stops_on_failure() {
         &dir,
         &["sql", "select nope from db.t; insert into db.t values (3, 'c', 2.5)"],
     );
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2), "a column not found is a wrong use");
     assert!(output.stdout.is_empty());
     assert_eq!(sql(&dir, "select count(*) as n from db.t", "csv"), "n\n2\n");
 }
@@ -244,7 +244,10 @@ fn unsupported_table_options_refused() {
             text(&output.stderr)
         );
     }
-    assert!(run(&dir, &["sql", "select * from db.a"]).status.code() == Some(1));
+    assert!(
+        run(&dir, &["sql", "select * from db.a"]).status.code() == Some(2),
+        "a table not found is a wrong use"
+    );
     sql(&dir, "create table if not exists db.t (other int)", "csv");
     assert!(sql(&dir, "select * from db.t limit 0", "csv").starts_with("k,s,f"));
     // A table by a query's columns, with its rows.

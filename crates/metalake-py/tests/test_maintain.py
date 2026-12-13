@@ -70,7 +70,7 @@ def test_compact_table_on_some_branches(lake):
     assert {d.on for d in lake.maintain("compact", table="workspace.default.later")} == {"main"}
     with pytest.raises(metalake.MetaLakeError, match="later"):
         lake.maintain("compact", table="workspace.default.later", on="before_it")
-    with pytest.raises(metalake.MetaLakeError, match=r"table default\.default\.nowhere not found \(in any branch\)"):
+    with pytest.raises(metalake.MetaLakeError, match=r"table workspace\.default\.nowhere not found \(in any branch\)"):
         lake.maintain("compact", table="workspace.default.nowhere")
 
 

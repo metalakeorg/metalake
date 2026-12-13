@@ -496,12 +496,12 @@ fn report<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Report
     None
 }
 
-/// Asserts the table `default.db.<name>` is not there, by the core's condition.
+/// Asserts the table `workspace.db.<name>` is not there, by the core's condition.
 fn assert_not_found(found: &Result<Table, Error>, name: &str) {
     let r = found
         .as_ref()
         .err()
         .unwrap_or_else(|| panic!("{name}: {:?}", found.as_ref().err()));
     assert_eq!(r.condition().name(), "TABLE_NOT_FOUND");
-    assert_eq!(r.param("table"), Some(format!("default.db.{name}")));
+    assert_eq!(r.param("table"), Some(format!("workspace.db.{name}")));
 }

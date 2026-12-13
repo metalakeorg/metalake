@@ -28,10 +28,10 @@ test("a table's view: its columns, rows, sample and snapshots, and a commit seen
     page.getByRole("region", { name: `Schema workspace.${name}` }).getByRole("table", { name: "Tables" }),
   ).toContainText("t");
   await assets
-    .getByRole("list", { name: `default.${name}` })
+    .getByRole("list", { name: `workspace.${name}` })
     .getByRole("button", { name: "t", exact: true })
     .click();
-  const table = page.getByRole("region", { name: `Table default.${name}.t` });
+  const table = page.getByRole("region", { name: `Table workspace.${name}.t` });
   await expect(table.getByRole("table", { name: "Columns" })).toContainText("k");
 
   await table.getByRole("tab", { name: "Sample data" }).click();
