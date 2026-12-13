@@ -533,12 +533,11 @@ begin
   insert into namespace_property (namespace, key, value, dropped, ref_id, begin_seq)
   select y.namespace, y.key, y.value, y.dropped, p, m from unnest(prop_rows) y;
   select z.problem into problems
-    from namespace_errors(p, latest, array(select x from unnest(named) x where x = any (selected)), chosen) z limit 1;
+    from namespace_errors(p, latest, array(select x from unnest(named) x where x = any (selected)), chosen, 'merge') z limit 1;
   if problems is not null then
     pc := nullif(split_part(problems, chr(30), 2), '')::jsonb;
     perform refuse_conflict('NS-2', format('the merge breaks a namespace rule: %s', problem_text(problems)),
-      pc ->> 'condition', (pc -> 'params') || case when pc ->> 'condition' = 'MERGE_NAMESPACE_VIOLATION'
-        then jsonb_build_object('scope', 'merge') else '{}' end);
+      pc ->> 'condition', pc -> 'params');
   end if;
 
   -- TBL-1: only a name the merge brought can collide.
@@ -636,12 +635,11 @@ begin
     select z.problem into problems from namespace_errors(b, latest,
       array(select x from unnest(named) x where x = any (rest)),
       (select coalesce(jsonb_agg(e), '[]') from jsonb_array_elements(spaces) e
-        where not exists (select 1 from jsonb_array_elements(chosen) c where c = e))) z limit 1;
+        where not exists (select 1 from jsonb_array_elements(chosen) c where c = e)), 'rebase') z limit 1;
     if problems is not null then
       pc := nullif(split_part(problems, chr(30), 2), '')::jsonb;
       perform refuse_conflict('MRG-8', format('the rebase breaks a namespace rule on the branch: %s', problem_text(problems)),
-        pc ->> 'condition', (pc -> 'params') || case when pc ->> 'condition' = 'MERGE_NAMESPACE_VIOLATION'
-          then jsonb_build_object('scope', 'rebase') else '{}' end);
+        pc ->> 'condition', pc -> 'params');
     end if;
   end if;
   update head h set snapshot_id = snapshot_at(b, h.table_id, latest) where h.ref_id = b;

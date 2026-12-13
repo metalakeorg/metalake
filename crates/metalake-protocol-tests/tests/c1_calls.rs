@@ -832,3 +832,40 @@ async fn seed_gives_main_the_default_catalog_and_schema_once() -> Result<(), Err
         .await?;
     Ok(())
 }
+
+/// A table created in a namespace that is not there says what is missing, at its top level, by name (NS-2): a catalog
+/// not found, a schema not found; not a merge's violation, nor a table's id or a commit's sequence.
+#[tokio::test]
+async fn ns2_a_table_where_no_namespace_is_names_what_is_missing() -> Result<(), Error> {
+    let on = connect().await?;
+    let schema = fresh_schema("c1");
+    install_protocol(&on, &schema).await?;
+    let p = Protocol::new(&schema);
+    let in_ns = |namespace: serde_json::Value| {
+        let t = Uuid::new_v4();
+        let mut c = create(t);
+        c.changes = Some(json!({ t.to_string(): {
+            "create": {"namespace": namespace, "name": "t", "location": "gs://lake"},
+            "fields": [{"field_id": 1, "new": true, "position": 1, "name": "k", "type": "long", "required": true}],
+            "cluster_key": [1],
+        }}));
+        c.app_id = None;
+        c.app_version = None;
+        c.files = vec![];
+        c
+    };
+
+    let catalog = p.commit(&on, &in_ns(json!(["otro", "def"]))).await.unwrap_err();
+    assert_eq!(catalog.condition().name(), "CATALOG_NOT_FOUND", "{catalog}");
+    assert_eq!(param(&catalog, "catalog").as_deref(), Some("otro"), "{catalog}");
+    assert_eq!(param(&catalog, "ref").as_deref(), Some("main"), "{catalog}");
+
+    let schema_ = p.commit(&on, &in_ns(json!(["db", "def"]))).await.unwrap_err();
+    assert_eq!(schema_.condition().name(), "SCHEMA_NOT_FOUND", "{schema_}");
+    assert_eq!(param(&schema_, "schema").as_deref(), Some("db.def"), "{schema_}");
+    assert_eq!(schema_.rule(), Some("NS-2"), "{schema_}");
+
+    on.batch_execute(&format!("drop schema {} cascade", quote_ident(&schema)))
+        .await?;
+    Ok(())
+}

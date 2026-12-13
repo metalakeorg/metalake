@@ -1,6 +1,7 @@
 //! The python codec, written by hand (CT1): a report as the exception of its condition. The class comes from the
 //! generated `metalake.errors` (one per condition, extending the class of its kind); the message is its argument;
-//! the occurrence its attributes; each frame a note (PEP 678); the report below its `__cause__`.
+//! the occurrence its attributes; each frame a note (PEP 678), what it says without where in the source it was added,
+//! which a traceback shows its reader for nothing; the report below its `__cause__`.
 
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
@@ -31,8 +32,7 @@ pub fn project(py: Python<'_>, report: &Report) -> PyResult<PyErr> {
     }
     let exception = class.call((c.message(),), Some(&kwargs))?;
     for frame in report.frames() {
-        let (file, line) = frame.site();
-        exception.call_method1("add_note", (format!("{} ({file}:{line})", frame.kind()),))?;
+        exception.call_method1("add_note", (frame.kind().to_string(),))?;
     }
     if let Some(below) = report.cause() {
         exception.setattr("__cause__", project(py, below)?.value(py))?;

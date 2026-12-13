@@ -36,7 +36,7 @@ assert e.instance == "fedcba9876543210fedcba9876543210"
 below = e.__cause__
 assert type(below) is SequenceOutOfRange and isinstance(below, UsageError) and isinstance(below, ValueError)
 assert below.params == {"table": "demo.t", "seq": "999999", "stable": "4", "value": "999999"}, below.params
-assert below.__notes__ == ["REF main (crates/metalake-client/src/follow.rs:121)"], below.__notes__
+assert below.__notes__ == ["REF main"], below.__notes__
 "#,
             None,
             Some(&locals),
@@ -54,8 +54,7 @@ fn a_subcondition_keeps_its_reason() {
             cr#"
 from metalake.errors import TableNotFound
 assert type(e) is TableNotFound and e.reason == "AT_STATEMENT_START"
-assert e.__notes__ == ["planning a statement (crates/metalake-datafusion/src/catalog.rs:88)",
-                       "line 1, column 15 (crates/metalake-client/src/session.rs:270)"], e.__notes__
+assert e.__notes__ == ["planning a statement", "line 1, column 15"], e.__notes__
 "#,
             None,
             Some(&locals),
