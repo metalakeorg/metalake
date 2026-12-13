@@ -3,6 +3,17 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.12.1
+
+Released on 2026-12-13.
+
+### Fixes
+
+- **A table or schema created where no namespace is: `CATALOG_NOT_FOUND`, `SCHEMA_NOT_FOUND` or `NAMESPACE_STATE_MISMATCH.DROPPED`.** Was `MERGE_NAMESPACE_VIOLATION`. Names the first missing level. SQLSTATE unchanged
+- **`MERGE_NAMESPACE_VIOLATION`: merges and rebases only.** Schema and table by name; no table id, no `seq`
+- **`NAMESPACE_NOT_EMPTY`: schema by name**, not as an array
+- **Python: exception notes without source paths.** `SQLSTATE 22023`, not `SQLSTATE 22023 (crates/…/postgres.rs:46)`
+
 ## 0.12.0
 
 Released on 2026-12-13.
