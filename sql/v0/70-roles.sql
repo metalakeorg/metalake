@@ -64,7 +64,7 @@ create function @schema@.writing_functions() returns setof regprocedure language
      and p.proname in ('commit', 'merge', 'merge_report', 'create_ref', 'delete_ref', 'set_retention',
                        'set_collect_grace',
                        'expire', 'sweep_done', 'forget_intents', 'fill_committed_at', 'next_id', 'next_file_id', 'add_footers',
-                       'register_intents', 'adopt_orphans');
+                       'register_intents', 'adopt_orphans', 'create_remote_path', 'drop_remote_path');
 $$;
 
 -- Gives the catalog to `owner`, and its rights to `writer` and `reader`, which init created. Run again by migrate,
