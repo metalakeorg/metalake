@@ -419,3 +419,25 @@ impl FileChange {
         }
     }
 }
+
+/// A remote path as `remote_paths()` answers it (§13.5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemotePathRow {
+    pub id: Uuid,
+    pub name: String,
+    pub url: String,
+    pub credential: String,
+    pub created_seq: i64,
+}
+
+impl RemotePathRow {
+    pub(crate) fn from_row(row: &Row) -> Self {
+        Self {
+            id: row.get("id"),
+            name: row.get("name"),
+            url: row.get("url"),
+            credential: row.get("credential"),
+            created_seq: row.get("created_seq"),
+        }
+    }
+}

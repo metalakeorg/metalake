@@ -13,8 +13,8 @@ use uuid::Uuid;
 
 use crate::records::{
     CommitChange, CommitEntry, CommitResult, FeedCommit, FileAdd, FileChange, FileRef, LATEST, ListedFile,
-    NamespaceRow, PlannedFile, RefRow, SnapshotEntry, StablePoint, StreamPoint, TableAsOf, TableExpect, TableLatest,
-    TableName, TableSnapshot, VectorSet,
+    NamespaceRow, PlannedFile, RefRow, RemotePathRow, SnapshotEntry, StablePoint, StreamPoint, TableAsOf, TableExpect,
+    TableLatest, TableName, TableSnapshot, VectorSet,
 };
 use crate::{Result, Session, quote_ident};
 
@@ -1003,6 +1003,31 @@ impl Protocol {
         Ok(rows.iter().map(|r| r.get(0)).collect())
     }
 
+    /// Creates a remote path by a commit on main (RP-1, RP-2, RP-5), and answers its id.
+    pub async fn create_remote_path(
+        &self,
+        s: &impl Session,
+        name: &str,
+        url: &str,
+        credential: &str,
+        author: &str,
+    ) -> Result<Uuid> {
+        let call = "create_remote_path(name => $1, url => $2, credential => $3, author => $4)";
+        Ok(self.one(s, call, &[&name, &url, &credential, &author]).await?.get(0))
+    }
+
+    /// Drops a remote path by a commit on main, refused while a row holds a path under it (RP-5); answers the commit.
+    pub async fn drop_remote_path(&self, s: &impl Session, name: &str, author: &str) -> Result<i64> {
+        let call = "drop_remote_path(name => $1, author => $2)";
+        Ok(self.one(s, call, &[&name, &author]).await?.get(0))
+    }
+
+    /// The remote paths, by name (RP-3).
+    pub async fn remote_paths(&self, s: &impl Session) -> Result<Vec<RemotePathRow>> {
+        let rows = self.all(s, "remote_paths()", &[]).await?;
+        Ok(rows.iter().map(RemotePathRow::from_row).collect())
+    }
+
     pub async fn forget_intents(&self, s: &impl Session, paths: &[String]) -> Result<i64> {
         Ok(self.one(s, "forget_intents(paths => $1)", &[&paths]).await?.get(0))
     }
@@ -1111,6 +1136,9 @@ pub const INTERFACE: &[(&str, &[&str], bool)] = &[
     ("sweep_done", &["paths"], true),
     ("orphans", &["at"], false),
     ("owned_prefixes", &["table_id"], false),
+    ("create_remote_path", &["name", "url", "credential", "author"], true),
+    ("drop_remote_path", &["name", "author"], true),
+    ("remote_paths", &[], false),
     ("forget_intents", &["paths"], true),
     ("adopt_orphans", &["ref_id", "table_id", "paths"], true),
     ("fill_committed_at", &["lim"], true),

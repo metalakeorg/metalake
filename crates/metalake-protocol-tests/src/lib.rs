@@ -21,6 +21,8 @@ const VOLATILE_COLUMNS: &[(&str, &str)] = &[
     ("commit", "xid"),
     ("commit", "committed_at"),
     ("deletion_queue", "expired_at"),
+    // A remote path's id is drawn by each catalog (RP-1).
+    ("remote_path", "id"),
 ];
 
 /// Rows of `meta` that identify a catalog, or belong to the protocol alone.

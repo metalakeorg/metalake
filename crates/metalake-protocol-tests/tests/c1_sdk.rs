@@ -21,7 +21,7 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
             found.writer_version.as_str(),
             found.protocol_version.as_deref()
         ),
-        ("0", "4", Some("2"))
+        ("0", "5", Some("3"))
     );
     assert!(found.writable());
 
@@ -41,10 +41,11 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
     // An older protocol is refused until migrated: its `expire` would delete files a table only references.
     for (key, value, back, condition) in [
         ("format_version", "2", "0", "UNSUPPORTED_FORMAT_VERSION"),
-        ("protocol_version", "0", "2", "PROTOCOL_VERSION_MISMATCH"),
-        ("protocol_version", "1", "2", "PROTOCOL_VERSION_MISMATCH"),
-        ("protocol_version", "3", "2", "PROTOCOL_VERSION_MISMATCH"),
-        ("protocol_version", "x", "2", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "0", "3", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "1", "3", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "2", "3", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "4", "3", "PROTOCOL_VERSION_MISMATCH"),
+        ("protocol_version", "x", "3", "PROTOCOL_VERSION_MISMATCH"),
     ] {
         on.execute(
             &format!("update {p}.meta set value = $1 where key = $2"),
@@ -74,7 +75,7 @@ async fn sdk_unsupported_version_refused() -> Result<(), Error> {
         .await?;
     }
 
-    on.batch_execute(&format!("update {p}.meta set value = '5' where key = 'writer_version'"))
+    on.batch_execute(&format!("update {p}.meta set value = '6' where key = 'writer_version'"))
         .await?;
     let newer = check_versions(&on, &schema).await?;
     assert!(!newer.writable());

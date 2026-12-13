@@ -294,6 +294,15 @@ begin
                              and authority(b.location) = authority(o.prefix))
                     or exists (select 1 from data_file d where d.table_id = o.table_id
                                 and authority(d.path) = authority(o.prefix))))
+    -- RP-4: no table owns a path under a remote path: a new table's location, or an adopted prefix, overlapping one.
+    union all
+    select problem(format('RP-4: %s overlaps remote path %s', b.location, p.name), 'REMOTE_PATH_READ_ONLY',
+                   jsonb_build_object('url', (b.location)::text)) from tbl b, remote_path p
+     where b.created_seq = seq and (under(p.url, b.location) or under(b.location, p.url))
+    union all
+    select problem(format('RP-4: %s overlaps remote path %s', o.prefix, p.name), 'REMOTE_PATH_READ_ONLY',
+                   jsonb_build_object('url', (o.prefix)::text)) from owned_prefix o, remote_path p
+     where o.adopted_seq = seq and (under(p.url, o.prefix) or under(o.prefix, p.url))
   ) z limit 1;
   if problem is not null then return problem; end if;
 
@@ -365,12 +374,8 @@ declare
   t uuid;
   problem text;
 begin
-  -- LAY-5: a writer of revision 0.5 commits to writer_version 4 only.
-  if coalesce((select m.value from meta m where m.key = 'writer_version'), '0') <> '4' then
-    raise exception 'metalake unsupported: writer_version %',
-      coalesce((select m.value from meta m where m.key = 'writer_version'), '0') using errcode = '0A000',
-      detail = jsonb_build_object('condition', 'UNSUPPORTED_WRITER_VERSION', 'params', jsonb_build_object('catalog', current_schema(), 'value', coalesce((select m.value from meta m where m.key = 'writer_version'), '0')))::text;
-  end if;
+  -- LAY-5: a writer of revision 0.9 commits to writer_version 5 only.
+  perform writable();
 
   -- CMT-5: idempotency.
   if app is not null then
