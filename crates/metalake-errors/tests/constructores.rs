@@ -8,8019 +8,1234 @@ use metalake_errors::*;
 #[test]
 fn every_constructor_builds_its_condition() {
     let cases: Vec<(Error, &str, &str)> = vec![
-        (
-            AmbiguousChangeFeedStart::new("test.default.orders").into(),
-            "AMBIGUOUS_CHANGE_FEED_START",
-            "ambiguous change feed start: table test.default.orders",
-        ),
-        (
-            AmbiguousChangeFeedStart::new("test.default.orders").into(),
-            "AMBIGUOUS_CHANGE_FEED_START",
-            "ambiguous change feed start: table test.default.orders",
-        ),
-        (
-            AmbiguousPostgresCredential::new("amount").into(),
-            "AMBIGUOUS_POSTGRES_CREDENTIAL",
-            "ambiguous postgres credential amount",
-        ),
-        (
-            AmbiguousPostgresCredential::new("amount").into(),
-            "AMBIGUOUS_POSTGRES_CREDENTIAL",
-            "ambiguous postgres credential amount",
-        ),
-        (
-            AmbiguousPostgresCredential::new("amount")
-                .connection_string_credential()
-                .into(),
-            "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL",
-            "ambiguous postgres credential amount (connection string credential)",
-        ),
-        (
-            AmbiguousPostgresCredential::new("amount")
-                .connection_string_credential()
-                .into(),
-            "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL",
-            "ambiguous postgres credential amount (connection string credential)",
-        ),
-        (
-            AmbiguousReference::new()
-                .column("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "AMBIGUOUS_REFERENCE",
-            "ambiguous reference: column amount: connection reset: retried, gave up",
-        ),
-        (
-            AmbiguousReference::new().into(),
-            "AMBIGUOUS_REFERENCE",
-            "ambiguous reference",
-        ),
-        (
-            AmbiguousTimePoint::new("main").into(),
-            "AMBIGUOUS_TIME_POINT",
-            "ambiguous time point: ref main",
-        ),
-        (
-            AmbiguousTimePoint::new("main").into(),
-            "AMBIGUOUS_TIME_POINT",
-            "ambiguous time point: ref main",
-        ),
-        (
-            ArrowBatchBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ARROW_BATCH_BUILD_FAILED",
-            "arrow batch build failed: connection reset: retried, gave up",
-        ),
-        (
-            ArrowBatchBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ARROW_BATCH_BUILD_FAILED",
-            "arrow batch build failed: connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount")
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ARROW_CAST_FAILED",
-            "arrow cast failed: field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount").into(),
-            "ARROW_CAST_FAILED",
-            "arrow cast failed: field amount",
-        ),
-        (
-            ArrowCastFailed::new("amount")
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .partition_value_type()
-                .into(),
-            "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE",
-            "arrow cast failed (partition value type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount").partition_value_type().into(),
-            "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE",
-            "arrow cast failed (partition value type): field amount",
-        ),
-        (
-            ArrowCastFailed::new("amount")
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .default_type()
-                .into(),
-            "ARROW_CAST_FAILED.DEFAULT_TYPE",
-            "arrow cast failed (default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount").default_type().into(),
-            "ARROW_CAST_FAILED.DEFAULT_TYPE",
-            "arrow cast failed (default type): field amount",
-        ),
-        (
-            ArrowCastFailed::new("amount")
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_default_type()
-                .into(),
-            "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE",
-            "arrow cast failed (unsupported default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount").unsupported_default_type().into(),
-            "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE",
-            "arrow cast failed (unsupported default type): field amount",
-        ),
-        (
-            ArrowCastFailed::new("amount")
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .required_missing()
-                .into(),
-            "ARROW_CAST_FAILED.REQUIRED_MISSING",
-            "arrow cast failed (required missing): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount").required_missing().into(),
-            "ARROW_CAST_FAILED.REQUIRED_MISSING",
-            "arrow cast failed (required missing): field amount",
-        ),
-        (
-            ArrowCastFailed::new("amount")
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .overflow()
-                .into(),
-            "ARROW_CAST_FAILED.OVERFLOW",
-            "arrow cast failed (overflow): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ArrowCastFailed::new("amount").overflow().into(),
-            "ARROW_CAST_FAILED.OVERFLOW",
-            "arrow cast failed (overflow): field amount",
-        ),
-        (
-            ArrowReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ARROW_READ_FAILED",
-            "arrow read failed: connection reset: retried, gave up",
-        ),
-        (
-            ArrowReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ARROW_READ_FAILED",
-            "arrow read failed: connection reset: retried, gave up",
-        ),
-        (
-            ArrowWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .field("amount")
-                .into(),
-            "ARROW_WRITE_FAILED",
-            "arrow write failed: field amount: connection reset: retried, gave up",
-        ),
-        (
-            ArrowWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ARROW_WRITE_FAILED",
-            "arrow write failed: connection reset: retried, gave up",
-        ),
-        (
-            ArroyoChangeUnknown::new("x, y: z").seq(42).into(),
-            "ARROYO_CHANGE_UNKNOWN",
-            "arroyo change x, y: z unknown: seq 42",
-        ),
-        (
-            ArroyoChangeUnknown::new("x, y: z").into(),
-            "ARROYO_CHANGE_UNKNOWN",
-            "arroyo change x, y: z unknown",
-        ),
-        (
-            ArtifactChecksumMismatch::new("https://engine.example:8443", "x, y: z", "x, y: z")
-                .url("https://engine.example:8443")
-                .into(),
-            "ARTIFACT_CHECKSUM_MISMATCH",
-            "artifact https://engine.example:8443 checksum mismatch: value x, y: z, expected x, y: z, url https://engine.example:8443",
-        ),
-        (
-            ArtifactChecksumMismatch::new("https://engine.example:8443", "x, y: z", "x, y: z").into(),
-            "ARTIFACT_CHECKSUM_MISMATCH",
-            "artifact https://engine.example:8443 checksum mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            ArtifactClientBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ARTIFACT_CLIENT_BUILD_FAILED",
-            "artifact client build failed: connection reset: retried, gave up",
-        ),
-        (
-            ArtifactClientBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ARTIFACT_CLIENT_BUILD_FAILED",
-            "artifact client build failed: connection reset: retried, gave up",
-        ),
-        (
-            ArtifactDownloadFailed::new(
-                "https://engine.example:8443",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .url("https://engine.example:8443")
-            .into(),
-            "ARTIFACT_DOWNLOAD_FAILED",
-            "artifact https://engine.example:8443 download failed: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            ArtifactDownloadFailed::new(
-                "https://engine.example:8443",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "ARTIFACT_DOWNLOAD_FAILED",
-            "artifact https://engine.example:8443 download failed: connection reset: retried, gave up",
-        ),
-        (
-            BallistaStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "BALLISTA_START_FAILED",
-            "ballista start failed: connection reset: retried, gave up",
-        ),
-        (
-            BallistaStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "BALLISTA_START_FAILED",
-            "ballista start failed: connection reset: retried, gave up",
-        ),
-        (
-            BinaryNotFound::new("s3://lake/t/f.parquet").variable("amount").into(),
-            "BINARY_NOT_FOUND",
-            "binary s3://lake/t/f.parquet not found: variable amount",
-        ),
-        (
-            BinaryNotFound::new("s3://lake/t/f.parquet").into(),
-            "BINARY_NOT_FOUND",
-            "binary s3://lake/t/f.parquet not found",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount")
-                .path("s3://lake/t/f.parquet")
-                .credential("amount")
-                .into(),
-            "BUILD_FEATURE_NOT_ENABLED",
-            "build feature amount not enabled: path s3://lake/t/f.parquet, credential amount",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount").into(),
-            "BUILD_FEATURE_NOT_ENABLED",
-            "build feature amount not enabled",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount")
-                .path("s3://lake/t/f.parquet")
-                .credential("amount")
-                .hdfs()
-                .into(),
-            "BUILD_FEATURE_NOT_ENABLED.HDFS",
-            "build feature amount not enabled (hdfs): path s3://lake/t/f.parquet, credential amount",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount").hdfs().into(),
-            "BUILD_FEATURE_NOT_ENABLED.HDFS",
-            "build feature amount not enabled (hdfs)",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount")
-                .path("s3://lake/t/f.parquet")
-                .credential("amount")
-                .distributed_with(|s| s.url("https://engine.example:8443"))
-                .into(),
-            "BUILD_FEATURE_NOT_ENABLED.DISTRIBUTED",
-            "build feature amount not enabled (distributed): path s3://lake/t/f.parquet, credential amount, url https://engine.example:8443",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount").distributed_with(|s| s).into(),
-            "BUILD_FEATURE_NOT_ENABLED.DISTRIBUTED",
-            "build feature amount not enabled (distributed)",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount")
-                .path("s3://lake/t/f.parquet")
-                .credential("amount")
-                .cloud_credential()
-                .into(),
-            "BUILD_FEATURE_NOT_ENABLED.CLOUD_CREDENTIAL",
-            "build feature amount not enabled (cloud credential): path s3://lake/t/f.parquet, credential amount",
-        ),
-        (
-            BuildFeatureNotEnabled::new("amount").cloud_credential().into(),
-            "BUILD_FEATURE_NOT_ENABLED.CLOUD_CREDENTIAL",
-            "build feature amount not enabled (cloud credential)",
-        ),
-        (
-            CannotChangeColumnType::new("amount", "x, y: z", "amount")
-                .from("x, y: z")
-                .into(),
-            "CANNOT_CHANGE_COLUMN_TYPE",
-            "cannot change column amount type: to x, y: z, engine type amount, from x, y: z",
-        ),
-        (
-            CannotChangeColumnType::new("amount", "x, y: z", "amount").into(),
-            "CANNOT_CHANGE_COLUMN_TYPE",
-            "cannot change column amount type: to x, y: z, engine type amount",
-        ),
-        (
-            CannotCommitToRef::new("main").into(),
-            "CANNOT_COMMIT_TO_REF",
-            "cannot commit to ref main",
-        ),
-        (
-            CannotCommitToRef::new("main").into(),
-            "CANNOT_COMMIT_TO_REF",
-            "cannot commit to ref main",
-        ),
-        (
-            CannotDropPartitionSourceColumn::new("amount", 3).into(),
-            "CANNOT_DROP_PARTITION_SOURCE_COLUMN",
-            "cannot drop partition source column amount: partition spec 3",
-        ),
-        (
-            CannotDropPartitionSourceColumn::new("amount", 3).into(),
-            "CANNOT_DROP_PARTITION_SOURCE_COLUMN",
-            "cannot drop partition source column amount: partition spec 3",
-        ),
-        (
-            CannotDropRef::new("main").into(),
-            "CANNOT_DROP_REF",
-            "cannot drop ref main",
-        ),
-        (
-            CannotDropRef::new("main").into(),
-            "CANNOT_DROP_REF",
-            "cannot drop ref main",
-        ),
-        (
-            CannotDropSessionRef::new("main").into(),
-            "CANNOT_DROP_SESSION_REF",
-            "cannot drop session ref main",
-        ),
-        (
-            CannotDropSessionRef::new("main").into(),
-            "CANNOT_DROP_SESSION_REF",
-            "cannot drop session ref main",
-        ),
-        (
-            CannotMergePartialCommit::new(42).seq(42).into(),
-            "CANNOT_MERGE_PARTIAL_COMMIT",
-            "cannot merge partial commit 42: seq 42",
-        ),
-        (
-            CannotMergePartialCommit::new(42).into(),
-            "CANNOT_MERGE_PARTIAL_COMMIT",
-            "cannot merge partial commit 42",
-        ),
-        (
-            CannotMergeRef::new("main")
-                .branch("main")
-                .parent("main")
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "CANNOT_MERGE_REF",
-            "cannot merge ref main: branch main, parent main, path s3://lake/t/f.parquet",
-        ),
-        (
-            CannotMergeRef::new("main").into(),
-            "CANNOT_MERGE_REF",
-            "cannot merge ref main",
-        ),
-        (
-            CannotMergeRef::new("main")
-                .branch("main")
-                .parent("main")
-                .path("s3://lake/t/f.parquet")
-                .no_parent()
-                .into(),
-            "CANNOT_MERGE_REF.NO_PARENT",
-            "cannot merge ref main (no parent): branch main, parent main, path s3://lake/t/f.parquet",
-        ),
-        (
-            CannotMergeRef::new("main").no_parent().into(),
-            "CANNOT_MERGE_REF.NO_PARENT",
-            "cannot merge ref main (no parent)",
-        ),
-        (
-            CannotMergeRef::new("main")
-                .branch("main")
-                .parent("main")
-                .path("s3://lake/t/f.parquet")
-                .parent_not_mergeable()
-                .into(),
-            "CANNOT_MERGE_REF.PARENT_NOT_MERGEABLE",
-            "cannot merge ref main (parent not mergeable): branch main, parent main, path s3://lake/t/f.parquet",
-        ),
-        (
-            CannotMergeRef::new("main").parent_not_mergeable().into(),
-            "CANNOT_MERGE_REF.PARENT_NOT_MERGEABLE",
-            "cannot merge ref main (parent not mergeable)",
-        ),
-        (
-            CannotMergeRef::new("main")
-                .branch("main")
-                .parent("main")
-                .path("s3://lake/t/f.parquet")
-                .not_child_branch()
-                .into(),
-            "CANNOT_MERGE_REF.NOT_CHILD_BRANCH",
-            "cannot merge ref main (not child branch): branch main, parent main, path s3://lake/t/f.parquet",
-        ),
-        (
-            CannotMergeRef::new("main").not_child_branch().into(),
-            "CANNOT_MERGE_REF.NOT_CHILD_BRANCH",
-            "cannot merge ref main (not child branch)",
-        ),
-        (
-            CannotMoveToPointWithEngines::new("main").into(),
-            "CANNOT_MOVE_TO_POINT_WITH_ENGINES",
-            "cannot move to point with engines: ref main",
-        ),
-        (
-            CannotMoveToPointWithEngines::new("main").into(),
-            "CANNOT_MOVE_TO_POINT_WITH_ENGINES",
-            "cannot move to point with engines: ref main",
-        ),
-        (
-            CannotRegisterRejectedFiles::new("s3://lake/t/f.parquet", 3)
-                .problems(["a", "b"])
-                .into(),
-            "CANNOT_REGISTER_REJECTED_FILES",
-            "cannot register rejected files: count 3, file s3://lake/t/f.parquet, problems a, b",
-        ),
-        (
-            CannotRegisterRejectedFiles::new("s3://lake/t/f.parquet", 3).into(),
-            "CANNOT_REGISTER_REJECTED_FILES",
-            "cannot register rejected files: count 3, file s3://lake/t/f.parquet",
-        ),
-        (
-            CannotSendCredentialToUnverifiedPostgres::new("amount").into(),
-            "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES",
-            "cannot send credential amount to unverified postgres",
-        ),
-        (
-            CannotSendCredentialToUnverifiedPostgres::new("amount").into(),
-            "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES",
-            "cannot send credential amount to unverified postgres",
-        ),
-        (
-            CannotSendCredentialUnencrypted::new("amount")
-                .engine_type("amount")
-                .into(),
-            "CANNOT_SEND_CREDENTIAL_UNENCRYPTED",
-            "cannot send credential unencrypted: engine amount, engine type amount",
-        ),
-        (
-            CannotSendCredentialUnencrypted::new("amount").into(),
-            "CANNOT_SEND_CREDENTIAL_UNENCRYPTED",
-            "cannot send credential unencrypted: engine amount",
-        ),
-        (
-            CannotSetColumnNotNull::new("amount").into(),
-            "CANNOT_SET_COLUMN_NOT_NULL",
-            "cannot set column amount not null",
-        ),
-        (
-            CannotSetColumnNotNull::new("amount").into(),
-            "CANNOT_SET_COLUMN_NOT_NULL",
-            "cannot set column amount not null",
-        ),
-        (
-            CannotUseCloudCredentialOnLocalPostgres::new("s3://lake/t/f.parquet", "amount").into(),
-            "CANNOT_USE_CLOUD_CREDENTIAL_ON_LOCAL_POSTGRES",
-            "cannot use cloud credential on local postgres: credential amount, lake s3://lake/t/f.parquet",
-        ),
-        (
-            CannotUseCloudCredentialOnLocalPostgres::new("s3://lake/t/f.parquet", "amount").into(),
-            "CANNOT_USE_CLOUD_CREDENTIAL_ON_LOCAL_POSTGRES",
-            "cannot use cloud credential on local postgres: credential amount, lake s3://lake/t/f.parquet",
-        ),
-        (
-            CannotWritePipelineSource::new("test.default.orders").into(),
-            "CANNOT_WRITE_PIPELINE_SOURCE",
-            "cannot write pipeline source: table test.default.orders",
-        ),
-        (
-            CannotWritePipelineSource::new("test.default.orders").into(),
-            "CANNOT_WRITE_PIPELINE_SOURCE",
-            "cannot write pipeline source: table test.default.orders",
-        ),
-        (
-            CatalogAlreadyExists::new("amount").r#ref("main").into(),
-            "CATALOG_ALREADY_EXISTS",
-            "catalog amount already exists: ref main",
-        ),
-        (
-            CatalogAlreadyExists::new("amount").into(),
-            "CATALOG_ALREADY_EXISTS",
-            "catalog amount already exists",
-        ),
-        (
-            CatalogNotEmpty::new("amount").into(),
-            "CATALOG_NOT_EMPTY",
-            "catalog amount not empty",
-        ),
-        (
-            CatalogNotEmpty::new("amount").into(),
-            "CATALOG_NOT_EMPTY",
-            "catalog amount not empty",
-        ),
-        (
-            CatalogNotFound::new("amount").r#ref("main").into(),
-            "CATALOG_NOT_FOUND",
-            "catalog amount not found: ref main",
-        ),
-        (
-            CatalogNotFound::new("amount").into(),
-            "CATALOG_NOT_FOUND",
-            "catalog amount not found",
-        ),
-        (
-            CertificateCopyFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "CERTIFICATE_COPY_FAILED",
-            "certificate copy failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CertificateCopyFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "CERTIFICATE_COPY_FAILED",
-            "certificate copy failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "CERTIFICATE_NOT_FOUND",
-            "certificate s3://lake/t/f.parquet not found: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet").into(),
-            "CERTIFICATE_NOT_FOUND",
-            "certificate s3://lake/t/f.parquet not found",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .system_roots()
-                .into(),
-            "CERTIFICATE_NOT_FOUND.SYSTEM_ROOTS",
-            "certificate s3://lake/t/f.parquet not found (system roots): file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet").system_roots().into(),
-            "CERTIFICATE_NOT_FOUND.SYSTEM_ROOTS",
-            "certificate s3://lake/t/f.parquet not found (system roots)",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .root_file()
-                .into(),
-            "CERTIFICATE_NOT_FOUND.ROOT_FILE",
-            "certificate s3://lake/t/f.parquet not found (root file): file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet").root_file().into(),
-            "CERTIFICATE_NOT_FOUND.ROOT_FILE",
-            "certificate s3://lake/t/f.parquet not found (root file)",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .no_certificate()
-                .into(),
-            "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE",
-            "certificate s3://lake/t/f.parquet not found (no certificate): file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CertificateNotFound::new("s3://lake/t/f.parquet")
-                .no_certificate()
-                .into(),
-            "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE",
-            "certificate s3://lake/t/f.parquet not found (no certificate)",
-        ),
-        (
-            ChangeFeedRowsNotAvailable::new(3).into(),
-            "CHANGE_FEED_ROWS_NOT_AVAILABLE",
-            "change feed rows not available: row 3",
-        ),
-        (
-            ChangeFeedRowsNotAvailable::new(3).into(),
-            "CHANGE_FEED_ROWS_NOT_AVAILABLE",
-            "change feed rows not available: row 3",
-        ),
-        (
-            CliOutputWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "CLI_OUTPUT_WRITE_FAILED",
-            "cli output write failed: connection reset: retried, gave up",
-        ),
-        (
-            CliOutputWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "CLI_OUTPUT_WRITE_FAILED",
-            "cli output write failed: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED",
-            "cloud credential failed: provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().into(),
-            "CLOUD_CREDENTIAL_FAILED",
-            "cloud credential failed",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .location()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.LOCATION",
-            "cloud credential failed (location): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().location().into(),
-            "CLOUD_CREDENTIAL_FAILED.LOCATION",
-            "cloud credential failed (location)",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed_answer()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER",
-            "cloud credential failed (malformed answer): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().malformed_answer().into(),
-            "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER",
-            "cloud credential failed (malformed answer)",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_configured()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
-            "cloud credential failed (not configured): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().not_configured().into(),
-            "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED",
-            "cloud credential failed (not configured)",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .own_credential()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL",
-            "cloud credential failed (own credential): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().own_credential().into(),
-            "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL",
-            "cloud credential failed (own credential)",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .service_account_key()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY",
-            "cloud credential failed (service account key): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().service_account_key().into(),
-            "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY",
-            "cloud credential failed (service account key)",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .token_service_refused()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED",
-            "cloud credential failed (token service refused): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().token_service_refused().into(),
-            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED",
-            "cloud credential failed (token service refused)",
-        ),
-        (
-            CloudCredentialFailed::new()
-                .provider("amount")
-                .part("amount")
-                .host("amount")
-                .url("https://engine.example:8443")
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .status(3)
-                .variable("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .token_service_unreachable()
-                .into(),
-            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE",
-            "cloud credential failed (token service unreachable): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up",
-        ),
-        (
-            CloudCredentialFailed::new().token_service_unreachable().into(),
-            "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE",
-            "cloud credential failed (token service unreachable)",
-        ),
-        (
-            ColumnAlreadyExists::new("amount", "test.default.orders")
-                .to("x, y: z")
-                .into(),
-            "COLUMN_ALREADY_EXISTS",
-            "column amount already exists: table test.default.orders, to x, y: z",
-        ),
-        (
-            ColumnAlreadyExists::new("amount", "test.default.orders").into(),
-            "COLUMN_ALREADY_EXISTS",
-            "column amount already exists: table test.default.orders",
-        ),
-        (
-            ColumnNotFound::new("amount")
-                .table("test.default.orders")
-                .usage("amount")
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "COLUMN_NOT_FOUND",
-            "column amount not found: table test.default.orders, usage amount, path s3://lake/t/f.parquet",
-        ),
-        (
-            ColumnNotFound::new("amount").into(),
-            "COLUMN_NOT_FOUND",
-            "column amount not found",
-        ),
-        (
-            ColumnNotFound::new("amount")
-                .table("test.default.orders")
-                .usage("amount")
-                .path("s3://lake/t/f.parquet")
-                .field_id()
-                .into(),
-            "COLUMN_NOT_FOUND.FIELD_ID",
-            "column amount not found (field id): table test.default.orders, usage amount, path s3://lake/t/f.parquet",
-        ),
-        (
-            ColumnNotFound::new("amount").field_id().into(),
-            "COLUMN_NOT_FOUND.FIELD_ID",
-            "column amount not found (field id)",
-        ),
-        (
-            ColumnTypeMismatch::new("amount", "decimal(10,2)", "decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "COLUMN_TYPE_MISMATCH",
-            "column amount type mismatch: given type decimal(10,2), expected type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            ColumnTypeMismatch::new("amount", "decimal(10,2)", "decimal(10,2)").into(),
-            "COLUMN_TYPE_MISMATCH",
-            "column amount type mismatch: given type decimal(10,2), expected type decimal(10,2)",
-        ),
-        (
-            CommitTimeNotTracked::new("https://engine.example:8443").seq(42).into(),
-            "COMMIT_TIME_NOT_TRACKED",
-            "commit time not tracked: postgres https://engine.example:8443, seq 42",
-        ),
-        (
-            CommitTimeNotTracked::new("https://engine.example:8443").into(),
-            "COMMIT_TIME_NOT_TRACKED",
-            "commit time not tracked: postgres https://engine.example:8443",
-        ),
-        (
-            ConcurrentFileAdd::new("s3://lake/t/f.parquet")
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "CONCURRENT_FILE_ADD",
-            "concurrent file s3://lake/t/f.parquet add: path s3://lake/t/f.parquet",
-        ),
-        (
-            ConcurrentFileAdd::new("s3://lake/t/f.parquet").into(),
-            "CONCURRENT_FILE_ADD",
-            "concurrent file s3://lake/t/f.parquet add",
-        ),
-        (
-            ConcurrentFileRemove::new("s3://lake/t/f.parquet")
-                .table("test.default.orders")
-                .into(),
-            "CONCURRENT_FILE_REMOVE",
-            "concurrent file s3://lake/t/f.parquet remove: table test.default.orders",
-        ),
-        (
-            ConcurrentFileRemove::new("s3://lake/t/f.parquet").into(),
-            "CONCURRENT_FILE_REMOVE",
-            "concurrent file s3://lake/t/f.parquet remove",
-        ),
-        (
-            ConcurrentResultRead::new().row(3).into(),
-            "CONCURRENT_RESULT_READ",
-            "concurrent result read: row 3",
-        ),
-        (
-            ConcurrentResultRead::new().into(),
-            "CONCURRENT_RESULT_READ",
-            "concurrent result read",
-        ),
-        (
-            ConcurrentTableDrop::new("test.default.orders").r#ref("main").into(),
-            "CONCURRENT_TABLE_DROP",
-            "concurrent table test.default.orders drop: ref main",
-        ),
-        (
-            ConcurrentTableDrop::new("test.default.orders").into(),
-            "CONCURRENT_TABLE_DROP",
-            "concurrent table test.default.orders drop",
-        ),
-        (
-            CursorFileReadFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "CURSOR_FILE_READ_FAILED",
-            "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CursorFileReadFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "CURSOR_FILE_READ_FAILED",
-            "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CursorFileWriteFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "CURSOR_FILE_WRITE_FAILED",
-            "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            CursorFileWriteFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "CURSOR_FILE_WRITE_FAILED",
-            "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            DatafusionError::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "DATAFUSION_ERROR",
-            "datafusion error: connection reset: retried, gave up",
-        ),
-        (
-            DatafusionError::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "DATAFUSION_ERROR",
-            "datafusion error: connection reset: retried, gave up",
-        ),
-        (
-            DeletionVectorConflict::new("s3://lake/t/f.parquet").into(),
-            "DELETION_VECTOR_CONFLICT",
-            "deletion vector conflict: file s3://lake/t/f.parquet",
-        ),
-        (
-            DeletionVectorConflict::new("s3://lake/t/f.parquet").into(),
-            "DELETION_VECTOR_CONFLICT",
-            "deletion vector conflict: file s3://lake/t/f.parquet",
-        ),
-        (
-            DeletionVectorCorrupted::malformed_content().into(),
-            "DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT",
-            "deletion vector corrupted (malformed content)",
-        ),
-        (
-            DeletionVectorCorrupted::malformed_content().into(),
-            "DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT",
-            "deletion vector corrupted (malformed content)",
-        ),
-        (
-            DeletionVectorIntentExpired::new("s3://lake/t/f.parquet").into(),
-            "DELETION_VECTOR_INTENT_EXPIRED",
-            "deletion vector s3://lake/t/f.parquet intent expired",
-        ),
-        (
-            DeletionVectorIntentExpired::new("s3://lake/t/f.parquet").into(),
-            "DELETION_VECTOR_INTENT_EXPIRED",
-            "deletion vector s3://lake/t/f.parquet intent expired",
-        ),
-        (
-            DependentRefNotFound::new("main").table("test.default.orders").into(),
-            "DEPENDENT_REF_NOT_FOUND",
-            "dependent ref main not found: table test.default.orders",
-        ),
-        (
-            DependentRefNotFound::new("main").into(),
-            "DEPENDENT_REF_NOT_FOUND",
-            "dependent ref main not found",
-        ),
-        (
-            DuplicatePartitionField::new("amount", "amount").column("amount").into(),
-            "DUPLICATE_PARTITION_FIELD",
-            "duplicate partition field amount: field amount, column amount",
-        ),
-        (
-            DuplicatePartitionField::new("amount", "amount").into(),
-            "DUPLICATE_PARTITION_FIELD",
-            "duplicate partition field amount: field amount",
-        ),
-        (
-            DuplicateTimeTransform::new("amount", "amount")
-                .expected("x, y: z")
-                .into(),
-            "DUPLICATE_TIME_TRANSFORM",
-            "duplicate time transform: partition field amount, column amount, expected x, y: z",
-        ),
-        (
-            DuplicateTimeTransform::new("amount", "amount").into(),
-            "DUPLICATE_TIME_TRANSFORM",
-            "duplicate time transform: partition field amount, column amount",
-        ),
-        (
-            EmptyMergeSelection::new().into(),
-            "EMPTY_MERGE_SELECTION",
-            "empty merge selection",
-        ),
-        (
-            EmptyMergeSelection::new().into(),
-            "EMPTY_MERGE_SELECTION",
-            "empty merge selection",
-        ),
-        (
-            EngineAccessDenied::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .status(3)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ENGINE_ACCESS_DENIED",
-            "engine amount access denied: url https://engine.example:8443, engine type amount, status 3: connection reset: retried, gave up",
-        ),
-        (
-            EngineAccessDenied::new("amount", "https://engine.example:8443").into(),
-            "ENGINE_ACCESS_DENIED",
-            "engine amount access denied: url https://engine.example:8443",
-        ),
-        (
-            EngineAlreadyExists::new("amount").into(),
-            "ENGINE_ALREADY_EXISTS",
-            "engine amount already exists",
-        ),
-        (
-            EngineAlreadyExists::new("amount").into(),
-            "ENGINE_ALREADY_EXISTS",
-            "engine amount already exists",
-        ),
-        (
-            EngineCheckFailed::new("amount")
-                .option("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ENGINE_CHECK_FAILED",
-            "engine amount check failed: option amount: connection reset: retried, gave up",
-        ),
-        (
-            EngineCheckFailed::new("amount").into(),
-            "ENGINE_CHECK_FAILED",
-            "engine amount check failed",
-        ),
-        (
-            EngineCheckFailed::new("amount")
-                .option("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .lake_not_checked()
-                .into(),
-            "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED",
-            "engine amount check failed (lake not checked): option amount: connection reset: retried, gave up",
-        ),
-        (
-            EngineCheckFailed::new("amount").lake_not_checked().into(),
-            "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED",
-            "engine amount check failed (lake not checked)",
-        ),
-        (
-            EngineCredentialNotFound::new("amount", "amount").into(),
-            "ENGINE_CREDENTIAL_NOT_FOUND",
-            "engine amount credential not found: variable amount",
-        ),
-        (
-            EngineCredentialNotFound::new("amount", "amount").into(),
-            "ENGINE_CREDENTIAL_NOT_FOUND",
-            "engine amount credential not found: variable amount",
-        ),
-        (
-            EngineLakeNotConfigured::new("amount").into(),
-            "ENGINE_LAKE_NOT_CONFIGURED",
-            "engine amount lake not configured",
-        ),
-        (
-            EngineLakeNotConfigured::new("amount").into(),
-            "ENGINE_LAKE_NOT_CONFIGURED",
-            "engine amount lake not configured",
-        ),
-        (
-            EngineNotFound::new("amount").engines(["a", "b"]).into(),
-            "ENGINE_NOT_FOUND",
-            "engine amount not found: engines a, b",
-        ),
-        (
-            EngineNotFound::new("amount").into(),
-            "ENGINE_NOT_FOUND",
-            "engine amount not found",
-        ),
-        (
-            EngineNotFound::new("amount").engines(["a", "b"]).using().into(),
-            "ENGINE_NOT_FOUND.USING",
-            "engine amount not found (using): engines a, b",
-        ),
-        (
-            EngineNotFound::new("amount").using().into(),
-            "ENGINE_NOT_FOUND.USING",
-            "engine amount not found (using)",
-        ),
-        (
-            EngineRefMismatch::new("main", "amount", "x, y: z", "x, y: z").into(),
-            "ENGINE_REF_MISMATCH",
-            "engine ref main mismatch: engine amount, value x, y: z, expected x, y: z",
-        ),
-        (
-            EngineRefMismatch::new("main", "amount", "x, y: z", "x, y: z").into(),
-            "ENGINE_REF_MISMATCH",
-            "engine ref main mismatch: engine amount, value x, y: z, expected x, y: z",
-        ),
-        (
-            EngineSessionExpired::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .into(),
-            "ENGINE_SESSION_EXPIRED",
-            "engine amount session expired: url https://engine.example:8443, engine type amount",
-        ),
-        (
-            EngineSessionExpired::new("amount", "https://engine.example:8443").into(),
-            "ENGINE_SESSION_EXPIRED",
-            "engine amount session expired: url https://engine.example:8443",
-        ),
-        (
-            EngineStatementFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .engine("amount")
-                .url("https://engine.example:8443")
-                .status(3)
-                .error_class("amount")
-                .engine_sqlstate("x, y: z")
-                .into(),
-            "ENGINE_STATEMENT_FAILED",
-            "engine statement failed: engine amount, url https://engine.example:8443, status 3, class amount, engine sqlstate x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            EngineStatementFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ENGINE_STATEMENT_FAILED",
-            "engine statement failed: connection reset: retried, gave up",
-        ),
-        (
-            EngineTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .url("https://engine.example:8443")
-                .into(),
-            "ENGINE_TLS_SETUP_FAILED",
-            "engine tls setup failed: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            EngineTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ENGINE_TLS_SETUP_FAILED",
-            "engine tls setup failed: connection reset: retried, gave up",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .count(3)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ENGINE_UNAVAILABLE",
-            "engine amount unavailable: url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443").into(),
-            "ENGINE_UNAVAILABLE",
-            "engine amount unavailable: url https://engine.example:8443",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .count(3)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .connection_failed()
-                .into(),
-            "ENGINE_UNAVAILABLE.CONNECTION_FAILED",
-            "engine amount unavailable (connection failed): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .connection_failed()
-                .into(),
-            "ENGINE_UNAVAILABLE.CONNECTION_FAILED",
-            "engine amount unavailable (connection failed): url https://engine.example:8443",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .count(3)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .busy()
-                .into(),
-            "ENGINE_UNAVAILABLE.BUSY",
-            "engine amount unavailable (busy): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .busy()
-                .into(),
-            "ENGINE_UNAVAILABLE.BUSY",
-            "engine amount unavailable (busy): url https://engine.example:8443",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .count(3)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .timeout()
-                .into(),
-            "ENGINE_UNAVAILABLE.TIMEOUT",
-            "engine amount unavailable (timeout): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .timeout()
-                .into(),
-            "ENGINE_UNAVAILABLE.TIMEOUT",
-            "engine amount unavailable (timeout): url https://engine.example:8443",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .engine_type("amount")
-                .count(3)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .truncated_response()
-                .into(),
-            "ENGINE_UNAVAILABLE.TRUNCATED_RESPONSE",
-            "engine amount unavailable (truncated response): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up",
-        ),
-        (
-            EngineUnavailable::new("amount", "https://engine.example:8443")
-                .truncated_response()
-                .into(),
-            "ENGINE_UNAVAILABLE.TRUNCATED_RESPONSE",
-            "engine amount unavailable (truncated response): url https://engine.example:8443",
-        ),
-        (
-            EpochFileNotFound::new("s3://lake/t/f.parquet").into(),
-            "EPOCH_FILE_NOT_FOUND",
-            "epoch file not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            EpochFileNotFound::new("s3://lake/t/f.parquet").into(),
-            "EPOCH_FILE_NOT_FOUND",
-            "epoch file not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            FieldConflict::new("amount").table("test.default.orders").into(),
-            "FIELD_CONFLICT",
-            "field amount conflict: table test.default.orders",
-        ),
-        (
-            FieldConflict::new("amount").into(),
-            "FIELD_CONFLICT",
-            "field amount conflict",
-        ),
-        (
-            FieldConflict::new("amount")
-                .table("test.default.orders")
-                .name_already_exists()
-                .into(),
-            "FIELD_CONFLICT.NAME_ALREADY_EXISTS",
-            "field amount conflict (name already exists): table test.default.orders",
-        ),
-        (
-            FieldConflict::new("amount").name_already_exists().into(),
-            "FIELD_CONFLICT.NAME_ALREADY_EXISTS",
-            "field amount conflict (name already exists)",
-        ),
-        (
-            FieldConflict::new("amount")
-                .table("test.default.orders")
-                .not_visible()
-                .into(),
-            "FIELD_CONFLICT.NOT_VISIBLE",
-            "field amount conflict (not visible): table test.default.orders",
-        ),
-        (
-            FieldConflict::new("amount").not_visible().into(),
-            "FIELD_CONFLICT.NOT_VISIBLE",
-            "field amount conflict (not visible)",
-        ),
-        (
-            FieldParentNotFound::new("amount", "test.default.orders")
-                .r#type("decimal(10,2)")
-                .known(["a", "b"])
-                .into(),
-            "FIELD_PARENT_NOT_FOUND",
-            "field amount parent not found: table test.default.orders, type decimal(10,2), known a, b",
-        ),
-        (
-            FieldParentNotFound::new("amount", "test.default.orders").into(),
-            "FIELD_PARENT_NOT_FOUND",
-            "field amount parent not found: table test.default.orders",
-        ),
-        (
-            FieldTypeConflict::new("amount", "decimal(10,2)")
-                .from("x, y: z")
-                .to("x, y: z")
-                .into(),
-            "FIELD_TYPE_CONFLICT",
-            "field amount type conflict: type decimal(10,2), from x, y: z, to x, y: z",
-        ),
-        (
-            FieldTypeConflict::new("amount", "decimal(10,2)").into(),
-            "FIELD_TYPE_CONFLICT",
-            "field amount type conflict: type decimal(10,2)",
-        ),
-        (
-            FileFormatInvalid::new()
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "FILE_FORMAT_INVALID",
-            "file format invalid: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            FileFormatInvalid::new().into(),
-            "FILE_FORMAT_INVALID",
-            "file format invalid",
-        ),
-        (
-            FilterValueTypeMismatch::new("amount", "x, y: z", "decimal(10,2)", "x, y: z").into(),
-            "FILTER_VALUE_TYPE_MISMATCH",
-            "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z",
-        ),
-        (
-            FilterValueTypeMismatch::new("amount", "x, y: z", "decimal(10,2)", "x, y: z").into(),
-            "FILTER_VALUE_TYPE_MISMATCH",
-            "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z",
-        ),
-        (
-            FunctionNotFound::new()
-                .function("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "FUNCTION_NOT_FOUND",
-            "function not found: function amount: connection reset: retried, gave up",
-        ),
-        (
-            FunctionNotFound::new().into(),
-            "FUNCTION_NOT_FOUND",
-            "function not found",
-        ),
-        (
-            HistoryLimitOutOfRange::new("x, y: z", 3).into(),
-            "HISTORY_LIMIT_OUT_OF_RANGE",
-            "history limit out of range: value x, y: z, max 3",
-        ),
-        (
-            HistoryLimitOutOfRange::new("x, y: z", 3).into(),
-            "HISTORY_LIMIT_OUT_OF_RANGE",
-            "history limit out of range: value x, y: z, max 3",
-        ),
-        (
-            HomeDirectoryNotFound::new("amount").into(),
-            "HOME_DIRECTORY_NOT_FOUND",
-            "home directory not found: variable amount",
-        ),
-        (
-            HomeDirectoryNotFound::new("amount").into(),
-            "HOME_DIRECTORY_NOT_FOUND",
-            "home directory not found: variable amount",
-        ),
-        (
-            HomeDirectoryNotFound::new("amount").pipeline().into(),
-            "HOME_DIRECTORY_NOT_FOUND.PIPELINE",
-            "home directory not found (pipeline): variable amount",
-        ),
-        (
-            HomeDirectoryNotFound::new("amount").pipeline().into(),
-            "HOME_DIRECTORY_NOT_FOUND.PIPELINE",
-            "home directory not found (pipeline): variable amount",
-        ),
-        (
-            HomeDirectoryNotFound::new("amount").binary().into(),
-            "HOME_DIRECTORY_NOT_FOUND.BINARY",
-            "home directory not found (binary): variable amount",
-        ),
-        (
-            HomeDirectoryNotFound::new("amount").binary().into(),
-            "HOME_DIRECTORY_NOT_FOUND.BINARY",
-            "home directory not found (binary): variable amount",
-        ),
-        (
-            IcebergAccessDenied::new().into(),
-            "ICEBERG_ACCESS_DENIED",
-            "iceberg access denied",
-        ),
-        (
-            IcebergAccessDenied::new().into(),
-            "ICEBERG_ACCESS_DENIED",
-            "iceberg access denied",
-        ),
-        (
-            IcebergAccessDenied::new().credentials_refused().into(),
-            "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED",
-            "iceberg access denied (credentials refused)",
-        ),
-        (
-            IcebergAccessDenied::new().credentials_refused().into(),
-            "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED",
-            "iceberg access denied (credentials refused)",
-        ),
-        (
-            IcebergAccessDenied::new().session_refused().into(),
-            "ICEBERG_ACCESS_DENIED.SESSION_REFUSED",
-            "iceberg access denied (session refused)",
-        ),
-        (
-            IcebergAccessDenied::new().session_refused().into(),
-            "ICEBERG_ACCESS_DENIED.SESSION_REFUSED",
-            "iceberg access denied (session refused)",
-        ),
-        (
-            IcebergAccessDenied::new().unknown_token().into(),
-            "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN",
-            "iceberg access denied (unknown token)",
-        ),
-        (
-            IcebergAccessDenied::new().unknown_token().into(),
-            "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN",
-            "iceberg access denied (unknown token)",
-        ),
-        (
-            IcebergCommitConflict::new("x, y: z").into(),
-            "ICEBERG_COMMIT_CONFLICT",
-            "iceberg commit conflict: x, y: z",
-        ),
-        (
-            IcebergCommitConflict::new("x, y: z").into(),
-            "ICEBERG_COMMIT_CONFLICT",
-            "iceberg commit conflict: x, y: z",
-        ),
-        (
-            IcebergRefReadOnly::new("main").into(),
-            "ICEBERG_REF_READ_ONLY",
-            "iceberg ref main read only",
-        ),
-        (
-            IcebergRefReadOnly::new("main").into(),
-            "ICEBERG_REF_READ_ONLY",
-            "iceberg ref main read only",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "ICEBERG_REQUEST_INVALID",
-            "iceberg request invalid: action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().into(),
-            "ICEBERG_REQUEST_INVALID",
-            "iceberg request invalid",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .column_moved()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.COLUMN_MOVED",
-            "iceberg request invalid (column moved): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().column_moved().into(),
-            "ICEBERG_REQUEST_INVALID.COLUMN_MOVED",
-            "iceberg request invalid (column moved)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .create_removes_files()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES",
-            "iceberg request invalid (create removes files): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().create_removes_files().into(),
-            "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES",
-            "iceberg request invalid (create removes files)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .duplicate_column()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN",
-            "iceberg request invalid (duplicate column): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().duplicate_column().into(),
-            "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN",
-            "iceberg request invalid (duplicate column)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .evolution_with_snapshot()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT",
-            "iceberg request invalid (evolution with snapshot): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().evolution_with_snapshot().into(),
-            "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT",
-            "iceberg request invalid (evolution with snapshot)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .made_required()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.MADE_REQUIRED",
-            "iceberg request invalid (made required): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().made_required().into(),
-            "ICEBERG_REQUEST_INVALID.MADE_REQUIRED",
-            "iceberg request invalid (made required)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.MALFORMED",
-            "iceberg request invalid (malformed): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().malformed().into(),
-            "ICEBERG_REQUEST_INVALID.MALFORMED",
-            "iceberg request invalid (malformed)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .many_refs()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.MANY_REFS",
-            "iceberg request invalid (many refs): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().many_refs().into(),
-            "ICEBERG_REQUEST_INVALID.MANY_REFS",
-            "iceberg request invalid (many refs)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_part()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.MISSING_PART",
-            "iceberg request invalid (missing part): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().missing_part().into(),
-            "ICEBERG_REQUEST_INVALID.MISSING_PART",
-            "iceberg request invalid (missing part)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .new_column_not_last()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST",
-            "iceberg request invalid (new column not last): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().new_column_not_last().into(),
-            "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST",
-            "iceberg request invalid (new column not last)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_alone()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.NOT_ALONE",
-            "iceberg request invalid (not alone): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().not_alone().into(),
-            "ICEBERG_REQUEST_INVALID.NOT_ALONE",
-            "iceberg request invalid (not alone)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_found()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.NOT_FOUND",
-            "iceberg request invalid (not found): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().not_found().into(),
-            "ICEBERG_REQUEST_INVALID.NOT_FOUND",
-            "iceberg request invalid (not found)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .no_table_change()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE",
-            "iceberg request invalid (no table change): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().no_table_change().into(),
-            "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE",
-            "iceberg request invalid (no table change)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .only_at_create()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE",
-            "iceberg request invalid (only at create): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().only_at_create().into(),
-            "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE",
-            "iceberg request invalid (only at create)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .only_through_metalake()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE",
-            "iceberg request invalid (only through metalake): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().only_through_metalake().into(),
-            "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE",
-            "iceberg request invalid (only through metalake)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .partition_over_new_column()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN",
-            "iceberg request invalid (partition over new column): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().partition_over_new_column().into(),
-            "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN",
-            "iceberg request invalid (partition over new column)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .sent_twice()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.SENT_TWICE",
-            "iceberg request invalid (sent twice): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().sent_twice().into(),
-            "ICEBERG_REQUEST_INVALID.SENT_TWICE",
-            "iceberg request invalid (sent twice)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .server_property()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY",
-            "iceberg request invalid (server property): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().server_property().into(),
-            "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY",
-            "iceberg request invalid (server property)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .set_and_removed()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED",
-            "iceberg request invalid (set and removed): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().set_and_removed().into(),
-            "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED",
-            "iceberg request invalid (set and removed)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .snapshots_not_chained()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED",
-            "iceberg request invalid (snapshots not chained): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().snapshots_not_chained().into(),
-            "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED",
-            "iceberg request invalid (snapshots not chained)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unasserted_ref()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.UNASSERTED_REF",
-            "iceberg request invalid (unasserted ref): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().unasserted_ref().into(),
-            "ICEBERG_REQUEST_INVALID.UNASSERTED_REF",
-            "iceberg request invalid (unasserted ref)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.UNSUPPORTED",
-            "iceberg request invalid (unsupported): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().unsupported().into(),
-            "ICEBERG_REQUEST_INVALID.UNSUPPORTED",
-            "iceberg request invalid (unsupported)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .without_companion()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION",
-            "iceberg request invalid (without companion): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().without_companion().into(),
-            "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION",
-            "iceberg request invalid (without companion)",
-        ),
-        (
-            IcebergRequestInvalid::new()
-                .action("amount")
-                .feature("amount")
-                .part("amount")
-                .property("amount")
-                .column("amount")
-                .field("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .partition_spec(3)
-                .format_version("3")
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .wrong_target()
-                .into(),
-            "ICEBERG_REQUEST_INVALID.WRONG_TARGET",
-            "iceberg request invalid (wrong target): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            IcebergRequestInvalid::new().wrong_target().into(),
-            "ICEBERG_REQUEST_INVALID.WRONG_TARGET",
-            "iceberg request invalid (wrong target)",
-        ),
-        (
-            IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(),
-            "ICEBERG_ROUTE_NOT_FOUND",
-            "iceberg route not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(),
-            "ICEBERG_ROUTE_NOT_FOUND",
-            "iceberg route not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            IcebergServerNotStopped::new("https://engine.example:8443", "https://engine.example:8443")
-                .wait(std::time::Duration::from_secs(30))
-                .into(),
-            "ICEBERG_SERVER_NOT_STOPPED",
-            "iceberg server https://engine.example:8443 not stopped: url https://engine.example:8443, wait 30s",
-        ),
-        (
-            IcebergServerNotStopped::new("https://engine.example:8443", "https://engine.example:8443").into(),
-            "ICEBERG_SERVER_NOT_STOPPED",
-            "iceberg server https://engine.example:8443 not stopped: url https://engine.example:8443",
-        ),
-        (
-            IcebergServerRefUpdateFailed::new(
-                "main",
-                3,
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .session("amount")
-            .into(),
-            "ICEBERG_SERVER_REF_UPDATE_FAILED",
-            "iceberg server ref update failed: ref main, status 3, pipeline amount, session amount: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerRefUpdateFailed::new(
-                "main",
-                3,
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "ICEBERG_SERVER_REF_UPDATE_FAILED",
-            "iceberg server ref update failed: ref main, status 3, pipeline amount: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerRefUpdateFailed::new(
-                "main",
-                3,
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .session("amount")
-            .no_response()
-            .into(),
-            "ICEBERG_SERVER_REF_UPDATE_FAILED.NO_RESPONSE",
-            "iceberg server ref update failed (no response): ref main, status 3, pipeline amount, session amount: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerRefUpdateFailed::new(
-                "main",
-                3,
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .no_response()
-            .into(),
-            "ICEBERG_SERVER_REF_UPDATE_FAILED.NO_RESPONSE",
-            "iceberg server ref update failed (no response): ref main, status 3, pipeline amount: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exit_code(3)
-                .log("s3://lake/t/f.parquet")
-                .wait(std::time::Duration::from_secs(30))
-                .files(["a", "b"])
-                .into(),
-            "ICEBERG_SERVER_START_FAILED",
-            "iceberg server start failed: exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "ICEBERG_SERVER_START_FAILED",
-            "iceberg server start failed: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exit_code(3)
-                .log("s3://lake/t/f.parquet")
-                .wait(std::time::Duration::from_secs(30))
-                .files(["a", "b"])
-                .spawn_failed()
-                .into(),
-            "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED",
-            "iceberg server start failed (spawn failed): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .spawn_failed()
-                .into(),
-            "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED",
-            "iceberg server start failed (spawn failed): connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exit_code(3)
-                .log("s3://lake/t/f.parquet")
-                .wait(std::time::Duration::from_secs(30))
-                .files(["a", "b"])
-                .exited()
-                .into(),
-            "ICEBERG_SERVER_START_FAILED.EXITED",
-            "iceberg server start failed (exited): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exited()
-                .into(),
-            "ICEBERG_SERVER_START_FAILED.EXITED",
-            "iceberg server start failed (exited): connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exit_code(3)
-                .log("s3://lake/t/f.parquet")
-                .wait(std::time::Duration::from_secs(30))
-                .files(["a", "b"])
-                .timeout()
-                .into(),
-            "ICEBERG_SERVER_START_FAILED.TIMEOUT",
-            "iceberg server start failed (timeout): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up",
-        ),
-        (
-            IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .timeout()
-                .into(),
-            "ICEBERG_SERVER_START_FAILED.TIMEOUT",
-            "iceberg server start failed (timeout): connection reset: retried, gave up",
-        ),
-        (
-            IdempotencyKeyTaken::new(["a", "b"], "test.default.orders").into(),
-            "IDEMPOTENCY_KEY_TAKEN",
-            "idempotency key a, b taken: table test.default.orders",
-        ),
-        (
-            IdempotencyKeyTaken::new(["a", "b"], "test.default.orders").into(),
-            "IDEMPOTENCY_KEY_TAKEN",
-            "idempotency key a, b taken: table test.default.orders",
-        ),
-        (
-            IdempotencyVersionMismatch::new("x, y: z").expected("x, y: z").into(),
-            "IDEMPOTENCY_VERSION_MISMATCH",
-            "idempotency version mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            IdempotencyVersionMismatch::new("x, y: z").into(),
-            "IDEMPOTENCY_VERSION_MISMATCH",
-            "idempotency version mismatch: value x, y: z",
-        ),
-        (
-            IdempotencyVersionMismatch::new("x, y: z")
-                .expected("x, y: z")
-                .missing_version()
-                .into(),
-            "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION",
-            "idempotency version mismatch (missing version): value x, y: z, expected x, y: z",
-        ),
-        (
-            IdempotencyVersionMismatch::new("x, y: z").missing_version().into(),
-            "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION",
-            "idempotency version mismatch (missing version): value x, y: z",
-        ),
-        (
-            IdempotencyVersionMismatch::new("x, y: z")
-                .expected("x, y: z")
-                .unexpected_version()
-                .into(),
-            "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION",
-            "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z",
-        ),
-        (
-            IdempotencyVersionMismatch::new("x, y: z").unexpected_version().into(),
-            "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION",
-            "idempotency version mismatch (unexpected version): value x, y: z",
-        ),
-        (
-            IngestInputReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "INGEST_INPUT_READ_FAILED",
-            "ingest input read failed: connection reset: retried, gave up",
-        ),
-        (
-            IngestInputReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "INGEST_INPUT_READ_FAILED",
-            "ingest input read failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::missing_artifact_checksum("https://engine.example:8443").into(),
-            "INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM",
-            "internal error (client): missing artifact checksum: artifact https://engine.example:8443",
-        ),
-        (
-            InternalErrorClient::missing_artifact_checksum("https://engine.example:8443").into(),
-            "INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM",
-            "internal error (client): missing artifact checksum: artifact https://engine.example:8443",
-        ),
-        (
-            InternalErrorClient::invalid_iceberg_server_url_with(|s| {
-                s.cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_CLIENT.INVALID_ICEBERG_SERVER_URL",
-            "internal error (client): invalid iceberg server url: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::invalid_iceberg_server_url_with(|s| s).into(),
-            "INTERNAL_ERROR_CLIENT.INVALID_ICEBERG_SERVER_URL",
-            "internal error (client): invalid iceberg server url",
-        ),
-        (
-            InternalErrorClient::state_file_serialize_failed().into(),
-            "INTERNAL_ERROR_CLIENT.STATE_FILE_SERIALIZE_FAILED",
-            "internal error (client): state file serialize failed",
-        ),
-        (
-            InternalErrorClient::state_file_serialize_failed().into(),
-            "INTERNAL_ERROR_CLIENT.STATE_FILE_SERIALIZE_FAILED",
-            "internal error (client): state file serialize failed",
-        ),
-        (
-            InternalErrorClient::empty_launch_command().into(),
-            "INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND",
-            "internal error (client): empty launch command",
-        ),
-        (
-            InternalErrorClient::empty_launch_command().into(),
-            "INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND",
-            "internal error (client): empty launch command",
-        ),
-        (
-            InternalErrorClient::runtime_start_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED",
-            "internal error (client): runtime start failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::runtime_start_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED",
-            "internal error (client): runtime start failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::unexpected_write_response().into(),
-            "INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE",
-            "internal error (client): unexpected write response",
-        ),
-        (
-            InternalErrorClient::unexpected_write_response().into(),
-            "INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE",
-            "internal error (client): unexpected write response",
-        ),
-        (
-            InternalErrorClient::json_output_serialize_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED",
-            "internal error (client): json output serialize failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::json_output_serialize_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED",
-            "internal error (client): json output serialize failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::arrow_stream_write_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED",
-            "internal error (client): arrow stream write failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorClient::arrow_stream_write_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED",
-            "internal error (client): arrow stream write failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorCommit::duplicate_table_id().into(),
-            "INTERNAL_ERROR_COMMIT.DUPLICATE_TABLE_ID",
-            "internal error (commit): duplicate table id",
-        ),
-        (
-            InternalErrorCommit::duplicate_table_id().into(),
-            "INTERNAL_ERROR_COMMIT.DUPLICATE_TABLE_ID",
-            "internal error (commit): duplicate table id",
-        ),
-        (
-            InternalErrorCommit::invalid_field_id("amount").into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_FIELD_ID",
-            "internal error (commit): invalid field id: field amount",
-        ),
-        (
-            InternalErrorCommit::invalid_field_id("amount").into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_FIELD_ID",
-            "internal error (commit): invalid field id: field amount",
-        ),
-        (
-            InternalErrorCommit::invalid_partition_field_id("amount").into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_PARTITION_FIELD_ID",
-            "internal error (commit): invalid partition field id: field amount",
-        ),
-        (
-            InternalErrorCommit::invalid_partition_field_id("amount").into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_PARTITION_FIELD_ID",
-            "internal error (commit): invalid partition field id: field amount",
-        ),
-        (
-            InternalErrorCommit::invalid_statistics_with(|s| {
-                s.field("amount").column("amount").file("s3://lake/t/f.parquet")
-            })
-            .into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_STATISTICS",
-            "internal error (commit): invalid statistics, field amount, column amount, file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorCommit::invalid_statistics_with(|s| s).into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_STATISTICS",
-            "internal error (commit): invalid statistics",
-        ),
-        (
-            InternalErrorCommit::partition_value_statistics_mismatch_with(|s| s.file("s3://lake/t/f.parquet").seq(42))
-                .into(),
-            "INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH",
-            "internal error (commit): partition value statistics mismatch, file s3://lake/t/f.parquet, seq 42",
-        ),
-        (
-            InternalErrorCommit::partition_value_statistics_mismatch_with(|s| s).into(),
-            "INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH",
-            "internal error (commit): partition value statistics mismatch",
-        ),
-        (
-            InternalErrorCommit::invalid_inline_file_with(|s| s.file("s3://lake/t/f.parquet").seq(42)).into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE",
-            "internal error (commit): invalid inline file, file s3://lake/t/f.parquet, seq 42",
-        ),
-        (
-            InternalErrorCommit::invalid_inline_file_with(|s| s).into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE",
-            "internal error (commit): invalid inline file",
-        ),
-        (
-            InternalErrorCommit::footer_size_mismatch_with(42, 1024_u64, |s| s.file("s3://lake/t/f.parquet")).into(),
-            "INTERNAL_ERROR_COMMIT.FOOTER_SIZE_MISMATCH",
-            "internal error (commit): footer size mismatch: seq 42, footer 1024, file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorCommit::footer_size_mismatch_with(42, 1024_u64, |s| s).into(),
-            "INTERNAL_ERROR_COMMIT.FOOTER_SIZE_MISMATCH",
-            "internal error (commit): footer size mismatch: seq 42, footer 1024",
-        ),
-        (
-            InternalErrorCommit::invalid_owned_prefix_with(|s| s.prefix("s3://lake/t/f.parquet")).into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_OWNED_PREFIX",
-            "internal error (commit): invalid owned prefix, prefix s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorCommit::invalid_owned_prefix_with(|s| s).into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_OWNED_PREFIX",
-            "internal error (commit): invalid owned prefix",
-        ),
-        (
-            InternalErrorCommit::deletion_vector_out_of_range_with("s3://lake/t/f.parquet", |s| {
-                s.seq(42).path("s3://lake/t/f.parquet")
-            })
-            .into(),
-            "INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE",
-            "internal error (commit): deletion vector out of range: file s3://lake/t/f.parquet, seq 42, path s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorCommit::deletion_vector_out_of_range_with("s3://lake/t/f.parquet", |s| s).into(),
-            "INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE",
-            "internal error (commit): deletion vector out of range: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorCommit::invalid_id_class("amount").into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_ID_CLASS",
-            "internal error (commit): invalid id class: kind amount",
-        ),
-        (
-            InternalErrorCommit::invalid_id_class("amount").into(),
-            "INTERNAL_ERROR_COMMIT.INVALID_ID_CLASS",
-            "internal error (commit): invalid id class: kind amount",
-        ),
-        (
-            InternalErrorCommit::table_not_found().into(),
-            "INTERNAL_ERROR_COMMIT.TABLE_NOT_FOUND",
-            "internal error (commit): table not found",
-        ),
-        (
-            InternalErrorCommit::table_not_found().into(),
-            "INTERNAL_ERROR_COMMIT.TABLE_NOT_FOUND",
-            "internal error (commit): table not found",
-        ),
-        (
-            InternalErrorEngine::malformed_response_with(|s| {
-                s.url("https://engine.example:8443")
-                    .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_ENGINE.MALFORMED_RESPONSE",
-            "internal error (engine): malformed response, url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorEngine::malformed_response_with(|s| s).into(),
-            "INTERNAL_ERROR_ENGINE.MALFORMED_RESPONSE",
-            "internal error (engine): malformed response",
-        ),
-        (
-            InternalErrorIcebergServer::malformed_manifest_with(|s| {
-                s.cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.MALFORMED_MANIFEST",
-            "internal error (iceberg server): malformed manifest: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorIcebergServer::malformed_manifest_with(|s| s).into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.MALFORMED_MANIFEST",
-            "internal error (iceberg server): malformed manifest",
-        ),
-        (
-            InternalErrorIcebergServer::delete_file_write_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.DELETE_FILE_WRITE_FAILED",
-            "internal error (iceberg server): delete file write failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorIcebergServer::delete_file_write_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.DELETE_FILE_WRITE_FAILED",
-            "internal error (iceberg server): delete file write failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorIcebergServer::table_metadata_serialize_failed(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.TABLE_METADATA_SERIALIZE_FAILED",
-            "internal error (iceberg server): table metadata serialize failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorIcebergServer::table_metadata_serialize_failed(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.TABLE_METADATA_SERIALIZE_FAILED",
-            "internal error (iceberg server): table metadata serialize failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorIcebergServer::partition_source_not_found("amount").into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND",
-            "internal error (iceberg server): partition source not found: field amount",
-        ),
-        (
-            InternalErrorIcebergServer::partition_source_not_found("amount").into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND",
-            "internal error (iceberg server): partition source not found: field amount",
-        ),
-        (
-            InternalErrorIcebergServer::partition_value_type_mismatch("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH",
-            "internal error (iceberg server): partition value type mismatch: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorIcebergServer::partition_value_type_mismatch("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH",
-            "internal error (iceberg server): partition value type mismatch: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorIcebergServer::missing_file_content("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.MISSING_FILE_CONTENT",
-            "internal error (iceberg server): missing file content: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorIcebergServer::missing_file_content("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.MISSING_FILE_CONTENT",
-            "internal error (iceberg server): missing file content: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorIcebergServer::snapshot_definition_not_found(42).into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.SNAPSHOT_DEFINITION_NOT_FOUND",
-            "internal error (iceberg server): snapshot definition not found: seq 42",
-        ),
-        (
-            InternalErrorIcebergServer::snapshot_definition_not_found(42).into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.SNAPSHOT_DEFINITION_NOT_FOUND",
-            "internal error (iceberg server): snapshot definition not found: seq 42",
-        ),
-        (
-            InternalErrorIcebergServer::ref_update_failed("amount", "main", 3).into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.REF_UPDATE_FAILED",
-            "internal error (iceberg server): ref update failed: pipeline amount, ref main, status 3",
-        ),
-        (
-            InternalErrorIcebergServer::ref_update_failed("amount", "main", 3).into(),
-            "INTERNAL_ERROR_ICEBERG_SERVER.REF_UPDATE_FAILED",
-            "internal error (iceberg server): ref update failed: pipeline amount, ref main, status 3",
-        ),
-        (
-            InternalErrorLake::malformed_partition_field_with(|s| s.value("x, y: z").field("amount")).into(),
-            "INTERNAL_ERROR_LAKE.MALFORMED_PARTITION_FIELD",
-            "internal error (lake): malformed partition field, value x, y: z, field amount",
-        ),
-        (
-            InternalErrorLake::malformed_partition_field_with(|s| s).into(),
-            "INTERNAL_ERROR_LAKE.MALFORMED_PARTITION_FIELD",
-            "internal error (lake): malformed partition field",
-        ),
-        (
-            InternalErrorLake::partition_source_not_found().into(),
-            "INTERNAL_ERROR_LAKE.PARTITION_SOURCE_NOT_FOUND",
-            "internal error (lake): partition source not found",
-        ),
-        (
-            InternalErrorLake::partition_source_not_found().into(),
-            "INTERNAL_ERROR_LAKE.PARTITION_SOURCE_NOT_FOUND",
-            "internal error (lake): partition source not found",
-        ),
-        (
-            InternalErrorLake::missing_nested_field("amount").into(),
-            "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD",
-            "internal error (lake): missing nested field: engine type amount",
-        ),
-        (
-            InternalErrorLake::missing_nested_field("amount").into(),
-            "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD",
-            "internal error (lake): missing nested field: engine type amount",
-        ),
-        (
-            InternalErrorLake::malformed_commit_change_with(|s| s.value("x, y: z").key(["a", "b"]).point("main@42"))
-                .into(),
-            "INTERNAL_ERROR_LAKE.MALFORMED_COMMIT_CHANGE",
-            "internal error (lake): malformed commit change, value x, y: z, key a, b, point main@42",
-        ),
-        (
-            InternalErrorLake::malformed_commit_change_with(|s| s).into(),
-            "INTERNAL_ERROR_LAKE.MALFORMED_COMMIT_CHANGE",
-            "internal error (lake): malformed commit change",
-        ),
-        (
-            InternalErrorLake::commit_time_out_of_range(42).into(),
-            "INTERNAL_ERROR_LAKE.COMMIT_TIME_OUT_OF_RANGE",
-            "internal error (lake): commit time out of range: seq 42",
-        ),
-        (
-            InternalErrorLake::commit_time_out_of_range(42).into(),
-            "INTERNAL_ERROR_LAKE.COMMIT_TIME_OUT_OF_RANGE",
-            "internal error (lake): commit time out of range: seq 42",
-        ),
-        (
-            InternalErrorLake::table_snapshot_not_found("test.default.orders", 42).into(),
-            "INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND",
-            "internal error (lake): table snapshot not found: table test.default.orders, snapshot 42",
-        ),
-        (
-            InternalErrorLake::table_snapshot_not_found("test.default.orders", 42).into(),
-            "INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND",
-            "internal error (lake): table snapshot not found: table test.default.orders, snapshot 42",
-        ),
-        (
-            InternalErrorLake::table_definition_not_found().into(),
-            "INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND",
-            "internal error (lake): table definition not found",
-        ),
-        (
-            InternalErrorLake::table_definition_not_found().into(),
-            "INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND",
-            "internal error (lake): table definition not found",
-        ),
-        (
-            InternalErrorLake::new_ref_not_found().into(),
-            "INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND",
-            "internal error (lake): new ref not found",
-        ),
-        (
-            InternalErrorLake::new_ref_not_found().into(),
-            "INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND",
-            "internal error (lake): new ref not found",
-        ),
-        (
-            InternalErrorLake::malformed_table_definition_with(|s| {
-                s.part("amount")
-                    .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION",
-            "internal error (lake): malformed table definition, part amount: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorLake::malformed_table_definition_with(|s| s).into(),
-            "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION",
-            "internal error (lake): malformed table definition",
-        ),
-        (
-            InternalErrorPipeline::record_serialize_failed().into(),
-            "INTERNAL_ERROR_PIPELINE.RECORD_SERIALIZE_FAILED",
-            "internal error (pipeline): record serialize failed",
-        ),
-        (
-            InternalErrorPipeline::record_serialize_failed().into(),
-            "INTERNAL_ERROR_PIPELINE.RECORD_SERIALIZE_FAILED",
-            "internal error (pipeline): record serialize failed",
-        ),
-        (
-            InternalErrorPipeline::malformed_record_with(|s| {
-                s.part("amount")
-                    .value("x, y: z")
-                    .expected("x, y: z")
-                    .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD",
-            "internal error (pipeline): malformed record, part amount, value x, y: z, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPipeline::malformed_record_with(|s| s).into(),
-            "INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD",
-            "internal error (pipeline): malformed record",
-        ),
-        (
-            InternalErrorPipeline::connector_role_mismatch("test.default.orders").into(),
-            "INTERNAL_ERROR_PIPELINE.CONNECTOR_ROLE_MISMATCH",
-            "internal error (pipeline): connector role mismatch: table test.default.orders",
-        ),
-        (
-            InternalErrorPipeline::connector_role_mismatch("test.default.orders").into(),
-            "INTERNAL_ERROR_PIPELINE.CONNECTOR_ROLE_MISMATCH",
-            "internal error (pipeline): connector role mismatch: table test.default.orders",
-        ),
-        (
-            InternalErrorPlan::malformed_generated_name(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_PLAN.MALFORMED_GENERATED_NAME",
-            "internal error (plan): malformed generated name: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::malformed_generated_name(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_PLAN.MALFORMED_GENERATED_NAME",
-            "internal error (plan): malformed generated name: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::decode_failed_with(|s| {
-                s.kind("amount")
-                    .found("select 1")
-                    .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_PLAN.DECODE_FAILED",
-            "internal error (plan): decode failed, kind amount, found select 1: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::decode_failed_with(|s| s).into(),
-            "INTERNAL_ERROR_PLAN.DECODE_FAILED",
-            "internal error (plan): decode failed",
-        ),
-        (
-            InternalErrorPlan::encode_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INTERNAL_ERROR_PLAN.ENCODE_FAILED",
-            "internal error (plan): encode failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::encode_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INTERNAL_ERROR_PLAN.ENCODE_FAILED",
-            "internal error (plan): encode failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::invalid_node_inputs().into(),
-            "INTERNAL_ERROR_PLAN.INVALID_NODE_INPUTS",
-            "internal error (plan): invalid node inputs",
-        ),
-        (
-            InternalErrorPlan::invalid_node_inputs().into(),
-            "INTERNAL_ERROR_PLAN.INVALID_NODE_INPUTS",
-            "internal error (plan): invalid node inputs",
-        ),
-        (
-            InternalErrorPlan::merge_columns_encode_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_PLAN.MERGE_COLUMNS_ENCODE_FAILED",
-            "internal error (plan): merge columns encode failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::merge_columns_encode_failed(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "INTERNAL_ERROR_PLAN.MERGE_COLUMNS_ENCODE_FAILED",
-            "internal error (plan): merge columns encode failed: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::unexpected_scan().into(),
-            "INTERNAL_ERROR_PLAN.UNEXPECTED_SCAN",
-            "internal error (plan): unexpected scan",
-        ),
-        (
-            InternalErrorPlan::unexpected_scan().into(),
-            "INTERNAL_ERROR_PLAN.UNEXPECTED_SCAN",
-            "internal error (plan): unexpected scan",
-        ),
-        (
-            InternalErrorPlan::missing_file_task("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_PLAN.MISSING_FILE_TASK",
-            "internal error (plan): missing file task: path s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorPlan::missing_file_task("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_PLAN.MISSING_FILE_TASK",
-            "internal error (plan): missing file task: path s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorPlan::table_columns_mismatch().into(),
-            "INTERNAL_ERROR_PLAN.TABLE_COLUMNS_MISMATCH",
-            "internal error (plan): table columns mismatch",
-        ),
-        (
-            InternalErrorPlan::table_columns_mismatch().into(),
-            "INTERNAL_ERROR_PLAN.TABLE_COLUMNS_MISMATCH",
-            "internal error (plan): table columns mismatch",
-        ),
-        (
-            InternalErrorPlan::malformed_partition_value(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INTERNAL_ERROR_PLAN.MALFORMED_PARTITION_VALUE",
-            "internal error (plan): malformed partition value: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::malformed_partition_value(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INTERNAL_ERROR_PLAN.MALFORMED_PARTITION_VALUE",
-            "internal error (plan): malformed partition value: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorPlan::generated_statement_mismatch().into(),
-            "INTERNAL_ERROR_PLAN.GENERATED_STATEMENT_MISMATCH",
-            "internal error (plan): generated statement mismatch",
-        ),
-        (
-            InternalErrorPlan::generated_statement_mismatch().into(),
-            "INTERNAL_ERROR_PLAN.GENERATED_STATEMENT_MISMATCH",
-            "internal error (plan): generated statement mismatch",
-        ),
-        (
-            InternalErrorRead::missing_row_position_column().into(),
-            "INTERNAL_ERROR_READ.MISSING_ROW_POSITION_COLUMN",
-            "internal error (read): missing row position column",
-        ),
-        (
-            InternalErrorRead::missing_row_position_column().into(),
-            "INTERNAL_ERROR_READ.MISSING_ROW_POSITION_COLUMN",
-            "internal error (read): missing row position column",
-        ),
-        (
-            InternalErrorRead::missing_deletion_vector_content("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.MISSING_DELETION_VECTOR_CONTENT",
-            "internal error (read): missing deletion vector content: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::missing_deletion_vector_content("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.MISSING_DELETION_VECTOR_CONTENT",
-            "internal error (read): missing deletion vector content: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::deletion_vector_size_mismatch("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.DELETION_VECTOR_SIZE_MISMATCH",
-            "internal error (read): deletion vector size mismatch: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::deletion_vector_size_mismatch("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.DELETION_VECTOR_SIZE_MISMATCH",
-            "internal error (read): deletion vector size mismatch: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::missing_file_content("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.MISSING_FILE_CONTENT",
-            "internal error (read): missing file content: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::missing_file_content("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.MISSING_FILE_CONTENT",
-            "internal error (read): missing file content: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::missing_file_task("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.MISSING_FILE_TASK",
-            "internal error (read): missing file task: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorRead::missing_file_task("s3://lake/t/f.parquet").into(),
-            "INTERNAL_ERROR_READ.MISSING_FILE_TASK",
-            "internal error (read): missing file task: file s3://lake/t/f.parquet",
-        ),
-        (
-            InternalErrorTask::engine_or_pipeline_with(|s| {
-                s.engine("amount")
-                    .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_TASK.ENGINE_OR_PIPELINE",
-            "internal error (task): engine or pipeline, engine amount: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorTask::engine_or_pipeline_with(|s| s).into(),
-            "INTERNAL_ERROR_TASK.ENGINE_OR_PIPELINE",
-            "internal error (task): engine or pipeline",
-        ),
-        (
-            InternalErrorTask::client().into(),
-            "INTERNAL_ERROR_TASK.CLIENT",
-            "internal error (task): client",
-        ),
-        (
-            InternalErrorTask::client().into(),
-            "INTERNAL_ERROR_TASK.CLIENT",
-            "internal error (task): client",
-        ),
-        (
-            InternalErrorTask::background().into(),
-            "INTERNAL_ERROR_TASK.BACKGROUND",
-            "internal error (task): background",
-        ),
-        (
-            InternalErrorTask::background().into(),
-            "INTERNAL_ERROR_TASK.BACKGROUND",
-            "internal error (task): background",
-        ),
-        (
-            InternalErrorWrite::column_type_mismatch("amount", "amount").into(),
-            "INTERNAL_ERROR_WRITE.COLUMN_TYPE_MISMATCH",
-            "internal error (write): column type mismatch: engine type amount, column amount",
-        ),
-        (
-            InternalErrorWrite::column_type_mismatch("amount", "amount").into(),
-            "INTERNAL_ERROR_WRITE.COLUMN_TYPE_MISMATCH",
-            "internal error (write): column type mismatch: engine type amount, column amount",
-        ),
-        (
-            InternalErrorWrite::partition_transform_type_mismatch("amount", "x, y: z").into(),
-            "INTERNAL_ERROR_WRITE.PARTITION_TRANSFORM_TYPE_MISMATCH",
-            "internal error (write): partition transform type mismatch: engine type amount, value x, y: z",
-        ),
-        (
-            InternalErrorWrite::partition_transform_type_mismatch("amount", "x, y: z").into(),
-            "INTERNAL_ERROR_WRITE.PARTITION_TRANSFORM_TYPE_MISMATCH",
-            "internal error (write): partition transform type mismatch: engine type amount, value x, y: z",
-        ),
-        (
-            InternalErrorWrite::malformed_footer().into(),
-            "INTERNAL_ERROR_WRITE.MALFORMED_FOOTER",
-            "internal error (write): malformed footer",
-        ),
-        (
-            InternalErrorWrite::malformed_footer().into(),
-            "INTERNAL_ERROR_WRITE.MALFORMED_FOOTER",
-            "internal error (write): malformed footer",
-        ),
-        (
-            InternalErrorWrite::malformed_registered_footer_with("https://engine.example:8443", |s| {
-                s.cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-            })
-            .into(),
-            "INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER",
-            "internal error (write): malformed registered footer: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            InternalErrorWrite::malformed_registered_footer_with("https://engine.example:8443", |s| s).into(),
-            "INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER",
-            "internal error (write): malformed registered footer: url https://engine.example:8443",
-        ),
-        (
-            InternalErrorWrite::invalid_statistics_value_with(|s| s.value("x, y: z")).into(),
-            "INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE",
-            "internal error (write): invalid statistics value, value x, y: z",
-        ),
-        (
-            InternalErrorWrite::invalid_statistics_value_with(|s| s).into(),
-            "INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE",
-            "internal error (write): invalid statistics value",
-        ),
-        (
-            InvalidArgumentValue::new()
-                .function("amount")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_ARGUMENT_VALUE",
-            "invalid argument value: function amount, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidArgumentValue::new().into(),
-            "INVALID_ARGUMENT_VALUE",
-            "invalid argument value",
-        ),
-        (
-            InvalidArrowMapType::new("decimal(10,2)", "amount").into(),
-            "INVALID_ARROW_MAP_TYPE",
-            "invalid arrow map type decimal(10,2): column amount",
-        ),
-        (
-            InvalidArrowMapType::new("decimal(10,2)", "amount").into(),
-            "INVALID_ARROW_MAP_TYPE",
-            "invalid arrow map type decimal(10,2): column amount",
-        ),
-        (
-            InvalidArtifactPath::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INVALID_ARTIFACT_PATH",
-            "invalid artifact path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            InvalidArtifactPath::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INVALID_ARTIFACT_PATH",
-            "invalid artifact path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            InvalidCatalogName::new("amount")
-                .namespace("test.default.orders")
-                .into(),
-            "INVALID_CATALOG_NAME",
-            "invalid catalog amount name: namespace test.default.orders",
-        ),
-        (
-            InvalidCatalogName::new("amount").into(),
-            "INVALID_CATALOG_NAME",
-            "invalid catalog amount name",
-        ),
-        (
-            InvalidCatalogName::new("amount")
-                .namespace("test.default.orders")
-                .in_schema_name()
-                .into(),
-            "INVALID_CATALOG_NAME.IN_SCHEMA_NAME",
-            "invalid catalog amount name (in schema name): namespace test.default.orders",
-        ),
-        (
-            InvalidCatalogName::new("amount").in_schema_name().into(),
-            "INVALID_CATALOG_NAME.IN_SCHEMA_NAME",
-            "invalid catalog amount name (in schema name)",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1")
-                .function("amount")
-                .argument("amount")
-                .value("x, y: z")
-                .count(3)
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS",
-            "invalid change feed arguments: statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1").into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS",
-            "invalid change feed arguments: statement select 1",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1")
-                .function("amount")
-                .argument("amount")
-                .value("x, y: z")
-                .count(3)
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_literals()
-                .into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS",
-            "invalid change feed arguments (not literals): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1").not_literals().into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS",
-            "invalid change feed arguments (not literals): statement select 1",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1")
-                .function("amount")
-                .argument("amount")
-                .value("x, y: z")
-                .count(3)
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_a_sequence()
-                .into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE",
-            "invalid change feed arguments (not a sequence): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1").not_a_sequence().into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE",
-            "invalid change feed arguments (not a sequence): statement select 1",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1")
-                .function("amount")
-                .argument("amount")
-                .value("x, y: z")
-                .count(3)
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .argument_count()
-                .into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT",
-            "invalid change feed arguments (argument count): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1").argument_count().into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT",
-            "invalid change feed arguments (argument count): statement select 1",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1")
-                .function("amount")
-                .argument("amount")
-                .value("x, y: z")
-                .count(3)
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .table_not_string()
-                .into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING",
-            "invalid change feed arguments (table not string): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidChangeFeedArguments::new("select 1").table_not_string().into(),
-            "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING",
-            "invalid change feed arguments (table not string): statement select 1",
-        ),
-        (
-            InvalidChangeFeedRange::new("test.default.orders", 42, 42)
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "INVALID_CHANGE_FEED_RANGE",
-            "invalid change feed range: table test.default.orders, after 42, until 42, path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidChangeFeedRange::new("test.default.orders", 42, 42).into(),
-            "INVALID_CHANGE_FEED_RANGE",
-            "invalid change feed range: table test.default.orders, after 42, until 42",
-        ),
-        (
-            InvalidChangeFeedRange::new("test.default.orders", 42, 42)
-                .path("s3://lake/t/f.parquet")
-                .python()
-                .into(),
-            "INVALID_CHANGE_FEED_RANGE.PYTHON",
-            "invalid change feed range (python): table test.default.orders, after 42, until 42, path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidChangeFeedRange::new("test.default.orders", 42, 42)
-                .python()
-                .into(),
-            "INVALID_CHANGE_FEED_RANGE.PYTHON",
-            "invalid change feed range (python): table test.default.orders, after 42, until 42",
-        ),
-        (
-            InvalidChangeFeedStart::new("test.default.orders")
-                .value("x, y: z")
-                .into(),
-            "INVALID_CHANGE_FEED_START",
-            "invalid change feed start: table test.default.orders, value x, y: z",
-        ),
-        (
-            InvalidChangeFeedStart::new("test.default.orders").into(),
-            "INVALID_CHANGE_FEED_START",
-            "invalid change feed start: table test.default.orders",
-        ),
-        (
-            InvalidChangeFeedStart::new("test.default.orders")
-                .value("x, y: z")
-                .ambiguous()
-                .into(),
-            "INVALID_CHANGE_FEED_START.AMBIGUOUS",
-            "invalid change feed start (ambiguous): table test.default.orders, value x, y: z",
-        ),
-        (
-            InvalidChangeFeedStart::new("test.default.orders").ambiguous().into(),
-            "INVALID_CHANGE_FEED_START.AMBIGUOUS",
-            "invalid change feed start (ambiguous): table test.default.orders",
-        ),
-        (
-            InvalidChangeFeedStart::new("test.default.orders")
-                .value("x, y: z")
-                .unsupported_value()
-                .into(),
-            "INVALID_CHANGE_FEED_START.UNSUPPORTED_VALUE",
-            "invalid change feed start (unsupported value): table test.default.orders, value x, y: z",
-        ),
-        (
-            InvalidChangeFeedStart::new("test.default.orders")
-                .unsupported_value()
-                .into(),
-            "INVALID_CHANGE_FEED_START.UNSUPPORTED_VALUE",
-            "invalid change feed start (unsupported value): table test.default.orders",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1")
-                .clause("select 1")
-                .found("select 1")
-                .count(3)
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_CLAUSE_SYNTAX",
-            "invalid clause syntax: statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1").into(),
-            "INVALID_CLAUSE_SYNTAX",
-            "invalid clause syntax: statement select 1",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1")
-                .clause("select 1")
-                .found("select 1")
-                .count(3)
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_name()
-                .into(),
-            "INVALID_CLAUSE_SYNTAX.MISSING_NAME",
-            "invalid clause syntax (missing name): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1").missing_name().into(),
-            "INVALID_CLAUSE_SYNTAX.MISSING_NAME",
-            "invalid clause syntax (missing name): statement select 1",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1")
-                .clause("select 1")
-                .found("select 1")
-                .count(3)
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .expected_integer()
-                .into(),
-            "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER",
-            "invalid clause syntax (expected integer): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1").expected_integer().into(),
-            "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER",
-            "invalid clause syntax (expected integer): statement select 1",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1")
-                .clause("select 1")
-                .found("select 1")
-                .count(3)
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .expected_string()
-                .into(),
-            "INVALID_CLAUSE_SYNTAX.EXPECTED_STRING",
-            "invalid clause syntax (expected string): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1").expected_string().into(),
-            "INVALID_CLAUSE_SYNTAX.EXPECTED_STRING",
-            "invalid clause syntax (expected string): statement select 1",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1")
-                .clause("select 1")
-                .found("select 1")
-                .count(3)
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .trailing_text()
-                .into(),
-            "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT",
-            "invalid clause syntax (trailing text): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidClauseSyntax::new("select 1").trailing_text().into(),
-            "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT",
-            "invalid clause syntax (trailing text): statement select 1",
-        ),
-        (
-            InvalidCliArguments::new()
-                .argument("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_CLI_ARGUMENTS",
-            "invalid cli arguments: argument amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidCliArguments::new().into(),
-            "INVALID_CLI_ARGUMENTS",
-            "invalid cli arguments",
-        ),
-        (
-            InvalidClusterKey::new(["a", "b"]).into(),
-            "INVALID_CLUSTER_KEY",
-            "invalid cluster key a, b",
-        ),
-        (
-            InvalidClusterKey::new(["a", "b"]).into(),
-            "INVALID_CLUSTER_KEY",
-            "invalid cluster key a, b",
-        ),
-        (
-            InvalidColumnDefault::new("amount").r#type("decimal(10,2)").into(),
-            "INVALID_COLUMN_DEFAULT",
-            "invalid column amount default: type decimal(10,2)",
-        ),
-        (
-            InvalidColumnDefault::new("amount").into(),
-            "INVALID_COLUMN_DEFAULT",
-            "invalid column amount default",
-        ),
-        (
-            InvalidColumnDefault::new("amount")
-                .r#type("decimal(10,2)")
-                .not_constant()
-                .into(),
-            "INVALID_COLUMN_DEFAULT.NOT_CONSTANT",
-            "invalid column amount default (not constant): type decimal(10,2)",
-        ),
-        (
-            InvalidColumnDefault::new("amount").not_constant().into(),
-            "INVALID_COLUMN_DEFAULT.NOT_CONSTANT",
-            "invalid column amount default (not constant)",
-        ),
-        (
-            InvalidColumnDefault::new("amount")
-                .r#type("decimal(10,2)")
-                .unsupported_type()
-                .into(),
-            "INVALID_COLUMN_DEFAULT.UNSUPPORTED_TYPE",
-            "invalid column amount default (unsupported type): type decimal(10,2)",
-        ),
-        (
-            InvalidColumnDefault::new("amount").unsupported_type().into(),
-            "INVALID_COLUMN_DEFAULT.UNSUPPORTED_TYPE",
-            "invalid column amount default (unsupported type)",
-        ),
-        (
-            InvalidCommitSummary::new().commit(42).into(),
-            "INVALID_COMMIT_SUMMARY",
-            "invalid commit summary: commit 42",
-        ),
-        (
-            InvalidCommitSummary::new().into(),
-            "INVALID_COMMIT_SUMMARY",
-            "invalid commit summary",
-        ),
-        (
-            InvalidConfiguration::new()
-                .option("amount")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_CONFIGURATION",
-            "invalid configuration: option amount, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConfiguration::new().into(),
-            "INVALID_CONFIGURATION",
-            "invalid configuration",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z")
-                .part("amount")
-                .value("x, y: z")
-                .into(),
-            "INVALID_CONNECTION_STRING",
-            "invalid connection string x, y: z: part amount, value x, y: z",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z").into(),
-            "INVALID_CONNECTION_STRING",
-            "invalid connection string x, y: z",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z")
-                .part("amount")
-                .value("x, y: z")
-                .missing_part()
-                .into(),
-            "INVALID_CONNECTION_STRING.MISSING_PART",
-            "invalid connection string x, y: z (missing part): part amount, value x, y: z",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z").missing_part().into(),
-            "INVALID_CONNECTION_STRING.MISSING_PART",
-            "invalid connection string x, y: z (missing part)",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z")
-                .part("amount")
-                .value("x, y: z")
-                .malformed()
-                .into(),
-            "INVALID_CONNECTION_STRING.MALFORMED",
-            "invalid connection string x, y: z (malformed): part amount, value x, y: z",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z").malformed().into(),
-            "INVALID_CONNECTION_STRING.MALFORMED",
-            "invalid connection string x, y: z (malformed)",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z")
-                .part("amount")
-                .value("x, y: z")
-                .invalid_sslmode()
-                .into(),
-            "INVALID_CONNECTION_STRING.INVALID_SSLMODE",
-            "invalid connection string x, y: z (invalid sslmode): part amount, value x, y: z",
-        ),
-        (
-            InvalidConnectionString::new("x, y: z").invalid_sslmode().into(),
-            "INVALID_CONNECTION_STRING.INVALID_SSLMODE",
-            "invalid connection string x, y: z (invalid sslmode)",
-        ),
-        (
-            InvalidConnectorColumns::new()
-                .column("amount")
-                .table("test.default.orders")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_CONNECTOR_COLUMNS",
-            "invalid connector columns: column amount, table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorColumns::new().into(),
-            "INVALID_CONNECTOR_COLUMNS",
-            "invalid connector columns",
-        ),
-        (
-            InvalidConnectorColumns::new()
-                .column("amount")
-                .table("test.default.orders")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_columns()
-                .into(),
-            "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS",
-            "invalid connector columns (missing columns): column amount, table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorColumns::new().missing_columns().into(),
-            "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS",
-            "invalid connector columns (missing columns)",
-        ),
-        (
-            InvalidConnectorColumns::new()
-                .column("amount")
-                .table("test.default.orders")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unexpected_format()
-                .into(),
-            "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT",
-            "invalid connector columns (unexpected format): column amount, table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorColumns::new().unexpected_format().into(),
-            "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT",
-            "invalid connector columns (unexpected format)",
-        ),
-        (
-            InvalidConnectorColumns::new()
-                .column("amount")
-                .table("test.default.orders")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .columns_mismatch()
-                .into(),
-            "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH",
-            "invalid connector columns (columns mismatch): column amount, table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorColumns::new().columns_mismatch().into(),
-            "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH",
-            "invalid connector columns (columns mismatch)",
-        ),
-        (
-            InvalidConnectorOption::new("amount")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_CONNECTOR_OPTION",
-            "invalid connector option amount: value x, y: z, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorOption::new("amount").into(),
-            "INVALID_CONNECTOR_OPTION",
-            "invalid connector option amount",
-        ),
-        (
-            InvalidConnectorOption::new("amount")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .invalid_role()
-                .into(),
-            "INVALID_CONNECTOR_OPTION.INVALID_ROLE",
-            "invalid connector option amount (invalid role): value x, y: z, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorOption::new("amount").invalid_role().into(),
-            "INVALID_CONNECTOR_OPTION.INVALID_ROLE",
-            "invalid connector option amount (invalid role)",
-        ),
-        (
-            InvalidConnectorOption::new("amount")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed_time()
-                .into(),
-            "INVALID_CONNECTOR_OPTION.MALFORMED_TIME",
-            "invalid connector option amount (malformed time): value x, y: z, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorOption::new("amount").malformed_time().into(),
-            "INVALID_CONNECTOR_OPTION.MALFORMED_TIME",
-            "invalid connector option amount (malformed time)",
-        ),
-        (
-            InvalidConnectorOption::new("amount")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .intent_ttl_out_of_range()
-                .into(),
-            "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE",
-            "invalid connector option amount (intent ttl out of range): value x, y: z, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorOption::new("amount").intent_ttl_out_of_range().into(),
-            "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE",
-            "invalid connector option amount (intent ttl out of range)",
-        ),
-        (
-            InvalidConnectorOption::new("amount")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_value()
-                .into(),
-            "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE",
-            "invalid connector option amount (unsupported value): value x, y: z, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidConnectorOption::new("amount").unsupported_value().into(),
-            "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE",
-            "invalid connector option amount (unsupported value)",
-        ),
-        (
-            InvalidCredentialMethod::new("amount", "x, y: z")
-                .known(["a", "b"])
-                .into(),
-            "INVALID_CREDENTIAL_METHOD",
-            "invalid credential amount method: value x, y: z, known a, b",
-        ),
-        (
-            InvalidCredentialMethod::new("amount", "x, y: z").into(),
-            "INVALID_CREDENTIAL_METHOD",
-            "invalid credential amount method: value x, y: z",
-        ),
-        (
-            InvalidDeleteFilter::new("select 1")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_DELETE_FILTER",
-            "invalid delete filter: statement select 1, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidDeleteFilter::new("select 1").into(),
-            "INVALID_DELETE_FILTER",
-            "invalid delete filter: statement select 1",
-        ),
-        (
-            InvalidDeleteFilter::new("select 1")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed()
-                .into(),
-            "INVALID_DELETE_FILTER.MALFORMED",
-            "invalid delete filter (malformed): statement select 1, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidDeleteFilter::new("select 1").malformed().into(),
-            "INVALID_DELETE_FILTER.MALFORMED",
-            "invalid delete filter (malformed): statement select 1",
-        ),
-        (
-            InvalidDeleteFilter::new("select 1")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_single_delete()
-                .into(),
-            "INVALID_DELETE_FILTER.NOT_SINGLE_DELETE",
-            "invalid delete filter (not single delete): statement select 1, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidDeleteFilter::new("select 1").not_single_delete().into(),
-            "INVALID_DELETE_FILTER.NOT_SINGLE_DELETE",
-            "invalid delete filter (not single delete): statement select 1",
-        ),
-        (
-            InvalidDuration::new("test.default.orders").argument("amount").into(),
-            "INVALID_DURATION",
-            "invalid duration: table test.default.orders, argument amount",
-        ),
-        (
-            InvalidDuration::new("test.default.orders").into(),
-            "INVALID_DURATION",
-            "invalid duration: table test.default.orders",
-        ),
-        (
-            InvalidEngineCatalogName::new("amount").into(),
-            "INVALID_ENGINE_CATALOG_NAME",
-            "invalid engine catalog amount name",
-        ),
-        (
-            InvalidEngineCatalogName::new("amount").into(),
-            "INVALID_ENGINE_CATALOG_NAME",
-            "invalid engine catalog amount name",
-        ),
-        (
-            InvalidEngineCredential::new("amount").engine_type("amount").into(),
-            "INVALID_ENGINE_CREDENTIAL",
-            "invalid engine amount credential: engine type amount",
-        ),
-        (
-            InvalidEngineCredential::new("amount").into(),
-            "INVALID_ENGINE_CREDENTIAL",
-            "invalid engine amount credential",
-        ),
-        (
-            InvalidEngineCredential::new("amount")
-                .engine_type("amount")
-                .ambiguous()
-                .into(),
-            "INVALID_ENGINE_CREDENTIAL.AMBIGUOUS",
-            "invalid engine amount credential (ambiguous): engine type amount",
-        ),
-        (
-            InvalidEngineCredential::new("amount").ambiguous().into(),
-            "INVALID_ENGINE_CREDENTIAL.AMBIGUOUS",
-            "invalid engine amount credential (ambiguous)",
-        ),
-        (
-            InvalidEngineCredential::new("amount")
-                .engine_type("amount")
-                .missing_user()
-                .into(),
-            "INVALID_ENGINE_CREDENTIAL.MISSING_USER",
-            "invalid engine amount credential (missing user): engine type amount",
-        ),
-        (
-            InvalidEngineCredential::new("amount").missing_user().into(),
-            "INVALID_ENGINE_CREDENTIAL.MISSING_USER",
-            "invalid engine amount credential (missing user)",
-        ),
-        (
-            InvalidEngineHeaderValue::new("amount")
-                .header("amount")
-                .value("x, y: z")
-                .key(["a", "b"])
-                .into(),
-            "INVALID_ENGINE_HEADER_VALUE",
-            "invalid engine amount header value: header amount, value x, y: z, key a, b",
-        ),
-        (
-            InvalidEngineHeaderValue::new("amount").into(),
-            "INVALID_ENGINE_HEADER_VALUE",
-            "invalid engine amount header value",
-        ),
-        (
-            InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_ENGINE_ICEBERG_SERVER_URL",
-            "invalid engine iceberg server https://engine.example:8443 url: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(),
-            "INVALID_ENGINE_ICEBERG_SERVER_URL",
-            "invalid engine iceberg server https://engine.example:8443 url: url https://engine.example:8443",
-        ),
-        (
-            InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed()
-                .into(),
-            "INVALID_ENGINE_ICEBERG_SERVER_URL.MALFORMED",
-            "invalid engine iceberg server https://engine.example:8443 url (malformed): url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443")
-                .malformed()
-                .into(),
-            "INVALID_ENGINE_ICEBERG_SERVER_URL.MALFORMED",
-            "invalid engine iceberg server https://engine.example:8443 url (malformed): url https://engine.example:8443",
-        ),
-        (
-            InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_scheme()
-                .into(),
-            "INVALID_ENGINE_ICEBERG_SERVER_URL.UNSUPPORTED_SCHEME",
-            "invalid engine iceberg server https://engine.example:8443 url (unsupported scheme): url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443")
-                .unsupported_scheme()
-                .into(),
-            "INVALID_ENGINE_ICEBERG_SERVER_URL.UNSUPPORTED_SCHEME",
-            "invalid engine iceberg server https://engine.example:8443 url (unsupported scheme): url https://engine.example:8443",
-        ),
-        (
-            InvalidEngineName::new("amount").into(),
-            "INVALID_ENGINE_NAME",
-            "invalid engine amount name",
-        ),
-        (
-            InvalidEngineName::new("amount").into(),
-            "INVALID_ENGINE_NAME",
-            "invalid engine amount name",
-        ),
-        (
-            InvalidEngineName::new("amount").reserved().into(),
-            "INVALID_ENGINE_NAME.RESERVED",
-            "invalid engine amount name (reserved)",
-        ),
-        (
-            InvalidEngineName::new("amount").reserved().into(),
-            "INVALID_ENGINE_NAME.RESERVED",
-            "invalid engine amount name (reserved)",
-        ),
-        (
-            InvalidEngineName::new("amount").malformed().into(),
-            "INVALID_ENGINE_NAME.MALFORMED",
-            "invalid engine amount name (malformed)",
-        ),
-        (
-            InvalidEngineName::new("amount").malformed().into(),
-            "INVALID_ENGINE_NAME.MALFORMED",
-            "invalid engine amount name (malformed)",
-        ),
-        (
-            InvalidEngineOptionValue::new("amount")
-                .field("amount")
-                .value("x, y: z")
-                .variable("amount")
-                .into(),
-            "INVALID_ENGINE_OPTION_VALUE",
-            "invalid engine amount option value: field amount, value x, y: z, variable amount",
-        ),
-        (
-            InvalidEngineOptionValue::new("amount").into(),
-            "INVALID_ENGINE_OPTION_VALUE",
-            "invalid engine amount option value",
-        ),
-        (
-            InvalidEngineOptionValue::new("amount")
-                .field("amount")
-                .value("x, y: z")
-                .variable("amount")
-                .unsupported_value()
-                .into(),
-            "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE",
-            "invalid engine amount option value (unsupported value): field amount, value x, y: z, variable amount",
-        ),
-        (
-            InvalidEngineOptionValue::new("amount").unsupported_value().into(),
-            "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE",
-            "invalid engine amount option value (unsupported value)",
-        ),
-        (
-            InvalidEngineOptionValue::new("amount")
-                .field("amount")
-                .value("x, y: z")
-                .variable("amount")
-                .invalid_variable_name()
-                .into(),
-            "INVALID_ENGINE_OPTION_VALUE.INVALID_VARIABLE_NAME",
-            "invalid engine amount option value (invalid variable name): field amount, value x, y: z, variable amount",
-        ),
-        (
-            InvalidEngineOptionValue::new("amount").invalid_variable_name().into(),
-            "INVALID_ENGINE_OPTION_VALUE.INVALID_VARIABLE_NAME",
-            "invalid engine amount option value (invalid variable name)",
-        ),
-        (
-            InvalidEngineType::new("amount", ["a", "b"]).into(),
-            "INVALID_ENGINE_TYPE",
-            "invalid engine type amount: known a, b",
-        ),
-        (
-            InvalidEngineType::new("amount", ["a", "b"]).into(),
-            "INVALID_ENGINE_TYPE",
-            "invalid engine type amount: known a, b",
-        ),
-        (
-            InvalidEngineUrl::new("amount")
-                .engine_type("amount")
-                .url("https://engine.example:8443")
-                .value("x, y: z")
-                .part("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_ENGINE_URL",
-            "invalid engine amount url: engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineUrl::new("amount").into(),
-            "INVALID_ENGINE_URL",
-            "invalid engine amount url",
-        ),
-        (
-            InvalidEngineUrl::new("amount")
-                .engine_type("amount")
-                .url("https://engine.example:8443")
-                .value("x, y: z")
-                .part("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed()
-                .into(),
-            "INVALID_ENGINE_URL.MALFORMED",
-            "invalid engine amount url (malformed): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineUrl::new("amount").malformed().into(),
-            "INVALID_ENGINE_URL.MALFORMED",
-            "invalid engine amount url (malformed)",
-        ),
-        (
-            InvalidEngineUrl::new("amount")
-                .engine_type("amount")
-                .url("https://engine.example:8443")
-                .value("x, y: z")
-                .part("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_scheme()
-                .into(),
-            "INVALID_ENGINE_URL.UNSUPPORTED_SCHEME",
-            "invalid engine amount url (unsupported scheme): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineUrl::new("amount").unsupported_scheme().into(),
-            "INVALID_ENGINE_URL.UNSUPPORTED_SCHEME",
-            "invalid engine amount url (unsupported scheme)",
-        ),
-        (
-            InvalidEngineUrl::new("amount")
-                .engine_type("amount")
-                .url("https://engine.example:8443")
-                .value("x, y: z")
-                .part("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_host()
-                .into(),
-            "INVALID_ENGINE_URL.MISSING_HOST",
-            "invalid engine amount url (missing host): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineUrl::new("amount").missing_host().into(),
-            "INVALID_ENGINE_URL.MISSING_HOST",
-            "invalid engine amount url (missing host)",
-        ),
-        (
-            InvalidEngineUrl::new("amount")
-                .engine_type("amount")
-                .url("https://engine.example:8443")
-                .value("x, y: z")
-                .part("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_parameter()
-                .into(),
-            "INVALID_ENGINE_URL.UNSUPPORTED_PARAMETER",
-            "invalid engine amount url (unsupported parameter): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineUrl::new("amount").unsupported_parameter().into(),
-            "INVALID_ENGINE_URL.UNSUPPORTED_PARAMETER",
-            "invalid engine amount url (unsupported parameter)",
-        ),
-        (
-            InvalidEngineVariable::new("amount")
-                .variable("amount")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_ENGINE_VARIABLE",
-            "invalid engine amount variable: variable amount, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidEngineVariable::new("amount").into(),
-            "INVALID_ENGINE_VARIABLE",
-            "invalid engine amount variable",
-        ),
-        (
-            InvalidFieldType::new("amount", "decimal(10,2)").into(),
-            "INVALID_FIELD_TYPE",
-            "invalid field amount type: type decimal(10,2)",
-        ),
-        (
-            InvalidFieldType::new("amount", "decimal(10,2)").into(),
-            "INVALID_FIELD_TYPE",
-            "invalid field amount type: type decimal(10,2)",
-        ),
-        (
-            InvalidFunctionArguments::new()
-                .function("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_FUNCTION_ARGUMENTS",
-            "invalid function arguments: function amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidFunctionArguments::new().into(),
-            "INVALID_FUNCTION_ARGUMENTS",
-            "invalid function arguments",
-        ),
-        (
-            InvalidIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(),
-            "INVALID_ICEBERG_SERVER_URL",
-            "invalid iceberg server https://engine.example:8443 url: url https://engine.example:8443",
-        ),
-        (
-            InvalidIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(),
-            "INVALID_ICEBERG_SERVER_URL",
-            "invalid iceberg server https://engine.example:8443 url: url https://engine.example:8443",
-        ),
-        (
-            InvalidIdempotencyVersion::new().commit(42).value("x, y: z").into(),
-            "INVALID_IDEMPOTENCY_VERSION",
-            "invalid idempotency version: commit 42, value x, y: z",
-        ),
-        (
-            InvalidIdempotencyVersion::new().into(),
-            "INVALID_IDEMPOTENCY_VERSION",
-            "invalid idempotency version",
-        ),
-        (
-            InvalidIdempotencyVersionColumn::new("amount").into(),
-            "INVALID_IDEMPOTENCY_VERSION_COLUMN",
-            "invalid idempotency version column amount",
-        ),
-        (
-            InvalidIdempotencyVersionColumn::new("amount").into(),
-            "INVALID_IDEMPOTENCY_VERSION_COLUMN",
-            "invalid idempotency version column amount",
-        ),
-        (
-            InvalidIdempotencyVersionColumn::new("amount").type_mismatch().into(),
-            "INVALID_IDEMPOTENCY_VERSION_COLUMN.TYPE_MISMATCH",
-            "invalid idempotency version column amount (type mismatch)",
-        ),
-        (
-            InvalidIdempotencyVersionColumn::new("amount").type_mismatch().into(),
-            "INVALID_IDEMPOTENCY_VERSION_COLUMN.TYPE_MISMATCH",
-            "invalid idempotency version column amount (type mismatch)",
-        ),
-        (
-            InvalidIdempotencyVersionColumn::new("amount").nulls().into(),
-            "INVALID_IDEMPOTENCY_VERSION_COLUMN.NULLS",
-            "invalid idempotency version column amount (nulls)",
-        ),
-        (
-            InvalidIdempotencyVersionColumn::new("amount").nulls().into(),
-            "INVALID_IDEMPOTENCY_VERSION_COLUMN.NULLS",
-            "invalid idempotency version column amount (nulls)",
-        ),
-        (
-            InvalidLakeFile::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .into(),
-            "INVALID_LAKE_FILE",
-            "invalid lake file s3://lake/t/f.parquet: file s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidLakeFile::new("s3://lake/t/f.parquet").into(),
-            "INVALID_LAKE_FILE",
-            "invalid lake file s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidLakeFile::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .ambiguous_postgres()
-                .into(),
-            "INVALID_LAKE_FILE.AMBIGUOUS_POSTGRES",
-            "invalid lake file s3://lake/t/f.parquet (ambiguous postgres): file s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidLakeFile::new("s3://lake/t/f.parquet")
-                .ambiguous_postgres()
-                .into(),
-            "INVALID_LAKE_FILE.AMBIGUOUS_POSTGRES",
-            "invalid lake file s3://lake/t/f.parquet (ambiguous postgres)",
-        ),
-        (
-            InvalidLakeFile::new("s3://lake/t/f.parquet")
-                .file("s3://lake/t/f.parquet")
-                .malformed_engines()
-                .into(),
-            "INVALID_LAKE_FILE.MALFORMED_ENGINES",
-            "invalid lake file s3://lake/t/f.parquet (malformed engines): file s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidLakeFile::new("s3://lake/t/f.parquet").malformed_engines().into(),
-            "INVALID_LAKE_FILE.MALFORMED_ENGINES",
-            "invalid lake file s3://lake/t/f.parquet (malformed engines)",
-        ),
-        (
-            InvalidLakePath::new("s3://lake/t/f.parquet").catalog("amount").into(),
-            "INVALID_LAKE_PATH",
-            "invalid lake path s3://lake/t/f.parquet: catalog amount",
-        ),
-        (
-            InvalidLakePath::new("s3://lake/t/f.parquet").into(),
-            "INVALID_LAKE_PATH",
-            "invalid lake path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidMaintenanceScope::new().table("test.default.orders").into(),
-            "INVALID_MAINTENANCE_SCOPE",
-            "invalid maintenance scope: table test.default.orders",
-        ),
-        (
-            InvalidMaintenanceScope::new().into(),
-            "INVALID_MAINTENANCE_SCOPE",
-            "invalid maintenance scope",
-        ),
-        (
-            InvalidMaintenanceScope::new()
-                .table("test.default.orders")
-                .unsupported_task()
-                .into(),
-            "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK",
-            "invalid maintenance scope (unsupported task): table test.default.orders",
-        ),
-        (
-            InvalidMaintenanceScope::new().unsupported_task().into(),
-            "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK",
-            "invalid maintenance scope (unsupported task)",
-        ),
-        (
-            InvalidMaintenanceScope::new()
-                .table("test.default.orders")
-                .missing_table()
-                .into(),
-            "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE",
-            "invalid maintenance scope (missing table): table test.default.orders",
-        ),
-        (
-            InvalidMaintenanceScope::new().missing_table().into(),
-            "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE",
-            "invalid maintenance scope (missing table)",
-        ),
-        (
-            InvalidMaintenanceTask::new("amount", ["a", "b"]).into(),
-            "INVALID_MAINTENANCE_TASK",
-            "invalid maintenance task amount: known a, b",
-        ),
-        (
-            InvalidMaintenanceTask::new("amount", ["a", "b"]).into(),
-            "INVALID_MAINTENANCE_TASK",
-            "invalid maintenance task amount: known a, b",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").into(),
-            "INVALID_NAMESPACE",
-            "invalid namespace test.default.orders",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").into(),
-            "INVALID_NAMESPACE",
-            "invalid namespace test.default.orders",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").duplicate().into(),
-            "INVALID_NAMESPACE.DUPLICATE",
-            "invalid namespace test.default.orders (duplicate)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").duplicate().into(),
-            "INVALID_NAMESPACE.DUPLICATE",
-            "invalid namespace test.default.orders (duplicate)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").empty_part().into(),
-            "INVALID_NAMESPACE.EMPTY_PART",
-            "invalid namespace test.default.orders (empty part)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").empty_part().into(),
-            "INVALID_NAMESPACE.EMPTY_PART",
-            "invalid namespace test.default.orders (empty part)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").unclosed_quote().into(),
-            "INVALID_NAMESPACE.UNCLOSED_QUOTE",
-            "invalid namespace test.default.orders (unclosed quote)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").unclosed_quote().into(),
-            "INVALID_NAMESPACE.UNCLOSED_QUOTE",
-            "invalid namespace test.default.orders (unclosed quote)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").text_after_quote().into(),
-            "INVALID_NAMESPACE.TEXT_AFTER_QUOTE",
-            "invalid namespace test.default.orders (text after quote)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").text_after_quote().into(),
-            "INVALID_NAMESPACE.TEXT_AFTER_QUOTE",
-            "invalid namespace test.default.orders (text after quote)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").quote_in_level().into(),
-            "INVALID_NAMESPACE.QUOTE_IN_LEVEL",
-            "invalid namespace test.default.orders (quote in level)",
-        ),
-        (
-            InvalidNamespace::new("test.default.orders").quote_in_level().into(),
-            "INVALID_NAMESPACE.QUOTE_IN_LEVEL",
-            "invalid namespace test.default.orders (quote in level)",
-        ),
-        (
-            InvalidNameMapping::new(
-                "test.default.orders",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INVALID_NAME_MAPPING",
-            "invalid name mapping: table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            InvalidNameMapping::new(
-                "test.default.orders",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "INVALID_NAME_MAPPING",
-            "invalid name mapping: table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            InvalidNewTableId::new("test.default.orders").into(),
-            "INVALID_NEW_TABLE_ID",
-            "invalid new table test.default.orders id",
-        ),
-        (
-            InvalidNewTableId::new("test.default.orders").into(),
-            "INVALID_NEW_TABLE_ID",
-            "invalid new table test.default.orders id",
-        ),
-        (
-            InvalidOrcArguments::new("select 1").into(),
-            "INVALID_ORC_ARGUMENTS",
-            "invalid orc arguments: statement select 1",
-        ),
-        (
-            InvalidOrcArguments::new("select 1").into(),
-            "INVALID_ORC_ARGUMENTS",
-            "invalid orc arguments: statement select 1",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .size(1024_u64)
-                .footer(1024_u64)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_PARQUET_FILE",
-            "invalid parquet file: path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet").into(),
-            "INVALID_PARQUET_FILE",
-            "invalid parquet file: path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .size(1024_u64)
-                .footer(1024_u64)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .too_small()
-                .into(),
-            "INVALID_PARQUET_FILE.TOO_SMALL",
-            "invalid parquet file (too small): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet").too_small().into(),
-            "INVALID_PARQUET_FILE.TOO_SMALL",
-            "invalid parquet file (too small): path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .size(1024_u64)
-                .footer(1024_u64)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .no_footer()
-                .into(),
-            "INVALID_PARQUET_FILE.NO_FOOTER",
-            "invalid parquet file (no footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet").no_footer().into(),
-            "INVALID_PARQUET_FILE.NO_FOOTER",
-            "invalid parquet file (no footer): path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .size(1024_u64)
-                .footer(1024_u64)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .footer_too_large()
-                .into(),
-            "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE",
-            "invalid parquet file (footer too large): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .footer_too_large()
-                .into(),
-            "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE",
-            "invalid parquet file (footer too large): path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .size(1024_u64)
-                .footer(1024_u64)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed_footer()
-                .into(),
-            "INVALID_PARQUET_FILE.MALFORMED_FOOTER",
-            "invalid parquet file (malformed footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .malformed_footer()
-                .into(),
-            "INVALID_PARQUET_FILE.MALFORMED_FOOTER",
-            "invalid parquet file (malformed footer): path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .size(1024_u64)
-                .footer(1024_u64)
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_schema()
-                .into(),
-            "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA",
-            "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up",
-        ),
-        (
-            InvalidParquetFile::new("s3://lake/t/f.parquet")
-                .unsupported_schema()
-                .into(),
-            "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA",
-            "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidPartitionField::new()
-                .partition_field("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .partition_spec(3)
-                .into(),
-            "INVALID_PARTITION_FIELD",
-            "invalid partition field: partition field amount, column amount, type decimal(10,2), partition spec 3",
-        ),
-        (
-            InvalidPartitionField::new().into(),
-            "INVALID_PARTITION_FIELD",
-            "invalid partition field",
-        ),
-        (
-            InvalidPartitionField::new()
-                .partition_field("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .partition_spec(3)
-                .source_not_primitive()
-                .into(),
-            "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE",
-            "invalid partition field (source not primitive): partition field amount, column amount, type decimal(10,2), partition spec 3",
-        ),
-        (
-            InvalidPartitionField::new().source_not_primitive().into(),
-            "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE",
-            "invalid partition field (source not primitive)",
-        ),
-        (
-            InvalidPartitionField::new()
-                .partition_field("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .partition_spec(3)
-                .transform_type_mismatch()
-                .into(),
-            "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
-            "invalid partition field (transform type mismatch): partition field amount, column amount, type decimal(10,2), partition spec 3",
-        ),
-        (
-            InvalidPartitionField::new().transform_type_mismatch().into(),
-            "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH",
-            "invalid partition field (transform type mismatch)",
-        ),
-        (
-            InvalidPartitionFieldSyntax::new()
-                .partition_field("amount")
-                .part("amount")
-                .found("select 1")
-                .expected("x, y: z")
-                .function("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_PARTITION_FIELD_SYNTAX",
-            "invalid partition field syntax: partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidPartitionFieldSyntax::new().into(),
-            "INVALID_PARTITION_FIELD_SYNTAX",
-            "invalid partition field syntax",
-        ),
-        (
-            InvalidPartitionFieldSyntax::new()
-                .partition_field("amount")
-                .part("amount")
-                .found("select 1")
-                .expected("x, y: z")
-                .function("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .expected_name()
-                .into(),
-            "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME",
-            "invalid partition field syntax (expected name): partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up",
-        ),
-        (
-            InvalidPartitionFieldSyntax::new().expected_name().into(),
-            "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME",
-            "invalid partition field syntax (expected name)",
-        ),
-        (
-            InvalidPartitionTransform::new("amount").value("x, y: z").into(),
-            "INVALID_PARTITION_TRANSFORM",
-            "invalid partition transform: partition field amount, value x, y: z",
-        ),
-        (
-            InvalidPartitionTransform::new("amount").into(),
-            "INVALID_PARTITION_TRANSFORM",
-            "invalid partition transform: partition field amount",
-        ),
-        (
-            InvalidPipelineName::new("amount").into(),
-            "INVALID_PIPELINE_NAME",
-            "invalid pipeline amount name",
-        ),
-        (
-            InvalidPipelineName::new("amount").into(),
-            "INVALID_PIPELINE_NAME",
-            "invalid pipeline amount name",
-        ),
-        (
-            InvalidPipelineOption::new("amount")
-                .option("amount")
-                .value("x, y: z")
-                .into(),
-            "INVALID_PIPELINE_OPTION",
-            "invalid pipeline amount option: option amount, value x, y: z",
-        ),
-        (
-            InvalidPipelineOption::new("amount").into(),
-            "INVALID_PIPELINE_OPTION",
-            "invalid pipeline amount option",
-        ),
-        (
-            InvalidPipelineOption::new("amount")
-                .option("amount")
-                .value("x, y: z")
-                .not_found()
-                .into(),
-            "INVALID_PIPELINE_OPTION.NOT_FOUND",
-            "invalid pipeline amount option (not found): option amount, value x, y: z",
-        ),
-        (
-            InvalidPipelineOption::new("amount").not_found().into(),
-            "INVALID_PIPELINE_OPTION.NOT_FOUND",
-            "invalid pipeline amount option (not found)",
-        ),
-        (
-            InvalidPipelineOption::new("amount")
-                .option("amount")
-                .value("x, y: z")
-                .invalid_value()
-                .into(),
-            "INVALID_PIPELINE_OPTION.INVALID_VALUE",
-            "invalid pipeline amount option (invalid value): option amount, value x, y: z",
-        ),
-        (
-            InvalidPipelineOption::new("amount").invalid_value().into(),
-            "INVALID_PIPELINE_OPTION.INVALID_VALUE",
-            "invalid pipeline amount option (invalid value)",
-        ),
-        (
-            InvalidQuery::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_QUERY",
-            "invalid query: connection reset: retried, gave up",
-        ),
+        (AmbiguousChangeFeedStart::new("test.default.orders").into(), "AMBIGUOUS_CHANGE_FEED_START", "ambiguous change feed start: table test.default.orders"),
+        (AmbiguousChangeFeedStart::new("test.default.orders").into(), "AMBIGUOUS_CHANGE_FEED_START", "ambiguous change feed start: table test.default.orders"),
+        (AmbiguousPostgresCredential::new("amount").into(), "AMBIGUOUS_POSTGRES_CREDENTIAL", "ambiguous postgres credential amount"),
+        (AmbiguousPostgresCredential::new("amount").into(), "AMBIGUOUS_POSTGRES_CREDENTIAL", "ambiguous postgres credential amount"),
+        (AmbiguousPostgresCredential::new("amount").connection_string_credential().into(), "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL", "ambiguous postgres credential amount (connection string credential)"),
+        (AmbiguousPostgresCredential::new("amount").connection_string_credential().into(), "AMBIGUOUS_POSTGRES_CREDENTIAL.CONNECTION_STRING_CREDENTIAL", "ambiguous postgres credential amount (connection string credential)"),
+        (AmbiguousReference::new().column("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "AMBIGUOUS_REFERENCE", "ambiguous reference: column amount: connection reset: retried, gave up"),
+        (AmbiguousReference::new().into(), "AMBIGUOUS_REFERENCE", "ambiguous reference"),
+        (AmbiguousTimePoint::new("main").into(), "AMBIGUOUS_TIME_POINT", "ambiguous time point: ref main"),
+        (AmbiguousTimePoint::new("main").into(), "AMBIGUOUS_TIME_POINT", "ambiguous time point: ref main"),
+        (ArrowBatchBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARROW_BATCH_BUILD_FAILED", "arrow batch build failed: connection reset: retried, gave up"),
+        (ArrowBatchBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARROW_BATCH_BUILD_FAILED", "arrow batch build failed: connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARROW_CAST_FAILED", "arrow cast failed: field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").into(), "ARROW_CAST_FAILED", "arrow cast failed: field amount"),
+        (ArrowCastFailed::new("amount").value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).partition_value_type().into(), "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE", "arrow cast failed (partition value type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").partition_value_type().into(), "ARROW_CAST_FAILED.PARTITION_VALUE_TYPE", "arrow cast failed (partition value type): field amount"),
+        (ArrowCastFailed::new("amount").value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).default_type().into(), "ARROW_CAST_FAILED.DEFAULT_TYPE", "arrow cast failed (default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").default_type().into(), "ARROW_CAST_FAILED.DEFAULT_TYPE", "arrow cast failed (default type): field amount"),
+        (ArrowCastFailed::new("amount").value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_default_type().into(), "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE", "arrow cast failed (unsupported default type): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").unsupported_default_type().into(), "ARROW_CAST_FAILED.UNSUPPORTED_DEFAULT_TYPE", "arrow cast failed (unsupported default type): field amount"),
+        (ArrowCastFailed::new("amount").value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).required_missing().into(), "ARROW_CAST_FAILED.REQUIRED_MISSING", "arrow cast failed (required missing): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").required_missing().into(), "ARROW_CAST_FAILED.REQUIRED_MISSING", "arrow cast failed (required missing): field amount"),
+        (ArrowCastFailed::new("amount").value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).overflow().into(), "ARROW_CAST_FAILED.OVERFLOW", "arrow cast failed (overflow): field amount, value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
+        (ArrowCastFailed::new("amount").overflow().into(), "ARROW_CAST_FAILED.OVERFLOW", "arrow cast failed (overflow): field amount"),
+        (ArrowReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARROW_READ_FAILED", "arrow read failed: connection reset: retried, gave up"),
+        (ArrowReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARROW_READ_FAILED", "arrow read failed: connection reset: retried, gave up"),
+        (ArrowWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).field("amount").into(), "ARROW_WRITE_FAILED", "arrow write failed: field amount: connection reset: retried, gave up"),
+        (ArrowWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARROW_WRITE_FAILED", "arrow write failed: connection reset: retried, gave up"),
+        (ArroyoChangeUnknown::new("x, y: z").seq(42).into(), "ARROYO_CHANGE_UNKNOWN", "arroyo change x, y: z unknown: seq 42"),
+        (ArroyoChangeUnknown::new("x, y: z").into(), "ARROYO_CHANGE_UNKNOWN", "arroyo change x, y: z unknown"),
+        (ArtifactChecksumMismatch::new("https://engine.example:8443", "x, y: z", "x, y: z").url("https://engine.example:8443").into(), "ARTIFACT_CHECKSUM_MISMATCH", "artifact https://engine.example:8443 checksum mismatch: value x, y: z, expected x, y: z, url https://engine.example:8443"),
+        (ArtifactChecksumMismatch::new("https://engine.example:8443", "x, y: z", "x, y: z").into(), "ARTIFACT_CHECKSUM_MISMATCH", "artifact https://engine.example:8443 checksum mismatch: value x, y: z, expected x, y: z"),
+        (ArtifactClientBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARTIFACT_CLIENT_BUILD_FAILED", "artifact client build failed: connection reset: retried, gave up"),
+        (ArtifactClientBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARTIFACT_CLIENT_BUILD_FAILED", "artifact client build failed: connection reset: retried, gave up"),
+        (ArtifactDownloadFailed::new("https://engine.example:8443", metalake_errors::Cause::foreign("connection reset: retried, gave up")).url("https://engine.example:8443").into(), "ARTIFACT_DOWNLOAD_FAILED", "artifact https://engine.example:8443 download failed: url https://engine.example:8443: connection reset: retried, gave up"),
+        (ArtifactDownloadFailed::new("https://engine.example:8443", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ARTIFACT_DOWNLOAD_FAILED", "artifact https://engine.example:8443 download failed: connection reset: retried, gave up"),
+        (BallistaStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "BALLISTA_START_FAILED", "ballista start failed: connection reset: retried, gave up"),
+        (BallistaStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "BALLISTA_START_FAILED", "ballista start failed: connection reset: retried, gave up"),
+        (BinaryNotFound::new("s3://lake/t/f.parquet").variable("amount").into(), "BINARY_NOT_FOUND", "binary s3://lake/t/f.parquet not found: variable amount"),
+        (BinaryNotFound::new("s3://lake/t/f.parquet").into(), "BINARY_NOT_FOUND", "binary s3://lake/t/f.parquet not found"),
+        (BuildFeatureNotEnabled::new("amount").path("s3://lake/t/f.parquet").credential("amount").into(), "BUILD_FEATURE_NOT_ENABLED", "build feature amount not enabled: path s3://lake/t/f.parquet, credential amount"),
+        (BuildFeatureNotEnabled::new("amount").into(), "BUILD_FEATURE_NOT_ENABLED", "build feature amount not enabled"),
+        (BuildFeatureNotEnabled::new("amount").path("s3://lake/t/f.parquet").credential("amount").hdfs().into(), "BUILD_FEATURE_NOT_ENABLED.HDFS", "build feature amount not enabled (hdfs): path s3://lake/t/f.parquet, credential amount"),
+        (BuildFeatureNotEnabled::new("amount").hdfs().into(), "BUILD_FEATURE_NOT_ENABLED.HDFS", "build feature amount not enabled (hdfs)"),
+        (BuildFeatureNotEnabled::new("amount").path("s3://lake/t/f.parquet").credential("amount").distributed_with(|s| s.url("https://engine.example:8443")).into(), "BUILD_FEATURE_NOT_ENABLED.DISTRIBUTED", "build feature amount not enabled (distributed): path s3://lake/t/f.parquet, credential amount, url https://engine.example:8443"),
+        (BuildFeatureNotEnabled::new("amount").distributed_with(|s| s).into(), "BUILD_FEATURE_NOT_ENABLED.DISTRIBUTED", "build feature amount not enabled (distributed)"),
+        (BuildFeatureNotEnabled::new("amount").path("s3://lake/t/f.parquet").credential("amount").cloud_credential().into(), "BUILD_FEATURE_NOT_ENABLED.CLOUD_CREDENTIAL", "build feature amount not enabled (cloud credential): path s3://lake/t/f.parquet, credential amount"),
+        (BuildFeatureNotEnabled::new("amount").cloud_credential().into(), "BUILD_FEATURE_NOT_ENABLED.CLOUD_CREDENTIAL", "build feature amount not enabled (cloud credential)"),
+        (CannotChangeColumnType::new("amount", "x, y: z", "amount").from("x, y: z").into(), "CANNOT_CHANGE_COLUMN_TYPE", "cannot change column amount type: to x, y: z, engine type amount, from x, y: z"),
+        (CannotChangeColumnType::new("amount", "x, y: z", "amount").into(), "CANNOT_CHANGE_COLUMN_TYPE", "cannot change column amount type: to x, y: z, engine type amount"),
+        (CannotCommitToRef::new("main").into(), "CANNOT_COMMIT_TO_REF", "cannot commit to ref main"),
+        (CannotCommitToRef::new("main").into(), "CANNOT_COMMIT_TO_REF", "cannot commit to ref main"),
+        (CannotDropPartitionSourceColumn::new("amount", 3).into(), "CANNOT_DROP_PARTITION_SOURCE_COLUMN", "cannot drop partition source column amount: partition spec 3"),
+        (CannotDropPartitionSourceColumn::new("amount", 3).into(), "CANNOT_DROP_PARTITION_SOURCE_COLUMN", "cannot drop partition source column amount: partition spec 3"),
+        (CannotDropRef::new("main").into(), "CANNOT_DROP_REF", "cannot drop ref main"),
+        (CannotDropRef::new("main").into(), "CANNOT_DROP_REF", "cannot drop ref main"),
+        (CannotDropSessionRef::new("main").into(), "CANNOT_DROP_SESSION_REF", "cannot drop session ref main"),
+        (CannotDropSessionRef::new("main").into(), "CANNOT_DROP_SESSION_REF", "cannot drop session ref main"),
+        (CannotMergePartialCommit::new(42).seq(42).into(), "CANNOT_MERGE_PARTIAL_COMMIT", "cannot merge partial commit 42: seq 42"),
+        (CannotMergePartialCommit::new(42).into(), "CANNOT_MERGE_PARTIAL_COMMIT", "cannot merge partial commit 42"),
+        (CannotMergeRef::new("main").branch("main").parent("main").path("s3://lake/t/f.parquet").into(), "CANNOT_MERGE_REF", "cannot merge ref main: branch main, parent main, path s3://lake/t/f.parquet"),
+        (CannotMergeRef::new("main").into(), "CANNOT_MERGE_REF", "cannot merge ref main"),
+        (CannotMergeRef::new("main").branch("main").parent("main").path("s3://lake/t/f.parquet").no_parent().into(), "CANNOT_MERGE_REF.NO_PARENT", "cannot merge ref main (no parent): branch main, parent main, path s3://lake/t/f.parquet"),
+        (CannotMergeRef::new("main").no_parent().into(), "CANNOT_MERGE_REF.NO_PARENT", "cannot merge ref main (no parent)"),
+        (CannotMergeRef::new("main").branch("main").parent("main").path("s3://lake/t/f.parquet").parent_not_mergeable().into(), "CANNOT_MERGE_REF.PARENT_NOT_MERGEABLE", "cannot merge ref main (parent not mergeable): branch main, parent main, path s3://lake/t/f.parquet"),
+        (CannotMergeRef::new("main").parent_not_mergeable().into(), "CANNOT_MERGE_REF.PARENT_NOT_MERGEABLE", "cannot merge ref main (parent not mergeable)"),
+        (CannotMergeRef::new("main").branch("main").parent("main").path("s3://lake/t/f.parquet").not_child_branch().into(), "CANNOT_MERGE_REF.NOT_CHILD_BRANCH", "cannot merge ref main (not child branch): branch main, parent main, path s3://lake/t/f.parquet"),
+        (CannotMergeRef::new("main").not_child_branch().into(), "CANNOT_MERGE_REF.NOT_CHILD_BRANCH", "cannot merge ref main (not child branch)"),
+        (CannotMoveToPointWithEngines::new("main").into(), "CANNOT_MOVE_TO_POINT_WITH_ENGINES", "cannot move to point with engines: ref main"),
+        (CannotMoveToPointWithEngines::new("main").into(), "CANNOT_MOVE_TO_POINT_WITH_ENGINES", "cannot move to point with engines: ref main"),
+        (CannotRegisterRejectedFiles::new("s3://lake/t/f.parquet", 3).problems(["a", "b"]).into(), "CANNOT_REGISTER_REJECTED_FILES", "cannot register rejected files: count 3, file s3://lake/t/f.parquet, problems a, b"),
+        (CannotRegisterRejectedFiles::new("s3://lake/t/f.parquet", 3).into(), "CANNOT_REGISTER_REJECTED_FILES", "cannot register rejected files: count 3, file s3://lake/t/f.parquet"),
+        (CannotSendCredentialToUnverifiedPostgres::new("amount").into(), "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES", "cannot send credential amount to unverified postgres"),
+        (CannotSendCredentialToUnverifiedPostgres::new("amount").into(), "CANNOT_SEND_CREDENTIAL_TO_UNVERIFIED_POSTGRES", "cannot send credential amount to unverified postgres"),
+        (CannotSendCredentialUnencrypted::new("amount").engine_type("amount").into(), "CANNOT_SEND_CREDENTIAL_UNENCRYPTED", "cannot send credential unencrypted: engine amount, engine type amount"),
+        (CannotSendCredentialUnencrypted::new("amount").into(), "CANNOT_SEND_CREDENTIAL_UNENCRYPTED", "cannot send credential unencrypted: engine amount"),
+        (CannotSetColumnNotNull::new("amount").into(), "CANNOT_SET_COLUMN_NOT_NULL", "cannot set column amount not null"),
+        (CannotSetColumnNotNull::new("amount").into(), "CANNOT_SET_COLUMN_NOT_NULL", "cannot set column amount not null"),
+        (CannotUseCloudCredentialOnLocalPostgres::new("s3://lake/t/f.parquet", "amount").into(), "CANNOT_USE_CLOUD_CREDENTIAL_ON_LOCAL_POSTGRES", "cannot use cloud credential on local postgres: credential amount, lake s3://lake/t/f.parquet"),
+        (CannotUseCloudCredentialOnLocalPostgres::new("s3://lake/t/f.parquet", "amount").into(), "CANNOT_USE_CLOUD_CREDENTIAL_ON_LOCAL_POSTGRES", "cannot use cloud credential on local postgres: credential amount, lake s3://lake/t/f.parquet"),
+        (CannotWritePipelineSource::new("test.default.orders").into(), "CANNOT_WRITE_PIPELINE_SOURCE", "cannot write pipeline source: table test.default.orders"),
+        (CannotWritePipelineSource::new("test.default.orders").into(), "CANNOT_WRITE_PIPELINE_SOURCE", "cannot write pipeline source: table test.default.orders"),
+        (CatalogAlreadyExists::new("amount").r#ref("main").into(), "CATALOG_ALREADY_EXISTS", "catalog amount already exists: ref main"),
+        (CatalogAlreadyExists::new("amount").into(), "CATALOG_ALREADY_EXISTS", "catalog amount already exists"),
+        (CatalogNotEmpty::new("amount").into(), "CATALOG_NOT_EMPTY", "catalog amount not empty"),
+        (CatalogNotEmpty::new("amount").into(), "CATALOG_NOT_EMPTY", "catalog amount not empty"),
+        (CatalogNotFound::new("amount").r#ref("main").into(), "CATALOG_NOT_FOUND", "catalog amount not found: ref main"),
+        (CatalogNotFound::new("amount").into(), "CATALOG_NOT_FOUND", "catalog amount not found"),
+        (CertificateCopyFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CERTIFICATE_COPY_FAILED", "certificate copy failed: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CertificateCopyFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CERTIFICATE_COPY_FAILED", "certificate copy failed: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CERTIFICATE_NOT_FOUND", "certificate s3://lake/t/f.parquet not found: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").into(), "CERTIFICATE_NOT_FOUND", "certificate s3://lake/t/f.parquet not found"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).system_roots().into(), "CERTIFICATE_NOT_FOUND.SYSTEM_ROOTS", "certificate s3://lake/t/f.parquet not found (system roots): file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").system_roots().into(), "CERTIFICATE_NOT_FOUND.SYSTEM_ROOTS", "certificate s3://lake/t/f.parquet not found (system roots)"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).root_file().into(), "CERTIFICATE_NOT_FOUND.ROOT_FILE", "certificate s3://lake/t/f.parquet not found (root file): file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").root_file().into(), "CERTIFICATE_NOT_FOUND.ROOT_FILE", "certificate s3://lake/t/f.parquet not found (root file)"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).no_certificate().into(), "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE", "certificate s3://lake/t/f.parquet not found (no certificate): file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CertificateNotFound::new("s3://lake/t/f.parquet").no_certificate().into(), "CERTIFICATE_NOT_FOUND.NO_CERTIFICATE", "certificate s3://lake/t/f.parquet not found (no certificate)"),
+        (ChangeFeedRowsNotAvailable::new(3).into(), "CHANGE_FEED_ROWS_NOT_AVAILABLE", "change feed rows not available: row 3"),
+        (ChangeFeedRowsNotAvailable::new(3).into(), "CHANGE_FEED_ROWS_NOT_AVAILABLE", "change feed rows not available: row 3"),
+        (CliOutputWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CLI_OUTPUT_WRITE_FAILED", "cli output write failed: connection reset: retried, gave up"),
+        (CliOutputWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CLI_OUTPUT_WRITE_FAILED", "cli output write failed: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CLOUD_CREDENTIAL_FAILED", "cloud credential failed: provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().into(), "CLOUD_CREDENTIAL_FAILED", "cloud credential failed"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).location().into(), "CLOUD_CREDENTIAL_FAILED.LOCATION", "cloud credential failed (location): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().location().into(), "CLOUD_CREDENTIAL_FAILED.LOCATION", "cloud credential failed (location)"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed_answer().into(), "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER", "cloud credential failed (malformed answer): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().malformed_answer().into(), "CLOUD_CREDENTIAL_FAILED.MALFORMED_ANSWER", "cloud credential failed (malformed answer)"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_configured().into(), "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED", "cloud credential failed (not configured): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().not_configured().into(), "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED", "cloud credential failed (not configured)"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).own_credential().into(), "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL", "cloud credential failed (own credential): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().own_credential().into(), "CLOUD_CREDENTIAL_FAILED.OWN_CREDENTIAL", "cloud credential failed (own credential)"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).service_account_key().into(), "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY", "cloud credential failed (service account key): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().service_account_key().into(), "CLOUD_CREDENTIAL_FAILED.SERVICE_ACCOUNT_KEY", "cloud credential failed (service account key)"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).token_service_refused().into(), "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED", "cloud credential failed (token service refused): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().token_service_refused().into(), "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_REFUSED", "cloud credential failed (token service refused)"),
+        (CloudCredentialFailed::new().provider("amount").part("amount").host("amount").url("https://engine.example:8443").path("s3://lake/t/f.parquet").value("x, y: z").status(3).variable("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).token_service_unreachable().into(), "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE", "cloud credential failed (token service unreachable): provider amount, part amount, host amount, url https://engine.example:8443, path s3://lake/t/f.parquet, value x, y: z, status 3, variable amount: connection reset: retried, gave up"),
+        (CloudCredentialFailed::new().token_service_unreachable().into(), "CLOUD_CREDENTIAL_FAILED.TOKEN_SERVICE_UNREACHABLE", "cloud credential failed (token service unreachable)"),
+        (ColumnAlreadyExists::new("amount", "test.default.orders").to("x, y: z").into(), "COLUMN_ALREADY_EXISTS", "column amount already exists: table test.default.orders, to x, y: z"),
+        (ColumnAlreadyExists::new("amount", "test.default.orders").into(), "COLUMN_ALREADY_EXISTS", "column amount already exists: table test.default.orders"),
+        (ColumnNotFound::new("amount").table("test.default.orders").usage("amount").path("s3://lake/t/f.parquet").into(), "COLUMN_NOT_FOUND", "column amount not found: table test.default.orders, usage amount, path s3://lake/t/f.parquet"),
+        (ColumnNotFound::new("amount").into(), "COLUMN_NOT_FOUND", "column amount not found"),
+        (ColumnNotFound::new("amount").table("test.default.orders").usage("amount").path("s3://lake/t/f.parquet").field_id().into(), "COLUMN_NOT_FOUND.FIELD_ID", "column amount not found (field id): table test.default.orders, usage amount, path s3://lake/t/f.parquet"),
+        (ColumnNotFound::new("amount").field_id().into(), "COLUMN_NOT_FOUND.FIELD_ID", "column amount not found (field id)"),
+        (ColumnTypeMismatch::new("amount", "decimal(10,2)", "decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "COLUMN_TYPE_MISMATCH", "column amount type mismatch: given type decimal(10,2), expected type decimal(10,2): connection reset: retried, gave up"),
+        (ColumnTypeMismatch::new("amount", "decimal(10,2)", "decimal(10,2)").into(), "COLUMN_TYPE_MISMATCH", "column amount type mismatch: given type decimal(10,2), expected type decimal(10,2)"),
+        (CommitTimeNotTracked::new("https://engine.example:8443").seq(42).into(), "COMMIT_TIME_NOT_TRACKED", "commit time not tracked: postgres https://engine.example:8443, seq 42"),
+        (CommitTimeNotTracked::new("https://engine.example:8443").into(), "COMMIT_TIME_NOT_TRACKED", "commit time not tracked: postgres https://engine.example:8443"),
+        (ConcurrentFileAdd::new("s3://lake/t/f.parquet").path("s3://lake/t/f.parquet").into(), "CONCURRENT_FILE_ADD", "concurrent file s3://lake/t/f.parquet add: path s3://lake/t/f.parquet"),
+        (ConcurrentFileAdd::new("s3://lake/t/f.parquet").into(), "CONCURRENT_FILE_ADD", "concurrent file s3://lake/t/f.parquet add"),
+        (ConcurrentFileRemove::new("s3://lake/t/f.parquet").table("test.default.orders").into(), "CONCURRENT_FILE_REMOVE", "concurrent file s3://lake/t/f.parquet remove: table test.default.orders"),
+        (ConcurrentFileRemove::new("s3://lake/t/f.parquet").into(), "CONCURRENT_FILE_REMOVE", "concurrent file s3://lake/t/f.parquet remove"),
+        (ConcurrentResultRead::new().row(3).into(), "CONCURRENT_RESULT_READ", "concurrent result read: row 3"),
+        (ConcurrentResultRead::new().into(), "CONCURRENT_RESULT_READ", "concurrent result read"),
+        (ConcurrentTableDrop::new("test.default.orders").r#ref("main").into(), "CONCURRENT_TABLE_DROP", "concurrent table test.default.orders drop: ref main"),
+        (ConcurrentTableDrop::new("test.default.orders").into(), "CONCURRENT_TABLE_DROP", "concurrent table test.default.orders drop"),
+        (CursorFileReadFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CURSOR_FILE_READ_FAILED", "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CursorFileReadFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CURSOR_FILE_READ_FAILED", "cursor file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CursorFileWriteFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CURSOR_FILE_WRITE_FAILED", "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (CursorFileWriteFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "CURSOR_FILE_WRITE_FAILED", "cursor file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (DatafusionError::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "DATAFUSION_ERROR", "datafusion error: connection reset: retried, gave up"),
+        (DatafusionError::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "DATAFUSION_ERROR", "datafusion error: connection reset: retried, gave up"),
+        (DeletionVectorConflict::new("s3://lake/t/f.parquet").into(), "DELETION_VECTOR_CONFLICT", "deletion vector conflict: file s3://lake/t/f.parquet"),
+        (DeletionVectorConflict::new("s3://lake/t/f.parquet").into(), "DELETION_VECTOR_CONFLICT", "deletion vector conflict: file s3://lake/t/f.parquet"),
+        (DeletionVectorCorrupted::malformed_content().into(), "DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT", "deletion vector corrupted (malformed content)"),
+        (DeletionVectorCorrupted::malformed_content().into(), "DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT", "deletion vector corrupted (malformed content)"),
+        (DeletionVectorIntentExpired::new("s3://lake/t/f.parquet").into(), "DELETION_VECTOR_INTENT_EXPIRED", "deletion vector s3://lake/t/f.parquet intent expired"),
+        (DeletionVectorIntentExpired::new("s3://lake/t/f.parquet").into(), "DELETION_VECTOR_INTENT_EXPIRED", "deletion vector s3://lake/t/f.parquet intent expired"),
+        (DependentRefNotFound::new("main").table("test.default.orders").into(), "DEPENDENT_REF_NOT_FOUND", "dependent ref main not found: table test.default.orders"),
+        (DependentRefNotFound::new("main").into(), "DEPENDENT_REF_NOT_FOUND", "dependent ref main not found"),
+        (DuplicatePartitionField::new("amount", "amount").column("amount").into(), "DUPLICATE_PARTITION_FIELD", "duplicate partition field amount: field amount, column amount"),
+        (DuplicatePartitionField::new("amount", "amount").into(), "DUPLICATE_PARTITION_FIELD", "duplicate partition field amount: field amount"),
+        (DuplicateTimeTransform::new("amount", "amount").expected("x, y: z").into(), "DUPLICATE_TIME_TRANSFORM", "duplicate time transform: partition field amount, column amount, expected x, y: z"),
+        (DuplicateTimeTransform::new("amount", "amount").into(), "DUPLICATE_TIME_TRANSFORM", "duplicate time transform: partition field amount, column amount"),
+        (EmptyMergeSelection::new().into(), "EMPTY_MERGE_SELECTION", "empty merge selection"),
+        (EmptyMergeSelection::new().into(), "EMPTY_MERGE_SELECTION", "empty merge selection"),
+        (EngineAccessDenied::new("amount", "https://engine.example:8443").engine_type("amount").status(3).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ENGINE_ACCESS_DENIED", "engine amount access denied: url https://engine.example:8443, engine type amount, status 3: connection reset: retried, gave up"),
+        (EngineAccessDenied::new("amount", "https://engine.example:8443").into(), "ENGINE_ACCESS_DENIED", "engine amount access denied: url https://engine.example:8443"),
+        (EngineAlreadyExists::new("amount").into(), "ENGINE_ALREADY_EXISTS", "engine amount already exists"),
+        (EngineAlreadyExists::new("amount").into(), "ENGINE_ALREADY_EXISTS", "engine amount already exists"),
+        (EngineCheckFailed::new("amount").option("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ENGINE_CHECK_FAILED", "engine amount check failed: option amount: connection reset: retried, gave up"),
+        (EngineCheckFailed::new("amount").into(), "ENGINE_CHECK_FAILED", "engine amount check failed"),
+        (EngineCheckFailed::new("amount").option("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).lake_not_checked().into(), "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED", "engine amount check failed (lake not checked): option amount: connection reset: retried, gave up"),
+        (EngineCheckFailed::new("amount").lake_not_checked().into(), "ENGINE_CHECK_FAILED.LAKE_NOT_CHECKED", "engine amount check failed (lake not checked)"),
+        (EngineCredentialNotFound::new("amount", "amount").into(), "ENGINE_CREDENTIAL_NOT_FOUND", "engine amount credential not found: variable amount"),
+        (EngineCredentialNotFound::new("amount", "amount").into(), "ENGINE_CREDENTIAL_NOT_FOUND", "engine amount credential not found: variable amount"),
+        (EngineLakeNotConfigured::new("amount").into(), "ENGINE_LAKE_NOT_CONFIGURED", "engine amount lake not configured"),
+        (EngineLakeNotConfigured::new("amount").into(), "ENGINE_LAKE_NOT_CONFIGURED", "engine amount lake not configured"),
+        (EngineNotFound::new("amount").engines(["a", "b"]).into(), "ENGINE_NOT_FOUND", "engine amount not found: engines a, b"),
+        (EngineNotFound::new("amount").into(), "ENGINE_NOT_FOUND", "engine amount not found"),
+        (EngineNotFound::new("amount").engines(["a", "b"]).using().into(), "ENGINE_NOT_FOUND.USING", "engine amount not found (using): engines a, b"),
+        (EngineNotFound::new("amount").using().into(), "ENGINE_NOT_FOUND.USING", "engine amount not found (using)"),
+        (EngineRefMismatch::new("main", "amount", "x, y: z", "x, y: z").into(), "ENGINE_REF_MISMATCH", "engine ref main mismatch: engine amount, value x, y: z, expected x, y: z"),
+        (EngineRefMismatch::new("main", "amount", "x, y: z", "x, y: z").into(), "ENGINE_REF_MISMATCH", "engine ref main mismatch: engine amount, value x, y: z, expected x, y: z"),
+        (EngineSessionExpired::new("amount", "https://engine.example:8443").engine_type("amount").into(), "ENGINE_SESSION_EXPIRED", "engine amount session expired: url https://engine.example:8443, engine type amount"),
+        (EngineSessionExpired::new("amount", "https://engine.example:8443").into(), "ENGINE_SESSION_EXPIRED", "engine amount session expired: url https://engine.example:8443"),
+        (EngineStatementFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).engine("amount").url("https://engine.example:8443").status(3).error_class("amount").engine_sqlstate("x, y: z").into(), "ENGINE_STATEMENT_FAILED", "engine statement failed: engine amount, url https://engine.example:8443, status 3, class amount, engine sqlstate x, y: z: connection reset: retried, gave up"),
+        (EngineStatementFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ENGINE_STATEMENT_FAILED", "engine statement failed: connection reset: retried, gave up"),
+        (EngineTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).url("https://engine.example:8443").into(), "ENGINE_TLS_SETUP_FAILED", "engine tls setup failed: url https://engine.example:8443: connection reset: retried, gave up"),
+        (EngineTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ENGINE_TLS_SETUP_FAILED", "engine tls setup failed: connection reset: retried, gave up"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").engine_type("amount").count(3).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ENGINE_UNAVAILABLE", "engine amount unavailable: url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").into(), "ENGINE_UNAVAILABLE", "engine amount unavailable: url https://engine.example:8443"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").engine_type("amount").count(3).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).connection_failed().into(), "ENGINE_UNAVAILABLE.CONNECTION_FAILED", "engine amount unavailable (connection failed): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").connection_failed().into(), "ENGINE_UNAVAILABLE.CONNECTION_FAILED", "engine amount unavailable (connection failed): url https://engine.example:8443"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").engine_type("amount").count(3).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).busy().into(), "ENGINE_UNAVAILABLE.BUSY", "engine amount unavailable (busy): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").busy().into(), "ENGINE_UNAVAILABLE.BUSY", "engine amount unavailable (busy): url https://engine.example:8443"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").engine_type("amount").count(3).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).timeout().into(), "ENGINE_UNAVAILABLE.TIMEOUT", "engine amount unavailable (timeout): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").timeout().into(), "ENGINE_UNAVAILABLE.TIMEOUT", "engine amount unavailable (timeout): url https://engine.example:8443"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").engine_type("amount").count(3).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).truncated_response().into(), "ENGINE_UNAVAILABLE.TRUNCATED_RESPONSE", "engine amount unavailable (truncated response): url https://engine.example:8443, engine type amount, count 3: connection reset: retried, gave up"),
+        (EngineUnavailable::new("amount", "https://engine.example:8443").truncated_response().into(), "ENGINE_UNAVAILABLE.TRUNCATED_RESPONSE", "engine amount unavailable (truncated response): url https://engine.example:8443"),
+        (EpochFileNotFound::new("s3://lake/t/f.parquet").into(), "EPOCH_FILE_NOT_FOUND", "epoch file not found: path s3://lake/t/f.parquet"),
+        (EpochFileNotFound::new("s3://lake/t/f.parquet").into(), "EPOCH_FILE_NOT_FOUND", "epoch file not found: path s3://lake/t/f.parquet"),
+        (FieldConflict::new("amount").table("test.default.orders").into(), "FIELD_CONFLICT", "field amount conflict: table test.default.orders"),
+        (FieldConflict::new("amount").into(), "FIELD_CONFLICT", "field amount conflict"),
+        (FieldConflict::new("amount").table("test.default.orders").name_already_exists().into(), "FIELD_CONFLICT.NAME_ALREADY_EXISTS", "field amount conflict (name already exists): table test.default.orders"),
+        (FieldConflict::new("amount").name_already_exists().into(), "FIELD_CONFLICT.NAME_ALREADY_EXISTS", "field amount conflict (name already exists)"),
+        (FieldConflict::new("amount").table("test.default.orders").not_visible().into(), "FIELD_CONFLICT.NOT_VISIBLE", "field amount conflict (not visible): table test.default.orders"),
+        (FieldConflict::new("amount").not_visible().into(), "FIELD_CONFLICT.NOT_VISIBLE", "field amount conflict (not visible)"),
+        (FieldParentNotFound::new("amount", "test.default.orders").r#type("decimal(10,2)").known(["a", "b"]).into(), "FIELD_PARENT_NOT_FOUND", "field amount parent not found: table test.default.orders, type decimal(10,2), known a, b"),
+        (FieldParentNotFound::new("amount", "test.default.orders").into(), "FIELD_PARENT_NOT_FOUND", "field amount parent not found: table test.default.orders"),
+        (FieldTypeConflict::new("amount", "decimal(10,2)").from("x, y: z").to("x, y: z").into(), "FIELD_TYPE_CONFLICT", "field amount type conflict: type decimal(10,2), from x, y: z, to x, y: z"),
+        (FieldTypeConflict::new("amount", "decimal(10,2)").into(), "FIELD_TYPE_CONFLICT", "field amount type conflict: type decimal(10,2)"),
+        (FileFormatInvalid::new().path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "FILE_FORMAT_INVALID", "file format invalid: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (FileFormatInvalid::new().into(), "FILE_FORMAT_INVALID", "file format invalid"),
+        (FilterValueTypeMismatch::new("amount", "x, y: z", "decimal(10,2)", "x, y: z").into(), "FILTER_VALUE_TYPE_MISMATCH", "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z"),
+        (FilterValueTypeMismatch::new("amount", "x, y: z", "decimal(10,2)", "x, y: z").into(), "FILTER_VALUE_TYPE_MISMATCH", "filter value type mismatch: value x, y: z, column amount, type decimal(10,2), expected x, y: z"),
+        (FunctionNotFound::new().function("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "FUNCTION_NOT_FOUND", "function not found: function amount: connection reset: retried, gave up"),
+        (FunctionNotFound::new().into(), "FUNCTION_NOT_FOUND", "function not found"),
+        (HistoryLimitOutOfRange::new("x, y: z", 3).into(), "HISTORY_LIMIT_OUT_OF_RANGE", "history limit out of range: value x, y: z, max 3"),
+        (HistoryLimitOutOfRange::new("x, y: z", 3).into(), "HISTORY_LIMIT_OUT_OF_RANGE", "history limit out of range: value x, y: z, max 3"),
+        (HomeDirectoryNotFound::new("amount").into(), "HOME_DIRECTORY_NOT_FOUND", "home directory not found: variable amount"),
+        (HomeDirectoryNotFound::new("amount").into(), "HOME_DIRECTORY_NOT_FOUND", "home directory not found: variable amount"),
+        (HomeDirectoryNotFound::new("amount").pipeline().into(), "HOME_DIRECTORY_NOT_FOUND.PIPELINE", "home directory not found (pipeline): variable amount"),
+        (HomeDirectoryNotFound::new("amount").pipeline().into(), "HOME_DIRECTORY_NOT_FOUND.PIPELINE", "home directory not found (pipeline): variable amount"),
+        (HomeDirectoryNotFound::new("amount").binary().into(), "HOME_DIRECTORY_NOT_FOUND.BINARY", "home directory not found (binary): variable amount"),
+        (HomeDirectoryNotFound::new("amount").binary().into(), "HOME_DIRECTORY_NOT_FOUND.BINARY", "home directory not found (binary): variable amount"),
+        (IcebergAccessDenied::new().into(), "ICEBERG_ACCESS_DENIED", "iceberg access denied"),
+        (IcebergAccessDenied::new().into(), "ICEBERG_ACCESS_DENIED", "iceberg access denied"),
+        (IcebergAccessDenied::new().credentials_refused().into(), "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED", "iceberg access denied (credentials refused)"),
+        (IcebergAccessDenied::new().credentials_refused().into(), "ICEBERG_ACCESS_DENIED.CREDENTIALS_REFUSED", "iceberg access denied (credentials refused)"),
+        (IcebergAccessDenied::new().session_refused().into(), "ICEBERG_ACCESS_DENIED.SESSION_REFUSED", "iceberg access denied (session refused)"),
+        (IcebergAccessDenied::new().session_refused().into(), "ICEBERG_ACCESS_DENIED.SESSION_REFUSED", "iceberg access denied (session refused)"),
+        (IcebergAccessDenied::new().unknown_token().into(), "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN", "iceberg access denied (unknown token)"),
+        (IcebergAccessDenied::new().unknown_token().into(), "ICEBERG_ACCESS_DENIED.UNKNOWN_TOKEN", "iceberg access denied (unknown token)"),
+        (IcebergCommitConflict::new("x, y: z").into(), "ICEBERG_COMMIT_CONFLICT", "iceberg commit conflict: x, y: z"),
+        (IcebergCommitConflict::new("x, y: z").into(), "ICEBERG_COMMIT_CONFLICT", "iceberg commit conflict: x, y: z"),
+        (IcebergRefReadOnly::new("main").into(), "ICEBERG_REF_READ_ONLY", "iceberg ref main read only"),
+        (IcebergRefReadOnly::new("main").into(), "ICEBERG_REF_READ_ONLY", "iceberg ref main read only"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ICEBERG_REQUEST_INVALID", "iceberg request invalid: action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().into(), "ICEBERG_REQUEST_INVALID", "iceberg request invalid"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).column_moved().into(), "ICEBERG_REQUEST_INVALID.COLUMN_MOVED", "iceberg request invalid (column moved): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().column_moved().into(), "ICEBERG_REQUEST_INVALID.COLUMN_MOVED", "iceberg request invalid (column moved)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).create_removes_files().into(), "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES", "iceberg request invalid (create removes files): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().create_removes_files().into(), "ICEBERG_REQUEST_INVALID.CREATE_REMOVES_FILES", "iceberg request invalid (create removes files)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).duplicate_column().into(), "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN", "iceberg request invalid (duplicate column): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().duplicate_column().into(), "ICEBERG_REQUEST_INVALID.DUPLICATE_COLUMN", "iceberg request invalid (duplicate column)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).evolution_with_snapshot().into(), "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT", "iceberg request invalid (evolution with snapshot): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().evolution_with_snapshot().into(), "ICEBERG_REQUEST_INVALID.EVOLUTION_WITH_SNAPSHOT", "iceberg request invalid (evolution with snapshot)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).made_required().into(), "ICEBERG_REQUEST_INVALID.MADE_REQUIRED", "iceberg request invalid (made required): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().made_required().into(), "ICEBERG_REQUEST_INVALID.MADE_REQUIRED", "iceberg request invalid (made required)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed().into(), "ICEBERG_REQUEST_INVALID.MALFORMED", "iceberg request invalid (malformed): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().malformed().into(), "ICEBERG_REQUEST_INVALID.MALFORMED", "iceberg request invalid (malformed)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).many_refs().into(), "ICEBERG_REQUEST_INVALID.MANY_REFS", "iceberg request invalid (many refs): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().many_refs().into(), "ICEBERG_REQUEST_INVALID.MANY_REFS", "iceberg request invalid (many refs)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_part().into(), "ICEBERG_REQUEST_INVALID.MISSING_PART", "iceberg request invalid (missing part): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().missing_part().into(), "ICEBERG_REQUEST_INVALID.MISSING_PART", "iceberg request invalid (missing part)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).new_column_not_last().into(), "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST", "iceberg request invalid (new column not last): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().new_column_not_last().into(), "ICEBERG_REQUEST_INVALID.NEW_COLUMN_NOT_LAST", "iceberg request invalid (new column not last)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_alone().into(), "ICEBERG_REQUEST_INVALID.NOT_ALONE", "iceberg request invalid (not alone): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().not_alone().into(), "ICEBERG_REQUEST_INVALID.NOT_ALONE", "iceberg request invalid (not alone)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_found().into(), "ICEBERG_REQUEST_INVALID.NOT_FOUND", "iceberg request invalid (not found): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().not_found().into(), "ICEBERG_REQUEST_INVALID.NOT_FOUND", "iceberg request invalid (not found)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).no_table_change().into(), "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE", "iceberg request invalid (no table change): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().no_table_change().into(), "ICEBERG_REQUEST_INVALID.NO_TABLE_CHANGE", "iceberg request invalid (no table change)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).only_at_create().into(), "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE", "iceberg request invalid (only at create): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().only_at_create().into(), "ICEBERG_REQUEST_INVALID.ONLY_AT_CREATE", "iceberg request invalid (only at create)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).only_through_metalake().into(), "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE", "iceberg request invalid (only through metalake): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().only_through_metalake().into(), "ICEBERG_REQUEST_INVALID.ONLY_THROUGH_METALAKE", "iceberg request invalid (only through metalake)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).partition_over_new_column().into(), "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN", "iceberg request invalid (partition over new column): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().partition_over_new_column().into(), "ICEBERG_REQUEST_INVALID.PARTITION_OVER_NEW_COLUMN", "iceberg request invalid (partition over new column)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).sent_twice().into(), "ICEBERG_REQUEST_INVALID.SENT_TWICE", "iceberg request invalid (sent twice): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().sent_twice().into(), "ICEBERG_REQUEST_INVALID.SENT_TWICE", "iceberg request invalid (sent twice)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).server_property().into(), "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY", "iceberg request invalid (server property): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().server_property().into(), "ICEBERG_REQUEST_INVALID.SERVER_PROPERTY", "iceberg request invalid (server property)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).set_and_removed().into(), "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED", "iceberg request invalid (set and removed): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().set_and_removed().into(), "ICEBERG_REQUEST_INVALID.SET_AND_REMOVED", "iceberg request invalid (set and removed)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).snapshots_not_chained().into(), "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED", "iceberg request invalid (snapshots not chained): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().snapshots_not_chained().into(), "ICEBERG_REQUEST_INVALID.SNAPSHOTS_NOT_CHAINED", "iceberg request invalid (snapshots not chained)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unasserted_ref().into(), "ICEBERG_REQUEST_INVALID.UNASSERTED_REF", "iceberg request invalid (unasserted ref): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().unasserted_ref().into(), "ICEBERG_REQUEST_INVALID.UNASSERTED_REF", "iceberg request invalid (unasserted ref)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported().into(), "ICEBERG_REQUEST_INVALID.UNSUPPORTED", "iceberg request invalid (unsupported): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().unsupported().into(), "ICEBERG_REQUEST_INVALID.UNSUPPORTED", "iceberg request invalid (unsupported)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).without_companion().into(), "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION", "iceberg request invalid (without companion): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().without_companion().into(), "ICEBERG_REQUEST_INVALID.WITHOUT_COMPANION", "iceberg request invalid (without companion)"),
+        (IcebergRequestInvalid::new().action("amount").feature("amount").part("amount").property("amount").column("amount").field("amount").r#type("decimal(10,2)").value("x, y: z").expected("x, y: z").partition_spec(3).format_version("3").path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).wrong_target().into(), "ICEBERG_REQUEST_INVALID.WRONG_TARGET", "iceberg request invalid (wrong target): action amount, feature amount, part amount, property amount, column amount, field amount, type decimal(10,2), value x, y: z, expected x, y: z, partition spec 3, format version 3, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (IcebergRequestInvalid::new().wrong_target().into(), "ICEBERG_REQUEST_INVALID.WRONG_TARGET", "iceberg request invalid (wrong target)"),
+        (IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(), "ICEBERG_ROUTE_NOT_FOUND", "iceberg route not found: path s3://lake/t/f.parquet"),
+        (IcebergRouteNotFound::new("s3://lake/t/f.parquet").into(), "ICEBERG_ROUTE_NOT_FOUND", "iceberg route not found: path s3://lake/t/f.parquet"),
+        (IcebergServerNotStopped::new("https://engine.example:8443", "https://engine.example:8443").wait(std::time::Duration::from_secs(30)).into(), "ICEBERG_SERVER_NOT_STOPPED", "iceberg server https://engine.example:8443 not stopped: url https://engine.example:8443, wait 30s"),
+        (IcebergServerNotStopped::new("https://engine.example:8443", "https://engine.example:8443").into(), "ICEBERG_SERVER_NOT_STOPPED", "iceberg server https://engine.example:8443 not stopped: url https://engine.example:8443"),
+        (IcebergServerRefUpdateFailed::new("main", 3, "amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).session("amount").into(), "ICEBERG_SERVER_REF_UPDATE_FAILED", "iceberg server ref update failed: ref main, status 3, pipeline amount, session amount: connection reset: retried, gave up"),
+        (IcebergServerRefUpdateFailed::new("main", 3, "amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ICEBERG_SERVER_REF_UPDATE_FAILED", "iceberg server ref update failed: ref main, status 3, pipeline amount: connection reset: retried, gave up"),
+        (IcebergServerRefUpdateFailed::new("main", 3, "amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).session("amount").no_response().into(), "ICEBERG_SERVER_REF_UPDATE_FAILED.NO_RESPONSE", "iceberg server ref update failed (no response): ref main, status 3, pipeline amount, session amount: connection reset: retried, gave up"),
+        (IcebergServerRefUpdateFailed::new("main", 3, "amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).no_response().into(), "ICEBERG_SERVER_REF_UPDATE_FAILED.NO_RESPONSE", "iceberg server ref update failed (no response): ref main, status 3, pipeline amount: connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exit_code(3).log("s3://lake/t/f.parquet").wait(std::time::Duration::from_secs(30)).files(["a", "b"]).into(), "ICEBERG_SERVER_START_FAILED", "iceberg server start failed: exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "ICEBERG_SERVER_START_FAILED", "iceberg server start failed: connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exit_code(3).log("s3://lake/t/f.parquet").wait(std::time::Duration::from_secs(30)).files(["a", "b"]).spawn_failed().into(), "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED", "iceberg server start failed (spawn failed): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).spawn_failed().into(), "ICEBERG_SERVER_START_FAILED.SPAWN_FAILED", "iceberg server start failed (spawn failed): connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exit_code(3).log("s3://lake/t/f.parquet").wait(std::time::Duration::from_secs(30)).files(["a", "b"]).exited().into(), "ICEBERG_SERVER_START_FAILED.EXITED", "iceberg server start failed (exited): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exited().into(), "ICEBERG_SERVER_START_FAILED.EXITED", "iceberg server start failed (exited): connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exit_code(3).log("s3://lake/t/f.parquet").wait(std::time::Duration::from_secs(30)).files(["a", "b"]).timeout().into(), "ICEBERG_SERVER_START_FAILED.TIMEOUT", "iceberg server start failed (timeout): exit code 3, log s3://lake/t/f.parquet, wait 30s, files a, b: connection reset: retried, gave up"),
+        (IcebergServerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).timeout().into(), "ICEBERG_SERVER_START_FAILED.TIMEOUT", "iceberg server start failed (timeout): connection reset: retried, gave up"),
+        (IdempotencyKeyTaken::new(["a", "b"], "test.default.orders").into(), "IDEMPOTENCY_KEY_TAKEN", "idempotency key a, b taken: table test.default.orders"),
+        (IdempotencyKeyTaken::new(["a", "b"], "test.default.orders").into(), "IDEMPOTENCY_KEY_TAKEN", "idempotency key a, b taken: table test.default.orders"),
+        (IdempotencyVersionMismatch::new("x, y: z").expected("x, y: z").into(), "IDEMPOTENCY_VERSION_MISMATCH", "idempotency version mismatch: value x, y: z, expected x, y: z"),
+        (IdempotencyVersionMismatch::new("x, y: z").into(), "IDEMPOTENCY_VERSION_MISMATCH", "idempotency version mismatch: value x, y: z"),
+        (IdempotencyVersionMismatch::new("x, y: z").expected("x, y: z").missing_version().into(), "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION", "idempotency version mismatch (missing version): value x, y: z, expected x, y: z"),
+        (IdempotencyVersionMismatch::new("x, y: z").missing_version().into(), "IDEMPOTENCY_VERSION_MISMATCH.MISSING_VERSION", "idempotency version mismatch (missing version): value x, y: z"),
+        (IdempotencyVersionMismatch::new("x, y: z").expected("x, y: z").unexpected_version().into(), "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION", "idempotency version mismatch (unexpected version): value x, y: z, expected x, y: z"),
+        (IdempotencyVersionMismatch::new("x, y: z").unexpected_version().into(), "IDEMPOTENCY_VERSION_MISMATCH.UNEXPECTED_VERSION", "idempotency version mismatch (unexpected version): value x, y: z"),
+        (IngestInputReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INGEST_INPUT_READ_FAILED", "ingest input read failed: connection reset: retried, gave up"),
+        (IngestInputReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INGEST_INPUT_READ_FAILED", "ingest input read failed: connection reset: retried, gave up"),
+        (InternalErrorClient::missing_artifact_checksum("https://engine.example:8443").into(), "INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM", "internal error (client): missing artifact checksum: artifact https://engine.example:8443"),
+        (InternalErrorClient::missing_artifact_checksum("https://engine.example:8443").into(), "INTERNAL_ERROR_CLIENT.MISSING_ARTIFACT_CHECKSUM", "internal error (client): missing artifact checksum: artifact https://engine.example:8443"),
+        (InternalErrorClient::invalid_iceberg_server_url_with(|s| s.cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_CLIENT.INVALID_ICEBERG_SERVER_URL", "internal error (client): invalid iceberg server url: connection reset: retried, gave up"),
+        (InternalErrorClient::invalid_iceberg_server_url_with(|s| s).into(), "INTERNAL_ERROR_CLIENT.INVALID_ICEBERG_SERVER_URL", "internal error (client): invalid iceberg server url"),
+        (InternalErrorClient::state_file_serialize_failed().into(), "INTERNAL_ERROR_CLIENT.STATE_FILE_SERIALIZE_FAILED", "internal error (client): state file serialize failed"),
+        (InternalErrorClient::state_file_serialize_failed().into(), "INTERNAL_ERROR_CLIENT.STATE_FILE_SERIALIZE_FAILED", "internal error (client): state file serialize failed"),
+        (InternalErrorClient::empty_launch_command().into(), "INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND", "internal error (client): empty launch command"),
+        (InternalErrorClient::empty_launch_command().into(), "INTERNAL_ERROR_CLIENT.EMPTY_LAUNCH_COMMAND", "internal error (client): empty launch command"),
+        (InternalErrorClient::runtime_start_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED", "internal error (client): runtime start failed: connection reset: retried, gave up"),
+        (InternalErrorClient::runtime_start_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_CLIENT.RUNTIME_START_FAILED", "internal error (client): runtime start failed: connection reset: retried, gave up"),
+        (InternalErrorClient::unexpected_write_response().into(), "INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE", "internal error (client): unexpected write response"),
+        (InternalErrorClient::unexpected_write_response().into(), "INTERNAL_ERROR_CLIENT.UNEXPECTED_WRITE_RESPONSE", "internal error (client): unexpected write response"),
+        (InternalErrorClient::json_output_serialize_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED", "internal error (client): json output serialize failed: connection reset: retried, gave up"),
+        (InternalErrorClient::json_output_serialize_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_CLIENT.JSON_OUTPUT_SERIALIZE_FAILED", "internal error (client): json output serialize failed: connection reset: retried, gave up"),
+        (InternalErrorClient::arrow_stream_write_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED", "internal error (client): arrow stream write failed: connection reset: retried, gave up"),
+        (InternalErrorClient::arrow_stream_write_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_CLIENT.ARROW_STREAM_WRITE_FAILED", "internal error (client): arrow stream write failed: connection reset: retried, gave up"),
+        (InternalErrorCommit::duplicate_table_id().into(), "INTERNAL_ERROR_COMMIT.DUPLICATE_TABLE_ID", "internal error (commit): duplicate table id"),
+        (InternalErrorCommit::duplicate_table_id().into(), "INTERNAL_ERROR_COMMIT.DUPLICATE_TABLE_ID", "internal error (commit): duplicate table id"),
+        (InternalErrorCommit::invalid_field_id("amount").into(), "INTERNAL_ERROR_COMMIT.INVALID_FIELD_ID", "internal error (commit): invalid field id: field amount"),
+        (InternalErrorCommit::invalid_field_id("amount").into(), "INTERNAL_ERROR_COMMIT.INVALID_FIELD_ID", "internal error (commit): invalid field id: field amount"),
+        (InternalErrorCommit::invalid_partition_field_id("amount").into(), "INTERNAL_ERROR_COMMIT.INVALID_PARTITION_FIELD_ID", "internal error (commit): invalid partition field id: field amount"),
+        (InternalErrorCommit::invalid_partition_field_id("amount").into(), "INTERNAL_ERROR_COMMIT.INVALID_PARTITION_FIELD_ID", "internal error (commit): invalid partition field id: field amount"),
+        (InternalErrorCommit::invalid_statistics_with(|s| s.field("amount").column("amount").file("s3://lake/t/f.parquet")).into(), "INTERNAL_ERROR_COMMIT.INVALID_STATISTICS", "internal error (commit): invalid statistics, field amount, column amount, file s3://lake/t/f.parquet"),
+        (InternalErrorCommit::invalid_statistics_with(|s| s).into(), "INTERNAL_ERROR_COMMIT.INVALID_STATISTICS", "internal error (commit): invalid statistics"),
+        (InternalErrorCommit::partition_value_statistics_mismatch_with(|s| s.file("s3://lake/t/f.parquet").seq(42)).into(), "INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH", "internal error (commit): partition value statistics mismatch, file s3://lake/t/f.parquet, seq 42"),
+        (InternalErrorCommit::partition_value_statistics_mismatch_with(|s| s).into(), "INTERNAL_ERROR_COMMIT.PARTITION_VALUE_STATISTICS_MISMATCH", "internal error (commit): partition value statistics mismatch"),
+        (InternalErrorCommit::invalid_inline_file_with(|s| s.file("s3://lake/t/f.parquet").seq(42)).into(), "INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE", "internal error (commit): invalid inline file, file s3://lake/t/f.parquet, seq 42"),
+        (InternalErrorCommit::invalid_inline_file_with(|s| s).into(), "INTERNAL_ERROR_COMMIT.INVALID_INLINE_FILE", "internal error (commit): invalid inline file"),
+        (InternalErrorCommit::footer_size_mismatch_with(42, 1024_u64, |s| s.file("s3://lake/t/f.parquet")).into(), "INTERNAL_ERROR_COMMIT.FOOTER_SIZE_MISMATCH", "internal error (commit): footer size mismatch: seq 42, footer 1024, file s3://lake/t/f.parquet"),
+        (InternalErrorCommit::footer_size_mismatch_with(42, 1024_u64, |s| s).into(), "INTERNAL_ERROR_COMMIT.FOOTER_SIZE_MISMATCH", "internal error (commit): footer size mismatch: seq 42, footer 1024"),
+        (InternalErrorCommit::invalid_owned_prefix_with(|s| s.prefix("s3://lake/t/f.parquet")).into(), "INTERNAL_ERROR_COMMIT.INVALID_OWNED_PREFIX", "internal error (commit): invalid owned prefix, prefix s3://lake/t/f.parquet"),
+        (InternalErrorCommit::invalid_owned_prefix_with(|s| s).into(), "INTERNAL_ERROR_COMMIT.INVALID_OWNED_PREFIX", "internal error (commit): invalid owned prefix"),
+        (InternalErrorCommit::deletion_vector_out_of_range_with("s3://lake/t/f.parquet", |s| s.seq(42).path("s3://lake/t/f.parquet")).into(), "INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE", "internal error (commit): deletion vector out of range: file s3://lake/t/f.parquet, seq 42, path s3://lake/t/f.parquet"),
+        (InternalErrorCommit::deletion_vector_out_of_range_with("s3://lake/t/f.parquet", |s| s).into(), "INTERNAL_ERROR_COMMIT.DELETION_VECTOR_OUT_OF_RANGE", "internal error (commit): deletion vector out of range: file s3://lake/t/f.parquet"),
+        (InternalErrorCommit::invalid_id_class("amount").into(), "INTERNAL_ERROR_COMMIT.INVALID_ID_CLASS", "internal error (commit): invalid id class: kind amount"),
+        (InternalErrorCommit::invalid_id_class("amount").into(), "INTERNAL_ERROR_COMMIT.INVALID_ID_CLASS", "internal error (commit): invalid id class: kind amount"),
+        (InternalErrorCommit::table_not_found().into(), "INTERNAL_ERROR_COMMIT.TABLE_NOT_FOUND", "internal error (commit): table not found"),
+        (InternalErrorCommit::table_not_found().into(), "INTERNAL_ERROR_COMMIT.TABLE_NOT_FOUND", "internal error (commit): table not found"),
+        (InternalErrorEngine::malformed_response_with(|s| s.url("https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_ENGINE.MALFORMED_RESPONSE", "internal error (engine): malformed response, url https://engine.example:8443: connection reset: retried, gave up"),
+        (InternalErrorEngine::malformed_response_with(|s| s).into(), "INTERNAL_ERROR_ENGINE.MALFORMED_RESPONSE", "internal error (engine): malformed response"),
+        (InternalErrorIcebergServer::malformed_manifest_with(|s| s.cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_ICEBERG_SERVER.MALFORMED_MANIFEST", "internal error (iceberg server): malformed manifest: connection reset: retried, gave up"),
+        (InternalErrorIcebergServer::malformed_manifest_with(|s| s).into(), "INTERNAL_ERROR_ICEBERG_SERVER.MALFORMED_MANIFEST", "internal error (iceberg server): malformed manifest"),
+        (InternalErrorIcebergServer::delete_file_write_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_ICEBERG_SERVER.DELETE_FILE_WRITE_FAILED", "internal error (iceberg server): delete file write failed: connection reset: retried, gave up"),
+        (InternalErrorIcebergServer::delete_file_write_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_ICEBERG_SERVER.DELETE_FILE_WRITE_FAILED", "internal error (iceberg server): delete file write failed: connection reset: retried, gave up"),
+        (InternalErrorIcebergServer::table_metadata_serialize_failed("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_ICEBERG_SERVER.TABLE_METADATA_SERIALIZE_FAILED", "internal error (iceberg server): table metadata serialize failed: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (InternalErrorIcebergServer::table_metadata_serialize_failed("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_ICEBERG_SERVER.TABLE_METADATA_SERIALIZE_FAILED", "internal error (iceberg server): table metadata serialize failed: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (InternalErrorIcebergServer::partition_source_not_found("amount").into(), "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND", "internal error (iceberg server): partition source not found: field amount"),
+        (InternalErrorIcebergServer::partition_source_not_found("amount").into(), "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_SOURCE_NOT_FOUND", "internal error (iceberg server): partition source not found: field amount"),
+        (InternalErrorIcebergServer::partition_value_type_mismatch("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH", "internal error (iceberg server): partition value type mismatch: file s3://lake/t/f.parquet"),
+        (InternalErrorIcebergServer::partition_value_type_mismatch("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_ICEBERG_SERVER.PARTITION_VALUE_TYPE_MISMATCH", "internal error (iceberg server): partition value type mismatch: file s3://lake/t/f.parquet"),
+        (InternalErrorIcebergServer::missing_file_content("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_ICEBERG_SERVER.MISSING_FILE_CONTENT", "internal error (iceberg server): missing file content: file s3://lake/t/f.parquet"),
+        (InternalErrorIcebergServer::missing_file_content("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_ICEBERG_SERVER.MISSING_FILE_CONTENT", "internal error (iceberg server): missing file content: file s3://lake/t/f.parquet"),
+        (InternalErrorIcebergServer::snapshot_definition_not_found(42).into(), "INTERNAL_ERROR_ICEBERG_SERVER.SNAPSHOT_DEFINITION_NOT_FOUND", "internal error (iceberg server): snapshot definition not found: seq 42"),
+        (InternalErrorIcebergServer::snapshot_definition_not_found(42).into(), "INTERNAL_ERROR_ICEBERG_SERVER.SNAPSHOT_DEFINITION_NOT_FOUND", "internal error (iceberg server): snapshot definition not found: seq 42"),
+        (InternalErrorIcebergServer::ref_update_failed("amount", "main", 3).into(), "INTERNAL_ERROR_ICEBERG_SERVER.REF_UPDATE_FAILED", "internal error (iceberg server): ref update failed: pipeline amount, ref main, status 3"),
+        (InternalErrorIcebergServer::ref_update_failed("amount", "main", 3).into(), "INTERNAL_ERROR_ICEBERG_SERVER.REF_UPDATE_FAILED", "internal error (iceberg server): ref update failed: pipeline amount, ref main, status 3"),
+        (InternalErrorLake::malformed_partition_field_with(|s| s.value("x, y: z").field("amount")).into(), "INTERNAL_ERROR_LAKE.MALFORMED_PARTITION_FIELD", "internal error (lake): malformed partition field, value x, y: z, field amount"),
+        (InternalErrorLake::malformed_partition_field_with(|s| s).into(), "INTERNAL_ERROR_LAKE.MALFORMED_PARTITION_FIELD", "internal error (lake): malformed partition field"),
+        (InternalErrorLake::partition_source_not_found().into(), "INTERNAL_ERROR_LAKE.PARTITION_SOURCE_NOT_FOUND", "internal error (lake): partition source not found"),
+        (InternalErrorLake::partition_source_not_found().into(), "INTERNAL_ERROR_LAKE.PARTITION_SOURCE_NOT_FOUND", "internal error (lake): partition source not found"),
+        (InternalErrorLake::missing_nested_field("amount").into(), "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD", "internal error (lake): missing nested field: engine type amount"),
+        (InternalErrorLake::missing_nested_field("amount").into(), "INTERNAL_ERROR_LAKE.MISSING_NESTED_FIELD", "internal error (lake): missing nested field: engine type amount"),
+        (InternalErrorLake::malformed_commit_change_with(|s| s.value("x, y: z").key(["a", "b"]).point("main@42")).into(), "INTERNAL_ERROR_LAKE.MALFORMED_COMMIT_CHANGE", "internal error (lake): malformed commit change, value x, y: z, key a, b, point main@42"),
+        (InternalErrorLake::malformed_commit_change_with(|s| s).into(), "INTERNAL_ERROR_LAKE.MALFORMED_COMMIT_CHANGE", "internal error (lake): malformed commit change"),
+        (InternalErrorLake::commit_time_out_of_range(42).into(), "INTERNAL_ERROR_LAKE.COMMIT_TIME_OUT_OF_RANGE", "internal error (lake): commit time out of range: seq 42"),
+        (InternalErrorLake::commit_time_out_of_range(42).into(), "INTERNAL_ERROR_LAKE.COMMIT_TIME_OUT_OF_RANGE", "internal error (lake): commit time out of range: seq 42"),
+        (InternalErrorLake::table_snapshot_not_found("test.default.orders", 42).into(), "INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND", "internal error (lake): table snapshot not found: table test.default.orders, snapshot 42"),
+        (InternalErrorLake::table_snapshot_not_found("test.default.orders", 42).into(), "INTERNAL_ERROR_LAKE.TABLE_SNAPSHOT_NOT_FOUND", "internal error (lake): table snapshot not found: table test.default.orders, snapshot 42"),
+        (InternalErrorLake::table_definition_not_found().into(), "INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND", "internal error (lake): table definition not found"),
+        (InternalErrorLake::table_definition_not_found().into(), "INTERNAL_ERROR_LAKE.TABLE_DEFINITION_NOT_FOUND", "internal error (lake): table definition not found"),
+        (InternalErrorLake::new_ref_not_found().into(), "INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND", "internal error (lake): new ref not found"),
+        (InternalErrorLake::new_ref_not_found().into(), "INTERNAL_ERROR_LAKE.NEW_REF_NOT_FOUND", "internal error (lake): new ref not found"),
+        (InternalErrorLake::malformed_table_definition_with(|s| s.part("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION", "internal error (lake): malformed table definition, part amount: connection reset: retried, gave up"),
+        (InternalErrorLake::malformed_table_definition_with(|s| s).into(), "INTERNAL_ERROR_LAKE.MALFORMED_TABLE_DEFINITION", "internal error (lake): malformed table definition"),
+        (InternalErrorPipeline::record_serialize_failed().into(), "INTERNAL_ERROR_PIPELINE.RECORD_SERIALIZE_FAILED", "internal error (pipeline): record serialize failed"),
+        (InternalErrorPipeline::record_serialize_failed().into(), "INTERNAL_ERROR_PIPELINE.RECORD_SERIALIZE_FAILED", "internal error (pipeline): record serialize failed"),
+        (InternalErrorPipeline::malformed_record_with(|s| s.part("amount").value("x, y: z").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD", "internal error (pipeline): malformed record, part amount, value x, y: z, expected x, y: z: connection reset: retried, gave up"),
+        (InternalErrorPipeline::malformed_record_with(|s| s).into(), "INTERNAL_ERROR_PIPELINE.MALFORMED_RECORD", "internal error (pipeline): malformed record"),
+        (InternalErrorPipeline::connector_role_mismatch("test.default.orders").into(), "INTERNAL_ERROR_PIPELINE.CONNECTOR_ROLE_MISMATCH", "internal error (pipeline): connector role mismatch: table test.default.orders"),
+        (InternalErrorPipeline::connector_role_mismatch("test.default.orders").into(), "INTERNAL_ERROR_PIPELINE.CONNECTOR_ROLE_MISMATCH", "internal error (pipeline): connector role mismatch: table test.default.orders"),
+        (InternalErrorPlan::malformed_generated_name(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.MALFORMED_GENERATED_NAME", "internal error (plan): malformed generated name: connection reset: retried, gave up"),
+        (InternalErrorPlan::malformed_generated_name(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.MALFORMED_GENERATED_NAME", "internal error (plan): malformed generated name: connection reset: retried, gave up"),
+        (InternalErrorPlan::decode_failed_with(|s| s.kind("amount").found("select 1").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_PLAN.DECODE_FAILED", "internal error (plan): decode failed, kind amount, found select 1: connection reset: retried, gave up"),
+        (InternalErrorPlan::decode_failed_with(|s| s).into(), "INTERNAL_ERROR_PLAN.DECODE_FAILED", "internal error (plan): decode failed"),
+        (InternalErrorPlan::encode_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.ENCODE_FAILED", "internal error (plan): encode failed: connection reset: retried, gave up"),
+        (InternalErrorPlan::encode_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.ENCODE_FAILED", "internal error (plan): encode failed: connection reset: retried, gave up"),
+        (InternalErrorPlan::invalid_node_inputs().into(), "INTERNAL_ERROR_PLAN.INVALID_NODE_INPUTS", "internal error (plan): invalid node inputs"),
+        (InternalErrorPlan::invalid_node_inputs().into(), "INTERNAL_ERROR_PLAN.INVALID_NODE_INPUTS", "internal error (plan): invalid node inputs"),
+        (InternalErrorPlan::merge_columns_encode_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.MERGE_COLUMNS_ENCODE_FAILED", "internal error (plan): merge columns encode failed: connection reset: retried, gave up"),
+        (InternalErrorPlan::merge_columns_encode_failed(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.MERGE_COLUMNS_ENCODE_FAILED", "internal error (plan): merge columns encode failed: connection reset: retried, gave up"),
+        (InternalErrorPlan::unexpected_scan().into(), "INTERNAL_ERROR_PLAN.UNEXPECTED_SCAN", "internal error (plan): unexpected scan"),
+        (InternalErrorPlan::unexpected_scan().into(), "INTERNAL_ERROR_PLAN.UNEXPECTED_SCAN", "internal error (plan): unexpected scan"),
+        (InternalErrorPlan::missing_file_task("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_PLAN.MISSING_FILE_TASK", "internal error (plan): missing file task: path s3://lake/t/f.parquet"),
+        (InternalErrorPlan::missing_file_task("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_PLAN.MISSING_FILE_TASK", "internal error (plan): missing file task: path s3://lake/t/f.parquet"),
+        (InternalErrorPlan::table_columns_mismatch().into(), "INTERNAL_ERROR_PLAN.TABLE_COLUMNS_MISMATCH", "internal error (plan): table columns mismatch"),
+        (InternalErrorPlan::table_columns_mismatch().into(), "INTERNAL_ERROR_PLAN.TABLE_COLUMNS_MISMATCH", "internal error (plan): table columns mismatch"),
+        (InternalErrorPlan::malformed_partition_value("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.MALFORMED_PARTITION_VALUE", "internal error (plan): malformed partition value: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (InternalErrorPlan::malformed_partition_value("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INTERNAL_ERROR_PLAN.MALFORMED_PARTITION_VALUE", "internal error (plan): malformed partition value: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (InternalErrorPlan::generated_statement_mismatch().into(), "INTERNAL_ERROR_PLAN.GENERATED_STATEMENT_MISMATCH", "internal error (plan): generated statement mismatch"),
+        (InternalErrorPlan::generated_statement_mismatch().into(), "INTERNAL_ERROR_PLAN.GENERATED_STATEMENT_MISMATCH", "internal error (plan): generated statement mismatch"),
+        (InternalErrorRead::missing_row_position_column().into(), "INTERNAL_ERROR_READ.MISSING_ROW_POSITION_COLUMN", "internal error (read): missing row position column"),
+        (InternalErrorRead::missing_row_position_column().into(), "INTERNAL_ERROR_READ.MISSING_ROW_POSITION_COLUMN", "internal error (read): missing row position column"),
+        (InternalErrorRead::missing_deletion_vector_content("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.MISSING_DELETION_VECTOR_CONTENT", "internal error (read): missing deletion vector content: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::missing_deletion_vector_content("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.MISSING_DELETION_VECTOR_CONTENT", "internal error (read): missing deletion vector content: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::deletion_vector_size_mismatch("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.DELETION_VECTOR_SIZE_MISMATCH", "internal error (read): deletion vector size mismatch: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::deletion_vector_size_mismatch("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.DELETION_VECTOR_SIZE_MISMATCH", "internal error (read): deletion vector size mismatch: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::missing_file_content("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.MISSING_FILE_CONTENT", "internal error (read): missing file content: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::missing_file_content("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.MISSING_FILE_CONTENT", "internal error (read): missing file content: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::missing_file_task("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.MISSING_FILE_TASK", "internal error (read): missing file task: file s3://lake/t/f.parquet"),
+        (InternalErrorRead::missing_file_task("s3://lake/t/f.parquet").into(), "INTERNAL_ERROR_READ.MISSING_FILE_TASK", "internal error (read): missing file task: file s3://lake/t/f.parquet"),
+        (InternalErrorTask::engine_or_pipeline_with(|s| s.engine("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_TASK.ENGINE_OR_PIPELINE", "internal error (task): engine or pipeline, engine amount: connection reset: retried, gave up"),
+        (InternalErrorTask::engine_or_pipeline_with(|s| s).into(), "INTERNAL_ERROR_TASK.ENGINE_OR_PIPELINE", "internal error (task): engine or pipeline"),
+        (InternalErrorTask::client().into(), "INTERNAL_ERROR_TASK.CLIENT", "internal error (task): client"),
+        (InternalErrorTask::client().into(), "INTERNAL_ERROR_TASK.CLIENT", "internal error (task): client"),
+        (InternalErrorTask::background().into(), "INTERNAL_ERROR_TASK.BACKGROUND", "internal error (task): background"),
+        (InternalErrorTask::background().into(), "INTERNAL_ERROR_TASK.BACKGROUND", "internal error (task): background"),
+        (InternalErrorWrite::column_type_mismatch("amount", "amount").into(), "INTERNAL_ERROR_WRITE.COLUMN_TYPE_MISMATCH", "internal error (write): column type mismatch: engine type amount, column amount"),
+        (InternalErrorWrite::column_type_mismatch("amount", "amount").into(), "INTERNAL_ERROR_WRITE.COLUMN_TYPE_MISMATCH", "internal error (write): column type mismatch: engine type amount, column amount"),
+        (InternalErrorWrite::partition_transform_type_mismatch("amount", "x, y: z").into(), "INTERNAL_ERROR_WRITE.PARTITION_TRANSFORM_TYPE_MISMATCH", "internal error (write): partition transform type mismatch: engine type amount, value x, y: z"),
+        (InternalErrorWrite::partition_transform_type_mismatch("amount", "x, y: z").into(), "INTERNAL_ERROR_WRITE.PARTITION_TRANSFORM_TYPE_MISMATCH", "internal error (write): partition transform type mismatch: engine type amount, value x, y: z"),
+        (InternalErrorWrite::malformed_footer().into(), "INTERNAL_ERROR_WRITE.MALFORMED_FOOTER", "internal error (write): malformed footer"),
+        (InternalErrorWrite::malformed_footer().into(), "INTERNAL_ERROR_WRITE.MALFORMED_FOOTER", "internal error (write): malformed footer"),
+        (InternalErrorWrite::malformed_registered_footer_with("https://engine.example:8443", |s| s.cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))).into(), "INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER", "internal error (write): malformed registered footer: url https://engine.example:8443: connection reset: retried, gave up"),
+        (InternalErrorWrite::malformed_registered_footer_with("https://engine.example:8443", |s| s).into(), "INTERNAL_ERROR_WRITE.MALFORMED_REGISTERED_FOOTER", "internal error (write): malformed registered footer: url https://engine.example:8443"),
+        (InternalErrorWrite::invalid_statistics_value_with(|s| s.value("x, y: z")).into(), "INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE", "internal error (write): invalid statistics value, value x, y: z"),
+        (InternalErrorWrite::invalid_statistics_value_with(|s| s).into(), "INTERNAL_ERROR_WRITE.INVALID_STATISTICS_VALUE", "internal error (write): invalid statistics value"),
+        (InvalidArgumentValue::new().function("amount").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_ARGUMENT_VALUE", "invalid argument value: function amount, value x, y: z: connection reset: retried, gave up"),
+        (InvalidArgumentValue::new().into(), "INVALID_ARGUMENT_VALUE", "invalid argument value"),
+        (InvalidArrowMapType::new("decimal(10,2)", "amount").into(), "INVALID_ARROW_MAP_TYPE", "invalid arrow map type decimal(10,2): column amount"),
+        (InvalidArrowMapType::new("decimal(10,2)", "amount").into(), "INVALID_ARROW_MAP_TYPE", "invalid arrow map type decimal(10,2): column amount"),
+        (InvalidArtifactPath::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_ARTIFACT_PATH", "invalid artifact path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (InvalidArtifactPath::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_ARTIFACT_PATH", "invalid artifact path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (InvalidCatalogName::new("amount").namespace("test.default.orders").into(), "INVALID_CATALOG_NAME", "invalid catalog amount name: namespace test.default.orders"),
+        (InvalidCatalogName::new("amount").into(), "INVALID_CATALOG_NAME", "invalid catalog amount name"),
+        (InvalidCatalogName::new("amount").namespace("test.default.orders").in_schema_name().into(), "INVALID_CATALOG_NAME.IN_SCHEMA_NAME", "invalid catalog amount name (in schema name): namespace test.default.orders"),
+        (InvalidCatalogName::new("amount").in_schema_name().into(), "INVALID_CATALOG_NAME.IN_SCHEMA_NAME", "invalid catalog amount name (in schema name)"),
+        (InvalidChangeFeedArguments::new("select 1").function("amount").argument("amount").value("x, y: z").count(3).expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_CHANGE_FEED_ARGUMENTS", "invalid change feed arguments: statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidChangeFeedArguments::new("select 1").into(), "INVALID_CHANGE_FEED_ARGUMENTS", "invalid change feed arguments: statement select 1"),
+        (InvalidChangeFeedArguments::new("select 1").function("amount").argument("amount").value("x, y: z").count(3).expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_literals().into(), "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS", "invalid change feed arguments (not literals): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidChangeFeedArguments::new("select 1").not_literals().into(), "INVALID_CHANGE_FEED_ARGUMENTS.NOT_LITERALS", "invalid change feed arguments (not literals): statement select 1"),
+        (InvalidChangeFeedArguments::new("select 1").function("amount").argument("amount").value("x, y: z").count(3).expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_a_sequence().into(), "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE", "invalid change feed arguments (not a sequence): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidChangeFeedArguments::new("select 1").not_a_sequence().into(), "INVALID_CHANGE_FEED_ARGUMENTS.NOT_A_SEQUENCE", "invalid change feed arguments (not a sequence): statement select 1"),
+        (InvalidChangeFeedArguments::new("select 1").function("amount").argument("amount").value("x, y: z").count(3).expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).argument_count().into(), "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT", "invalid change feed arguments (argument count): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidChangeFeedArguments::new("select 1").argument_count().into(), "INVALID_CHANGE_FEED_ARGUMENTS.ARGUMENT_COUNT", "invalid change feed arguments (argument count): statement select 1"),
+        (InvalidChangeFeedArguments::new("select 1").function("amount").argument("amount").value("x, y: z").count(3).expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).table_not_string().into(), "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING", "invalid change feed arguments (table not string): statement select 1, function amount, argument amount, value x, y: z, count 3, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidChangeFeedArguments::new("select 1").table_not_string().into(), "INVALID_CHANGE_FEED_ARGUMENTS.TABLE_NOT_STRING", "invalid change feed arguments (table not string): statement select 1"),
+        (InvalidChangeFeedRange::new("test.default.orders", 42, 42).path("s3://lake/t/f.parquet").into(), "INVALID_CHANGE_FEED_RANGE", "invalid change feed range: table test.default.orders, after 42, until 42, path s3://lake/t/f.parquet"),
+        (InvalidChangeFeedRange::new("test.default.orders", 42, 42).into(), "INVALID_CHANGE_FEED_RANGE", "invalid change feed range: table test.default.orders, after 42, until 42"),
+        (InvalidChangeFeedRange::new("test.default.orders", 42, 42).path("s3://lake/t/f.parquet").python().into(), "INVALID_CHANGE_FEED_RANGE.PYTHON", "invalid change feed range (python): table test.default.orders, after 42, until 42, path s3://lake/t/f.parquet"),
+        (InvalidChangeFeedRange::new("test.default.orders", 42, 42).python().into(), "INVALID_CHANGE_FEED_RANGE.PYTHON", "invalid change feed range (python): table test.default.orders, after 42, until 42"),
+        (InvalidChangeFeedStart::new("test.default.orders").value("x, y: z").into(), "INVALID_CHANGE_FEED_START", "invalid change feed start: table test.default.orders, value x, y: z"),
+        (InvalidChangeFeedStart::new("test.default.orders").into(), "INVALID_CHANGE_FEED_START", "invalid change feed start: table test.default.orders"),
+        (InvalidChangeFeedStart::new("test.default.orders").value("x, y: z").ambiguous().into(), "INVALID_CHANGE_FEED_START.AMBIGUOUS", "invalid change feed start (ambiguous): table test.default.orders, value x, y: z"),
+        (InvalidChangeFeedStart::new("test.default.orders").ambiguous().into(), "INVALID_CHANGE_FEED_START.AMBIGUOUS", "invalid change feed start (ambiguous): table test.default.orders"),
+        (InvalidChangeFeedStart::new("test.default.orders").value("x, y: z").unsupported_value().into(), "INVALID_CHANGE_FEED_START.UNSUPPORTED_VALUE", "invalid change feed start (unsupported value): table test.default.orders, value x, y: z"),
+        (InvalidChangeFeedStart::new("test.default.orders").unsupported_value().into(), "INVALID_CHANGE_FEED_START.UNSUPPORTED_VALUE", "invalid change feed start (unsupported value): table test.default.orders"),
+        (InvalidClauseSyntax::new("select 1").clause("select 1").found("select 1").count(3).value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_CLAUSE_SYNTAX", "invalid clause syntax: statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up"),
+        (InvalidClauseSyntax::new("select 1").into(), "INVALID_CLAUSE_SYNTAX", "invalid clause syntax: statement select 1"),
+        (InvalidClauseSyntax::new("select 1").clause("select 1").found("select 1").count(3).value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_name().into(), "INVALID_CLAUSE_SYNTAX.MISSING_NAME", "invalid clause syntax (missing name): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up"),
+        (InvalidClauseSyntax::new("select 1").missing_name().into(), "INVALID_CLAUSE_SYNTAX.MISSING_NAME", "invalid clause syntax (missing name): statement select 1"),
+        (InvalidClauseSyntax::new("select 1").clause("select 1").found("select 1").count(3).value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).expected_integer().into(), "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER", "invalid clause syntax (expected integer): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up"),
+        (InvalidClauseSyntax::new("select 1").expected_integer().into(), "INVALID_CLAUSE_SYNTAX.EXPECTED_INTEGER", "invalid clause syntax (expected integer): statement select 1"),
+        (InvalidClauseSyntax::new("select 1").clause("select 1").found("select 1").count(3).value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).expected_string().into(), "INVALID_CLAUSE_SYNTAX.EXPECTED_STRING", "invalid clause syntax (expected string): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up"),
+        (InvalidClauseSyntax::new("select 1").expected_string().into(), "INVALID_CLAUSE_SYNTAX.EXPECTED_STRING", "invalid clause syntax (expected string): statement select 1"),
+        (InvalidClauseSyntax::new("select 1").clause("select 1").found("select 1").count(3).value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).trailing_text().into(), "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT", "invalid clause syntax (trailing text): statement select 1, clause select 1, found select 1, count 3, value x, y: z: connection reset: retried, gave up"),
+        (InvalidClauseSyntax::new("select 1").trailing_text().into(), "INVALID_CLAUSE_SYNTAX.TRAILING_TEXT", "invalid clause syntax (trailing text): statement select 1"),
+        (InvalidCliArguments::new().argument("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_CLI_ARGUMENTS", "invalid cli arguments: argument amount: connection reset: retried, gave up"),
+        (InvalidCliArguments::new().into(), "INVALID_CLI_ARGUMENTS", "invalid cli arguments"),
+        (InvalidClusterKey::new(["a", "b"]).into(), "INVALID_CLUSTER_KEY", "invalid cluster key a, b"),
+        (InvalidClusterKey::new(["a", "b"]).into(), "INVALID_CLUSTER_KEY", "invalid cluster key a, b"),
+        (InvalidColumnDefault::new("amount").r#type("decimal(10,2)").into(), "INVALID_COLUMN_DEFAULT", "invalid column amount default: type decimal(10,2)"),
+        (InvalidColumnDefault::new("amount").into(), "INVALID_COLUMN_DEFAULT", "invalid column amount default"),
+        (InvalidColumnDefault::new("amount").r#type("decimal(10,2)").not_constant().into(), "INVALID_COLUMN_DEFAULT.NOT_CONSTANT", "invalid column amount default (not constant): type decimal(10,2)"),
+        (InvalidColumnDefault::new("amount").not_constant().into(), "INVALID_COLUMN_DEFAULT.NOT_CONSTANT", "invalid column amount default (not constant)"),
+        (InvalidColumnDefault::new("amount").r#type("decimal(10,2)").unsupported_type().into(), "INVALID_COLUMN_DEFAULT.UNSUPPORTED_TYPE", "invalid column amount default (unsupported type): type decimal(10,2)"),
+        (InvalidColumnDefault::new("amount").unsupported_type().into(), "INVALID_COLUMN_DEFAULT.UNSUPPORTED_TYPE", "invalid column amount default (unsupported type)"),
+        (InvalidCommitSummary::new().commit(42).into(), "INVALID_COMMIT_SUMMARY", "invalid commit summary: commit 42"),
+        (InvalidCommitSummary::new().into(), "INVALID_COMMIT_SUMMARY", "invalid commit summary"),
+        (InvalidConfiguration::new().option("amount").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_CONFIGURATION", "invalid configuration: option amount, value x, y: z: connection reset: retried, gave up"),
+        (InvalidConfiguration::new().into(), "INVALID_CONFIGURATION", "invalid configuration"),
+        (InvalidConnectionString::new("x, y: z").part("amount").value("x, y: z").into(), "INVALID_CONNECTION_STRING", "invalid connection string x, y: z: part amount, value x, y: z"),
+        (InvalidConnectionString::new("x, y: z").into(), "INVALID_CONNECTION_STRING", "invalid connection string x, y: z"),
+        (InvalidConnectionString::new("x, y: z").part("amount").value("x, y: z").missing_part().into(), "INVALID_CONNECTION_STRING.MISSING_PART", "invalid connection string x, y: z (missing part): part amount, value x, y: z"),
+        (InvalidConnectionString::new("x, y: z").missing_part().into(), "INVALID_CONNECTION_STRING.MISSING_PART", "invalid connection string x, y: z (missing part)"),
+        (InvalidConnectionString::new("x, y: z").part("amount").value("x, y: z").malformed().into(), "INVALID_CONNECTION_STRING.MALFORMED", "invalid connection string x, y: z (malformed): part amount, value x, y: z"),
+        (InvalidConnectionString::new("x, y: z").malformed().into(), "INVALID_CONNECTION_STRING.MALFORMED", "invalid connection string x, y: z (malformed)"),
+        (InvalidConnectionString::new("x, y: z").part("amount").value("x, y: z").invalid_sslmode().into(), "INVALID_CONNECTION_STRING.INVALID_SSLMODE", "invalid connection string x, y: z (invalid sslmode): part amount, value x, y: z"),
+        (InvalidConnectionString::new("x, y: z").invalid_sslmode().into(), "INVALID_CONNECTION_STRING.INVALID_SSLMODE", "invalid connection string x, y: z (invalid sslmode)"),
+        (InvalidConnectorColumns::new().column("amount").table("test.default.orders").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_CONNECTOR_COLUMNS", "invalid connector columns: column amount, table test.default.orders: connection reset: retried, gave up"),
+        (InvalidConnectorColumns::new().into(), "INVALID_CONNECTOR_COLUMNS", "invalid connector columns"),
+        (InvalidConnectorColumns::new().column("amount").table("test.default.orders").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_columns().into(), "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS", "invalid connector columns (missing columns): column amount, table test.default.orders: connection reset: retried, gave up"),
+        (InvalidConnectorColumns::new().missing_columns().into(), "INVALID_CONNECTOR_COLUMNS.MISSING_COLUMNS", "invalid connector columns (missing columns)"),
+        (InvalidConnectorColumns::new().column("amount").table("test.default.orders").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unexpected_format().into(), "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT", "invalid connector columns (unexpected format): column amount, table test.default.orders: connection reset: retried, gave up"),
+        (InvalidConnectorColumns::new().unexpected_format().into(), "INVALID_CONNECTOR_COLUMNS.UNEXPECTED_FORMAT", "invalid connector columns (unexpected format)"),
+        (InvalidConnectorColumns::new().column("amount").table("test.default.orders").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).columns_mismatch().into(), "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH", "invalid connector columns (columns mismatch): column amount, table test.default.orders: connection reset: retried, gave up"),
+        (InvalidConnectorColumns::new().columns_mismatch().into(), "INVALID_CONNECTOR_COLUMNS.COLUMNS_MISMATCH", "invalid connector columns (columns mismatch)"),
+        (InvalidConnectorOption::new("amount").value("x, y: z").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_CONNECTOR_OPTION", "invalid connector option amount: value x, y: z, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidConnectorOption::new("amount").into(), "INVALID_CONNECTOR_OPTION", "invalid connector option amount"),
+        (InvalidConnectorOption::new("amount").value("x, y: z").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).invalid_role().into(), "INVALID_CONNECTOR_OPTION.INVALID_ROLE", "invalid connector option amount (invalid role): value x, y: z, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidConnectorOption::new("amount").invalid_role().into(), "INVALID_CONNECTOR_OPTION.INVALID_ROLE", "invalid connector option amount (invalid role)"),
+        (InvalidConnectorOption::new("amount").value("x, y: z").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed_time().into(), "INVALID_CONNECTOR_OPTION.MALFORMED_TIME", "invalid connector option amount (malformed time): value x, y: z, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidConnectorOption::new("amount").malformed_time().into(), "INVALID_CONNECTOR_OPTION.MALFORMED_TIME", "invalid connector option amount (malformed time)"),
+        (InvalidConnectorOption::new("amount").value("x, y: z").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).intent_ttl_out_of_range().into(), "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE", "invalid connector option amount (intent ttl out of range): value x, y: z, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidConnectorOption::new("amount").intent_ttl_out_of_range().into(), "INVALID_CONNECTOR_OPTION.INTENT_TTL_OUT_OF_RANGE", "invalid connector option amount (intent ttl out of range)"),
+        (InvalidConnectorOption::new("amount").value("x, y: z").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_value().into(), "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE", "invalid connector option amount (unsupported value): value x, y: z, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidConnectorOption::new("amount").unsupported_value().into(), "INVALID_CONNECTOR_OPTION.UNSUPPORTED_VALUE", "invalid connector option amount (unsupported value)"),
+        (InvalidCredentialMethod::new("amount", "x, y: z").known(["a", "b"]).into(), "INVALID_CREDENTIAL_METHOD", "invalid credential amount method: value x, y: z, known a, b"),
+        (InvalidCredentialMethod::new("amount", "x, y: z").into(), "INVALID_CREDENTIAL_METHOD", "invalid credential amount method: value x, y: z"),
+        (InvalidDeleteFilter::new("select 1").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_DELETE_FILTER", "invalid delete filter: statement select 1, value x, y: z: connection reset: retried, gave up"),
+        (InvalidDeleteFilter::new("select 1").into(), "INVALID_DELETE_FILTER", "invalid delete filter: statement select 1"),
+        (InvalidDeleteFilter::new("select 1").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed().into(), "INVALID_DELETE_FILTER.MALFORMED", "invalid delete filter (malformed): statement select 1, value x, y: z: connection reset: retried, gave up"),
+        (InvalidDeleteFilter::new("select 1").malformed().into(), "INVALID_DELETE_FILTER.MALFORMED", "invalid delete filter (malformed): statement select 1"),
+        (InvalidDeleteFilter::new("select 1").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_single_delete().into(), "INVALID_DELETE_FILTER.NOT_SINGLE_DELETE", "invalid delete filter (not single delete): statement select 1, value x, y: z: connection reset: retried, gave up"),
+        (InvalidDeleteFilter::new("select 1").not_single_delete().into(), "INVALID_DELETE_FILTER.NOT_SINGLE_DELETE", "invalid delete filter (not single delete): statement select 1"),
+        (InvalidDuration::new("test.default.orders").argument("amount").into(), "INVALID_DURATION", "invalid duration: table test.default.orders, argument amount"),
+        (InvalidDuration::new("test.default.orders").into(), "INVALID_DURATION", "invalid duration: table test.default.orders"),
+        (InvalidEngineCatalogName::new("amount").into(), "INVALID_ENGINE_CATALOG_NAME", "invalid engine catalog amount name"),
+        (InvalidEngineCatalogName::new("amount").into(), "INVALID_ENGINE_CATALOG_NAME", "invalid engine catalog amount name"),
+        (InvalidEngineCredential::new("amount").engine_type("amount").into(), "INVALID_ENGINE_CREDENTIAL", "invalid engine amount credential: engine type amount"),
+        (InvalidEngineCredential::new("amount").into(), "INVALID_ENGINE_CREDENTIAL", "invalid engine amount credential"),
+        (InvalidEngineCredential::new("amount").engine_type("amount").ambiguous().into(), "INVALID_ENGINE_CREDENTIAL.AMBIGUOUS", "invalid engine amount credential (ambiguous): engine type amount"),
+        (InvalidEngineCredential::new("amount").ambiguous().into(), "INVALID_ENGINE_CREDENTIAL.AMBIGUOUS", "invalid engine amount credential (ambiguous)"),
+        (InvalidEngineCredential::new("amount").engine_type("amount").missing_user().into(), "INVALID_ENGINE_CREDENTIAL.MISSING_USER", "invalid engine amount credential (missing user): engine type amount"),
+        (InvalidEngineCredential::new("amount").missing_user().into(), "INVALID_ENGINE_CREDENTIAL.MISSING_USER", "invalid engine amount credential (missing user)"),
+        (InvalidEngineHeaderValue::new("amount").header("amount").value("x, y: z").key(["a", "b"]).into(), "INVALID_ENGINE_HEADER_VALUE", "invalid engine amount header value: header amount, value x, y: z, key a, b"),
+        (InvalidEngineHeaderValue::new("amount").into(), "INVALID_ENGINE_HEADER_VALUE", "invalid engine amount header value"),
+        (InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_ENGINE_ICEBERG_SERVER_URL", "invalid engine iceberg server https://engine.example:8443 url: url https://engine.example:8443: connection reset: retried, gave up"),
+        (InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(), "INVALID_ENGINE_ICEBERG_SERVER_URL", "invalid engine iceberg server https://engine.example:8443 url: url https://engine.example:8443"),
+        (InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed().into(), "INVALID_ENGINE_ICEBERG_SERVER_URL.MALFORMED", "invalid engine iceberg server https://engine.example:8443 url (malformed): url https://engine.example:8443: connection reset: retried, gave up"),
+        (InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").malformed().into(), "INVALID_ENGINE_ICEBERG_SERVER_URL.MALFORMED", "invalid engine iceberg server https://engine.example:8443 url (malformed): url https://engine.example:8443"),
+        (InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_scheme().into(), "INVALID_ENGINE_ICEBERG_SERVER_URL.UNSUPPORTED_SCHEME", "invalid engine iceberg server https://engine.example:8443 url (unsupported scheme): url https://engine.example:8443: connection reset: retried, gave up"),
+        (InvalidEngineIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").unsupported_scheme().into(), "INVALID_ENGINE_ICEBERG_SERVER_URL.UNSUPPORTED_SCHEME", "invalid engine iceberg server https://engine.example:8443 url (unsupported scheme): url https://engine.example:8443"),
+        (InvalidEngineName::new("amount").into(), "INVALID_ENGINE_NAME", "invalid engine amount name"),
+        (InvalidEngineName::new("amount").into(), "INVALID_ENGINE_NAME", "invalid engine amount name"),
+        (InvalidEngineName::new("amount").reserved().into(), "INVALID_ENGINE_NAME.RESERVED", "invalid engine amount name (reserved)"),
+        (InvalidEngineName::new("amount").reserved().into(), "INVALID_ENGINE_NAME.RESERVED", "invalid engine amount name (reserved)"),
+        (InvalidEngineName::new("amount").malformed().into(), "INVALID_ENGINE_NAME.MALFORMED", "invalid engine amount name (malformed)"),
+        (InvalidEngineName::new("amount").malformed().into(), "INVALID_ENGINE_NAME.MALFORMED", "invalid engine amount name (malformed)"),
+        (InvalidEngineOptionValue::new("amount").field("amount").value("x, y: z").variable("amount").into(), "INVALID_ENGINE_OPTION_VALUE", "invalid engine amount option value: field amount, value x, y: z, variable amount"),
+        (InvalidEngineOptionValue::new("amount").into(), "INVALID_ENGINE_OPTION_VALUE", "invalid engine amount option value"),
+        (InvalidEngineOptionValue::new("amount").field("amount").value("x, y: z").variable("amount").unsupported_value().into(), "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE", "invalid engine amount option value (unsupported value): field amount, value x, y: z, variable amount"),
+        (InvalidEngineOptionValue::new("amount").unsupported_value().into(), "INVALID_ENGINE_OPTION_VALUE.UNSUPPORTED_VALUE", "invalid engine amount option value (unsupported value)"),
+        (InvalidEngineOptionValue::new("amount").field("amount").value("x, y: z").variable("amount").invalid_variable_name().into(), "INVALID_ENGINE_OPTION_VALUE.INVALID_VARIABLE_NAME", "invalid engine amount option value (invalid variable name): field amount, value x, y: z, variable amount"),
+        (InvalidEngineOptionValue::new("amount").invalid_variable_name().into(), "INVALID_ENGINE_OPTION_VALUE.INVALID_VARIABLE_NAME", "invalid engine amount option value (invalid variable name)"),
+        (InvalidEngineType::new("amount", ["a", "b"]).into(), "INVALID_ENGINE_TYPE", "invalid engine type amount: known a, b"),
+        (InvalidEngineType::new("amount", ["a", "b"]).into(), "INVALID_ENGINE_TYPE", "invalid engine type amount: known a, b"),
+        (InvalidEngineUrl::new("amount").engine_type("amount").url("https://engine.example:8443").value("x, y: z").part("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_ENGINE_URL", "invalid engine amount url: engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up"),
+        (InvalidEngineUrl::new("amount").into(), "INVALID_ENGINE_URL", "invalid engine amount url"),
+        (InvalidEngineUrl::new("amount").engine_type("amount").url("https://engine.example:8443").value("x, y: z").part("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed().into(), "INVALID_ENGINE_URL.MALFORMED", "invalid engine amount url (malformed): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up"),
+        (InvalidEngineUrl::new("amount").malformed().into(), "INVALID_ENGINE_URL.MALFORMED", "invalid engine amount url (malformed)"),
+        (InvalidEngineUrl::new("amount").engine_type("amount").url("https://engine.example:8443").value("x, y: z").part("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_scheme().into(), "INVALID_ENGINE_URL.UNSUPPORTED_SCHEME", "invalid engine amount url (unsupported scheme): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up"),
+        (InvalidEngineUrl::new("amount").unsupported_scheme().into(), "INVALID_ENGINE_URL.UNSUPPORTED_SCHEME", "invalid engine amount url (unsupported scheme)"),
+        (InvalidEngineUrl::new("amount").engine_type("amount").url("https://engine.example:8443").value("x, y: z").part("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_host().into(), "INVALID_ENGINE_URL.MISSING_HOST", "invalid engine amount url (missing host): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up"),
+        (InvalidEngineUrl::new("amount").missing_host().into(), "INVALID_ENGINE_URL.MISSING_HOST", "invalid engine amount url (missing host)"),
+        (InvalidEngineUrl::new("amount").engine_type("amount").url("https://engine.example:8443").value("x, y: z").part("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_parameter().into(), "INVALID_ENGINE_URL.UNSUPPORTED_PARAMETER", "invalid engine amount url (unsupported parameter): engine type amount, url https://engine.example:8443, value x, y: z, part amount: connection reset: retried, gave up"),
+        (InvalidEngineUrl::new("amount").unsupported_parameter().into(), "INVALID_ENGINE_URL.UNSUPPORTED_PARAMETER", "invalid engine amount url (unsupported parameter)"),
+        (InvalidEngineVariable::new("amount").variable("amount").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_ENGINE_VARIABLE", "invalid engine amount variable: variable amount, value x, y: z: connection reset: retried, gave up"),
+        (InvalidEngineVariable::new("amount").into(), "INVALID_ENGINE_VARIABLE", "invalid engine amount variable"),
+        (InvalidFieldType::new("amount", "decimal(10,2)").into(), "INVALID_FIELD_TYPE", "invalid field amount type: type decimal(10,2)"),
+        (InvalidFieldType::new("amount", "decimal(10,2)").into(), "INVALID_FIELD_TYPE", "invalid field amount type: type decimal(10,2)"),
+        (InvalidFunctionArguments::new().function("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_FUNCTION_ARGUMENTS", "invalid function arguments: function amount: connection reset: retried, gave up"),
+        (InvalidFunctionArguments::new().into(), "INVALID_FUNCTION_ARGUMENTS", "invalid function arguments"),
+        (InvalidIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(), "INVALID_ICEBERG_SERVER_URL", "invalid iceberg server https://engine.example:8443 url: url https://engine.example:8443"),
+        (InvalidIcebergServerUrl::new("https://engine.example:8443", "https://engine.example:8443").into(), "INVALID_ICEBERG_SERVER_URL", "invalid iceberg server https://engine.example:8443 url: url https://engine.example:8443"),
+        (InvalidIdempotencyVersion::new().commit(42).value("x, y: z").into(), "INVALID_IDEMPOTENCY_VERSION", "invalid idempotency version: commit 42, value x, y: z"),
+        (InvalidIdempotencyVersion::new().into(), "INVALID_IDEMPOTENCY_VERSION", "invalid idempotency version"),
+        (InvalidIdempotencyVersionColumn::new("amount").into(), "INVALID_IDEMPOTENCY_VERSION_COLUMN", "invalid idempotency version column amount"),
+        (InvalidIdempotencyVersionColumn::new("amount").into(), "INVALID_IDEMPOTENCY_VERSION_COLUMN", "invalid idempotency version column amount"),
+        (InvalidIdempotencyVersionColumn::new("amount").type_mismatch().into(), "INVALID_IDEMPOTENCY_VERSION_COLUMN.TYPE_MISMATCH", "invalid idempotency version column amount (type mismatch)"),
+        (InvalidIdempotencyVersionColumn::new("amount").type_mismatch().into(), "INVALID_IDEMPOTENCY_VERSION_COLUMN.TYPE_MISMATCH", "invalid idempotency version column amount (type mismatch)"),
+        (InvalidIdempotencyVersionColumn::new("amount").nulls().into(), "INVALID_IDEMPOTENCY_VERSION_COLUMN.NULLS", "invalid idempotency version column amount (nulls)"),
+        (InvalidIdempotencyVersionColumn::new("amount").nulls().into(), "INVALID_IDEMPOTENCY_VERSION_COLUMN.NULLS", "invalid idempotency version column amount (nulls)"),
+        (InvalidLakeFile::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").into(), "INVALID_LAKE_FILE", "invalid lake file s3://lake/t/f.parquet: file s3://lake/t/f.parquet"),
+        (InvalidLakeFile::new("s3://lake/t/f.parquet").into(), "INVALID_LAKE_FILE", "invalid lake file s3://lake/t/f.parquet"),
+        (InvalidLakeFile::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").ambiguous_postgres().into(), "INVALID_LAKE_FILE.AMBIGUOUS_POSTGRES", "invalid lake file s3://lake/t/f.parquet (ambiguous postgres): file s3://lake/t/f.parquet"),
+        (InvalidLakeFile::new("s3://lake/t/f.parquet").ambiguous_postgres().into(), "INVALID_LAKE_FILE.AMBIGUOUS_POSTGRES", "invalid lake file s3://lake/t/f.parquet (ambiguous postgres)"),
+        (InvalidLakeFile::new("s3://lake/t/f.parquet").file("s3://lake/t/f.parquet").malformed_engines().into(), "INVALID_LAKE_FILE.MALFORMED_ENGINES", "invalid lake file s3://lake/t/f.parquet (malformed engines): file s3://lake/t/f.parquet"),
+        (InvalidLakeFile::new("s3://lake/t/f.parquet").malformed_engines().into(), "INVALID_LAKE_FILE.MALFORMED_ENGINES", "invalid lake file s3://lake/t/f.parquet (malformed engines)"),
+        (InvalidLakePath::new("s3://lake/t/f.parquet").catalog("amount").into(), "INVALID_LAKE_PATH", "invalid lake path s3://lake/t/f.parquet: catalog amount"),
+        (InvalidLakePath::new("s3://lake/t/f.parquet").into(), "INVALID_LAKE_PATH", "invalid lake path s3://lake/t/f.parquet"),
+        (InvalidMaintenanceScope::new().table("test.default.orders").into(), "INVALID_MAINTENANCE_SCOPE", "invalid maintenance scope: table test.default.orders"),
+        (InvalidMaintenanceScope::new().into(), "INVALID_MAINTENANCE_SCOPE", "invalid maintenance scope"),
+        (InvalidMaintenanceScope::new().table("test.default.orders").unsupported_task().into(), "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK", "invalid maintenance scope (unsupported task): table test.default.orders"),
+        (InvalidMaintenanceScope::new().unsupported_task().into(), "INVALID_MAINTENANCE_SCOPE.UNSUPPORTED_TASK", "invalid maintenance scope (unsupported task)"),
+        (InvalidMaintenanceScope::new().table("test.default.orders").missing_table().into(), "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE", "invalid maintenance scope (missing table): table test.default.orders"),
+        (InvalidMaintenanceScope::new().missing_table().into(), "INVALID_MAINTENANCE_SCOPE.MISSING_TABLE", "invalid maintenance scope (missing table)"),
+        (InvalidMaintenanceTask::new("amount", ["a", "b"]).into(), "INVALID_MAINTENANCE_TASK", "invalid maintenance task amount: known a, b"),
+        (InvalidMaintenanceTask::new("amount", ["a", "b"]).into(), "INVALID_MAINTENANCE_TASK", "invalid maintenance task amount: known a, b"),
+        (InvalidNamespace::new("test.default.orders").into(), "INVALID_NAMESPACE", "invalid namespace test.default.orders"),
+        (InvalidNamespace::new("test.default.orders").into(), "INVALID_NAMESPACE", "invalid namespace test.default.orders"),
+        (InvalidNamespace::new("test.default.orders").duplicate().into(), "INVALID_NAMESPACE.DUPLICATE", "invalid namespace test.default.orders (duplicate)"),
+        (InvalidNamespace::new("test.default.orders").duplicate().into(), "INVALID_NAMESPACE.DUPLICATE", "invalid namespace test.default.orders (duplicate)"),
+        (InvalidNamespace::new("test.default.orders").empty_part().into(), "INVALID_NAMESPACE.EMPTY_PART", "invalid namespace test.default.orders (empty part)"),
+        (InvalidNamespace::new("test.default.orders").empty_part().into(), "INVALID_NAMESPACE.EMPTY_PART", "invalid namespace test.default.orders (empty part)"),
+        (InvalidNamespace::new("test.default.orders").unclosed_quote().into(), "INVALID_NAMESPACE.UNCLOSED_QUOTE", "invalid namespace test.default.orders (unclosed quote)"),
+        (InvalidNamespace::new("test.default.orders").unclosed_quote().into(), "INVALID_NAMESPACE.UNCLOSED_QUOTE", "invalid namespace test.default.orders (unclosed quote)"),
+        (InvalidNamespace::new("test.default.orders").text_after_quote().into(), "INVALID_NAMESPACE.TEXT_AFTER_QUOTE", "invalid namespace test.default.orders (text after quote)"),
+        (InvalidNamespace::new("test.default.orders").text_after_quote().into(), "INVALID_NAMESPACE.TEXT_AFTER_QUOTE", "invalid namespace test.default.orders (text after quote)"),
+        (InvalidNamespace::new("test.default.orders").quote_in_level().into(), "INVALID_NAMESPACE.QUOTE_IN_LEVEL", "invalid namespace test.default.orders (quote in level)"),
+        (InvalidNamespace::new("test.default.orders").quote_in_level().into(), "INVALID_NAMESPACE.QUOTE_IN_LEVEL", "invalid namespace test.default.orders (quote in level)"),
+        (InvalidNameMapping::new("test.default.orders", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_NAME_MAPPING", "invalid name mapping: table test.default.orders: connection reset: retried, gave up"),
+        (InvalidNameMapping::new("test.default.orders", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_NAME_MAPPING", "invalid name mapping: table test.default.orders: connection reset: retried, gave up"),
+        (InvalidNewTableId::new("test.default.orders").into(), "INVALID_NEW_TABLE_ID", "invalid new table test.default.orders id"),
+        (InvalidNewTableId::new("test.default.orders").into(), "INVALID_NEW_TABLE_ID", "invalid new table test.default.orders id"),
+        (InvalidOrcArguments::new("select 1").into(), "INVALID_ORC_ARGUMENTS", "invalid orc arguments: statement select 1"),
+        (InvalidOrcArguments::new("select 1").into(), "INVALID_ORC_ARGUMENTS", "invalid orc arguments: statement select 1"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").size(1024_u64).footer(1024_u64).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_PARQUET_FILE", "invalid parquet file: path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").into(), "INVALID_PARQUET_FILE", "invalid parquet file: path s3://lake/t/f.parquet"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").size(1024_u64).footer(1024_u64).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).too_small().into(), "INVALID_PARQUET_FILE.TOO_SMALL", "invalid parquet file (too small): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").too_small().into(), "INVALID_PARQUET_FILE.TOO_SMALL", "invalid parquet file (too small): path s3://lake/t/f.parquet"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").size(1024_u64).footer(1024_u64).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).no_footer().into(), "INVALID_PARQUET_FILE.NO_FOOTER", "invalid parquet file (no footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").no_footer().into(), "INVALID_PARQUET_FILE.NO_FOOTER", "invalid parquet file (no footer): path s3://lake/t/f.parquet"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").size(1024_u64).footer(1024_u64).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).footer_too_large().into(), "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE", "invalid parquet file (footer too large): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").footer_too_large().into(), "INVALID_PARQUET_FILE.FOOTER_TOO_LARGE", "invalid parquet file (footer too large): path s3://lake/t/f.parquet"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").size(1024_u64).footer(1024_u64).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed_footer().into(), "INVALID_PARQUET_FILE.MALFORMED_FOOTER", "invalid parquet file (malformed footer): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").malformed_footer().into(), "INVALID_PARQUET_FILE.MALFORMED_FOOTER", "invalid parquet file (malformed footer): path s3://lake/t/f.parquet"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").size(1024_u64).footer(1024_u64).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_schema().into(), "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA", "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet, size 1024, footer 1024: connection reset: retried, gave up"),
+        (InvalidParquetFile::new("s3://lake/t/f.parquet").unsupported_schema().into(), "INVALID_PARQUET_FILE.UNSUPPORTED_SCHEMA", "invalid parquet file (unsupported schema): path s3://lake/t/f.parquet"),
+        (InvalidPartitionField::new().partition_field("amount").column("amount").r#type("decimal(10,2)").partition_spec(3).into(), "INVALID_PARTITION_FIELD", "invalid partition field: partition field amount, column amount, type decimal(10,2), partition spec 3"),
+        (InvalidPartitionField::new().into(), "INVALID_PARTITION_FIELD", "invalid partition field"),
+        (InvalidPartitionField::new().partition_field("amount").column("amount").r#type("decimal(10,2)").partition_spec(3).source_not_primitive().into(), "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE", "invalid partition field (source not primitive): partition field amount, column amount, type decimal(10,2), partition spec 3"),
+        (InvalidPartitionField::new().source_not_primitive().into(), "INVALID_PARTITION_FIELD.SOURCE_NOT_PRIMITIVE", "invalid partition field (source not primitive)"),
+        (InvalidPartitionField::new().partition_field("amount").column("amount").r#type("decimal(10,2)").partition_spec(3).transform_type_mismatch().into(), "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH", "invalid partition field (transform type mismatch): partition field amount, column amount, type decimal(10,2), partition spec 3"),
+        (InvalidPartitionField::new().transform_type_mismatch().into(), "INVALID_PARTITION_FIELD.TRANSFORM_TYPE_MISMATCH", "invalid partition field (transform type mismatch)"),
+        (InvalidPartitionFieldSyntax::new().partition_field("amount").part("amount").found("select 1").expected("x, y: z").function("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_PARTITION_FIELD_SYNTAX", "invalid partition field syntax: partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up"),
+        (InvalidPartitionFieldSyntax::new().into(), "INVALID_PARTITION_FIELD_SYNTAX", "invalid partition field syntax"),
+        (InvalidPartitionFieldSyntax::new().partition_field("amount").part("amount").found("select 1").expected("x, y: z").function("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).expected_name().into(), "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME", "invalid partition field syntax (expected name): partition field amount, part amount, found select 1, expected x, y: z, function amount: connection reset: retried, gave up"),
+        (InvalidPartitionFieldSyntax::new().expected_name().into(), "INVALID_PARTITION_FIELD_SYNTAX.EXPECTED_NAME", "invalid partition field syntax (expected name)"),
+        (InvalidPartitionTransform::new("amount").value("x, y: z").into(), "INVALID_PARTITION_TRANSFORM", "invalid partition transform: partition field amount, value x, y: z"),
+        (InvalidPartitionTransform::new("amount").into(), "INVALID_PARTITION_TRANSFORM", "invalid partition transform: partition field amount"),
+        (InvalidPipelineName::new("amount").into(), "INVALID_PIPELINE_NAME", "invalid pipeline amount name"),
+        (InvalidPipelineName::new("amount").into(), "INVALID_PIPELINE_NAME", "invalid pipeline amount name"),
+        (InvalidPipelineOption::new("amount").option("amount").value("x, y: z").into(), "INVALID_PIPELINE_OPTION", "invalid pipeline amount option: option amount, value x, y: z"),
+        (InvalidPipelineOption::new("amount").into(), "INVALID_PIPELINE_OPTION", "invalid pipeline amount option"),
+        (InvalidPipelineOption::new("amount").option("amount").value("x, y: z").not_found().into(), "INVALID_PIPELINE_OPTION.NOT_FOUND", "invalid pipeline amount option (not found): option amount, value x, y: z"),
+        (InvalidPipelineOption::new("amount").not_found().into(), "INVALID_PIPELINE_OPTION.NOT_FOUND", "invalid pipeline amount option (not found)"),
+        (InvalidPipelineOption::new("amount").option("amount").value("x, y: z").invalid_value().into(), "INVALID_PIPELINE_OPTION.INVALID_VALUE", "invalid pipeline amount option (invalid value): option amount, value x, y: z"),
+        (InvalidPipelineOption::new("amount").invalid_value().into(), "INVALID_PIPELINE_OPTION.INVALID_VALUE", "invalid pipeline amount option (invalid value)"),
+        (InvalidQuery::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_QUERY", "invalid query: connection reset: retried, gave up"),
         (InvalidQuery::new().into(), "INVALID_QUERY", "invalid query"),
-        (
-            InvalidRefName::new("main").into(),
-            "INVALID_REF_NAME",
-            "invalid ref main name",
-        ),
-        (
-            InvalidRefName::new("main").into(),
-            "INVALID_REF_NAME",
-            "invalid ref main name",
-        ),
-        (
-            InvalidRefName::new("main").core().into(),
-            "INVALID_REF_NAME.CORE",
-            "invalid ref main name (core)",
-        ),
-        (
-            InvalidRefName::new("main").core().into(),
-            "INVALID_REF_NAME.CORE",
-            "invalid ref main name (core)",
-        ),
-        (
-            InvalidRefStart::new("main").point("main@42").from("x, y: z").into(),
-            "INVALID_REF_START",
-            "invalid ref main start: point main@42, from x, y: z",
-        ),
-        (
-            InvalidRefStart::new("main").into(),
-            "INVALID_REF_START",
-            "invalid ref main start",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z")
-                .expected("x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "INVALID_REGISTER_FIELD_ID",
-            "invalid register field id: column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z").into(),
-            "INVALID_REGISTER_FIELD_ID",
-            "invalid register field id: column amount, value x, y: z",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z")
-                .expected("x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .column_conflict()
-                .into(),
-            "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT",
-            "invalid register field id (column conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z")
-                .column_conflict()
-                .into(),
-            "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT",
-            "invalid register field id (column conflict): column amount, value x, y: z",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z")
-                .expected("x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .id_conflict()
-                .into(),
-            "INVALID_REGISTER_FIELD_ID.ID_CONFLICT",
-            "invalid register field id (id conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z").id_conflict().into(),
-            "INVALID_REGISTER_FIELD_ID.ID_CONFLICT",
-            "invalid register field id (id conflict): column amount, value x, y: z",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z")
-                .expected("x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .name_mismatch()
-                .into(),
-            "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH",
-            "invalid register field id (name mismatch): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidRegisterFieldId::new("amount", "x, y: z").name_mismatch().into(),
-            "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH",
-            "invalid register field id (name mismatch): column amount, value x, y: z",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .into(),
-            "INVALID_REGISTER_PARTITION_FIELD",
-            "invalid register partition field amount: column amount, type decimal(10,2), value x, y: z",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount").into(),
-            "INVALID_REGISTER_PARTITION_FIELD",
-            "invalid register partition field amount",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .malformed()
-                .into(),
-            "INVALID_REGISTER_PARTITION_FIELD.MALFORMED",
-            "invalid register partition field amount (malformed): column amount, type decimal(10,2), value x, y: z",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount").malformed().into(),
-            "INVALID_REGISTER_PARTITION_FIELD.MALFORMED",
-            "invalid register partition field amount (malformed)",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .depth_mismatch()
-                .into(),
-            "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
-            "invalid register partition field amount (depth mismatch): column amount, type decimal(10,2), value x, y: z",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount").depth_mismatch().into(),
-            "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH",
-            "invalid register partition field amount (depth mismatch)",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .value("x, y: z")
-                .unsupported_type()
-                .into(),
-            "INVALID_REGISTER_PARTITION_FIELD.UNSUPPORTED_TYPE",
-            "invalid register partition field amount (unsupported type): column amount, type decimal(10,2), value x, y: z",
-        ),
-        (
-            InvalidRegisterPartitionField::new("amount").unsupported_type().into(),
-            "INVALID_REGISTER_PARTITION_FIELD.UNSUPPORTED_TYPE",
-            "invalid register partition field amount (unsupported type)",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE",
-            "invalid register schema test.default.orders source: value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE",
-            "invalid register schema test.default.orders source: value x, y: z",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .files_at_root()
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT",
-            "invalid register schema test.default.orders source (files at root): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .files_at_root()
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT",
-            "invalid register schema test.default.orders source (files at root): value x, y: z",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .partitioned()
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED",
-            "invalid register schema test.default.orders source (partitioned): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .partitioned()
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED",
-            "invalid register schema test.default.orders source (partitioned): value x, y: z",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .path("s3://lake/t/f.parquet")
-                .expected("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .hive_database()
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE",
-            "invalid register schema test.default.orders source (hive database): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z")
-                .hive_database()
-                .into(),
-            "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE",
-            "invalid register schema test.default.orders source (hive database): value x, y: z",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1").clause("select 1").into(),
-            "INVALID_REGISTER_SYNTAX",
-            "invalid register syntax: statement select 1, clause select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1").into(),
-            "INVALID_REGISTER_SYNTAX",
-            "invalid register syntax: statement select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1")
-                .clause("select 1")
-                .unexpected_clause()
-                .into(),
-            "INVALID_REGISTER_SYNTAX.UNEXPECTED_CLAUSE",
-            "invalid register syntax (unexpected clause): statement select 1, clause select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1").unexpected_clause().into(),
-            "INVALID_REGISTER_SYNTAX.UNEXPECTED_CLAUSE",
-            "invalid register syntax (unexpected clause): statement select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1")
-                .clause("select 1")
-                .duplicate_clause()
-                .into(),
-            "INVALID_REGISTER_SYNTAX.DUPLICATE_CLAUSE",
-            "invalid register syntax (duplicate clause): statement select 1, clause select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1").duplicate_clause().into(),
-            "INVALID_REGISTER_SYNTAX.DUPLICATE_CLAUSE",
-            "invalid register syntax (duplicate clause): statement select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1")
-                .clause("select 1")
-                .missing_from()
-                .into(),
-            "INVALID_REGISTER_SYNTAX.MISSING_FROM",
-            "invalid register syntax (missing from): statement select 1, clause select 1",
-        ),
-        (
-            InvalidRegisterSyntax::new("select 1").missing_from().into(),
-            "INVALID_REGISTER_SYNTAX.MISSING_FROM",
-            "invalid register syntax (missing from): statement select 1",
-        ),
-        (
-            InvalidReplaceCommit::new()
-                .commit(42)
-                .table("test.default.orders")
-                .expected("x, y: z")
-                .value("x, y: z")
-                .problems(["a", "b"])
-                .into(),
-            "INVALID_REPLACE_COMMIT",
-            "invalid replace commit: commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
-        ),
-        (
-            InvalidReplaceCommit::new().into(),
-            "INVALID_REPLACE_COMMIT",
-            "invalid replace commit",
-        ),
-        (
-            InvalidReplaceCommit::new()
-                .commit(42)
-                .table("test.default.orders")
-                .expected("x, y: z")
-                .value("x, y: z")
-                .problems(["a", "b"])
-                .unexpected_changes()
-                .into(),
-            "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES",
-            "invalid replace commit (unexpected changes): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
-        ),
-        (
-            InvalidReplaceCommit::new().unexpected_changes().into(),
-            "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES",
-            "invalid replace commit (unexpected changes)",
-        ),
-        (
-            InvalidReplaceCommit::new()
-                .commit(42)
-                .table("test.default.orders")
-                .expected("x, y: z")
-                .value("x, y: z")
-                .problems(["a", "b"])
-                .row_count_mismatch()
-                .into(),
-            "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH",
-            "invalid replace commit (row count mismatch): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b",
-        ),
-        (
-            InvalidReplaceCommit::new().row_count_mismatch().into(),
-            "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH",
-            "invalid replace commit (row count mismatch)",
-        ),
-        (
-            InvalidRetentionScope::new()
-                .retention(std::time::Duration::from_secs(30))
-                .into(),
-            "INVALID_RETENTION_SCOPE",
-            "invalid retention scope: retention 30s",
-        ),
-        (
-            InvalidRetentionScope::new().into(),
-            "INVALID_RETENTION_SCOPE",
-            "invalid retention scope",
-        ),
-        (
-            InvalidRetentionScope::new()
-                .retention(std::time::Duration::from_secs(30))
-                .missing_criterion()
-                .into(),
-            "INVALID_RETENTION_SCOPE.MISSING_CRITERION",
-            "invalid retention scope (missing criterion): retention 30s",
-        ),
-        (
-            InvalidRetentionScope::new().missing_criterion().into(),
-            "INVALID_RETENTION_SCOPE.MISSING_CRITERION",
-            "invalid retention scope (missing criterion)",
-        ),
-        (
-            InvalidRetentionScope::new()
-                .retention(std::time::Duration::from_secs(30))
-                .missing_ref()
-                .into(),
-            "INVALID_RETENTION_SCOPE.MISSING_REF",
-            "invalid retention scope (missing ref): retention 30s",
-        ),
-        (
-            InvalidRetentionScope::new().missing_ref().into(),
-            "INVALID_RETENTION_SCOPE.MISSING_REF",
-            "invalid retention scope (missing ref)",
-        ),
-        (
-            InvalidSessionOptionValue::new("amount", "x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_SESSION_OPTION_VALUE",
-            "invalid session option amount value: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidSessionOptionValue::new("amount", "x, y: z").into(),
-            "INVALID_SESSION_OPTION_VALUE",
-            "invalid session option amount value: value x, y: z",
-        ),
-        (
-            InvalidSessionOptionValue::new("amount", "x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unsupported_value()
-                .into(),
-            "INVALID_SESSION_OPTION_VALUE.UNSUPPORTED_VALUE",
-            "invalid session option amount value (unsupported value): value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidSessionOptionValue::new("amount", "x, y: z")
-                .unsupported_value()
-                .into(),
-            "INVALID_SESSION_OPTION_VALUE.UNSUPPORTED_VALUE",
-            "invalid session option amount value (unsupported value): value x, y: z",
-        ),
-        (
-            InvalidSessionOptionValue::new("amount", "x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .version_out_of_range()
-                .into(),
-            "INVALID_SESSION_OPTION_VALUE.VERSION_OUT_OF_RANGE",
-            "invalid session option amount value (version out of range): value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidSessionOptionValue::new("amount", "x, y: z")
-                .version_out_of_range()
-                .into(),
-            "INVALID_SESSION_OPTION_VALUE.VERSION_OUT_OF_RANGE",
-            "invalid session option amount value (version out of range): value x, y: z",
-        ),
-        (
-            InvalidSortOrder::new(3).field("amount").into(),
-            "INVALID_SORT_ORDER",
-            "invalid sort order 3: field amount",
-        ),
-        (
-            InvalidSortOrder::new(3).into(),
-            "INVALID_SORT_ORDER",
-            "invalid sort order 3",
-        ),
-        (
-            InvalidStatementParameter::new()
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_STATEMENT_PARAMETER",
-            "invalid statement parameter: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            InvalidStatementParameter::new().into(),
-            "INVALID_STATEMENT_PARAMETER",
-            "invalid statement parameter",
-        ),
-        (
-            InvalidStatementSyntax::new()
-                .statement("select 1")
-                .clause("select 1")
-                .expected("x, y: z")
-                .kind("amount")
-                .key(["a", "b"])
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "INVALID_STATEMENT_SYNTAX",
-            "invalid statement syntax: statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
-        ),
-        (
-            InvalidStatementSyntax::new().into(),
-            "INVALID_STATEMENT_SYNTAX",
-            "invalid statement syntax",
-        ),
-        (
-            InvalidStatementSyntax::new()
-                .statement("select 1")
-                .clause("select 1")
-                .expected("x, y: z")
-                .kind("amount")
-                .key(["a", "b"])
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .pipeline()
-                .into(),
-            "INVALID_STATEMENT_SYNTAX.PIPELINE",
-            "invalid statement syntax (pipeline): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
-        ),
-        (
-            InvalidStatementSyntax::new().pipeline().into(),
-            "INVALID_STATEMENT_SYNTAX.PIPELINE",
-            "invalid statement syntax (pipeline)",
-        ),
-        (
-            InvalidStatementSyntax::new()
-                .statement("select 1")
-                .clause("select 1")
-                .expected("x, y: z")
-                .kind("amount")
-                .key(["a", "b"])
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .pipeline_verb()
-                .into(),
-            "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB",
-            "invalid statement syntax (pipeline verb): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
-        ),
-        (
-            InvalidStatementSyntax::new().pipeline_verb().into(),
-            "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB",
-            "invalid statement syntax (pipeline verb)",
-        ),
-        (
-            InvalidStatementSyntax::new()
-                .statement("select 1")
-                .clause("select 1")
-                .expected("x, y: z")
-                .kind("amount")
-                .key(["a", "b"])
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .pipeline_options()
-                .into(),
-            "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
-            "invalid statement syntax (pipeline options): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
-        ),
-        (
-            InvalidStatementSyntax::new().pipeline_options().into(),
-            "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS",
-            "invalid statement syntax (pipeline options)",
-        ),
-        (
-            InvalidStatementSyntax::new()
-                .statement("select 1")
-                .clause("select 1")
-                .expected("x, y: z")
-                .kind("amount")
-                .key(["a", "b"])
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_option_value()
-                .into(),
-            "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
-            "invalid statement syntax (missing option value): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up",
-        ),
-        (
-            InvalidStatementSyntax::new().missing_option_value().into(),
-            "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE",
-            "invalid statement syntax (missing option value)",
-        ),
-        (
-            InvalidTablePath::new("s3://lake/t/f.parquet").into(),
-            "INVALID_TABLE_PATH",
-            "invalid table path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidTablePath::new("s3://lake/t/f.parquet").into(),
-            "INVALID_TABLE_PATH",
-            "invalid table path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidTypeParameter::new("decimal(10,2)", "x, y: z").into(),
-            "INVALID_TYPE_PARAMETER",
-            "invalid type decimal(10,2) parameter: value x, y: z",
-        ),
-        (
-            InvalidTypeParameter::new("decimal(10,2)", "x, y: z").into(),
-            "INVALID_TYPE_PARAMETER",
-            "invalid type decimal(10,2) parameter: value x, y: z",
-        ),
-        (
-            InvalidTypeParameter::new("decimal(10,2)", "x, y: z")
-                .decimal_precision()
-                .into(),
-            "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION",
-            "invalid type decimal(10,2) parameter (decimal precision): value x, y: z",
-        ),
-        (
-            InvalidTypeParameter::new("decimal(10,2)", "x, y: z")
-                .decimal_precision()
-                .into(),
-            "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION",
-            "invalid type decimal(10,2) parameter (decimal precision): value x, y: z",
-        ),
-        (
-            InvalidTypeParameter::new("decimal(10,2)", "x, y: z")
-                .fixed_length()
-                .into(),
-            "INVALID_TYPE_PARAMETER.FIXED_LENGTH",
-            "invalid type decimal(10,2) parameter (fixed length): value x, y: z",
-        ),
-        (
-            InvalidTypeParameter::new("decimal(10,2)", "x, y: z")
-                .fixed_length()
-                .into(),
-            "INVALID_TYPE_PARAMETER.FIXED_LENGTH",
-            "invalid type decimal(10,2) parameter (fixed length): value x, y: z",
-        ),
-        (
-            InvalidUiToken::new().count(3).into(),
-            "INVALID_UI_TOKEN",
-            "invalid ui token: count 3",
-        ),
+        (InvalidRefName::new("main").into(), "INVALID_REF_NAME", "invalid ref main name"),
+        (InvalidRefName::new("main").into(), "INVALID_REF_NAME", "invalid ref main name"),
+        (InvalidRefName::new("main").core().into(), "INVALID_REF_NAME.CORE", "invalid ref main name (core)"),
+        (InvalidRefName::new("main").core().into(), "INVALID_REF_NAME.CORE", "invalid ref main name (core)"),
+        (InvalidRefStart::new("main").point("main@42").from("x, y: z").into(), "INVALID_REF_START", "invalid ref main start: point main@42, from x, y: z"),
+        (InvalidRefStart::new("main").into(), "INVALID_REF_START", "invalid ref main start"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").expected("x, y: z").path("s3://lake/t/f.parquet").into(), "INVALID_REGISTER_FIELD_ID", "invalid register field id: column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").into(), "INVALID_REGISTER_FIELD_ID", "invalid register field id: column amount, value x, y: z"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").expected("x, y: z").path("s3://lake/t/f.parquet").column_conflict().into(), "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT", "invalid register field id (column conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").column_conflict().into(), "INVALID_REGISTER_FIELD_ID.COLUMN_CONFLICT", "invalid register field id (column conflict): column amount, value x, y: z"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").expected("x, y: z").path("s3://lake/t/f.parquet").id_conflict().into(), "INVALID_REGISTER_FIELD_ID.ID_CONFLICT", "invalid register field id (id conflict): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").id_conflict().into(), "INVALID_REGISTER_FIELD_ID.ID_CONFLICT", "invalid register field id (id conflict): column amount, value x, y: z"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").expected("x, y: z").path("s3://lake/t/f.parquet").name_mismatch().into(), "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH", "invalid register field id (name mismatch): column amount, value x, y: z, expected x, y: z, path s3://lake/t/f.parquet"),
+        (InvalidRegisterFieldId::new("amount", "x, y: z").name_mismatch().into(), "INVALID_REGISTER_FIELD_ID.NAME_MISMATCH", "invalid register field id (name mismatch): column amount, value x, y: z"),
+        (InvalidRegisterPartitionField::new("amount").column("amount").r#type("decimal(10,2)").value("x, y: z").into(), "INVALID_REGISTER_PARTITION_FIELD", "invalid register partition field amount: column amount, type decimal(10,2), value x, y: z"),
+        (InvalidRegisterPartitionField::new("amount").into(), "INVALID_REGISTER_PARTITION_FIELD", "invalid register partition field amount"),
+        (InvalidRegisterPartitionField::new("amount").column("amount").r#type("decimal(10,2)").value("x, y: z").malformed().into(), "INVALID_REGISTER_PARTITION_FIELD.MALFORMED", "invalid register partition field amount (malformed): column amount, type decimal(10,2), value x, y: z"),
+        (InvalidRegisterPartitionField::new("amount").malformed().into(), "INVALID_REGISTER_PARTITION_FIELD.MALFORMED", "invalid register partition field amount (malformed)"),
+        (InvalidRegisterPartitionField::new("amount").column("amount").r#type("decimal(10,2)").value("x, y: z").depth_mismatch().into(), "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH", "invalid register partition field amount (depth mismatch): column amount, type decimal(10,2), value x, y: z"),
+        (InvalidRegisterPartitionField::new("amount").depth_mismatch().into(), "INVALID_REGISTER_PARTITION_FIELD.DEPTH_MISMATCH", "invalid register partition field amount (depth mismatch)"),
+        (InvalidRegisterPartitionField::new("amount").column("amount").r#type("decimal(10,2)").value("x, y: z").unsupported_type().into(), "INVALID_REGISTER_PARTITION_FIELD.UNSUPPORTED_TYPE", "invalid register partition field amount (unsupported type): column amount, type decimal(10,2), value x, y: z"),
+        (InvalidRegisterPartitionField::new("amount").unsupported_type().into(), "INVALID_REGISTER_PARTITION_FIELD.UNSUPPORTED_TYPE", "invalid register partition field amount (unsupported type)"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").path("s3://lake/t/f.parquet").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_REGISTER_SCHEMA_SOURCE", "invalid register schema test.default.orders source: value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").into(), "INVALID_REGISTER_SCHEMA_SOURCE", "invalid register schema test.default.orders source: value x, y: z"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").path("s3://lake/t/f.parquet").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).files_at_root().into(), "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT", "invalid register schema test.default.orders source (files at root): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").files_at_root().into(), "INVALID_REGISTER_SCHEMA_SOURCE.FILES_AT_ROOT", "invalid register schema test.default.orders source (files at root): value x, y: z"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").path("s3://lake/t/f.parquet").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).partitioned().into(), "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED", "invalid register schema test.default.orders source (partitioned): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").partitioned().into(), "INVALID_REGISTER_SCHEMA_SOURCE.PARTITIONED", "invalid register schema test.default.orders source (partitioned): value x, y: z"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").path("s3://lake/t/f.parquet").expected("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).hive_database().into(), "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE", "invalid register schema test.default.orders source (hive database): value x, y: z, path s3://lake/t/f.parquet, expected x, y: z: connection reset: retried, gave up"),
+        (InvalidRegisterSchemaSource::new("test.default.orders", "x, y: z").hive_database().into(), "INVALID_REGISTER_SCHEMA_SOURCE.HIVE_DATABASE", "invalid register schema test.default.orders source (hive database): value x, y: z"),
+        (InvalidRegisterSyntax::new("select 1").clause("select 1").into(), "INVALID_REGISTER_SYNTAX", "invalid register syntax: statement select 1, clause select 1"),
+        (InvalidRegisterSyntax::new("select 1").into(), "INVALID_REGISTER_SYNTAX", "invalid register syntax: statement select 1"),
+        (InvalidRegisterSyntax::new("select 1").clause("select 1").unexpected_clause().into(), "INVALID_REGISTER_SYNTAX.UNEXPECTED_CLAUSE", "invalid register syntax (unexpected clause): statement select 1, clause select 1"),
+        (InvalidRegisterSyntax::new("select 1").unexpected_clause().into(), "INVALID_REGISTER_SYNTAX.UNEXPECTED_CLAUSE", "invalid register syntax (unexpected clause): statement select 1"),
+        (InvalidRegisterSyntax::new("select 1").clause("select 1").duplicate_clause().into(), "INVALID_REGISTER_SYNTAX.DUPLICATE_CLAUSE", "invalid register syntax (duplicate clause): statement select 1, clause select 1"),
+        (InvalidRegisterSyntax::new("select 1").duplicate_clause().into(), "INVALID_REGISTER_SYNTAX.DUPLICATE_CLAUSE", "invalid register syntax (duplicate clause): statement select 1"),
+        (InvalidRegisterSyntax::new("select 1").clause("select 1").missing_from().into(), "INVALID_REGISTER_SYNTAX.MISSING_FROM", "invalid register syntax (missing from): statement select 1, clause select 1"),
+        (InvalidRegisterSyntax::new("select 1").missing_from().into(), "INVALID_REGISTER_SYNTAX.MISSING_FROM", "invalid register syntax (missing from): statement select 1"),
+        (InvalidRemotePathUrl::new("amount", "https://engine.example:8443").into(), "INVALID_REMOTE_PATH_URL", "invalid remote path amount url: url https://engine.example:8443"),
+        (InvalidRemotePathUrl::new("amount", "https://engine.example:8443").into(), "INVALID_REMOTE_PATH_URL", "invalid remote path amount url: url https://engine.example:8443"),
+        (InvalidReplaceCommit::new().commit(42).table("test.default.orders").expected("x, y: z").value("x, y: z").problems(["a", "b"]).into(), "INVALID_REPLACE_COMMIT", "invalid replace commit: commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b"),
+        (InvalidReplaceCommit::new().into(), "INVALID_REPLACE_COMMIT", "invalid replace commit"),
+        (InvalidReplaceCommit::new().commit(42).table("test.default.orders").expected("x, y: z").value("x, y: z").problems(["a", "b"]).unexpected_changes().into(), "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES", "invalid replace commit (unexpected changes): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b"),
+        (InvalidReplaceCommit::new().unexpected_changes().into(), "INVALID_REPLACE_COMMIT.UNEXPECTED_CHANGES", "invalid replace commit (unexpected changes)"),
+        (InvalidReplaceCommit::new().commit(42).table("test.default.orders").expected("x, y: z").value("x, y: z").problems(["a", "b"]).row_count_mismatch().into(), "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH", "invalid replace commit (row count mismatch): commit 42, table test.default.orders, expected x, y: z, value x, y: z, problems a, b"),
+        (InvalidReplaceCommit::new().row_count_mismatch().into(), "INVALID_REPLACE_COMMIT.ROW_COUNT_MISMATCH", "invalid replace commit (row count mismatch)"),
+        (InvalidRetentionScope::new().retention(std::time::Duration::from_secs(30)).into(), "INVALID_RETENTION_SCOPE", "invalid retention scope: retention 30s"),
+        (InvalidRetentionScope::new().into(), "INVALID_RETENTION_SCOPE", "invalid retention scope"),
+        (InvalidRetentionScope::new().retention(std::time::Duration::from_secs(30)).missing_criterion().into(), "INVALID_RETENTION_SCOPE.MISSING_CRITERION", "invalid retention scope (missing criterion): retention 30s"),
+        (InvalidRetentionScope::new().missing_criterion().into(), "INVALID_RETENTION_SCOPE.MISSING_CRITERION", "invalid retention scope (missing criterion)"),
+        (InvalidRetentionScope::new().retention(std::time::Duration::from_secs(30)).missing_ref().into(), "INVALID_RETENTION_SCOPE.MISSING_REF", "invalid retention scope (missing ref): retention 30s"),
+        (InvalidRetentionScope::new().missing_ref().into(), "INVALID_RETENTION_SCOPE.MISSING_REF", "invalid retention scope (missing ref)"),
+        (InvalidSessionOptionValue::new("amount", "x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_SESSION_OPTION_VALUE", "invalid session option amount value: value x, y: z: connection reset: retried, gave up"),
+        (InvalidSessionOptionValue::new("amount", "x, y: z").into(), "INVALID_SESSION_OPTION_VALUE", "invalid session option amount value: value x, y: z"),
+        (InvalidSessionOptionValue::new("amount", "x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unsupported_value().into(), "INVALID_SESSION_OPTION_VALUE.UNSUPPORTED_VALUE", "invalid session option amount value (unsupported value): value x, y: z: connection reset: retried, gave up"),
+        (InvalidSessionOptionValue::new("amount", "x, y: z").unsupported_value().into(), "INVALID_SESSION_OPTION_VALUE.UNSUPPORTED_VALUE", "invalid session option amount value (unsupported value): value x, y: z"),
+        (InvalidSessionOptionValue::new("amount", "x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).version_out_of_range().into(), "INVALID_SESSION_OPTION_VALUE.VERSION_OUT_OF_RANGE", "invalid session option amount value (version out of range): value x, y: z: connection reset: retried, gave up"),
+        (InvalidSessionOptionValue::new("amount", "x, y: z").version_out_of_range().into(), "INVALID_SESSION_OPTION_VALUE.VERSION_OUT_OF_RANGE", "invalid session option amount value (version out of range): value x, y: z"),
+        (InvalidSortOrder::new(3).field("amount").into(), "INVALID_SORT_ORDER", "invalid sort order 3: field amount"),
+        (InvalidSortOrder::new(3).into(), "INVALID_SORT_ORDER", "invalid sort order 3"),
+        (InvalidStatementParameter::new().value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_STATEMENT_PARAMETER", "invalid statement parameter: value x, y: z: connection reset: retried, gave up"),
+        (InvalidStatementParameter::new().into(), "INVALID_STATEMENT_PARAMETER", "invalid statement parameter"),
+        (InvalidStatementSyntax::new().statement("select 1").clause("select 1").expected("x, y: z").kind("amount").key(["a", "b"]).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "INVALID_STATEMENT_SYNTAX", "invalid statement syntax: statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up"),
+        (InvalidStatementSyntax::new().into(), "INVALID_STATEMENT_SYNTAX", "invalid statement syntax"),
+        (InvalidStatementSyntax::new().statement("select 1").clause("select 1").expected("x, y: z").kind("amount").key(["a", "b"]).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).pipeline().into(), "INVALID_STATEMENT_SYNTAX.PIPELINE", "invalid statement syntax (pipeline): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up"),
+        (InvalidStatementSyntax::new().pipeline().into(), "INVALID_STATEMENT_SYNTAX.PIPELINE", "invalid statement syntax (pipeline)"),
+        (InvalidStatementSyntax::new().statement("select 1").clause("select 1").expected("x, y: z").kind("amount").key(["a", "b"]).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).pipeline_verb().into(), "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB", "invalid statement syntax (pipeline verb): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up"),
+        (InvalidStatementSyntax::new().pipeline_verb().into(), "INVALID_STATEMENT_SYNTAX.PIPELINE_VERB", "invalid statement syntax (pipeline verb)"),
+        (InvalidStatementSyntax::new().statement("select 1").clause("select 1").expected("x, y: z").kind("amount").key(["a", "b"]).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).pipeline_options().into(), "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS", "invalid statement syntax (pipeline options): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up"),
+        (InvalidStatementSyntax::new().pipeline_options().into(), "INVALID_STATEMENT_SYNTAX.PIPELINE_OPTIONS", "invalid statement syntax (pipeline options)"),
+        (InvalidStatementSyntax::new().statement("select 1").clause("select 1").expected("x, y: z").kind("amount").key(["a", "b"]).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_option_value().into(), "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE", "invalid statement syntax (missing option value): statement select 1, clause select 1, expected x, y: z, kind amount, key a, b: connection reset: retried, gave up"),
+        (InvalidStatementSyntax::new().missing_option_value().into(), "INVALID_STATEMENT_SYNTAX.MISSING_OPTION_VALUE", "invalid statement syntax (missing option value)"),
+        (InvalidTablePath::new("s3://lake/t/f.parquet").into(), "INVALID_TABLE_PATH", "invalid table path s3://lake/t/f.parquet"),
+        (InvalidTablePath::new("s3://lake/t/f.parquet").into(), "INVALID_TABLE_PATH", "invalid table path s3://lake/t/f.parquet"),
+        (InvalidTypeParameter::new("decimal(10,2)", "x, y: z").into(), "INVALID_TYPE_PARAMETER", "invalid type decimal(10,2) parameter: value x, y: z"),
+        (InvalidTypeParameter::new("decimal(10,2)", "x, y: z").into(), "INVALID_TYPE_PARAMETER", "invalid type decimal(10,2) parameter: value x, y: z"),
+        (InvalidTypeParameter::new("decimal(10,2)", "x, y: z").decimal_precision().into(), "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION", "invalid type decimal(10,2) parameter (decimal precision): value x, y: z"),
+        (InvalidTypeParameter::new("decimal(10,2)", "x, y: z").decimal_precision().into(), "INVALID_TYPE_PARAMETER.DECIMAL_PRECISION", "invalid type decimal(10,2) parameter (decimal precision): value x, y: z"),
+        (InvalidTypeParameter::new("decimal(10,2)", "x, y: z").fixed_length().into(), "INVALID_TYPE_PARAMETER.FIXED_LENGTH", "invalid type decimal(10,2) parameter (fixed length): value x, y: z"),
+        (InvalidTypeParameter::new("decimal(10,2)", "x, y: z").fixed_length().into(), "INVALID_TYPE_PARAMETER.FIXED_LENGTH", "invalid type decimal(10,2) parameter (fixed length): value x, y: z"),
+        (InvalidUiToken::new().count(3).into(), "INVALID_UI_TOKEN", "invalid ui token: count 3"),
         (InvalidUiToken::new().into(), "INVALID_UI_TOKEN", "invalid ui token"),
-        (
-            InvalidUiToken::new().count(3).too_short().into(),
-            "INVALID_UI_TOKEN.TOO_SHORT",
-            "invalid ui token (too short): count 3",
-        ),
-        (
-            InvalidUiToken::new().too_short().into(),
-            "INVALID_UI_TOKEN.TOO_SHORT",
-            "invalid ui token (too short)",
-        ),
-        (
-            InvalidUiToken::new().count(3).invalid_characters().into(),
-            "INVALID_UI_TOKEN.INVALID_CHARACTERS",
-            "invalid ui token (invalid characters): count 3",
-        ),
-        (
-            InvalidUiToken::new().invalid_characters().into(),
-            "INVALID_UI_TOKEN.INVALID_CHARACTERS",
-            "invalid ui token (invalid characters)",
-        ),
-        (
-            InvalidUsingSyntax::new("select 1").into(),
-            "INVALID_USING_SYNTAX",
-            "invalid using syntax: statement select 1",
-        ),
-        (
-            InvalidUsingSyntax::new("select 1").into(),
-            "INVALID_USING_SYNTAX",
-            "invalid using syntax: statement select 1",
-        ),
-        (
-            InvalidWarehousePath::new("s3://lake/t/f.parquet").into(),
-            "INVALID_WAREHOUSE_PATH",
-            "invalid warehouse path s3://lake/t/f.parquet",
-        ),
-        (
-            InvalidWarehousePath::new("s3://lake/t/f.parquet").into(),
-            "INVALID_WAREHOUSE_PATH",
-            "invalid warehouse path s3://lake/t/f.parquet",
-        ),
-        (
-            LakeCorrupted::ref_parent_cycle(42).into(),
-            "LAKE_CORRUPTED.REF_PARENT_CYCLE",
-            "lake corrupted (ref parent cycle): seq 42",
-        ),
-        (
-            LakeCorrupted::ref_parent_cycle(42).into(),
-            "LAKE_CORRUPTED.REF_PARENT_CYCLE",
-            "lake corrupted (ref parent cycle): seq 42",
-        ),
-        (
-            LakeFileAlreadyExists::new("s3://lake/t/f.parquet", "s3://lake/t/f.parquet").into(),
-            "LAKE_FILE_ALREADY_EXISTS",
-            "lake file s3://lake/t/f.parquet already exists: file s3://lake/t/f.parquet",
-        ),
-        (
-            LakeFileAlreadyExists::new("s3://lake/t/f.parquet", "s3://lake/t/f.parquet").into(),
-            "LAKE_FILE_ALREADY_EXISTS",
-            "lake file s3://lake/t/f.parquet already exists: file s3://lake/t/f.parquet",
-        ),
-        (
-            LakeFileNotFound::new("s3://lake/t/f.parquet").into(),
-            "LAKE_FILE_NOT_FOUND",
-            "lake file s3://lake/t/f.parquet not found",
-        ),
-        (
-            LakeFileNotFound::new("s3://lake/t/f.parquet").into(),
-            "LAKE_FILE_NOT_FOUND",
-            "lake file s3://lake/t/f.parquet not found",
-        ),
-        (
-            LakeFileParseFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "LAKE_FILE_PARSE_FAILED",
-            "lake file parse failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            LakeFileParseFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "LAKE_FILE_PARSE_FAILED",
-            "lake file parse failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            LakeFileReadFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "LAKE_FILE_READ_FAILED",
-            "lake file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            LakeFileReadFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "LAKE_FILE_READ_FAILED",
-            "lake file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            LakeFileWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .file("s3://lake/t/f.parquet")
-                .into(),
-            "LAKE_FILE_WRITE_FAILED",
-            "lake file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            LakeFileWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "LAKE_FILE_WRITE_FAILED",
-            "lake file write failed: connection reset: retried, gave up",
-        ),
-        (
-            LakeNotFound::new("s3://lake/t/f.parquet")
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "LAKE_NOT_FOUND",
-            "lake s3://lake/t/f.parquet not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            LakeNotFound::new("s3://lake/t/f.parquet").into(),
-            "LAKE_NOT_FOUND",
-            "lake s3://lake/t/f.parquet not found",
-        ),
-        (
-            LakeNotFound::new("s3://lake/t/f.parquet")
-                .path("s3://lake/t/f.parquet")
-                .search()
-                .into(),
-            "LAKE_NOT_FOUND.SEARCH",
-            "lake s3://lake/t/f.parquet not found (search): path s3://lake/t/f.parquet",
-        ),
-        (
-            LakeNotFound::new("s3://lake/t/f.parquet").search().into(),
-            "LAKE_NOT_FOUND.SEARCH",
-            "lake s3://lake/t/f.parquet not found (search)",
-        ),
-        (
-            LakeNotFound::new("s3://lake/t/f.parquet")
-                .path("s3://lake/t/f.parquet")
-                .at_path()
-                .into(),
-            "LAKE_NOT_FOUND.AT_PATH",
-            "lake s3://lake/t/f.parquet not found (at path): path s3://lake/t/f.parquet",
-        ),
-        (
-            LakeNotFound::new("s3://lake/t/f.parquet").at_path().into(),
-            "LAKE_NOT_FOUND.AT_PATH",
-            "lake s3://lake/t/f.parquet not found (at path)",
-        ),
-        (
-            LakeNotOpen::new("s3://lake/t/f.parquet").object("amount").into(),
-            "LAKE_NOT_OPEN",
-            "lake s3://lake/t/f.parquet not open: object amount",
-        ),
-        (
-            LakeNotOpen::new("s3://lake/t/f.parquet").into(),
-            "LAKE_NOT_OPEN",
-            "lake s3://lake/t/f.parquet not open",
-        ),
-        (
-            LakeProcessMismatch::new("x, y: z", "x, y: z").object("amount").into(),
-            "LAKE_PROCESS_MISMATCH",
-            "lake process mismatch: value x, y: z, expected x, y: z, object amount",
-        ),
-        (
-            LakeProcessMismatch::new("x, y: z", "x, y: z").into(),
-            "LAKE_PROCESS_MISMATCH",
-            "lake process mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            LocalEngineNotFound::new("amount").into(),
-            "LOCAL_ENGINE_NOT_FOUND",
-            "local engine amount not found",
-        ),
-        (
-            LocalEngineNotFound::new("amount").into(),
-            "LOCAL_ENGINE_NOT_FOUND",
-            "local engine amount not found",
-        ),
-        (
-            LocalEngineNotFound::new("amount").python_not_found().into(),
-            "LOCAL_ENGINE_NOT_FOUND.PYTHON_NOT_FOUND",
-            "local engine amount not found (python not found)",
-        ),
-        (
-            LocalEngineNotFound::new("amount").python_not_found().into(),
-            "LOCAL_ENGINE_NOT_FOUND.PYTHON_NOT_FOUND",
-            "local engine amount not found (python not found)",
-        ),
-        (
-            LocalEngineNotFound::new("amount").package_not_found().into(),
-            "LOCAL_ENGINE_NOT_FOUND.PACKAGE_NOT_FOUND",
-            "local engine amount not found (package not found)",
-        ),
-        (
-            LocalEngineNotFound::new("amount").package_not_found().into(),
-            "LOCAL_ENGINE_NOT_FOUND.PACKAGE_NOT_FOUND",
-            "local engine amount not found (package not found)",
-        ),
-        (
-            LocalEngineProcessFailed::new(
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "LOCAL_ENGINE_PROCESS_FAILED",
-            "local engine amount process failed: connection reset: retried, gave up",
-        ),
-        (
-            LocalEngineProcessFailed::new(
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "LOCAL_ENGINE_PROCESS_FAILED",
-            "local engine amount process failed: connection reset: retried, gave up",
-        ),
-        (
-            LocalPostgresNotFound::new().lake("s3://lake/t/f.parquet").into(),
-            "LOCAL_POSTGRES_NOT_FOUND",
-            "local postgres not found: lake s3://lake/t/f.parquet",
-        ),
-        (
-            LocalPostgresNotFound::new().into(),
-            "LOCAL_POSTGRES_NOT_FOUND",
-            "local postgres not found",
-        ),
-        (
-            LocalPostgresSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .lake("s3://lake/t/f.parquet")
-                .into(),
-            "LOCAL_POSTGRES_SETUP_FAILED",
-            "local postgres setup failed: lake s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            LocalPostgresSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "LOCAL_POSTGRES_SETUP_FAILED",
-            "local postgres setup failed: connection reset: retried, gave up",
-        ),
-        (
-            MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .value("x, y: z")
-                .into(),
-            "MALFORMED_CONNECTION_STRING_TLS",
-            "malformed connection string tls: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "MALFORMED_CONNECTION_STRING_TLS",
-            "malformed connection string tls: connection reset: retried, gave up",
-        ),
-        (
-            MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .value("x, y: z")
-                .catalog()
-                .into(),
-            "MALFORMED_CONNECTION_STRING_TLS.CATALOG",
-            "malformed connection string tls (catalog): value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .catalog()
-                .into(),
-            "MALFORMED_CONNECTION_STRING_TLS.CATALOG",
-            "malformed connection string tls (catalog): connection reset: retried, gave up",
-        ),
-        (
-            MalformedCursorFile::new("s3://lake/t/f.parquet", "x, y: z").into(),
-            "MALFORMED_CURSOR_FILE",
-            "malformed cursor file: path s3://lake/t/f.parquet, value x, y: z",
-        ),
-        (
-            MalformedCursorFile::new("s3://lake/t/f.parquet", "x, y: z").into(),
-            "MALFORMED_CURSOR_FILE",
-            "malformed cursor file: path s3://lake/t/f.parquet, value x, y: z",
-        ),
-        (
-            MalformedDuration::new("x, y: z").into(),
-            "MALFORMED_DURATION",
-            "malformed duration: value x, y: z",
-        ),
-        (
-            MalformedDuration::new("x, y: z").into(),
-            "MALFORMED_DURATION",
-            "malformed duration: value x, y: z",
-        ),
-        (
-            MalformedPipelineStatement::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "MALFORMED_PIPELINE_STATEMENT",
-            "malformed pipeline statement: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            MalformedPipelineStatement::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "MALFORMED_PIPELINE_STATEMENT",
-            "malformed pipeline statement: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            MalformedPoint::new("x, y: z")
-                .point("main@42")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "MALFORMED_POINT",
-            "malformed point: value x, y: z, point main@42: connection reset: retried, gave up",
-        ),
-        (
-            MalformedPoint::new("x, y: z").into(),
-            "MALFORMED_POINT",
-            "malformed point: value x, y: z",
-        ),
-        (
-            MalformedPoint::new("x, y: z")
-                .point("main@42")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .ref_point()
-                .into(),
-            "MALFORMED_POINT.REF_POINT",
-            "malformed point (ref point): value x, y: z, point main@42: connection reset: retried, gave up",
-        ),
-        (
-            MalformedPoint::new("x, y: z").ref_point().into(),
-            "MALFORMED_POINT.REF_POINT",
-            "malformed point (ref point): value x, y: z",
-        ),
-        (
-            MalformedPoint::new("x, y: z")
-                .point("main@42")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .change_feed_start()
-                .into(),
-            "MALFORMED_POINT.CHANGE_FEED_START",
-            "malformed point (change feed start): value x, y: z, point main@42: connection reset: retried, gave up",
-        ),
-        (
-            MalformedPoint::new("x, y: z").change_feed_start().into(),
-            "MALFORMED_POINT.CHANGE_FEED_START",
-            "malformed point (change feed start): value x, y: z",
-        ),
-        (
-            MalformedUiRequest::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "MALFORMED_UI_REQUEST",
-            "malformed ui request: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            MalformedUiRequest::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "MALFORMED_UI_REQUEST",
-            "malformed ui request: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            MergeCardinalityViolation::new("test.default.orders").into(),
-            "MERGE_CARDINALITY_VIOLATION",
-            "merge cardinality violation: table test.default.orders",
-        ),
-        (
-            MergeCardinalityViolation::new("test.default.orders").into(),
-            "MERGE_CARDINALITY_VIOLATION",
-            "merge cardinality violation: table test.default.orders",
-        ),
-        (
-            MergeCheckRefused::new("amount", "x, y: z").into(),
-            "MERGE_CHECK_REFUSED",
-            "merge check refused: rule amount, reason x, y: z",
-        ),
-        (
-            MergeCheckRefused::new("amount", "x, y: z").into(),
-            "MERGE_CHECK_REFUSED",
-            "merge check refused: rule amount, reason x, y: z",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .scope("amount")
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT",
-            "merge deletion vector s3://lake/t/f.parquet conflict: scope amount",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").into(),
-            "MERGE_DELETION_VECTOR_CONFLICT",
-            "merge deletion vector s3://lake/t/f.parquet conflict",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .scope("amount")
-                .missing_merged_vector()
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT.MISSING_MERGED_VECTOR",
-            "merge deletion vector s3://lake/t/f.parquet conflict (missing merged vector): scope amount",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .missing_merged_vector()
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT.MISSING_MERGED_VECTOR",
-            "merge deletion vector s3://lake/t/f.parquet conflict (missing merged vector)",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .scope("amount")
-                .incomplete_merged_vector()
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT.INCOMPLETE_MERGED_VECTOR",
-            "merge deletion vector s3://lake/t/f.parquet conflict (incomplete merged vector): scope amount",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .incomplete_merged_vector()
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT.INCOMPLETE_MERGED_VECTOR",
-            "merge deletion vector s3://lake/t/f.parquet conflict (incomplete merged vector)",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .scope("amount")
-                .retries_exhausted()
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT.RETRIES_EXHAUSTED",
-            "merge deletion vector s3://lake/t/f.parquet conflict (retries exhausted): scope amount",
-        ),
-        (
-            MergeDeletionVectorConflict::new("s3://lake/t/f.parquet")
-                .retries_exhausted()
-                .into(),
-            "MERGE_DELETION_VECTOR_CONFLICT.RETRIES_EXHAUSTED",
-            "merge deletion vector s3://lake/t/f.parquet conflict (retries exhausted)",
-        ),
-        (
-            MergeFileConflict::new("s3://lake/t/f.parquet").scope("amount").into(),
-            "MERGE_FILE_CONFLICT",
-            "merge file s3://lake/t/f.parquet conflict: scope amount",
-        ),
-        (
-            MergeFileConflict::new("s3://lake/t/f.parquet").into(),
-            "MERGE_FILE_CONFLICT",
-            "merge file s3://lake/t/f.parquet conflict",
-        ),
-        (
-            MergeFileConflict::new("s3://lake/t/f.parquet")
-                .scope("amount")
-                .removed_on_both_sides()
-                .into(),
-            "MERGE_FILE_CONFLICT.REMOVED_ON_BOTH_SIDES",
-            "merge file s3://lake/t/f.parquet conflict (removed on both sides): scope amount",
-        ),
-        (
-            MergeFileConflict::new("s3://lake/t/f.parquet")
-                .removed_on_both_sides()
-                .into(),
-            "MERGE_FILE_CONFLICT.REMOVED_ON_BOTH_SIDES",
-            "merge file s3://lake/t/f.parquet conflict (removed on both sides)",
-        ),
-        (
-            MergeFileConflict::new("s3://lake/t/f.parquet")
-                .scope("amount")
-                .removed_and_deleted()
-                .into(),
-            "MERGE_FILE_CONFLICT.REMOVED_AND_DELETED",
-            "merge file s3://lake/t/f.parquet conflict (removed and deleted): scope amount",
-        ),
-        (
-            MergeFileConflict::new("s3://lake/t/f.parquet")
-                .removed_and_deleted()
-                .into(),
-            "MERGE_FILE_CONFLICT.REMOVED_AND_DELETED",
-            "merge file s3://lake/t/f.parquet conflict (removed and deleted)",
-        ),
-        (
-            MergeNamespaceConflict::new("test.default.orders")
-                .scope("amount")
-                .into(),
-            "MERGE_NAMESPACE_CONFLICT",
-            "merge namespace conflict: schema test.default.orders, scope amount",
-        ),
-        (
-            MergeNamespaceConflict::new("test.default.orders").into(),
-            "MERGE_NAMESPACE_CONFLICT",
-            "merge namespace conflict: schema test.default.orders",
-        ),
-        (
-            MergeNamespaceViolation::new("test.default.orders")
-                .problems(["a", "b"])
-                .scope("amount")
-                .seq(42)
-                .table("test.default.orders")
-                .into(),
-            "MERGE_NAMESPACE_VIOLATION",
-            "merge namespace violation: schema test.default.orders, problems a, b, scope amount, seq 42, table test.default.orders",
-        ),
-        (
-            MergeNamespaceViolation::new("test.default.orders").into(),
-            "MERGE_NAMESPACE_VIOLATION",
-            "merge namespace violation: schema test.default.orders",
-        ),
-        (
-            MergeTableDefinitionConflict::new("test.default.orders")
-                .part("amount")
-                .scope("amount")
-                .into(),
-            "MERGE_TABLE_DEFINITION_CONFLICT",
-            "merge table test.default.orders definition conflict: part amount, scope amount",
-        ),
-        (
-            MergeTableDefinitionConflict::new("test.default.orders").into(),
-            "MERGE_TABLE_DEFINITION_CONFLICT",
-            "merge table test.default.orders definition conflict",
-        ),
-        (
-            MergeTableDropConflict::new("test.default.orders")
-                .path("s3://lake/t/f.parquet")
-                .parent("main")
-                .into(),
-            "MERGE_TABLE_DROP_CONFLICT",
-            "merge table test.default.orders drop conflict: path s3://lake/t/f.parquet, parent main",
-        ),
-        (
-            MergeTableDropConflict::new("test.default.orders").into(),
-            "MERGE_TABLE_DROP_CONFLICT",
-            "merge table test.default.orders drop conflict",
-        ),
-        (
-            MergeTableNameConflict::new("test.default.orders")
-                .scope("amount")
-                .into(),
-            "MERGE_TABLE_NAME_CONFLICT",
-            "merge table test.default.orders name conflict: scope amount",
-        ),
-        (
-            MergeTableNameConflict::new("test.default.orders").into(),
-            "MERGE_TABLE_NAME_CONFLICT",
-            "merge table test.default.orders name conflict",
-        ),
-        (
-            MergeTableViolation::new("test.default.orders", ["a", "b"])
-                .scope("amount")
-                .into(),
-            "MERGE_TABLE_VIOLATION",
-            "merge table test.default.orders violation: problems a, b, scope amount",
-        ),
-        (
-            MergeTableViolation::new("test.default.orders", ["a", "b"]).into(),
-            "MERGE_TABLE_VIOLATION",
-            "merge table test.default.orders violation: problems a, b",
-        ),
-        (
-            MissingColumnDefault::new("test.default.orders")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .into(),
-            "MISSING_COLUMN_DEFAULT",
-            "missing column default: table test.default.orders, column amount, type decimal(10,2)",
-        ),
-        (
-            MissingColumnDefault::new("test.default.orders").into(),
-            "MISSING_COLUMN_DEFAULT",
-            "missing column default: table test.default.orders",
-        ),
-        (
-            MissingCsvHeader::new("test.default.orders").into(),
-            "MISSING_CSV_HEADER",
-            "missing csv header: table test.default.orders",
-        ),
-        (
-            MissingCsvHeader::new("test.default.orders").into(),
-            "MISSING_CSV_HEADER",
-            "missing csv header: table test.default.orders",
-        ),
-        (
-            MissingEngineVariable::new("amount")
-                .variable("amount")
-                .usage("amount")
-                .into(),
-            "MISSING_ENGINE_VARIABLE",
-            "missing engine amount variable: variable amount, usage amount",
-        ),
-        (
-            MissingEngineVariable::new("amount").into(),
-            "MISSING_ENGINE_VARIABLE",
-            "missing engine amount variable",
-        ),
-        (
-            MissingIcebergServerStopCredential::new("https://engine.example:8443")
-                .variable("amount")
-                .into(),
-            "MISSING_ICEBERG_SERVER_STOP_CREDENTIAL",
-            "missing iceberg server https://engine.example:8443 stop credential: variable amount",
-        ),
-        (
-            MissingIcebergServerStopCredential::new("https://engine.example:8443").into(),
-            "MISSING_ICEBERG_SERVER_STOP_CREDENTIAL",
-            "missing iceberg server https://engine.example:8443 stop credential",
-        ),
-        (
-            MissingPipelineStatement::new("amount").into(),
-            "MISSING_PIPELINE_STATEMENT",
-            "missing pipeline amount statement",
-        ),
-        (
-            MissingPipelineStatement::new("amount").into(),
-            "MISSING_PIPELINE_STATEMENT",
-            "missing pipeline amount statement",
-        ),
-        (
-            MissingRegisterSource::new("test.default.orders", "main").into(),
-            "MISSING_REGISTER_SOURCE",
-            "missing register source: table test.default.orders, ref main",
-        ),
-        (
-            MissingRegisterSource::new("test.default.orders", "main").into(),
-            "MISSING_REGISTER_SOURCE",
-            "missing register source: table test.default.orders, ref main",
-        ),
-        (
-            MissingRegisterSource::new("test.default.orders", "main")
-                .table_not_found()
-                .into(),
-            "MISSING_REGISTER_SOURCE.TABLE_NOT_FOUND",
-            "missing register source (table not found): table test.default.orders, ref main",
-        ),
-        (
-            MissingRegisterSource::new("test.default.orders", "main")
-                .table_not_found()
-                .into(),
-            "MISSING_REGISTER_SOURCE.TABLE_NOT_FOUND",
-            "missing register source (table not found): table test.default.orders, ref main",
-        ),
-        (
-            MissingRegisterSource::new("test.default.orders", "main")
-                .no_source()
-                .into(),
-            "MISSING_REGISTER_SOURCE.NO_SOURCE",
-            "missing register source (no source): table test.default.orders, ref main",
-        ),
-        (
-            MissingRegisterSource::new("test.default.orders", "main")
-                .no_source()
-                .into(),
-            "MISSING_REGISTER_SOURCE.NO_SOURCE",
-            "missing register source (no source): table test.default.orders, ref main",
-        ),
-        (
-            MissingRegisterTable::new().r#ref("main").into(),
-            "MISSING_REGISTER_TABLE",
-            "missing register table: ref main",
-        ),
-        (
-            MissingRegisterTable::new().into(),
-            "MISSING_REGISTER_TABLE",
-            "missing register table",
-        ),
-        (
-            MissingRetentionCriterion::new("main").into(),
-            "MISSING_RETENTION_CRITERION",
-            "missing retention criterion: ref main",
-        ),
-        (
-            MissingRetentionCriterion::new("main").into(),
-            "MISSING_RETENTION_CRITERION",
-            "missing retention criterion: ref main",
-        ),
-        (
-            MissingRowKey::new("test.default.orders").into(),
-            "MISSING_ROW_KEY",
-            "missing row key: table test.default.orders",
-        ),
-        (
-            MissingRowKey::new("test.default.orders").into(),
-            "MISSING_ROW_KEY",
-            "missing row key: table test.default.orders",
-        ),
-        (
-            MissingRowPositionColumns::new("test.default.orders")
-                .column("amount")
-                .into(),
-            "MISSING_ROW_POSITION_COLUMNS",
-            "missing row position columns: table test.default.orders, column amount",
-        ),
-        (
-            MissingRowPositionColumns::new("test.default.orders").into(),
-            "MISSING_ROW_POSITION_COLUMNS",
-            "missing row position columns: table test.default.orders",
-        ),
+        (InvalidUiToken::new().count(3).too_short().into(), "INVALID_UI_TOKEN.TOO_SHORT", "invalid ui token (too short): count 3"),
+        (InvalidUiToken::new().too_short().into(), "INVALID_UI_TOKEN.TOO_SHORT", "invalid ui token (too short)"),
+        (InvalidUiToken::new().count(3).invalid_characters().into(), "INVALID_UI_TOKEN.INVALID_CHARACTERS", "invalid ui token (invalid characters): count 3"),
+        (InvalidUiToken::new().invalid_characters().into(), "INVALID_UI_TOKEN.INVALID_CHARACTERS", "invalid ui token (invalid characters)"),
+        (InvalidUsingSyntax::new("select 1").into(), "INVALID_USING_SYNTAX", "invalid using syntax: statement select 1"),
+        (InvalidUsingSyntax::new("select 1").into(), "INVALID_USING_SYNTAX", "invalid using syntax: statement select 1"),
+        (InvalidWarehousePath::new("s3://lake/t/f.parquet").into(), "INVALID_WAREHOUSE_PATH", "invalid warehouse path s3://lake/t/f.parquet"),
+        (InvalidWarehousePath::new("s3://lake/t/f.parquet").into(), "INVALID_WAREHOUSE_PATH", "invalid warehouse path s3://lake/t/f.parquet"),
+        (LakeCorrupted::ref_parent_cycle(42).into(), "LAKE_CORRUPTED.REF_PARENT_CYCLE", "lake corrupted (ref parent cycle): seq 42"),
+        (LakeCorrupted::ref_parent_cycle(42).into(), "LAKE_CORRUPTED.REF_PARENT_CYCLE", "lake corrupted (ref parent cycle): seq 42"),
+        (LakeFileAlreadyExists::new("s3://lake/t/f.parquet", "s3://lake/t/f.parquet").into(), "LAKE_FILE_ALREADY_EXISTS", "lake file s3://lake/t/f.parquet already exists: file s3://lake/t/f.parquet"),
+        (LakeFileAlreadyExists::new("s3://lake/t/f.parquet", "s3://lake/t/f.parquet").into(), "LAKE_FILE_ALREADY_EXISTS", "lake file s3://lake/t/f.parquet already exists: file s3://lake/t/f.parquet"),
+        (LakeFileNotFound::new("s3://lake/t/f.parquet").into(), "LAKE_FILE_NOT_FOUND", "lake file s3://lake/t/f.parquet not found"),
+        (LakeFileNotFound::new("s3://lake/t/f.parquet").into(), "LAKE_FILE_NOT_FOUND", "lake file s3://lake/t/f.parquet not found"),
+        (LakeFileParseFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LAKE_FILE_PARSE_FAILED", "lake file parse failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (LakeFileParseFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LAKE_FILE_PARSE_FAILED", "lake file parse failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (LakeFileReadFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LAKE_FILE_READ_FAILED", "lake file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (LakeFileReadFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LAKE_FILE_READ_FAILED", "lake file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (LakeFileWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).file("s3://lake/t/f.parquet").into(), "LAKE_FILE_WRITE_FAILED", "lake file write failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (LakeFileWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LAKE_FILE_WRITE_FAILED", "lake file write failed: connection reset: retried, gave up"),
+        (LakeNotFound::new("s3://lake/t/f.parquet").path("s3://lake/t/f.parquet").into(), "LAKE_NOT_FOUND", "lake s3://lake/t/f.parquet not found: path s3://lake/t/f.parquet"),
+        (LakeNotFound::new("s3://lake/t/f.parquet").into(), "LAKE_NOT_FOUND", "lake s3://lake/t/f.parquet not found"),
+        (LakeNotFound::new("s3://lake/t/f.parquet").path("s3://lake/t/f.parquet").search().into(), "LAKE_NOT_FOUND.SEARCH", "lake s3://lake/t/f.parquet not found (search): path s3://lake/t/f.parquet"),
+        (LakeNotFound::new("s3://lake/t/f.parquet").search().into(), "LAKE_NOT_FOUND.SEARCH", "lake s3://lake/t/f.parquet not found (search)"),
+        (LakeNotFound::new("s3://lake/t/f.parquet").path("s3://lake/t/f.parquet").at_path().into(), "LAKE_NOT_FOUND.AT_PATH", "lake s3://lake/t/f.parquet not found (at path): path s3://lake/t/f.parquet"),
+        (LakeNotFound::new("s3://lake/t/f.parquet").at_path().into(), "LAKE_NOT_FOUND.AT_PATH", "lake s3://lake/t/f.parquet not found (at path)"),
+        (LakeNotOpen::new("s3://lake/t/f.parquet").object("amount").into(), "LAKE_NOT_OPEN", "lake s3://lake/t/f.parquet not open: object amount"),
+        (LakeNotOpen::new("s3://lake/t/f.parquet").into(), "LAKE_NOT_OPEN", "lake s3://lake/t/f.parquet not open"),
+        (LakeProcessMismatch::new("x, y: z", "x, y: z").object("amount").into(), "LAKE_PROCESS_MISMATCH", "lake process mismatch: value x, y: z, expected x, y: z, object amount"),
+        (LakeProcessMismatch::new("x, y: z", "x, y: z").into(), "LAKE_PROCESS_MISMATCH", "lake process mismatch: value x, y: z, expected x, y: z"),
+        (LocalEngineNotFound::new("amount").into(), "LOCAL_ENGINE_NOT_FOUND", "local engine amount not found"),
+        (LocalEngineNotFound::new("amount").into(), "LOCAL_ENGINE_NOT_FOUND", "local engine amount not found"),
+        (LocalEngineNotFound::new("amount").python_not_found().into(), "LOCAL_ENGINE_NOT_FOUND.PYTHON_NOT_FOUND", "local engine amount not found (python not found)"),
+        (LocalEngineNotFound::new("amount").python_not_found().into(), "LOCAL_ENGINE_NOT_FOUND.PYTHON_NOT_FOUND", "local engine amount not found (python not found)"),
+        (LocalEngineNotFound::new("amount").package_not_found().into(), "LOCAL_ENGINE_NOT_FOUND.PACKAGE_NOT_FOUND", "local engine amount not found (package not found)"),
+        (LocalEngineNotFound::new("amount").package_not_found().into(), "LOCAL_ENGINE_NOT_FOUND.PACKAGE_NOT_FOUND", "local engine amount not found (package not found)"),
+        (LocalEngineProcessFailed::new("amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LOCAL_ENGINE_PROCESS_FAILED", "local engine amount process failed: connection reset: retried, gave up"),
+        (LocalEngineProcessFailed::new("amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LOCAL_ENGINE_PROCESS_FAILED", "local engine amount process failed: connection reset: retried, gave up"),
+        (LocalPostgresNotFound::new().lake("s3://lake/t/f.parquet").into(), "LOCAL_POSTGRES_NOT_FOUND", "local postgres not found: lake s3://lake/t/f.parquet"),
+        (LocalPostgresNotFound::new().into(), "LOCAL_POSTGRES_NOT_FOUND", "local postgres not found"),
+        (LocalPostgresSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).lake("s3://lake/t/f.parquet").into(), "LOCAL_POSTGRES_SETUP_FAILED", "local postgres setup failed: lake s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (LocalPostgresSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "LOCAL_POSTGRES_SETUP_FAILED", "local postgres setup failed: connection reset: retried, gave up"),
+        (MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).value("x, y: z").into(), "MALFORMED_CONNECTION_STRING_TLS", "malformed connection string tls: value x, y: z: connection reset: retried, gave up"),
+        (MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "MALFORMED_CONNECTION_STRING_TLS", "malformed connection string tls: connection reset: retried, gave up"),
+        (MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).value("x, y: z").catalog().into(), "MALFORMED_CONNECTION_STRING_TLS.CATALOG", "malformed connection string tls (catalog): value x, y: z: connection reset: retried, gave up"),
+        (MalformedConnectionStringTls::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).catalog().into(), "MALFORMED_CONNECTION_STRING_TLS.CATALOG", "malformed connection string tls (catalog): connection reset: retried, gave up"),
+        (MalformedCursorFile::new("s3://lake/t/f.parquet", "x, y: z").into(), "MALFORMED_CURSOR_FILE", "malformed cursor file: path s3://lake/t/f.parquet, value x, y: z"),
+        (MalformedCursorFile::new("s3://lake/t/f.parquet", "x, y: z").into(), "MALFORMED_CURSOR_FILE", "malformed cursor file: path s3://lake/t/f.parquet, value x, y: z"),
+        (MalformedDuration::new("x, y: z").into(), "MALFORMED_DURATION", "malformed duration: value x, y: z"),
+        (MalformedDuration::new("x, y: z").into(), "MALFORMED_DURATION", "malformed duration: value x, y: z"),
+        (MalformedPipelineStatement::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "MALFORMED_PIPELINE_STATEMENT", "malformed pipeline statement: value x, y: z: connection reset: retried, gave up"),
+        (MalformedPipelineStatement::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "MALFORMED_PIPELINE_STATEMENT", "malformed pipeline statement: value x, y: z: connection reset: retried, gave up"),
+        (MalformedPoint::new("x, y: z").point("main@42").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "MALFORMED_POINT", "malformed point: value x, y: z, point main@42: connection reset: retried, gave up"),
+        (MalformedPoint::new("x, y: z").into(), "MALFORMED_POINT", "malformed point: value x, y: z"),
+        (MalformedPoint::new("x, y: z").point("main@42").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).ref_point().into(), "MALFORMED_POINT.REF_POINT", "malformed point (ref point): value x, y: z, point main@42: connection reset: retried, gave up"),
+        (MalformedPoint::new("x, y: z").ref_point().into(), "MALFORMED_POINT.REF_POINT", "malformed point (ref point): value x, y: z"),
+        (MalformedPoint::new("x, y: z").point("main@42").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).change_feed_start().into(), "MALFORMED_POINT.CHANGE_FEED_START", "malformed point (change feed start): value x, y: z, point main@42: connection reset: retried, gave up"),
+        (MalformedPoint::new("x, y: z").change_feed_start().into(), "MALFORMED_POINT.CHANGE_FEED_START", "malformed point (change feed start): value x, y: z"),
+        (MalformedUiRequest::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "MALFORMED_UI_REQUEST", "malformed ui request: value x, y: z: connection reset: retried, gave up"),
+        (MalformedUiRequest::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "MALFORMED_UI_REQUEST", "malformed ui request: value x, y: z: connection reset: retried, gave up"),
+        (MergeCardinalityViolation::new("test.default.orders").into(), "MERGE_CARDINALITY_VIOLATION", "merge cardinality violation: table test.default.orders"),
+        (MergeCardinalityViolation::new("test.default.orders").into(), "MERGE_CARDINALITY_VIOLATION", "merge cardinality violation: table test.default.orders"),
+        (MergeCheckRefused::new("amount", "x, y: z").into(), "MERGE_CHECK_REFUSED", "merge check refused: rule amount, reason x, y: z"),
+        (MergeCheckRefused::new("amount", "x, y: z").into(), "MERGE_CHECK_REFUSED", "merge check refused: rule amount, reason x, y: z"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").scope("amount").into(), "MERGE_DELETION_VECTOR_CONFLICT", "merge deletion vector s3://lake/t/f.parquet conflict: scope amount"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").into(), "MERGE_DELETION_VECTOR_CONFLICT", "merge deletion vector s3://lake/t/f.parquet conflict"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").scope("amount").missing_merged_vector().into(), "MERGE_DELETION_VECTOR_CONFLICT.MISSING_MERGED_VECTOR", "merge deletion vector s3://lake/t/f.parquet conflict (missing merged vector): scope amount"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").missing_merged_vector().into(), "MERGE_DELETION_VECTOR_CONFLICT.MISSING_MERGED_VECTOR", "merge deletion vector s3://lake/t/f.parquet conflict (missing merged vector)"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").scope("amount").incomplete_merged_vector().into(), "MERGE_DELETION_VECTOR_CONFLICT.INCOMPLETE_MERGED_VECTOR", "merge deletion vector s3://lake/t/f.parquet conflict (incomplete merged vector): scope amount"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").incomplete_merged_vector().into(), "MERGE_DELETION_VECTOR_CONFLICT.INCOMPLETE_MERGED_VECTOR", "merge deletion vector s3://lake/t/f.parquet conflict (incomplete merged vector)"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").scope("amount").retries_exhausted().into(), "MERGE_DELETION_VECTOR_CONFLICT.RETRIES_EXHAUSTED", "merge deletion vector s3://lake/t/f.parquet conflict (retries exhausted): scope amount"),
+        (MergeDeletionVectorConflict::new("s3://lake/t/f.parquet").retries_exhausted().into(), "MERGE_DELETION_VECTOR_CONFLICT.RETRIES_EXHAUSTED", "merge deletion vector s3://lake/t/f.parquet conflict (retries exhausted)"),
+        (MergeFileConflict::new("s3://lake/t/f.parquet").scope("amount").into(), "MERGE_FILE_CONFLICT", "merge file s3://lake/t/f.parquet conflict: scope amount"),
+        (MergeFileConflict::new("s3://lake/t/f.parquet").into(), "MERGE_FILE_CONFLICT", "merge file s3://lake/t/f.parquet conflict"),
+        (MergeFileConflict::new("s3://lake/t/f.parquet").scope("amount").removed_on_both_sides().into(), "MERGE_FILE_CONFLICT.REMOVED_ON_BOTH_SIDES", "merge file s3://lake/t/f.parquet conflict (removed on both sides): scope amount"),
+        (MergeFileConflict::new("s3://lake/t/f.parquet").removed_on_both_sides().into(), "MERGE_FILE_CONFLICT.REMOVED_ON_BOTH_SIDES", "merge file s3://lake/t/f.parquet conflict (removed on both sides)"),
+        (MergeFileConflict::new("s3://lake/t/f.parquet").scope("amount").removed_and_deleted().into(), "MERGE_FILE_CONFLICT.REMOVED_AND_DELETED", "merge file s3://lake/t/f.parquet conflict (removed and deleted): scope amount"),
+        (MergeFileConflict::new("s3://lake/t/f.parquet").removed_and_deleted().into(), "MERGE_FILE_CONFLICT.REMOVED_AND_DELETED", "merge file s3://lake/t/f.parquet conflict (removed and deleted)"),
+        (MergeNamespaceConflict::new("test.default.orders").scope("amount").into(), "MERGE_NAMESPACE_CONFLICT", "merge namespace conflict: schema test.default.orders, scope amount"),
+        (MergeNamespaceConflict::new("test.default.orders").into(), "MERGE_NAMESPACE_CONFLICT", "merge namespace conflict: schema test.default.orders"),
+        (MergeNamespaceViolation::new("test.default.orders").problems(["a", "b"]).scope("amount").seq(42).table("test.default.orders").into(), "MERGE_NAMESPACE_VIOLATION", "merge namespace violation: schema test.default.orders, problems a, b, scope amount, seq 42, table test.default.orders"),
+        (MergeNamespaceViolation::new("test.default.orders").into(), "MERGE_NAMESPACE_VIOLATION", "merge namespace violation: schema test.default.orders"),
+        (MergeTableDefinitionConflict::new("test.default.orders").part("amount").scope("amount").into(), "MERGE_TABLE_DEFINITION_CONFLICT", "merge table test.default.orders definition conflict: part amount, scope amount"),
+        (MergeTableDefinitionConflict::new("test.default.orders").into(), "MERGE_TABLE_DEFINITION_CONFLICT", "merge table test.default.orders definition conflict"),
+        (MergeTableDropConflict::new("test.default.orders").path("s3://lake/t/f.parquet").parent("main").into(), "MERGE_TABLE_DROP_CONFLICT", "merge table test.default.orders drop conflict: path s3://lake/t/f.parquet, parent main"),
+        (MergeTableDropConflict::new("test.default.orders").into(), "MERGE_TABLE_DROP_CONFLICT", "merge table test.default.orders drop conflict"),
+        (MergeTableNameConflict::new("test.default.orders").scope("amount").into(), "MERGE_TABLE_NAME_CONFLICT", "merge table test.default.orders name conflict: scope amount"),
+        (MergeTableNameConflict::new("test.default.orders").into(), "MERGE_TABLE_NAME_CONFLICT", "merge table test.default.orders name conflict"),
+        (MergeTableViolation::new("test.default.orders", ["a", "b"]).scope("amount").into(), "MERGE_TABLE_VIOLATION", "merge table test.default.orders violation: problems a, b, scope amount"),
+        (MergeTableViolation::new("test.default.orders", ["a", "b"]).into(), "MERGE_TABLE_VIOLATION", "merge table test.default.orders violation: problems a, b"),
+        (MissingColumnDefault::new("test.default.orders").column("amount").r#type("decimal(10,2)").into(), "MISSING_COLUMN_DEFAULT", "missing column default: table test.default.orders, column amount, type decimal(10,2)"),
+        (MissingColumnDefault::new("test.default.orders").into(), "MISSING_COLUMN_DEFAULT", "missing column default: table test.default.orders"),
+        (MissingCsvHeader::new("test.default.orders").into(), "MISSING_CSV_HEADER", "missing csv header: table test.default.orders"),
+        (MissingCsvHeader::new("test.default.orders").into(), "MISSING_CSV_HEADER", "missing csv header: table test.default.orders"),
+        (MissingEngineVariable::new("amount").variable("amount").usage("amount").into(), "MISSING_ENGINE_VARIABLE", "missing engine amount variable: variable amount, usage amount"),
+        (MissingEngineVariable::new("amount").into(), "MISSING_ENGINE_VARIABLE", "missing engine amount variable"),
+        (MissingIcebergServerStopCredential::new("https://engine.example:8443").variable("amount").into(), "MISSING_ICEBERG_SERVER_STOP_CREDENTIAL", "missing iceberg server https://engine.example:8443 stop credential: variable amount"),
+        (MissingIcebergServerStopCredential::new("https://engine.example:8443").into(), "MISSING_ICEBERG_SERVER_STOP_CREDENTIAL", "missing iceberg server https://engine.example:8443 stop credential"),
+        (MissingPipelineStatement::new("amount").into(), "MISSING_PIPELINE_STATEMENT", "missing pipeline amount statement"),
+        (MissingPipelineStatement::new("amount").into(), "MISSING_PIPELINE_STATEMENT", "missing pipeline amount statement"),
+        (MissingRegisterSource::new("test.default.orders", "main").into(), "MISSING_REGISTER_SOURCE", "missing register source: table test.default.orders, ref main"),
+        (MissingRegisterSource::new("test.default.orders", "main").into(), "MISSING_REGISTER_SOURCE", "missing register source: table test.default.orders, ref main"),
+        (MissingRegisterSource::new("test.default.orders", "main").table_not_found().into(), "MISSING_REGISTER_SOURCE.TABLE_NOT_FOUND", "missing register source (table not found): table test.default.orders, ref main"),
+        (MissingRegisterSource::new("test.default.orders", "main").table_not_found().into(), "MISSING_REGISTER_SOURCE.TABLE_NOT_FOUND", "missing register source (table not found): table test.default.orders, ref main"),
+        (MissingRegisterSource::new("test.default.orders", "main").no_source().into(), "MISSING_REGISTER_SOURCE.NO_SOURCE", "missing register source (no source): table test.default.orders, ref main"),
+        (MissingRegisterSource::new("test.default.orders", "main").no_source().into(), "MISSING_REGISTER_SOURCE.NO_SOURCE", "missing register source (no source): table test.default.orders, ref main"),
+        (MissingRegisterTable::new().r#ref("main").into(), "MISSING_REGISTER_TABLE", "missing register table: ref main"),
+        (MissingRegisterTable::new().into(), "MISSING_REGISTER_TABLE", "missing register table"),
+        (MissingRetentionCriterion::new("main").into(), "MISSING_RETENTION_CRITERION", "missing retention criterion: ref main"),
+        (MissingRetentionCriterion::new("main").into(), "MISSING_RETENTION_CRITERION", "missing retention criterion: ref main"),
+        (MissingRowKey::new("test.default.orders").into(), "MISSING_ROW_KEY", "missing row key: table test.default.orders"),
+        (MissingRowKey::new("test.default.orders").into(), "MISSING_ROW_KEY", "missing row key: table test.default.orders"),
+        (MissingRowPositionColumns::new("test.default.orders").column("amount").into(), "MISSING_ROW_POSITION_COLUMNS", "missing row position columns: table test.default.orders, column amount"),
+        (MissingRowPositionColumns::new("test.default.orders").into(), "MISSING_ROW_POSITION_COLUMNS", "missing row position columns: table test.default.orders"),
         (MissingStatement::new().into(), "MISSING_STATEMENT", "missing statement"),
         (MissingStatement::new().into(), "MISSING_STATEMENT", "missing statement"),
-        (
-            MissingStatement::new().empty_text().into(),
-            "MISSING_STATEMENT.EMPTY_TEXT",
-            "missing statement (empty text)",
-        ),
-        (
-            MissingStatement::new().empty_text().into(),
-            "MISSING_STATEMENT.EMPTY_TEXT",
-            "missing statement (empty text)",
-        ),
-        (
-            MissingStatement::new().no_source().into(),
-            "MISSING_STATEMENT.NO_SOURCE",
-            "missing statement (no source)",
-        ),
-        (
-            MissingStatement::new().no_source().into(),
-            "MISSING_STATEMENT.NO_SOURCE",
-            "missing statement (no source)",
-        ),
-        (
-            MissingTableList::new("main").into(),
-            "MISSING_TABLE_LIST",
-            "missing table list: ref main",
-        ),
-        (
-            MissingTableList::new("main").into(),
-            "MISSING_TABLE_LIST",
-            "missing table list: ref main",
-        ),
-        (
-            MissingTableLocation::new("main").table("test.default.orders").into(),
-            "MISSING_TABLE_LOCATION",
-            "missing table location: ref main, table test.default.orders",
-        ),
-        (
-            MissingTableLocation::new("main").into(),
-            "MISSING_TABLE_LOCATION",
-            "missing table location: ref main",
-        ),
-        (
-            MissingViewfsFallback::new("https://engine.example:8443", "s3://lake/t/f.parquet", "x, y: z").into(),
-            "MISSING_VIEWFS_FALLBACK",
-            "missing viewfs fallback: path s3://lake/t/f.parquet, value x, y: z, storage https://engine.example:8443",
-        ),
-        (
-            MissingViewfsFallback::new("https://engine.example:8443", "s3://lake/t/f.parquet", "x, y: z").into(),
-            "MISSING_VIEWFS_FALLBACK",
-            "missing viewfs fallback: path s3://lake/t/f.parquet, value x, y: z, storage https://engine.example:8443",
-        ),
-        (
-            MissingWarehouse::new().lake("s3://lake/t/f.parquet").into(),
-            "MISSING_WAREHOUSE",
-            "missing warehouse: lake s3://lake/t/f.parquet",
-        ),
+        (MissingStatement::new().empty_text().into(), "MISSING_STATEMENT.EMPTY_TEXT", "missing statement (empty text)"),
+        (MissingStatement::new().empty_text().into(), "MISSING_STATEMENT.EMPTY_TEXT", "missing statement (empty text)"),
+        (MissingStatement::new().no_source().into(), "MISSING_STATEMENT.NO_SOURCE", "missing statement (no source)"),
+        (MissingStatement::new().no_source().into(), "MISSING_STATEMENT.NO_SOURCE", "missing statement (no source)"),
+        (MissingTableList::new("main").into(), "MISSING_TABLE_LIST", "missing table list: ref main"),
+        (MissingTableList::new("main").into(), "MISSING_TABLE_LIST", "missing table list: ref main"),
+        (MissingTableLocation::new("main").table("test.default.orders").into(), "MISSING_TABLE_LOCATION", "missing table location: ref main, table test.default.orders"),
+        (MissingTableLocation::new("main").into(), "MISSING_TABLE_LOCATION", "missing table location: ref main"),
+        (MissingViewfsFallback::new("https://engine.example:8443", "s3://lake/t/f.parquet", "x, y: z").into(), "MISSING_VIEWFS_FALLBACK", "missing viewfs fallback: path s3://lake/t/f.parquet, value x, y: z, storage https://engine.example:8443"),
+        (MissingViewfsFallback::new("https://engine.example:8443", "s3://lake/t/f.parquet", "x, y: z").into(), "MISSING_VIEWFS_FALLBACK", "missing viewfs fallback: path s3://lake/t/f.parquet, value x, y: z, storage https://engine.example:8443"),
+        (MissingWarehouse::new().lake("s3://lake/t/f.parquet").into(), "MISSING_WAREHOUSE", "missing warehouse: lake s3://lake/t/f.parquet"),
         (MissingWarehouse::new().into(), "MISSING_WAREHOUSE", "missing warehouse"),
-        (
-            NamespaceNotEmpty::new("test.default.orders").into(),
-            "NAMESPACE_NOT_EMPTY",
-            "namespace not empty: schema test.default.orders",
-        ),
-        (
-            NamespaceNotEmpty::new("test.default.orders").into(),
-            "NAMESPACE_NOT_EMPTY",
-            "namespace not empty: schema test.default.orders",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .table("test.default.orders")
-                .into(),
-            "NAMESPACE_STATE_MISMATCH",
-            "namespace test.default.orders state mismatch: value x, y: z, expected x, y: z, table test.default.orders",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").into(),
-            "NAMESPACE_STATE_MISMATCH",
-            "namespace test.default.orders state mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .table("test.default.orders")
-                .already_exists()
-                .into(),
-            "NAMESPACE_STATE_MISMATCH.ALREADY_EXISTS",
-            "namespace test.default.orders state mismatch (already exists): value x, y: z, expected x, y: z, table test.default.orders",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .already_exists()
-                .into(),
-            "NAMESPACE_STATE_MISMATCH.ALREADY_EXISTS",
-            "namespace test.default.orders state mismatch (already exists): value x, y: z, expected x, y: z",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .table("test.default.orders")
-                .not_found()
-                .into(),
-            "NAMESPACE_STATE_MISMATCH.NOT_FOUND",
-            "namespace test.default.orders state mismatch (not found): value x, y: z, expected x, y: z, table test.default.orders",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .not_found()
-                .into(),
-            "NAMESPACE_STATE_MISMATCH.NOT_FOUND",
-            "namespace test.default.orders state mismatch (not found): value x, y: z, expected x, y: z",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .table("test.default.orders")
-                .dropped()
-                .into(),
-            "NAMESPACE_STATE_MISMATCH.DROPPED",
-            "namespace test.default.orders state mismatch (dropped): value x, y: z, expected x, y: z, table test.default.orders",
-        ),
-        (
-            NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z")
-                .dropped()
-                .into(),
-            "NAMESPACE_STATE_MISMATCH.DROPPED",
-            "namespace test.default.orders state mismatch (dropped): value x, y: z, expected x, y: z",
-        ),
-        (
-            NameMappingNotFound::new("test.default.orders", "main").into(),
-            "NAME_MAPPING_NOT_FOUND",
-            "name mapping not found: table test.default.orders, ref main",
-        ),
-        (
-            NameMappingNotFound::new("test.default.orders", "main").into(),
-            "NAME_MAPPING_NOT_FOUND",
-            "name mapping not found: table test.default.orders, ref main",
-        ),
-        (
-            NotebookStartFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "NOTEBOOK_START_FAILED",
-            "notebook start failed: exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            NotebookStartFailed::new().into(),
-            "NOTEBOOK_START_FAILED",
-            "notebook start failed",
-        ),
-        (
-            NotebookStartFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .python_not_found()
-                .into(),
-            "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
-            "notebook start failed (python not found): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            NotebookStartFailed::new().python_not_found().into(),
-            "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND",
-            "notebook start failed (python not found)",
-        ),
-        (
-            NotebookStartFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .spawn_failed()
-                .into(),
-            "NOTEBOOK_START_FAILED.SPAWN_FAILED",
-            "notebook start failed (spawn failed): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            NotebookStartFailed::new().spawn_failed().into(),
-            "NOTEBOOK_START_FAILED.SPAWN_FAILED",
-            "notebook start failed (spawn failed)",
-        ),
-        (
-            NotebookStartFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .ui_ending()
-                .into(),
-            "NOTEBOOK_START_FAILED.UI_ENDING",
-            "notebook start failed (ui ending): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            NotebookStartFailed::new().ui_ending().into(),
-            "NOTEBOOK_START_FAILED.UI_ENDING",
-            "notebook start failed (ui ending)",
-        ),
-        (
-            NotebookStartFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exited()
-                .into(),
-            "NOTEBOOK_START_FAILED.EXITED",
-            "notebook start failed (exited): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            NotebookStartFailed::new().exited().into(),
-            "NOTEBOOK_START_FAILED.EXITED",
-            "notebook start failed (exited)",
-        ),
-        (
-            NotebookStartFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .path("s3://lake/t/f.parquet")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .timeout()
-                .into(),
-            "NOTEBOOK_START_FAILED.TIMEOUT",
-            "notebook start failed (timeout): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            NotebookStartFailed::new().timeout().into(),
-            "NOTEBOOK_START_FAILED.TIMEOUT",
-            "notebook start failed (timeout)",
-        ),
-        (
-            NotebookUnavailable::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "NOTEBOOK_UNAVAILABLE",
-            "notebook unavailable: connection reset: retried, gave up",
-        ),
-        (
-            NotebookUnavailable::new().into(),
-            "NOTEBOOK_UNAVAILABLE",
-            "notebook unavailable",
-        ),
-        (
-            NotebookUnavailable::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_running()
-                .into(),
-            "NOTEBOOK_UNAVAILABLE.NOT_RUNNING",
-            "notebook unavailable (not running): connection reset: retried, gave up",
-        ),
-        (
-            NotebookUnavailable::new().not_running().into(),
-            "NOTEBOOK_UNAVAILABLE.NOT_RUNNING",
-            "notebook unavailable (not running)",
-        ),
-        (
-            NotebookUnavailable::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .connection_failed()
-                .into(),
-            "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED",
-            "notebook unavailable (connection failed): connection reset: retried, gave up",
-        ),
-        (
-            NotebookUnavailable::new().connection_failed().into(),
-            "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED",
-            "notebook unavailable (connection failed)",
-        ),
-        (
-            NotebookUnavailable::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .no_response()
-                .into(),
-            "NOTEBOOK_UNAVAILABLE.NO_RESPONSE",
-            "notebook unavailable (no response): connection reset: retried, gave up",
-        ),
-        (
-            NotebookUnavailable::new().no_response().into(),
-            "NOTEBOOK_UNAVAILABLE.NO_RESPONSE",
-            "notebook unavailable (no response)",
-        ),
-        (
-            NotNullViolation::new("amount").into(),
-            "NOT_NULL_VIOLATION",
-            "not null violation: column amount",
-        ),
-        (
-            NotNullViolation::new("amount").into(),
-            "NOT_NULL_VIOLATION",
-            "not null violation: column amount",
-        ),
-        (
-            NumericOverflow::new()
-                .value("x, y: z")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "NUMERIC_OVERFLOW",
-            "numeric overflow: value x, y: z, type decimal(10,2): connection reset: retried, gave up",
-        ),
+        (NamespaceNotEmpty::new("test.default.orders").into(), "NAMESPACE_NOT_EMPTY", "namespace not empty: schema test.default.orders"),
+        (NamespaceNotEmpty::new("test.default.orders").into(), "NAMESPACE_NOT_EMPTY", "namespace not empty: schema test.default.orders"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").table("test.default.orders").into(), "NAMESPACE_STATE_MISMATCH", "namespace test.default.orders state mismatch: value x, y: z, expected x, y: z, table test.default.orders"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").into(), "NAMESPACE_STATE_MISMATCH", "namespace test.default.orders state mismatch: value x, y: z, expected x, y: z"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").table("test.default.orders").already_exists().into(), "NAMESPACE_STATE_MISMATCH.ALREADY_EXISTS", "namespace test.default.orders state mismatch (already exists): value x, y: z, expected x, y: z, table test.default.orders"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").already_exists().into(), "NAMESPACE_STATE_MISMATCH.ALREADY_EXISTS", "namespace test.default.orders state mismatch (already exists): value x, y: z, expected x, y: z"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").table("test.default.orders").not_found().into(), "NAMESPACE_STATE_MISMATCH.NOT_FOUND", "namespace test.default.orders state mismatch (not found): value x, y: z, expected x, y: z, table test.default.orders"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").not_found().into(), "NAMESPACE_STATE_MISMATCH.NOT_FOUND", "namespace test.default.orders state mismatch (not found): value x, y: z, expected x, y: z"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").table("test.default.orders").dropped().into(), "NAMESPACE_STATE_MISMATCH.DROPPED", "namespace test.default.orders state mismatch (dropped): value x, y: z, expected x, y: z, table test.default.orders"),
+        (NamespaceStateMismatch::new("test.default.orders", "x, y: z", "x, y: z").dropped().into(), "NAMESPACE_STATE_MISMATCH.DROPPED", "namespace test.default.orders state mismatch (dropped): value x, y: z, expected x, y: z"),
+        (NameMappingNotFound::new("test.default.orders", "main").into(), "NAME_MAPPING_NOT_FOUND", "name mapping not found: table test.default.orders, ref main"),
+        (NameMappingNotFound::new("test.default.orders", "main").into(), "NAME_MAPPING_NOT_FOUND", "name mapping not found: table test.default.orders, ref main"),
+        (NotebookStartFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "NOTEBOOK_START_FAILED", "notebook start failed: exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (NotebookStartFailed::new().into(), "NOTEBOOK_START_FAILED", "notebook start failed"),
+        (NotebookStartFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).python_not_found().into(), "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND", "notebook start failed (python not found): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (NotebookStartFailed::new().python_not_found().into(), "NOTEBOOK_START_FAILED.PYTHON_NOT_FOUND", "notebook start failed (python not found)"),
+        (NotebookStartFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).spawn_failed().into(), "NOTEBOOK_START_FAILED.SPAWN_FAILED", "notebook start failed (spawn failed): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (NotebookStartFailed::new().spawn_failed().into(), "NOTEBOOK_START_FAILED.SPAWN_FAILED", "notebook start failed (spawn failed)"),
+        (NotebookStartFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).ui_ending().into(), "NOTEBOOK_START_FAILED.UI_ENDING", "notebook start failed (ui ending): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (NotebookStartFailed::new().ui_ending().into(), "NOTEBOOK_START_FAILED.UI_ENDING", "notebook start failed (ui ending)"),
+        (NotebookStartFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exited().into(), "NOTEBOOK_START_FAILED.EXITED", "notebook start failed (exited): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (NotebookStartFailed::new().exited().into(), "NOTEBOOK_START_FAILED.EXITED", "notebook start failed (exited)"),
+        (NotebookStartFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).path("s3://lake/t/f.parquet").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).timeout().into(), "NOTEBOOK_START_FAILED.TIMEOUT", "notebook start failed (timeout): exit code 3, wait 30s, path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (NotebookStartFailed::new().timeout().into(), "NOTEBOOK_START_FAILED.TIMEOUT", "notebook start failed (timeout)"),
+        (NotebookUnavailable::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "NOTEBOOK_UNAVAILABLE", "notebook unavailable: connection reset: retried, gave up"),
+        (NotebookUnavailable::new().into(), "NOTEBOOK_UNAVAILABLE", "notebook unavailable"),
+        (NotebookUnavailable::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_running().into(), "NOTEBOOK_UNAVAILABLE.NOT_RUNNING", "notebook unavailable (not running): connection reset: retried, gave up"),
+        (NotebookUnavailable::new().not_running().into(), "NOTEBOOK_UNAVAILABLE.NOT_RUNNING", "notebook unavailable (not running)"),
+        (NotebookUnavailable::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).connection_failed().into(), "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED", "notebook unavailable (connection failed): connection reset: retried, gave up"),
+        (NotebookUnavailable::new().connection_failed().into(), "NOTEBOOK_UNAVAILABLE.CONNECTION_FAILED", "notebook unavailable (connection failed)"),
+        (NotebookUnavailable::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).no_response().into(), "NOTEBOOK_UNAVAILABLE.NO_RESPONSE", "notebook unavailable (no response): connection reset: retried, gave up"),
+        (NotebookUnavailable::new().no_response().into(), "NOTEBOOK_UNAVAILABLE.NO_RESPONSE", "notebook unavailable (no response)"),
+        (NotNullViolation::new("amount").into(), "NOT_NULL_VIOLATION", "not null violation: column amount"),
+        (NotNullViolation::new("amount").into(), "NOT_NULL_VIOLATION", "not null violation: column amount"),
+        (NumericOverflow::new().value("x, y: z").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "NUMERIC_OVERFLOW", "numeric overflow: value x, y: z, type decimal(10,2): connection reset: retried, gave up"),
         (NumericOverflow::new().into(), "NUMERIC_OVERFLOW", "numeric overflow"),
-        (
-            ParentRefNotFound::new("main", "main").into(),
-            "PARENT_REF_NOT_FOUND",
-            "parent ref main not found: parent main",
-        ),
-        (
-            ParentRefNotFound::new("main", "main").into(),
-            "PARENT_REF_NOT_FOUND",
-            "parent ref main not found: parent main",
-        ),
-        (
-            ParquetReadFailed::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "PARQUET_READ_FAILED",
-            "parquet read failed: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            ParquetReadFailed::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "PARQUET_READ_FAILED",
-            "parquet read failed: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            ParquetWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .value("x, y: z")
-                .into(),
-            "PARQUET_WRITE_FAILED",
-            "parquet write failed: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            ParquetWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "PARQUET_WRITE_FAILED",
-            "parquet write failed: connection reset: retried, gave up",
-        ),
-        (
-            PartitionFieldAlreadyExists::new("amount", "test.default.orders").into(),
-            "PARTITION_FIELD_ALREADY_EXISTS",
-            "partition field amount already exists: table test.default.orders",
-        ),
-        (
-            PartitionFieldAlreadyExists::new("amount", "test.default.orders").into(),
-            "PARTITION_FIELD_ALREADY_EXISTS",
-            "partition field amount already exists: table test.default.orders",
-        ),
-        (
-            PartitionFieldAlreadyExists::new("amount", "test.default.orders")
-                .partition_field()
-                .into(),
-            "PARTITION_FIELD_ALREADY_EXISTS.PARTITION_FIELD",
-            "partition field amount already exists (partition field): table test.default.orders",
-        ),
-        (
-            PartitionFieldAlreadyExists::new("amount", "test.default.orders")
-                .partition_field()
-                .into(),
-            "PARTITION_FIELD_ALREADY_EXISTS.PARTITION_FIELD",
-            "partition field amount already exists (partition field): table test.default.orders",
-        ),
-        (
-            PartitionFieldAlreadyExists::new("amount", "test.default.orders")
-                .column_name()
-                .into(),
-            "PARTITION_FIELD_ALREADY_EXISTS.COLUMN_NAME",
-            "partition field amount already exists (column name): table test.default.orders",
-        ),
-        (
-            PartitionFieldAlreadyExists::new("amount", "test.default.orders")
-                .column_name()
-                .into(),
-            "PARTITION_FIELD_ALREADY_EXISTS.COLUMN_NAME",
-            "partition field amount already exists (column name): table test.default.orders",
-        ),
-        (
-            PartitionFieldNotFound::new("amount", "test.default.orders")
-                .column("amount")
-                .field("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PARTITION_FIELD_NOT_FOUND",
-            "partition field amount not found: table test.default.orders, column amount, field amount: connection reset: retried, gave up",
-        ),
-        (
-            PartitionFieldNotFound::new("amount", "test.default.orders").into(),
-            "PARTITION_FIELD_NOT_FOUND",
-            "partition field amount not found: table test.default.orders",
-        ),
-        (
-            PermissionDenied::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PERMISSION_DENIED",
-            "permission denied: connection reset: retried, gave up",
-        ),
+        (ParentRefNotFound::new("main", "main").into(), "PARENT_REF_NOT_FOUND", "parent ref main not found: parent main"),
+        (ParentRefNotFound::new("main", "main").into(), "PARENT_REF_NOT_FOUND", "parent ref main not found: parent main"),
+        (ParquetReadFailed::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PARQUET_READ_FAILED", "parquet read failed: value x, y: z: connection reset: retried, gave up"),
+        (ParquetReadFailed::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PARQUET_READ_FAILED", "parquet read failed: value x, y: z: connection reset: retried, gave up"),
+        (ParquetWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).value("x, y: z").into(), "PARQUET_WRITE_FAILED", "parquet write failed: value x, y: z: connection reset: retried, gave up"),
+        (ParquetWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PARQUET_WRITE_FAILED", "parquet write failed: connection reset: retried, gave up"),
+        (PartitionFieldAlreadyExists::new("amount", "test.default.orders").into(), "PARTITION_FIELD_ALREADY_EXISTS", "partition field amount already exists: table test.default.orders"),
+        (PartitionFieldAlreadyExists::new("amount", "test.default.orders").into(), "PARTITION_FIELD_ALREADY_EXISTS", "partition field amount already exists: table test.default.orders"),
+        (PartitionFieldAlreadyExists::new("amount", "test.default.orders").partition_field().into(), "PARTITION_FIELD_ALREADY_EXISTS.PARTITION_FIELD", "partition field amount already exists (partition field): table test.default.orders"),
+        (PartitionFieldAlreadyExists::new("amount", "test.default.orders").partition_field().into(), "PARTITION_FIELD_ALREADY_EXISTS.PARTITION_FIELD", "partition field amount already exists (partition field): table test.default.orders"),
+        (PartitionFieldAlreadyExists::new("amount", "test.default.orders").column_name().into(), "PARTITION_FIELD_ALREADY_EXISTS.COLUMN_NAME", "partition field amount already exists (column name): table test.default.orders"),
+        (PartitionFieldAlreadyExists::new("amount", "test.default.orders").column_name().into(), "PARTITION_FIELD_ALREADY_EXISTS.COLUMN_NAME", "partition field amount already exists (column name): table test.default.orders"),
+        (PartitionFieldNotFound::new("amount", "test.default.orders").column("amount").field("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PARTITION_FIELD_NOT_FOUND", "partition field amount not found: table test.default.orders, column amount, field amount: connection reset: retried, gave up"),
+        (PartitionFieldNotFound::new("amount", "test.default.orders").into(), "PARTITION_FIELD_NOT_FOUND", "partition field amount not found: table test.default.orders"),
+        (PermissionDenied::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PERMISSION_DENIED", "permission denied: connection reset: retried, gave up"),
         (PermissionDenied::new().into(), "PERMISSION_DENIED", "permission denied"),
-        (
-            PipelineAlreadyExists::new("amount").into(),
-            "PIPELINE_ALREADY_EXISTS",
-            "pipeline amount already exists",
-        ),
-        (
-            PipelineAlreadyExists::new("amount").into(),
-            "PIPELINE_ALREADY_EXISTS",
-            "pipeline amount already exists",
-        ),
-        (
-            PipelineEngineFailed::new()
-                .part("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PIPELINE_ENGINE_FAILED",
-            "pipeline engine failed: part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            PipelineEngineFailed::new().into(),
-            "PIPELINE_ENGINE_FAILED",
-            "pipeline engine failed",
-        ),
-        (
-            PipelineEngineFailed::new()
-                .part("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .controller_gone()
-                .into(),
-            "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE",
-            "pipeline engine failed (controller gone): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            PipelineEngineFailed::new().controller_gone().into(),
-            "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE",
-            "pipeline engine failed (controller gone)",
-        ),
-        (
-            PipelineEngineFailed::new()
-                .part("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_column()
-                .into(),
-            "PIPELINE_ENGINE_FAILED.MISSING_COLUMN",
-            "pipeline engine failed (missing column): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            PipelineEngineFailed::new().missing_column().into(),
-            "PIPELINE_ENGINE_FAILED.MISSING_COLUMN",
-            "pipeline engine failed (missing column)",
-        ),
-        (
-            PipelineEngineFailed::new()
-                .part("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .no_start_time()
-                .into(),
-            "PIPELINE_ENGINE_FAILED.NO_START_TIME",
-            "pipeline engine failed (no start time): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            PipelineEngineFailed::new().no_start_time().into(),
-            "PIPELINE_ENGINE_FAILED.NO_START_TIME",
-            "pipeline engine failed (no start time)",
-        ),
-        (
-            PipelineEngineFailed::new()
-                .part("amount")
-                .column("amount")
-                .r#type("decimal(10,2)")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .unexpected_schema()
-                .into(),
-            "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA",
-            "pipeline engine failed (unexpected schema): part amount, column amount, type decimal(10,2): connection reset: retried, gave up",
-        ),
-        (
-            PipelineEngineFailed::new().unexpected_schema().into(),
-            "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA",
-            "pipeline engine failed (unexpected schema)",
-        ),
-        (
-            PipelineHostMismatch::new("amount", "amount", "x, y: z").into(),
-            "PIPELINE_HOST_MISMATCH",
-            "pipeline amount host mismatch: host amount, expected x, y: z",
-        ),
-        (
-            PipelineHostMismatch::new("amount", "amount", "x, y: z").into(),
-            "PIPELINE_HOST_MISMATCH",
-            "pipeline amount host mismatch: host amount, expected x, y: z",
-        ),
-        (
-            PipelineLockNotAvailable::new("amount")
-                .host("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PIPELINE_LOCK_NOT_AVAILABLE",
-            "pipeline amount lock not available: host amount: connection reset: retried, gave up",
-        ),
-        (
-            PipelineLockNotAvailable::new("amount").into(),
-            "PIPELINE_LOCK_NOT_AVAILABLE",
-            "pipeline amount lock not available",
-        ),
-        (
-            PipelineNotFound::new("amount").into(),
-            "PIPELINE_NOT_FOUND",
-            "pipeline amount not found",
-        ),
-        (
-            PipelineNotFound::new("amount").into(),
-            "PIPELINE_NOT_FOUND",
-            "pipeline amount not found",
-        ),
-        (
-            PipelineRecordWriteFailed::new(
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "PIPELINE_RECORD_WRITE_FAILED",
-            "pipeline amount record write failed: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRecordWriteFailed::new(
-                "amount",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "PIPELINE_RECORD_WRITE_FAILED",
-            "pipeline amount record write failed: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerCommandFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .action("amount")
-                .into(),
-            "PIPELINE_RUNNER_COMMAND_FAILED",
-            "pipeline runner command failed: action amount: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerCommandFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PIPELINE_RUNNER_COMMAND_FAILED",
-            "pipeline runner command failed: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerNotFound::new("amount").variable("amount").into(),
-            "PIPELINE_RUNNER_NOT_FOUND",
-            "pipeline amount runner not found: variable amount",
-        ),
-        (
-            PipelineRunnerNotFound::new("amount").into(),
-            "PIPELINE_RUNNER_NOT_FOUND",
-            "pipeline amount runner not found",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .binary("s3://lake/t/f.parquet")
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED",
-            "pipeline runner start failed: binary s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED",
-            "pipeline runner start failed: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .binary("s3://lake/t/f.parquet")
-                .process()
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.PROCESS",
-            "pipeline runner start failed (process): binary s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .process()
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.PROCESS",
-            "pipeline runner start failed (process): connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .binary("s3://lake/t/f.parquet")
-                .container_with(|s| s.operation("amount"))
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.CONTAINER",
-            "pipeline runner start failed (container): binary s3://lake/t/f.parquet, operation amount: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .container_with(|s| s)
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.CONTAINER",
-            "pipeline runner start failed (container): connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .binary("s3://lake/t/f.parquet")
-                .container_command()
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.CONTAINER_COMMAND",
-            "pipeline runner start failed (container command): binary s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .container_command()
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.CONTAINER_COMMAND",
-            "pipeline runner start failed (container command): connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .binary("s3://lake/t/f.parquet")
-                .container_exited()
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.CONTAINER_EXITED",
-            "pipeline runner start failed (container exited): binary s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .container_exited()
-                .into(),
-            "PIPELINE_RUNNER_START_FAILED.CONTAINER_EXITED",
-            "pipeline runner start failed (container exited): connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStopFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "PIPELINE_RUNNER_STOP_FAILED",
-            "pipeline runner stop failed: connection reset: retried, gave up",
-        ),
-        (
-            PipelineRunnerStopFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "PIPELINE_RUNNER_STOP_FAILED",
-            "pipeline runner stop failed: connection reset: retried, gave up",
-        ),
-        (
-            PipelineTargetNotEmpty::new("test.default.orders", "s3://lake/t/f.parquet").into(),
-            "PIPELINE_TARGET_NOT_EMPTY",
-            "pipeline target not empty: table test.default.orders, path s3://lake/t/f.parquet",
-        ),
-        (
-            PipelineTargetNotEmpty::new("test.default.orders", "s3://lake/t/f.parquet").into(),
-            "PIPELINE_TARGET_NOT_EMPTY",
-            "pipeline target not empty: table test.default.orders, path s3://lake/t/f.parquet",
-        ),
-        (
-            PlanVersionMismatch::new("x, y: z", "x, y: z").into(),
-            "PLAN_VERSION_MISMATCH",
-            "plan version mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            PlanVersionMismatch::new("x, y: z", "x, y: z").into(),
-            "PLAN_VERSION_MISMATCH",
-            "plan version mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            PointExpired::new("main")
-                .point("main@42")
-                .table("test.default.orders")
-                .position(42)
-                .expected("x, y: z")
-                .after(42)
-                .until(42)
-                .seq(42)
-                .into(),
-            "POINT_EXPIRED",
-            "point expired: ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42",
-        ),
-        (
-            PointExpired::new("main").into(),
-            "POINT_EXPIRED",
-            "point expired: ref main",
-        ),
-        (
-            PointExpired::new("main")
-                .point("main@42")
-                .table("test.default.orders")
-                .position(42)
-                .expected("x, y: z")
-                .after(42)
-                .until(42)
-                .seq(42)
-                .time_travel()
-                .into(),
-            "POINT_EXPIRED.TIME_TRAVEL",
-            "point expired (time travel): ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42",
-        ),
-        (
-            PointExpired::new("main").time_travel().into(),
-            "POINT_EXPIRED.TIME_TRAVEL",
-            "point expired (time travel): ref main",
-        ),
-        (
-            PointExpired::new("main")
-                .point("main@42")
-                .table("test.default.orders")
-                .position(42)
-                .expected("x, y: z")
-                .after(42)
-                .until(42)
-                .seq(42)
-                .cursor()
-                .into(),
-            "POINT_EXPIRED.CURSOR",
-            "point expired (cursor): ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42",
-        ),
-        (
-            PointExpired::new("main").cursor().into(),
-            "POINT_EXPIRED.CURSOR",
-            "point expired (cursor): ref main",
-        ),
-        (
-            PointExpired::new("main")
-                .point("main@42")
-                .table("test.default.orders")
-                .position(42)
-                .expected("x, y: z")
-                .after(42)
-                .until(42)
-                .seq(42)
-                .change_feed_range()
-                .into(),
-            "POINT_EXPIRED.CHANGE_FEED_RANGE",
-            "point expired (change feed range): ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42",
-        ),
-        (
-            PointExpired::new("main").change_feed_range().into(),
-            "POINT_EXPIRED.CHANGE_FEED_RANGE",
-            "point expired (change feed range): ref main",
-        ),
-        (
-            PostgresBinaryRunFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "POSTGRES_BINARY_RUN_FAILED",
-            "postgres binary run failed: exit code 3, wait 30s: connection reset: retried, gave up",
-        ),
-        (
-            PostgresBinaryRunFailed::new().into(),
-            "POSTGRES_BINARY_RUN_FAILED",
-            "postgres binary run failed",
-        ),
-        (
-            PostgresBinaryRunFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .timeout()
-                .into(),
-            "POSTGRES_BINARY_RUN_FAILED.TIMEOUT",
-            "postgres binary run failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up",
-        ),
-        (
-            PostgresBinaryRunFailed::new().timeout().into(),
-            "POSTGRES_BINARY_RUN_FAILED.TIMEOUT",
-            "postgres binary run failed (timeout)",
-        ),
-        (
-            PostgresBinaryRunFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .exited()
-                .into(),
-            "POSTGRES_BINARY_RUN_FAILED.EXITED",
-            "postgres binary run failed (exited): exit code 3, wait 30s: connection reset: retried, gave up",
-        ),
-        (
-            PostgresBinaryRunFailed::new().exited().into(),
-            "POSTGRES_BINARY_RUN_FAILED.EXITED",
-            "postgres binary run failed (exited)",
-        ),
-        (
-            PostgresBinaryRunFailed::new()
-                .exit_code(3)
-                .wait(std::time::Duration::from_secs(30))
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .malformed_pid_file()
-                .into(),
-            "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE",
-            "postgres binary run failed (malformed pid file): exit code 3, wait 30s: connection reset: retried, gave up",
-        ),
-        (
-            PostgresBinaryRunFailed::new().malformed_pid_file().into(),
-            "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE",
-            "postgres binary run failed (malformed pid file)",
-        ),
-        (
-            PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").into(),
-            "POSTGRES_BINARY_VERSION_MISMATCH",
-            "postgres binary version mismatch: path s3://lake/t/f.parquet, found select 1, expected x, y: z",
-        ),
-        (
-            PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").into(),
-            "POSTGRES_BINARY_VERSION_MISMATCH",
-            "postgres binary version mismatch: path s3://lake/t/f.parquet, found select 1, expected x, y: z",
-        ),
-        (
-            PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z")
-                .other_major()
-                .into(),
-            "POSTGRES_BINARY_VERSION_MISMATCH.OTHER_MAJOR",
-            "postgres binary version mismatch (other major): path s3://lake/t/f.parquet, found select 1, expected x, y: z",
-        ),
-        (
-            PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z")
-                .other_major()
-                .into(),
-            "POSTGRES_BINARY_VERSION_MISMATCH.OTHER_MAJOR",
-            "postgres binary version mismatch (other major): path s3://lake/t/f.parquet, found select 1, expected x, y: z",
-        ),
-        (
-            PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z")
-                .unreadable()
-                .into(),
-            "POSTGRES_BINARY_VERSION_MISMATCH.UNREADABLE",
-            "postgres binary version mismatch (unreadable): path s3://lake/t/f.parquet, found select 1, expected x, y: z",
-        ),
-        (
-            PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z")
-                .unreadable()
-                .into(),
-            "POSTGRES_BINARY_VERSION_MISMATCH.UNREADABLE",
-            "postgres binary version mismatch (unreadable): path s3://lake/t/f.parquet, found select 1, expected x, y: z",
-        ),
-        (
-            PostgresConnectionLost::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "POSTGRES_CONNECTION_LOST",
-            "postgres connection lost: connection reset: retried, gave up",
-        ),
-        (
-            PostgresConnectionLost::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "POSTGRES_CONNECTION_LOST",
-            "postgres connection lost: connection reset: retried, gave up",
-        ),
-        (
-            PostgresConnectionStringParseFailed::new(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "POSTGRES_CONNECTION_STRING_PARSE_FAILED",
-            "postgres connection string parse failed: connection reset: retried, gave up",
-        ),
-        (
-            PostgresConnectionStringParseFailed::new(metalake_errors::Cause::foreign(
-                "connection reset: retried, gave up",
-            ))
-            .into(),
-            "POSTGRES_CONNECTION_STRING_PARSE_FAILED",
-            "postgres connection string parse failed: connection reset: retried, gave up",
-        ),
-        (
-            PostgresConnectFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "POSTGRES_CONNECT_FAILED",
-            "postgres connect failed: connection reset: retried, gave up",
-        ),
-        (
-            PostgresConnectFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "POSTGRES_CONNECT_FAILED",
-            "postgres connect failed: connection reset: retried, gave up",
-        ),
-        (
-            PostgresError::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .rule("amount")
-            .into(),
-            "POSTGRES_ERROR",
-            "postgres error x, y: z: rule amount: connection reset: retried, gave up",
-        ),
-        (
-            PostgresError::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "POSTGRES_ERROR",
-            "postgres error x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            PostgresPoolTimeout::new("https://engine.example:8443", 3, std::time::Duration::from_secs(30)).into(),
-            "POSTGRES_POOL_TIMEOUT",
-            "postgres https://engine.example:8443 pool timeout: max 3, wait 30s",
-        ),
-        (
-            PostgresPoolTimeout::new("https://engine.example:8443", 3, std::time::Duration::from_secs(30)).into(),
-            "POSTGRES_POOL_TIMEOUT",
-            "postgres https://engine.example:8443 pool timeout: max 3, wait 30s",
-        ),
-        (
-            PostgresSerializationFailed::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .rule("amount")
-            .into(),
-            "POSTGRES_SERIALIZATION_FAILED",
-            "postgres serialization failed x, y: z: rule amount: connection reset: retried, gave up",
-        ),
-        (
-            PostgresSerializationFailed::new(
-                "x, y: z",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "POSTGRES_SERIALIZATION_FAILED",
-            "postgres serialization failed x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            PostgresTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "POSTGRES_TLS_SETUP_FAILED",
-            "postgres tls setup failed: connection reset: retried, gave up",
-        ),
-        (
-            PostgresTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "POSTGRES_TLS_SETUP_FAILED",
-            "postgres tls setup failed: connection reset: retried, gave up",
-        ),
-        (
-            PreparedStatementNotFound::new()
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PREPARED_STATEMENT_NOT_FOUND",
-            "prepared statement not found: value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            PreparedStatementNotFound::new().into(),
-            "PREPARED_STATEMENT_NOT_FOUND",
-            "prepared statement not found",
-        ),
-        (
-            ProtocolVersionMismatch::new("amount", "x, y: z")
-                .protocol_version("3")
-                .into(),
-            "PROTOCOL_VERSION_MISMATCH",
-            "protocol version mismatch: action amount, value x, y: z, protocol version 3",
-        ),
-        (
-            ProtocolVersionMismatch::new("amount", "x, y: z").into(),
-            "PROTOCOL_VERSION_MISMATCH",
-            "protocol version mismatch: action amount, value x, y: z",
-        ),
-        (
-            PythonExceptionBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PYTHON_EXCEPTION_BUILD_FAILED",
-            "python exception build failed: connection reset: retried, gave up",
-        ),
-        (
-            PythonExceptionBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "PYTHON_EXCEPTION_BUILD_FAILED",
-            "python exception build failed: connection reset: retried, gave up",
-        ),
-        (
-            PythonLibraryNotInstalled::new("amount")
-                .operation("amount")
-                .extra("amount")
-                .expected("x, y: z")
-                .value("x, y: z")
-                .into(),
-            "PYTHON_LIBRARY_NOT_INSTALLED",
-            "python library amount not installed: operation amount, extra amount, expected x, y: z, value x, y: z",
-        ),
-        (
-            PythonLibraryNotInstalled::new("amount").into(),
-            "PYTHON_LIBRARY_NOT_INSTALLED",
-            "python library amount not installed",
-        ),
-        (
-            PythonLibraryNotInstalled::new("amount")
-                .operation("amount")
-                .extra("amount")
-                .expected("x, y: z")
-                .value("x, y: z")
-                .missing()
-                .into(),
-            "PYTHON_LIBRARY_NOT_INSTALLED.MISSING",
-            "python library amount not installed (missing): operation amount, extra amount, expected x, y: z, value x, y: z",
-        ),
-        (
-            PythonLibraryNotInstalled::new("amount").missing().into(),
-            "PYTHON_LIBRARY_NOT_INSTALLED.MISSING",
-            "python library amount not installed (missing)",
-        ),
-        (
-            PythonLibraryNotInstalled::new("amount")
-                .operation("amount")
-                .extra("amount")
-                .expected("x, y: z")
-                .value("x, y: z")
-                .too_old()
-                .into(),
-            "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
-            "python library amount not installed (too old): operation amount, extra amount, expected x, y: z, value x, y: z",
-        ),
-        (
-            PythonLibraryNotInstalled::new("amount").too_old().into(),
-            "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD",
-            "python library amount not installed (too old)",
-        ),
-        (
-            RefAlreadyExists::new()
-                .r#ref("main")
-                .kind("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "REF_ALREADY_EXISTS",
-            "ref already exists: ref main, kind amount: connection reset: retried, gave up",
-        ),
-        (
-            RefAlreadyExists::new().into(),
-            "REF_ALREADY_EXISTS",
-            "ref already exists",
-        ),
-        (
-            RefAlreadyExists::new()
-                .r#ref("main")
-                .kind("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .deleted()
-                .into(),
-            "REF_ALREADY_EXISTS.DELETED",
-            "ref main was deleted: and a ref's name is never reused, kind amount: connection reset: retried, gave up",
-        ),
-        (
-            RefAlreadyExists::new().deleted().into(),
-            "REF_ALREADY_EXISTS.DELETED",
-            "ref was deleted: and a ref's name is never reused",
-        ),
-        (
-            RefDropNotConfirmed::new("main").kind("amount").into(),
-            "REF_DROP_NOT_CONFIRMED",
-            "ref main drop not confirmed: kind amount",
-        ),
-        (
-            RefDropNotConfirmed::new("main").into(),
-            "REF_DROP_NOT_CONFIRMED",
-            "ref main drop not confirmed",
-        ),
-        (
-            RefDropNotConfirmed::new("main").kind("amount").sql().into(),
-            "REF_DROP_NOT_CONFIRMED.SQL",
-            "ref main drop not confirmed (sql): kind amount",
-        ),
-        (
-            RefDropNotConfirmed::new("main").sql().into(),
-            "REF_DROP_NOT_CONFIRMED.SQL",
-            "ref main drop not confirmed (sql)",
-        ),
-        (
-            RefDropNotConfirmed::new("main").kind("amount").cli().into(),
-            "REF_DROP_NOT_CONFIRMED.CLI",
-            "ref main drop not confirmed (cli): kind amount",
-        ),
-        (
-            RefDropNotConfirmed::new("main").cli().into(),
-            "REF_DROP_NOT_CONFIRMED.CLI",
-            "ref main drop not confirmed (cli)",
-        ),
-        (
-            RefNotFound::new("main").kind("amount").from("x, y: z").into(),
-            "REF_NOT_FOUND",
-            "ref main not found: kind amount, from x, y: z",
-        ),
+        (PipelineAlreadyExists::new("amount").into(), "PIPELINE_ALREADY_EXISTS", "pipeline amount already exists"),
+        (PipelineAlreadyExists::new("amount").into(), "PIPELINE_ALREADY_EXISTS", "pipeline amount already exists"),
+        (PipelineEngineFailed::new().part("amount").column("amount").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_ENGINE_FAILED", "pipeline engine failed: part amount, column amount, type decimal(10,2): connection reset: retried, gave up"),
+        (PipelineEngineFailed::new().into(), "PIPELINE_ENGINE_FAILED", "pipeline engine failed"),
+        (PipelineEngineFailed::new().part("amount").column("amount").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).controller_gone().into(), "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE", "pipeline engine failed (controller gone): part amount, column amount, type decimal(10,2): connection reset: retried, gave up"),
+        (PipelineEngineFailed::new().controller_gone().into(), "PIPELINE_ENGINE_FAILED.CONTROLLER_GONE", "pipeline engine failed (controller gone)"),
+        (PipelineEngineFailed::new().part("amount").column("amount").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_column().into(), "PIPELINE_ENGINE_FAILED.MISSING_COLUMN", "pipeline engine failed (missing column): part amount, column amount, type decimal(10,2): connection reset: retried, gave up"),
+        (PipelineEngineFailed::new().missing_column().into(), "PIPELINE_ENGINE_FAILED.MISSING_COLUMN", "pipeline engine failed (missing column)"),
+        (PipelineEngineFailed::new().part("amount").column("amount").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).no_start_time().into(), "PIPELINE_ENGINE_FAILED.NO_START_TIME", "pipeline engine failed (no start time): part amount, column amount, type decimal(10,2): connection reset: retried, gave up"),
+        (PipelineEngineFailed::new().no_start_time().into(), "PIPELINE_ENGINE_FAILED.NO_START_TIME", "pipeline engine failed (no start time)"),
+        (PipelineEngineFailed::new().part("amount").column("amount").r#type("decimal(10,2)").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).unexpected_schema().into(), "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA", "pipeline engine failed (unexpected schema): part amount, column amount, type decimal(10,2): connection reset: retried, gave up"),
+        (PipelineEngineFailed::new().unexpected_schema().into(), "PIPELINE_ENGINE_FAILED.UNEXPECTED_SCHEMA", "pipeline engine failed (unexpected schema)"),
+        (PipelineHostMismatch::new("amount", "amount", "x, y: z").into(), "PIPELINE_HOST_MISMATCH", "pipeline amount host mismatch: host amount, expected x, y: z"),
+        (PipelineHostMismatch::new("amount", "amount", "x, y: z").into(), "PIPELINE_HOST_MISMATCH", "pipeline amount host mismatch: host amount, expected x, y: z"),
+        (PipelineLockNotAvailable::new("amount").host("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_LOCK_NOT_AVAILABLE", "pipeline amount lock not available: host amount: connection reset: retried, gave up"),
+        (PipelineLockNotAvailable::new("amount").into(), "PIPELINE_LOCK_NOT_AVAILABLE", "pipeline amount lock not available"),
+        (PipelineNotFound::new("amount").into(), "PIPELINE_NOT_FOUND", "pipeline amount not found"),
+        (PipelineNotFound::new("amount").into(), "PIPELINE_NOT_FOUND", "pipeline amount not found"),
+        (PipelineRecordWriteFailed::new("amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_RECORD_WRITE_FAILED", "pipeline amount record write failed: connection reset: retried, gave up"),
+        (PipelineRecordWriteFailed::new("amount", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_RECORD_WRITE_FAILED", "pipeline amount record write failed: connection reset: retried, gave up"),
+        (PipelineRunnerCommandFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).action("amount").into(), "PIPELINE_RUNNER_COMMAND_FAILED", "pipeline runner command failed: action amount: connection reset: retried, gave up"),
+        (PipelineRunnerCommandFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_RUNNER_COMMAND_FAILED", "pipeline runner command failed: connection reset: retried, gave up"),
+        (PipelineRunnerNotFound::new("amount").variable("amount").into(), "PIPELINE_RUNNER_NOT_FOUND", "pipeline amount runner not found: variable amount"),
+        (PipelineRunnerNotFound::new("amount").into(), "PIPELINE_RUNNER_NOT_FOUND", "pipeline amount runner not found"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).binary("s3://lake/t/f.parquet").into(), "PIPELINE_RUNNER_START_FAILED", "pipeline runner start failed: binary s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_RUNNER_START_FAILED", "pipeline runner start failed: connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).binary("s3://lake/t/f.parquet").process().into(), "PIPELINE_RUNNER_START_FAILED.PROCESS", "pipeline runner start failed (process): binary s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).process().into(), "PIPELINE_RUNNER_START_FAILED.PROCESS", "pipeline runner start failed (process): connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).binary("s3://lake/t/f.parquet").container_with(|s| s.operation("amount")).into(), "PIPELINE_RUNNER_START_FAILED.CONTAINER", "pipeline runner start failed (container): binary s3://lake/t/f.parquet, operation amount: connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).container_with(|s| s).into(), "PIPELINE_RUNNER_START_FAILED.CONTAINER", "pipeline runner start failed (container): connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).binary("s3://lake/t/f.parquet").container_command().into(), "PIPELINE_RUNNER_START_FAILED.CONTAINER_COMMAND", "pipeline runner start failed (container command): binary s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).container_command().into(), "PIPELINE_RUNNER_START_FAILED.CONTAINER_COMMAND", "pipeline runner start failed (container command): connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).binary("s3://lake/t/f.parquet").container_exited().into(), "PIPELINE_RUNNER_START_FAILED.CONTAINER_EXITED", "pipeline runner start failed (container exited): binary s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (PipelineRunnerStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).container_exited().into(), "PIPELINE_RUNNER_START_FAILED.CONTAINER_EXITED", "pipeline runner start failed (container exited): connection reset: retried, gave up"),
+        (PipelineRunnerStopFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_RUNNER_STOP_FAILED", "pipeline runner stop failed: connection reset: retried, gave up"),
+        (PipelineRunnerStopFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PIPELINE_RUNNER_STOP_FAILED", "pipeline runner stop failed: connection reset: retried, gave up"),
+        (PipelineTargetNotEmpty::new("test.default.orders", "s3://lake/t/f.parquet").into(), "PIPELINE_TARGET_NOT_EMPTY", "pipeline target not empty: table test.default.orders, path s3://lake/t/f.parquet"),
+        (PipelineTargetNotEmpty::new("test.default.orders", "s3://lake/t/f.parquet").into(), "PIPELINE_TARGET_NOT_EMPTY", "pipeline target not empty: table test.default.orders, path s3://lake/t/f.parquet"),
+        (PlanVersionMismatch::new("x, y: z", "x, y: z").into(), "PLAN_VERSION_MISMATCH", "plan version mismatch: value x, y: z, expected x, y: z"),
+        (PlanVersionMismatch::new("x, y: z", "x, y: z").into(), "PLAN_VERSION_MISMATCH", "plan version mismatch: value x, y: z, expected x, y: z"),
+        (PointExpired::new("main").point("main@42").table("test.default.orders").position(42).expected("x, y: z").after(42).until(42).seq(42).into(), "POINT_EXPIRED", "point expired: ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42"),
+        (PointExpired::new("main").into(), "POINT_EXPIRED", "point expired: ref main"),
+        (PointExpired::new("main").point("main@42").table("test.default.orders").position(42).expected("x, y: z").after(42).until(42).seq(42).time_travel().into(), "POINT_EXPIRED.TIME_TRAVEL", "point expired (time travel): ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42"),
+        (PointExpired::new("main").time_travel().into(), "POINT_EXPIRED.TIME_TRAVEL", "point expired (time travel): ref main"),
+        (PointExpired::new("main").point("main@42").table("test.default.orders").position(42).expected("x, y: z").after(42).until(42).seq(42).cursor().into(), "POINT_EXPIRED.CURSOR", "point expired (cursor): ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42"),
+        (PointExpired::new("main").cursor().into(), "POINT_EXPIRED.CURSOR", "point expired (cursor): ref main"),
+        (PointExpired::new("main").point("main@42").table("test.default.orders").position(42).expected("x, y: z").after(42).until(42).seq(42).change_feed_range().into(), "POINT_EXPIRED.CHANGE_FEED_RANGE", "point expired (change feed range): ref main, point main@42, table test.default.orders, position 42, expected x, y: z, after 42, until 42, seq 42"),
+        (PointExpired::new("main").change_feed_range().into(), "POINT_EXPIRED.CHANGE_FEED_RANGE", "point expired (change feed range): ref main"),
+        (PostgresBinaryRunFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_BINARY_RUN_FAILED", "postgres binary run failed: exit code 3, wait 30s: connection reset: retried, gave up"),
+        (PostgresBinaryRunFailed::new().into(), "POSTGRES_BINARY_RUN_FAILED", "postgres binary run failed"),
+        (PostgresBinaryRunFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).timeout().into(), "POSTGRES_BINARY_RUN_FAILED.TIMEOUT", "postgres binary run failed (timeout): exit code 3, wait 30s: connection reset: retried, gave up"),
+        (PostgresBinaryRunFailed::new().timeout().into(), "POSTGRES_BINARY_RUN_FAILED.TIMEOUT", "postgres binary run failed (timeout)"),
+        (PostgresBinaryRunFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).exited().into(), "POSTGRES_BINARY_RUN_FAILED.EXITED", "postgres binary run failed (exited): exit code 3, wait 30s: connection reset: retried, gave up"),
+        (PostgresBinaryRunFailed::new().exited().into(), "POSTGRES_BINARY_RUN_FAILED.EXITED", "postgres binary run failed (exited)"),
+        (PostgresBinaryRunFailed::new().exit_code(3).wait(std::time::Duration::from_secs(30)).cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).malformed_pid_file().into(), "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE", "postgres binary run failed (malformed pid file): exit code 3, wait 30s: connection reset: retried, gave up"),
+        (PostgresBinaryRunFailed::new().malformed_pid_file().into(), "POSTGRES_BINARY_RUN_FAILED.MALFORMED_PID_FILE", "postgres binary run failed (malformed pid file)"),
+        (PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").into(), "POSTGRES_BINARY_VERSION_MISMATCH", "postgres binary version mismatch: path s3://lake/t/f.parquet, found select 1, expected x, y: z"),
+        (PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").into(), "POSTGRES_BINARY_VERSION_MISMATCH", "postgres binary version mismatch: path s3://lake/t/f.parquet, found select 1, expected x, y: z"),
+        (PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").other_major().into(), "POSTGRES_BINARY_VERSION_MISMATCH.OTHER_MAJOR", "postgres binary version mismatch (other major): path s3://lake/t/f.parquet, found select 1, expected x, y: z"),
+        (PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").other_major().into(), "POSTGRES_BINARY_VERSION_MISMATCH.OTHER_MAJOR", "postgres binary version mismatch (other major): path s3://lake/t/f.parquet, found select 1, expected x, y: z"),
+        (PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").unreadable().into(), "POSTGRES_BINARY_VERSION_MISMATCH.UNREADABLE", "postgres binary version mismatch (unreadable): path s3://lake/t/f.parquet, found select 1, expected x, y: z"),
+        (PostgresBinaryVersionMismatch::new("s3://lake/t/f.parquet", "select 1", "x, y: z").unreadable().into(), "POSTGRES_BINARY_VERSION_MISMATCH.UNREADABLE", "postgres binary version mismatch (unreadable): path s3://lake/t/f.parquet, found select 1, expected x, y: z"),
+        (PostgresConnectionLost::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_CONNECTION_LOST", "postgres connection lost: connection reset: retried, gave up"),
+        (PostgresConnectionLost::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_CONNECTION_LOST", "postgres connection lost: connection reset: retried, gave up"),
+        (PostgresConnectionStringParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_CONNECTION_STRING_PARSE_FAILED", "postgres connection string parse failed: connection reset: retried, gave up"),
+        (PostgresConnectionStringParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_CONNECTION_STRING_PARSE_FAILED", "postgres connection string parse failed: connection reset: retried, gave up"),
+        (PostgresConnectFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_CONNECT_FAILED", "postgres connect failed: connection reset: retried, gave up"),
+        (PostgresConnectFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_CONNECT_FAILED", "postgres connect failed: connection reset: retried, gave up"),
+        (PostgresError::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).rule("amount").into(), "POSTGRES_ERROR", "postgres error x, y: z: rule amount: connection reset: retried, gave up"),
+        (PostgresError::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_ERROR", "postgres error x, y: z: connection reset: retried, gave up"),
+        (PostgresPoolTimeout::new("https://engine.example:8443", 3, std::time::Duration::from_secs(30)).into(), "POSTGRES_POOL_TIMEOUT", "postgres https://engine.example:8443 pool timeout: max 3, wait 30s"),
+        (PostgresPoolTimeout::new("https://engine.example:8443", 3, std::time::Duration::from_secs(30)).into(), "POSTGRES_POOL_TIMEOUT", "postgres https://engine.example:8443 pool timeout: max 3, wait 30s"),
+        (PostgresSerializationFailed::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).rule("amount").into(), "POSTGRES_SERIALIZATION_FAILED", "postgres serialization failed x, y: z: rule amount: connection reset: retried, gave up"),
+        (PostgresSerializationFailed::new("x, y: z", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_SERIALIZATION_FAILED", "postgres serialization failed x, y: z: connection reset: retried, gave up"),
+        (PostgresTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_TLS_SETUP_FAILED", "postgres tls setup failed: connection reset: retried, gave up"),
+        (PostgresTlsSetupFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "POSTGRES_TLS_SETUP_FAILED", "postgres tls setup failed: connection reset: retried, gave up"),
+        (PreparedStatementNotFound::new().value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PREPARED_STATEMENT_NOT_FOUND", "prepared statement not found: value x, y: z: connection reset: retried, gave up"),
+        (PreparedStatementNotFound::new().into(), "PREPARED_STATEMENT_NOT_FOUND", "prepared statement not found"),
+        (ProtocolVersionMismatch::new("amount", "x, y: z").protocol_version("3").into(), "PROTOCOL_VERSION_MISMATCH", "protocol version mismatch: action amount, value x, y: z, protocol version 3"),
+        (ProtocolVersionMismatch::new("amount", "x, y: z").into(), "PROTOCOL_VERSION_MISMATCH", "protocol version mismatch: action amount, value x, y: z"),
+        (PythonExceptionBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PYTHON_EXCEPTION_BUILD_FAILED", "python exception build failed: connection reset: retried, gave up"),
+        (PythonExceptionBuildFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "PYTHON_EXCEPTION_BUILD_FAILED", "python exception build failed: connection reset: retried, gave up"),
+        (PythonLibraryNotInstalled::new("amount").operation("amount").extra("amount").expected("x, y: z").value("x, y: z").into(), "PYTHON_LIBRARY_NOT_INSTALLED", "python library amount not installed: operation amount, extra amount, expected x, y: z, value x, y: z"),
+        (PythonLibraryNotInstalled::new("amount").into(), "PYTHON_LIBRARY_NOT_INSTALLED", "python library amount not installed"),
+        (PythonLibraryNotInstalled::new("amount").operation("amount").extra("amount").expected("x, y: z").value("x, y: z").missing().into(), "PYTHON_LIBRARY_NOT_INSTALLED.MISSING", "python library amount not installed (missing): operation amount, extra amount, expected x, y: z, value x, y: z"),
+        (PythonLibraryNotInstalled::new("amount").missing().into(), "PYTHON_LIBRARY_NOT_INSTALLED.MISSING", "python library amount not installed (missing)"),
+        (PythonLibraryNotInstalled::new("amount").operation("amount").extra("amount").expected("x, y: z").value("x, y: z").too_old().into(), "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD", "python library amount not installed (too old): operation amount, extra amount, expected x, y: z, value x, y: z"),
+        (PythonLibraryNotInstalled::new("amount").too_old().into(), "PYTHON_LIBRARY_NOT_INSTALLED.TOO_OLD", "python library amount not installed (too old)"),
+        (RefAlreadyExists::new().r#ref("main").kind("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "REF_ALREADY_EXISTS", "ref already exists: ref main, kind amount: connection reset: retried, gave up"),
+        (RefAlreadyExists::new().into(), "REF_ALREADY_EXISTS", "ref already exists"),
+        (RefAlreadyExists::new().r#ref("main").kind("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).deleted().into(), "REF_ALREADY_EXISTS.DELETED", "ref main was deleted: and a ref's name is never reused, kind amount: connection reset: retried, gave up"),
+        (RefAlreadyExists::new().deleted().into(), "REF_ALREADY_EXISTS.DELETED", "ref was deleted: and a ref's name is never reused"),
+        (RefDropNotConfirmed::new("main").kind("amount").into(), "REF_DROP_NOT_CONFIRMED", "ref main drop not confirmed: kind amount"),
+        (RefDropNotConfirmed::new("main").into(), "REF_DROP_NOT_CONFIRMED", "ref main drop not confirmed"),
+        (RefDropNotConfirmed::new("main").kind("amount").sql().into(), "REF_DROP_NOT_CONFIRMED.SQL", "ref main drop not confirmed (sql): kind amount"),
+        (RefDropNotConfirmed::new("main").sql().into(), "REF_DROP_NOT_CONFIRMED.SQL", "ref main drop not confirmed (sql)"),
+        (RefDropNotConfirmed::new("main").kind("amount").cli().into(), "REF_DROP_NOT_CONFIRMED.CLI", "ref main drop not confirmed (cli): kind amount"),
+        (RefDropNotConfirmed::new("main").cli().into(), "REF_DROP_NOT_CONFIRMED.CLI", "ref main drop not confirmed (cli)"),
+        (RefNotFound::new("main").kind("amount").from("x, y: z").into(), "REF_NOT_FOUND", "ref main not found: kind amount, from x, y: z"),
         (RefNotFound::new("main").into(), "REF_NOT_FOUND", "ref main not found"),
-        (
-            RefNotFound::new("main")
-                .kind("amount")
-                .from("x, y: z")
-                .iceberg_server()
-                .into(),
-            "REF_NOT_FOUND.ICEBERG_SERVER",
-            "ref main not found (iceberg server): kind amount, from x, y: z",
-        ),
-        (
-            RefNotFound::new("main").iceberg_server().into(),
-            "REF_NOT_FOUND.ICEBERG_SERVER",
-            "ref main not found (iceberg server)",
-        ),
-        (
-            RefNotFound::new("main").kind("amount").from("x, y: z").session().into(),
-            "REF_NOT_FOUND.SESSION",
-            "ref main not found (session): kind amount, from x, y: z",
-        ),
-        (
-            RefNotFound::new("main").session().into(),
-            "REF_NOT_FOUND.SESSION",
-            "ref main not found (session)",
-        ),
-        (
-            RefReadOnly::new("main").kind("amount").into(),
-            "REF_READ_ONLY",
-            "ref main read only: kind amount",
-        ),
+        (RefNotFound::new("main").kind("amount").from("x, y: z").iceberg_server().into(), "REF_NOT_FOUND.ICEBERG_SERVER", "ref main not found (iceberg server): kind amount, from x, y: z"),
+        (RefNotFound::new("main").iceberg_server().into(), "REF_NOT_FOUND.ICEBERG_SERVER", "ref main not found (iceberg server)"),
+        (RefNotFound::new("main").kind("amount").from("x, y: z").session().into(), "REF_NOT_FOUND.SESSION", "ref main not found (session): kind amount, from x, y: z"),
+        (RefNotFound::new("main").session().into(), "REF_NOT_FOUND.SESSION", "ref main not found (session)"),
+        (RefReadOnly::new("main").kind("amount").into(), "REF_READ_ONLY", "ref main read only: kind amount"),
         (RefReadOnly::new("main").into(), "REF_READ_ONLY", "ref main read only"),
-        (
-            RefReadOnly::new("main").kind("amount").tag().into(),
-            "REF_READ_ONLY.TAG",
-            "ref main read only (tag): kind amount",
-        ),
-        (
-            RefReadOnly::new("main").tag().into(),
-            "REF_READ_ONLY.TAG",
-            "ref main read only (tag)",
-        ),
-        (
-            RefReadOnly::new("main").kind("amount").past_point().into(),
-            "REF_READ_ONLY.PAST_POINT",
-            "ref main read only (past point): kind amount",
-        ),
-        (
-            RefReadOnly::new("main").past_point().into(),
-            "REF_READ_ONLY.PAST_POINT",
-            "ref main read only (past point)",
-        ),
-        (
-            RefStartNotRetained::new("main", "main@42", "main").into(),
-            "REF_START_NOT_RETAINED",
-            "ref main start not retained: point main@42, parent main",
-        ),
-        (
-            RefStartNotRetained::new("main", "main@42", "main").into(),
-            "REF_START_NOT_RETAINED",
-            "ref main start not retained: point main@42, parent main",
-        ),
-        (
-            RegisterFilesNotFound::new("s3://lake/t/f.parquet").into(),
-            "REGISTER_FILES_NOT_FOUND",
-            "register files not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            RegisterFilesNotFound::new("s3://lake/t/f.parquet").into(),
-            "REGISTER_FILES_NOT_FOUND",
-            "register files not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            RegisterPartitionConflict::new("amount", "test.default.orders", "x, y: z", "x, y: z").into(),
-            "REGISTER_PARTITION_CONFLICT",
-            "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
-        ),
-        (
-            RegisterPartitionConflict::new("amount", "test.default.orders", "x, y: z", "x, y: z").into(),
-            "REGISTER_PARTITION_CONFLICT",
-            "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
-        ),
-        (
-            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
-            "remote path credential amount unresolved: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").into(),
-            "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
-            "remote path credential amount unresolved: url https://engine.example:8443",
-        ),
-        (
-            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_found()
-                .into(),
-            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
-            "remote path credential amount unresolved (not found): url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
-                .not_found()
-                .into(),
-            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
-            "remote path credential amount unresolved (not found): url https://engine.example:8443",
-        ),
-        (
-            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .failed()
-                .into(),
-            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
-            "remote path credential amount unresolved (failed): url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
-                .failed()
-                .into(),
-            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
-            "remote path credential amount unresolved (failed): url https://engine.example:8443",
-        ),
-        (
-            RemotePathReadOnly::new("https://engine.example:8443").into(),
-            "REMOTE_PATH_READ_ONLY",
-            "remote path read only: url https://engine.example:8443",
-        ),
-        (
-            RemotePathReadOnly::new("https://engine.example:8443").into(),
-            "REMOTE_PATH_READ_ONLY",
-            "remote path read only: url https://engine.example:8443",
-        ),
-        (
-            ResourcesExhausted::new()
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "RESOURCES_EXHAUSTED",
-            "resources exhausted: connection reset: retried, gave up",
-        ),
-        (
-            ResourcesExhausted::new().into(),
-            "RESOURCES_EXHAUSTED",
-            "resources exhausted",
-        ),
-        (
-            RetentionOutOfRange::new("x, y: z", "x, y: z", 3).kind("amount").into(),
-            "RETENTION_OUT_OF_RANGE",
-            "retention out of range: value x, y: z, expected x, y: z, count 3, kind amount",
-        ),
-        (
-            RetentionOutOfRange::new("x, y: z", "x, y: z", 3).into(),
-            "RETENTION_OUT_OF_RANGE",
-            "retention out of range: value x, y: z, expected x, y: z, count 3",
-        ),
-        (
-            RowKeyViolation::new(3).key(["a", "b"]).r#ref("main").into(),
-            "ROW_KEY_VIOLATION",
-            "row 3 key violation: key a, b, ref main",
-        ),
-        (
-            RowKeyViolation::new(3).into(),
-            "ROW_KEY_VIOLATION",
-            "row 3 key violation",
-        ),
-        (
-            RowKeyViolation::new(3).key(["a", "b"]).r#ref("main").nulls().into(),
-            "ROW_KEY_VIOLATION.NULLS",
-            "row 3 key violation (nulls): key a, b, ref main",
-        ),
-        (
-            RowKeyViolation::new(3).nulls().into(),
-            "ROW_KEY_VIOLATION.NULLS",
-            "row 3 key violation (nulls)",
-        ),
-        (
-            RowKeyViolation::new(3)
-                .key(["a", "b"])
-                .r#ref("main")
-                .duplicates()
-                .into(),
-            "ROW_KEY_VIOLATION.DUPLICATES",
-            "row 3 key violation (duplicates): key a, b, ref main",
-        ),
-        (
-            RowKeyViolation::new(3).duplicates().into(),
-            "ROW_KEY_VIOLATION.DUPLICATES",
-            "row 3 key violation (duplicates)",
-        ),
-        (
-            RowPositionOutOfRange::new(3, 3)
-                .file("s3://lake/t/f.parquet")
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "ROW_POSITION_OUT_OF_RANGE",
-            "row position out of range: max 3, row position 3, file s3://lake/t/f.parquet, path s3://lake/t/f.parquet",
-        ),
-        (
-            RowPositionOutOfRange::new(3, 3).into(),
-            "ROW_POSITION_OUT_OF_RANGE",
-            "row position out of range: max 3, row position 3",
-        ),
-        (
-            RowPositionOutOfRange::new(3, 3)
-                .file("s3://lake/t/f.parquet")
-                .path("s3://lake/t/f.parquet")
-                .negative()
-                .into(),
-            "ROW_POSITION_OUT_OF_RANGE.NEGATIVE",
-            "row position out of range (negative): max 3, row position 3, file s3://lake/t/f.parquet, path s3://lake/t/f.parquet",
-        ),
-        (
-            RowPositionOutOfRange::new(3, 3).negative().into(),
-            "ROW_POSITION_OUT_OF_RANGE.NEGATIVE",
-            "row position out of range (negative): max 3, row position 3",
-        ),
-        (
-            SchemaNotFound::new("test.default.orders").r#ref("main").into(),
-            "SCHEMA_NOT_FOUND",
-            "schema test.default.orders not found: ref main",
-        ),
-        (
-            SchemaNotFound::new("test.default.orders").into(),
-            "SCHEMA_NOT_FOUND",
-            "schema test.default.orders not found",
-        ),
-        (
-            SchemaTablesNotRegistered::new("test.default.orders", 3, ["a", "b"])
-                .total(3)
-                .into(),
-            "SCHEMA_TABLES_NOT_REGISTERED",
-            "schema test.default.orders tables not registered: count 3, tables a, b, total 3",
-        ),
-        (
-            SchemaTablesNotRegistered::new("test.default.orders", 3, ["a", "b"]).into(),
-            "SCHEMA_TABLES_NOT_REGISTERED",
-            "schema test.default.orders tables not registered: count 3, tables a, b",
-        ),
-        (
-            SequenceOutOfRange::new("test.default.orders", 42, 42, "x, y: z").into(),
-            "SEQUENCE_OUT_OF_RANGE",
-            "sequence out of range: table test.default.orders, seq 42, stable 42, value x, y: z",
-        ),
-        (
-            SequenceOutOfRange::new("test.default.orders", 42, 42, "x, y: z").into(),
-            "SEQUENCE_OUT_OF_RANGE",
-            "sequence out of range: table test.default.orders, seq 42, stable 42, value x, y: z",
-        ),
-        (
-            SessionOptionNotFound::new("amount").into(),
-            "SESSION_OPTION_NOT_FOUND",
-            "session option amount not found",
-        ),
-        (
-            SessionOptionNotFound::new("amount").into(),
-            "SESSION_OPTION_NOT_FOUND",
-            "session option amount not found",
-        ),
-        (
-            SessionPointReadOnly::new("amount", "amount", "main").into(),
-            "SESSION_POINT_READ_ONLY",
-            "session amount point read only: operation amount, ref main",
-        ),
-        (
-            SessionPointReadOnly::new("amount", "amount", "main").into(),
-            "SESSION_POINT_READ_ONLY",
-            "session amount point read only: operation amount, ref main",
-        ),
-        (
-            StaleCommitFile::new()
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .expires_at("2026-12-08T10:00:00Z")
-                .into(),
-            "STALE_COMMIT_FILE",
-            "stale commit file: value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
-        ),
+        (RefReadOnly::new("main").kind("amount").tag().into(), "REF_READ_ONLY.TAG", "ref main read only (tag): kind amount"),
+        (RefReadOnly::new("main").tag().into(), "REF_READ_ONLY.TAG", "ref main read only (tag)"),
+        (RefReadOnly::new("main").kind("amount").past_point().into(), "REF_READ_ONLY.PAST_POINT", "ref main read only (past point): kind amount"),
+        (RefReadOnly::new("main").past_point().into(), "REF_READ_ONLY.PAST_POINT", "ref main read only (past point)"),
+        (RefStartNotRetained::new("main", "main@42", "main").into(), "REF_START_NOT_RETAINED", "ref main start not retained: point main@42, parent main"),
+        (RefStartNotRetained::new("main", "main@42", "main").into(), "REF_START_NOT_RETAINED", "ref main start not retained: point main@42, parent main"),
+        (RegisterFilesNotFound::new("s3://lake/t/f.parquet").into(), "REGISTER_FILES_NOT_FOUND", "register files not found: path s3://lake/t/f.parquet"),
+        (RegisterFilesNotFound::new("s3://lake/t/f.parquet").into(), "REGISTER_FILES_NOT_FOUND", "register files not found: path s3://lake/t/f.parquet"),
+        (RegisterPartitionConflict::new("amount", "test.default.orders", "x, y: z", "x, y: z").into(), "REGISTER_PARTITION_CONFLICT", "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount"),
+        (RegisterPartitionConflict::new("amount", "test.default.orders", "x, y: z", "x, y: z").into(), "REGISTER_PARTITION_CONFLICT", "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount"),
+        (RemotePathAlreadyExists::new("amount").url("https://engine.example:8443").into(), "REMOTE_PATH_ALREADY_EXISTS", "remote path amount already exists: url https://engine.example:8443"),
+        (RemotePathAlreadyExists::new("amount").into(), "REMOTE_PATH_ALREADY_EXISTS", "remote path amount already exists"),
+        (RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "REMOTE_PATH_CREDENTIAL_UNRESOLVED", "remote path credential amount unresolved: url https://engine.example:8443: connection reset: retried, gave up"),
+        (RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").into(), "REMOTE_PATH_CREDENTIAL_UNRESOLVED", "remote path credential amount unresolved: url https://engine.example:8443"),
+        (RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_found().into(), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND", "remote path credential amount unresolved (not found): url https://engine.example:8443: connection reset: retried, gave up"),
+        (RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").not_found().into(), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND", "remote path credential amount unresolved (not found): url https://engine.example:8443"),
+        (RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).failed().into(), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED", "remote path credential amount unresolved (failed): url https://engine.example:8443: connection reset: retried, gave up"),
+        (RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").failed().into(), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED", "remote path credential amount unresolved (failed): url https://engine.example:8443"),
+        (RemotePathInUse::new("amount", "https://engine.example:8443").path("s3://lake/t/f.parquet").into(), "REMOTE_PATH_IN_USE", "remote path amount in use: url https://engine.example:8443, path s3://lake/t/f.parquet"),
+        (RemotePathInUse::new("amount", "https://engine.example:8443").into(), "REMOTE_PATH_IN_USE", "remote path amount in use: url https://engine.example:8443"),
+        (RemotePathNotFound::new("amount").into(), "REMOTE_PATH_NOT_FOUND", "remote path amount not found"),
+        (RemotePathNotFound::new("amount").into(), "REMOTE_PATH_NOT_FOUND", "remote path amount not found"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").into(), "REMOTE_PATH_OVERLAP", "remote path amount overlap: url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").into(), "REMOTE_PATH_OVERLAP", "remote path amount overlap: url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").remote_path().into(), "REMOTE_PATH_OVERLAP.REMOTE_PATH", "remote path amount overlap (remote path): url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").remote_path().into(), "REMOTE_PATH_OVERLAP.REMOTE_PATH", "remote path amount overlap (remote path): url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").warehouse().into(), "REMOTE_PATH_OVERLAP.WAREHOUSE", "remote path amount overlap (warehouse): url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").warehouse().into(), "REMOTE_PATH_OVERLAP.WAREHOUSE", "remote path amount overlap (warehouse): url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").table_location().into(), "REMOTE_PATH_OVERLAP.TABLE_LOCATION", "remote path amount overlap (table location): url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").table_location().into(), "REMOTE_PATH_OVERLAP.TABLE_LOCATION", "remote path amount overlap (table location): url https://engine.example:8443, prefix s3://lake/t/f.parquet"),
+        (RemotePathReadOnly::new("https://engine.example:8443").into(), "REMOTE_PATH_READ_ONLY", "remote path read only: url https://engine.example:8443"),
+        (RemotePathReadOnly::new("https://engine.example:8443").into(), "REMOTE_PATH_READ_ONLY", "remote path read only: url https://engine.example:8443"),
+        (ResourcesExhausted::new().cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "RESOURCES_EXHAUSTED", "resources exhausted: connection reset: retried, gave up"),
+        (ResourcesExhausted::new().into(), "RESOURCES_EXHAUSTED", "resources exhausted"),
+        (RetentionOutOfRange::new("x, y: z", "x, y: z", 3).kind("amount").into(), "RETENTION_OUT_OF_RANGE", "retention out of range: value x, y: z, expected x, y: z, count 3, kind amount"),
+        (RetentionOutOfRange::new("x, y: z", "x, y: z", 3).into(), "RETENTION_OUT_OF_RANGE", "retention out of range: value x, y: z, expected x, y: z, count 3"),
+        (RowKeyViolation::new(3).key(["a", "b"]).r#ref("main").into(), "ROW_KEY_VIOLATION", "row 3 key violation: key a, b, ref main"),
+        (RowKeyViolation::new(3).into(), "ROW_KEY_VIOLATION", "row 3 key violation"),
+        (RowKeyViolation::new(3).key(["a", "b"]).r#ref("main").nulls().into(), "ROW_KEY_VIOLATION.NULLS", "row 3 key violation (nulls): key a, b, ref main"),
+        (RowKeyViolation::new(3).nulls().into(), "ROW_KEY_VIOLATION.NULLS", "row 3 key violation (nulls)"),
+        (RowKeyViolation::new(3).key(["a", "b"]).r#ref("main").duplicates().into(), "ROW_KEY_VIOLATION.DUPLICATES", "row 3 key violation (duplicates): key a, b, ref main"),
+        (RowKeyViolation::new(3).duplicates().into(), "ROW_KEY_VIOLATION.DUPLICATES", "row 3 key violation (duplicates)"),
+        (RowPositionOutOfRange::new(3, 3).file("s3://lake/t/f.parquet").path("s3://lake/t/f.parquet").into(), "ROW_POSITION_OUT_OF_RANGE", "row position out of range: max 3, row position 3, file s3://lake/t/f.parquet, path s3://lake/t/f.parquet"),
+        (RowPositionOutOfRange::new(3, 3).into(), "ROW_POSITION_OUT_OF_RANGE", "row position out of range: max 3, row position 3"),
+        (RowPositionOutOfRange::new(3, 3).file("s3://lake/t/f.parquet").path("s3://lake/t/f.parquet").negative().into(), "ROW_POSITION_OUT_OF_RANGE.NEGATIVE", "row position out of range (negative): max 3, row position 3, file s3://lake/t/f.parquet, path s3://lake/t/f.parquet"),
+        (RowPositionOutOfRange::new(3, 3).negative().into(), "ROW_POSITION_OUT_OF_RANGE.NEGATIVE", "row position out of range (negative): max 3, row position 3"),
+        (SchemaNotFound::new("test.default.orders").r#ref("main").into(), "SCHEMA_NOT_FOUND", "schema test.default.orders not found: ref main"),
+        (SchemaNotFound::new("test.default.orders").into(), "SCHEMA_NOT_FOUND", "schema test.default.orders not found"),
+        (SchemaTablesNotRegistered::new("test.default.orders", 3, ["a", "b"]).total(3).into(), "SCHEMA_TABLES_NOT_REGISTERED", "schema test.default.orders tables not registered: count 3, tables a, b, total 3"),
+        (SchemaTablesNotRegistered::new("test.default.orders", 3, ["a", "b"]).into(), "SCHEMA_TABLES_NOT_REGISTERED", "schema test.default.orders tables not registered: count 3, tables a, b"),
+        (SequenceOutOfRange::new("test.default.orders", 42, 42, "x, y: z").into(), "SEQUENCE_OUT_OF_RANGE", "sequence out of range: table test.default.orders, seq 42, stable 42, value x, y: z"),
+        (SequenceOutOfRange::new("test.default.orders", 42, 42, "x, y: z").into(), "SEQUENCE_OUT_OF_RANGE", "sequence out of range: table test.default.orders, seq 42, stable 42, value x, y: z"),
+        (SessionOptionNotFound::new("amount").into(), "SESSION_OPTION_NOT_FOUND", "session option amount not found"),
+        (SessionOptionNotFound::new("amount").into(), "SESSION_OPTION_NOT_FOUND", "session option amount not found"),
+        (SessionPointReadOnly::new("amount", "amount", "main").into(), "SESSION_POINT_READ_ONLY", "session amount point read only: operation amount, ref main"),
+        (SessionPointReadOnly::new("amount", "amount", "main").into(), "SESSION_POINT_READ_ONLY", "session amount point read only: operation amount, ref main"),
+        (StaleCommitFile::new().path("s3://lake/t/f.parquet").value("x, y: z").expected("x, y: z").expires_at("2026-12-08T10:00:00Z").into(), "STALE_COMMIT_FILE", "stale commit file: value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z"),
         (StaleCommitFile::new().into(), "STALE_COMMIT_FILE", "stale commit file"),
-        (
-            StaleCommitFile::new()
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .expires_at("2026-12-08T10:00:00Z")
-                .intent_expired()
-                .into(),
-            "STALE_COMMIT_FILE.INTENT_EXPIRED",
-            "stale commit file (intent expired): value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
-        ),
-        (
-            StaleCommitFile::new().intent_expired().into(),
-            "STALE_COMMIT_FILE.INTENT_EXPIRED",
-            "stale commit file (intent expired)",
-        ),
-        (
-            StaleCommitFile::new()
-                .path("s3://lake/t/f.parquet")
-                .value("x, y: z")
-                .expected("x, y: z")
-                .expires_at("2026-12-08T10:00:00Z")
-                .queued_for_deletion()
-                .into(),
-            "STALE_COMMIT_FILE.QUEUED_FOR_DELETION",
-            "stale commit file (queued for deletion): value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z",
-        ),
-        (
-            StaleCommitFile::new().queued_for_deletion().into(),
-            "STALE_COMMIT_FILE.QUEUED_FOR_DELETION",
-            "stale commit file (queued for deletion)",
-        ),
-        (
-            StaleIdempotencyVersion::new("x, y: z", "3").column("amount").into(),
-            "STALE_IDEMPOTENCY_VERSION",
-            "stale idempotency version: value x, y: z, highest 3, column amount",
-        ),
-        (
-            StaleIdempotencyVersion::new("x, y: z", "3").into(),
-            "STALE_IDEMPOTENCY_VERSION",
-            "stale idempotency version: value x, y: z, highest 3",
-        ),
-        (
-            StatementFileReadFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "STATEMENT_FILE_READ_FAILED",
-            "statement file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            StatementFileReadFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "STATEMENT_FILE_READ_FAILED",
-            "statement file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            StorageListingFileNotFound::new("s3://lake/t/f.parquet", ["a", "b"]).into(),
-            "STORAGE_LISTING_FILE_NOT_FOUND",
-            "storage listing file not found: path s3://lake/t/f.parquet, prefixes a, b",
-        ),
-        (
-            StorageListingFileNotFound::new("s3://lake/t/f.parquet", ["a", "b"]).into(),
-            "STORAGE_LISTING_FILE_NOT_FOUND",
-            "storage listing file not found: path s3://lake/t/f.parquet, prefixes a, b",
-        ),
-        (
-            StorageListFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "STORAGE_LIST_FAILED",
-            "storage list failed: connection reset: retried, gave up",
-        ),
-        (
-            StorageListFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "STORAGE_LIST_FAILED",
-            "storage list failed: connection reset: retried, gave up",
-        ),
-        (
-            StorageObjectNotFound::new("s3://lake/t/f.parquet").into(),
-            "STORAGE_OBJECT_NOT_FOUND",
-            "storage object not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            StorageObjectNotFound::new("s3://lake/t/f.parquet").into(),
-            "STORAGE_OBJECT_NOT_FOUND",
-            "storage object not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            StoragePathParseFailed::new(
-                "https://engine.example:8443",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "STORAGE_PATH_PARSE_FAILED",
-            "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            StoragePathParseFailed::new(
-                "https://engine.example:8443",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "STORAGE_PATH_PARSE_FAILED",
-            "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up",
-        ),
-        (
-            StorageReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "STORAGE_READ_FAILED",
-            "storage read failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            StorageReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "STORAGE_READ_FAILED",
-            "storage read failed: connection reset: retried, gave up",
-        ),
-        (
-            StorageWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .path("s3://lake/t/f.parquet")
-                .into(),
-            "STORAGE_WRITE_FAILED",
-            "storage write failed: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            StorageWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "STORAGE_WRITE_FAILED",
-            "storage write failed: connection reset: retried, gave up",
-        ),
-        (
-            TableAlreadyExists::new("test.default.orders")
-                .r#ref("main")
-                .operation("amount")
-                .into(),
-            "TABLE_ALREADY_EXISTS",
-            "table test.default.orders already exists: ref main, operation amount",
-        ),
-        (
-            TableAlreadyExists::new("test.default.orders").into(),
-            "TABLE_ALREADY_EXISTS",
-            "table test.default.orders already exists",
-        ),
-        (
-            TableNotFound::new("test.default.orders")
-                .r#ref("main")
-                .namespace("test.default.orders")
-                .pipeline("amount")
-                .seq(42)
-                .tables(["a", "b"])
-                .into(),
-            "TABLE_NOT_FOUND",
-            "table test.default.orders not found: ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
-        ),
-        (
-            TableNotFound::new("test.default.orders").into(),
-            "TABLE_NOT_FOUND",
-            "table test.default.orders not found",
-        ),
-        (
-            TableNotFound::new("test.default.orders")
-                .r#ref("main")
-                .namespace("test.default.orders")
-                .pipeline("amount")
-                .seq(42)
-                .tables(["a", "b"])
-                .at_sequence()
-                .into(),
-            "TABLE_NOT_FOUND.AT_SEQUENCE",
-            "table test.default.orders not found (at sequence): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
-        ),
-        (
-            TableNotFound::new("test.default.orders").at_sequence().into(),
-            "TABLE_NOT_FOUND.AT_SEQUENCE",
-            "table test.default.orders not found (at sequence)",
-        ),
-        (
-            TableNotFound::new("test.default.orders")
-                .r#ref("main")
-                .namespace("test.default.orders")
-                .pipeline("amount")
-                .seq(42)
-                .tables(["a", "b"])
-                .in_any_branch()
-                .into(),
-            "TABLE_NOT_FOUND.IN_ANY_BRANCH",
-            "table test.default.orders not found (in any branch): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
-        ),
-        (
-            TableNotFound::new("test.default.orders").in_any_branch().into(),
-            "TABLE_NOT_FOUND.IN_ANY_BRANCH",
-            "table test.default.orders not found (in any branch)",
-        ),
-        (
-            TableNotFound::new("test.default.orders")
-                .r#ref("main")
-                .namespace("test.default.orders")
-                .pipeline("amount")
-                .seq(42)
-                .tables(["a", "b"])
-                .at_statement_start()
-                .into(),
-            "TABLE_NOT_FOUND.AT_STATEMENT_START",
-            "table test.default.orders not found (at statement start): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
-        ),
-        (
-            TableNotFound::new("test.default.orders").at_statement_start().into(),
-            "TABLE_NOT_FOUND.AT_STATEMENT_START",
-            "table test.default.orders not found (at statement start)",
-        ),
-        (
-            TableNotFound::new("test.default.orders")
-                .r#ref("main")
-                .namespace("test.default.orders")
-                .pipeline("amount")
-                .seq(42)
-                .tables(["a", "b"])
-                .in_table_list()
-                .into(),
-            "TABLE_NOT_FOUND.IN_TABLE_LIST",
-            "table test.default.orders not found (in table list): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b",
-        ),
-        (
-            TableNotFound::new("test.default.orders").in_table_list().into(),
-            "TABLE_NOT_FOUND.IN_TABLE_LIST",
-            "table test.default.orders not found (in table list)",
-        ),
-        (
-            TableSnapshotConflict::new("test.default.orders").into(),
-            "TABLE_SNAPSHOT_CONFLICT",
-            "table test.default.orders snapshot conflict",
-        ),
-        (
-            TableSnapshotConflict::new("test.default.orders").into(),
-            "TABLE_SNAPSHOT_CONFLICT",
-            "table test.default.orders snapshot conflict",
-        ),
-        (
-            TableSnapshotNotFound::new("test.default.orders", "main")
-                .point("main@42")
-                .seq(42)
-                .time("2026-12-08T10:00:00Z")
-                .into(),
-            "TABLE_SNAPSHOT_NOT_FOUND",
-            "table test.default.orders snapshot not found: ref main, point main@42, seq 42, time 2026-12-08T10:00:00Z",
-        ),
-        (
-            TableSnapshotNotFound::new("test.default.orders", "main").into(),
-            "TABLE_SNAPSHOT_NOT_FOUND",
-            "table test.default.orders snapshot not found: ref main",
-        ),
-        (
-            TableSnapshotNotFound::new("test.default.orders", "main")
-                .point("main@42")
-                .seq(42)
-                .time("2026-12-08T10:00:00Z")
-                .no_snapshot()
-                .into(),
-            "TABLE_SNAPSHOT_NOT_FOUND.NO_SNAPSHOT",
-            "table test.default.orders snapshot not found (no snapshot): ref main, point main@42, seq 42, time 2026-12-08T10:00:00Z",
-        ),
-        (
-            TableSnapshotNotFound::new("test.default.orders", "main")
-                .no_snapshot()
-                .into(),
-            "TABLE_SNAPSHOT_NOT_FOUND.NO_SNAPSHOT",
-            "table test.default.orders snapshot not found (no snapshot): ref main",
-        ),
-        (
-            TableSnapshotNotFound::new("test.default.orders", "main")
-                .point("main@42")
-                .seq(42)
-                .time("2026-12-08T10:00:00Z")
-                .before_creation()
-                .into(),
-            "TABLE_SNAPSHOT_NOT_FOUND.BEFORE_CREATION",
-            "table test.default.orders snapshot not found (before creation): ref main, point main@42, seq 42, time 2026-12-08T10:00:00Z",
-        ),
-        (
-            TableSnapshotNotFound::new("test.default.orders", "main")
-                .before_creation()
-                .into(),
-            "TABLE_SNAPSHOT_NOT_FOUND.BEFORE_CREATION",
-            "table test.default.orders snapshot not found (before creation): ref main",
-        ),
-        (
-            TimestampOutOfRange::new(42).into(),
-            "TIMESTAMP_OUT_OF_RANGE",
-            "timestamp out of range: seq 42",
-        ),
-        (
-            TimestampOutOfRange::new(42).into(),
-            "TIMESTAMP_OUT_OF_RANGE",
-            "timestamp out of range: seq 42",
-        ),
-        (
-            TimeNotStable::new("2026-12-08T10:00:00Z").r#ref("main").into(),
-            "TIME_NOT_STABLE",
-            "time 2026-12-08T10:00:00Z not stable: ref main",
-        ),
-        (
-            TimeNotStable::new("2026-12-08T10:00:00Z").into(),
-            "TIME_NOT_STABLE",
-            "time 2026-12-08T10:00:00Z not stable",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443").host("amount").into(),
-            "UI_ACCESS_DENIED",
-            "ui https://engine.example:8443 access denied: host amount",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443").into(),
-            "UI_ACCESS_DENIED",
-            "ui https://engine.example:8443 access denied",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443")
-                .host("amount")
-                .unexpected_host()
-                .into(),
-            "UI_ACCESS_DENIED.UNEXPECTED_HOST",
-            "ui https://engine.example:8443 access denied (unexpected host): host amount",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443")
-                .unexpected_host()
-                .into(),
-            "UI_ACCESS_DENIED.UNEXPECTED_HOST",
-            "ui https://engine.example:8443 access denied (unexpected host)",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443")
-                .host("amount")
-                .missing_credential()
-                .into(),
-            "UI_ACCESS_DENIED.MISSING_CREDENTIAL",
-            "ui https://engine.example:8443 access denied (missing credential): host amount",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443")
-                .missing_credential()
-                .into(),
-            "UI_ACCESS_DENIED.MISSING_CREDENTIAL",
-            "ui https://engine.example:8443 access denied (missing credential)",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443")
-                .host("amount")
-                .origin()
-                .into(),
-            "UI_ACCESS_DENIED.ORIGIN",
-            "ui https://engine.example:8443 access denied (origin): host amount",
-        ),
-        (
-            UiAccessDenied::new("https://engine.example:8443").origin().into(),
-            "UI_ACCESS_DENIED.ORIGIN",
-            "ui https://engine.example:8443 access denied (origin)",
-        ),
-        (
-            UiCredentialReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "UI_CREDENTIAL_READ_FAILED",
-            "ui credential read failed: connection reset: retried, gave up",
-        ),
-        (
-            UiCredentialReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "UI_CREDENTIAL_READ_FAILED",
-            "ui credential read failed: connection reset: retried, gave up",
-        ),
-        (
-            UiLakeNotConfigured::new("s3://lake/t/f.parquet").into(),
-            "UI_LAKE_NOT_CONFIGURED",
-            "ui lake s3://lake/t/f.parquet not configured",
-        ),
-        (
-            UiLakeNotConfigured::new("s3://lake/t/f.parquet").into(),
-            "UI_LAKE_NOT_CONFIGURED",
-            "ui lake s3://lake/t/f.parquet not configured",
-        ),
-        (
-            UiPortInUse::new("https://engine.example:8443", 3).into(),
-            "UI_PORT_IN_USE",
-            "ui https://engine.example:8443 port in use: port 3",
-        ),
-        (
-            UiPortInUse::new("https://engine.example:8443", 3).into(),
-            "UI_PORT_IN_USE",
-            "ui https://engine.example:8443 port in use: port 3",
-        ),
-        (
-            UiQueryParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "UI_QUERY_PARSE_FAILED",
-            "ui query parse failed: connection reset: retried, gave up",
-        ),
-        (
-            UiQueryParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "UI_QUERY_PARSE_FAILED",
-            "ui query parse failed: connection reset: retried, gave up",
-        ),
-        (
-            UiRouteNotFound::new("s3://lake/t/f.parquet").into(),
-            "UI_ROUTE_NOT_FOUND",
-            "ui route not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            UiRouteNotFound::new("s3://lake/t/f.parquet").into(),
-            "UI_ROUTE_NOT_FOUND",
-            "ui route not found: path s3://lake/t/f.parquet",
-        ),
-        (
-            UiStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "UI_START_FAILED",
-            "ui start failed: connection reset: retried, gave up",
-        ),
-        (
-            UiStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "UI_START_FAILED",
-            "ui start failed: connection reset: retried, gave up",
-        ),
-        (
-            UnexpectedConnectionStringCredential::new("x, y: z").into(),
-            "UNEXPECTED_CONNECTION_STRING_CREDENTIAL",
-            "unexpected connection string credential: value x, y: z",
-        ),
-        (
-            UnexpectedConnectionStringCredential::new("x, y: z").into(),
-            "UNEXPECTED_CONNECTION_STRING_CREDENTIAL",
-            "unexpected connection string credential: value x, y: z",
-        ),
-        (
-            UnexpectedEngineOption::new("x, y: z")
-                .engine_type("amount")
-                .field("amount")
-                .into(),
-            "UNEXPECTED_ENGINE_OPTION",
-            "unexpected engine option: value x, y: z, engine type amount, field amount",
-        ),
-        (
-            UnexpectedEngineOption::new("x, y: z").into(),
-            "UNEXPECTED_ENGINE_OPTION",
-            "unexpected engine option: value x, y: z",
-        ),
-        (
-            UnexpectedEngineUrlPart::new("x, y: z").engine_type("amount").into(),
-            "UNEXPECTED_ENGINE_URL_PART",
-            "unexpected engine url part: value x, y: z, engine type amount",
-        ),
-        (
-            UnexpectedEngineUrlPart::new("x, y: z").into(),
-            "UNEXPECTED_ENGINE_URL_PART",
-            "unexpected engine url part: value x, y: z",
-        ),
-        (
-            UnknownCondition::new("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "UNKNOWN_CONDITION",
-            "unknown condition x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            UnknownCondition::new("x, y: z").into(),
-            "UNKNOWN_CONDITION",
-            "unknown condition x, y: z",
-        ),
-        (
-            UnsupportedArrowType::new("decimal(10,2)")
-                .column("amount")
-                .value("x, y: z")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "UNSUPPORTED_ARROW_TYPE",
-            "unsupported arrow type decimal(10,2): column amount, value x, y: z: connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedArrowType::new("decimal(10,2)").into(),
-            "UNSUPPORTED_ARROW_TYPE",
-            "unsupported arrow type decimal(10,2)",
-        ),
-        (
-            UnsupportedChangeFeedColumnChange::new("test.default.orders")
-                .seq(42)
-                .path("s3://lake/t/f.parquet")
-                .position(42)
-                .problems(["a", "b"])
-                .into(),
-            "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE",
-            "unsupported change feed column change: table test.default.orders, seq 42, path s3://lake/t/f.parquet, position 42, problems a, b",
-        ),
-        (
-            UnsupportedChangeFeedColumnChange::new("test.default.orders").into(),
-            "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE",
-            "unsupported change feed column change: table test.default.orders",
-        ),
-        (
-            UnsupportedChangeFeedColumnChange::new("test.default.orders")
-                .seq(42)
-                .path("s3://lake/t/f.parquet")
-                .position(42)
-                .problems(["a", "b"])
-                .csv_output()
-                .into(),
-            "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.CSV_OUTPUT",
-            "unsupported change feed column change (csv output): table test.default.orders, seq 42, path s3://lake/t/f.parquet, position 42, problems a, b",
-        ),
-        (
-            UnsupportedChangeFeedColumnChange::new("test.default.orders")
-                .csv_output()
-                .into(),
-            "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.CSV_OUTPUT",
-            "unsupported change feed column change (csv output): table test.default.orders",
-        ),
-        (
-            UnsupportedChangeFeedColumnChange::new("test.default.orders")
-                .seq(42)
-                .path("s3://lake/t/f.parquet")
-                .position(42)
-                .problems(["a", "b"])
-                .not_additive()
-                .into(),
-            "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.NOT_ADDITIVE",
-            "unsupported change feed column change (not additive): table test.default.orders, seq 42, path s3://lake/t/f.parquet, position 42, problems a, b",
-        ),
-        (
-            UnsupportedChangeFeedColumnChange::new("test.default.orders")
-                .not_additive()
-                .into(),
-            "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.NOT_ADDITIVE",
-            "unsupported change feed column change (not additive): table test.default.orders",
-        ),
-        (
-            UnsupportedChangeFeedOnChildBranch::new("main").into(),
-            "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH",
-            "unsupported change feed on child branch: ref main",
-        ),
-        (
-            UnsupportedChangeFeedOnChildBranch::new("main").into(),
-            "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH",
-            "unsupported change feed on child branch: ref main",
-        ),
-        (
-            UnsupportedCreateCatalog::new("amount").into(),
-            "UNSUPPORTED_CREATE_CATALOG",
-            "unsupported create catalog amount",
-        ),
-        (
-            UnsupportedCreateCatalog::new("amount").into(),
-            "UNSUPPORTED_CREATE_CATALOG",
-            "unsupported create catalog amount",
-        ),
-        (
-            UnsupportedDistributedRowPositions::new().statement("select 1").into(),
-            "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS",
-            "unsupported distributed row positions: statement select 1",
-        ),
-        (
-            UnsupportedDistributedRowPositions::new().into(),
-            "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS",
-            "unsupported distributed row positions",
-        ),
-        (
-            UnsupportedEnginePoint::new("main", "amount").into(),
-            "UNSUPPORTED_ENGINE_POINT",
-            "unsupported engine point: engine amount, ref main",
-        ),
-        (
-            UnsupportedEnginePoint::new("main", "amount").into(),
-            "UNSUPPORTED_ENGINE_POINT",
-            "unsupported engine point: engine amount, ref main",
-        ),
-        (
-            UnsupportedEngineStorage::new("amount", "s3://lake/t/f.parquet").into(),
-            "UNSUPPORTED_ENGINE_STORAGE",
-            "unsupported engine amount storage: warehouse s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedEngineStorage::new("amount", "s3://lake/t/f.parquet").into(),
-            "UNSUPPORTED_ENGINE_STORAGE",
-            "unsupported engine amount storage: warehouse s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedFork::new().lake("s3://lake/t/f.parquet").into(),
-            "UNSUPPORTED_FORK",
-            "unsupported fork: lake s3://lake/t/f.parquet",
-        ),
+        (StaleCommitFile::new().path("s3://lake/t/f.parquet").value("x, y: z").expected("x, y: z").expires_at("2026-12-08T10:00:00Z").intent_expired().into(), "STALE_COMMIT_FILE.INTENT_EXPIRED", "stale commit file (intent expired): value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z"),
+        (StaleCommitFile::new().intent_expired().into(), "STALE_COMMIT_FILE.INTENT_EXPIRED", "stale commit file (intent expired)"),
+        (StaleCommitFile::new().path("s3://lake/t/f.parquet").value("x, y: z").expected("x, y: z").expires_at("2026-12-08T10:00:00Z").queued_for_deletion().into(), "STALE_COMMIT_FILE.QUEUED_FOR_DELETION", "stale commit file (queued for deletion): value x, y: z, expected x, y: z, path s3://lake/t/f.parquet, expires at 2026-12-08T10:00:00Z"),
+        (StaleCommitFile::new().queued_for_deletion().into(), "STALE_COMMIT_FILE.QUEUED_FOR_DELETION", "stale commit file (queued for deletion)"),
+        (StaleIdempotencyVersion::new("x, y: z", "3").column("amount").into(), "STALE_IDEMPOTENCY_VERSION", "stale idempotency version: value x, y: z, highest 3, column amount"),
+        (StaleIdempotencyVersion::new("x, y: z", "3").into(), "STALE_IDEMPOTENCY_VERSION", "stale idempotency version: value x, y: z, highest 3"),
+        (StatementFileReadFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STATEMENT_FILE_READ_FAILED", "statement file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (StatementFileReadFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STATEMENT_FILE_READ_FAILED", "statement file read failed: file s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (StorageListingFileNotFound::new("s3://lake/t/f.parquet", ["a", "b"]).into(), "STORAGE_LISTING_FILE_NOT_FOUND", "storage listing file not found: path s3://lake/t/f.parquet, prefixes a, b"),
+        (StorageListingFileNotFound::new("s3://lake/t/f.parquet", ["a", "b"]).into(), "STORAGE_LISTING_FILE_NOT_FOUND", "storage listing file not found: path s3://lake/t/f.parquet, prefixes a, b"),
+        (StorageListFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STORAGE_LIST_FAILED", "storage list failed: connection reset: retried, gave up"),
+        (StorageListFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STORAGE_LIST_FAILED", "storage list failed: connection reset: retried, gave up"),
+        (StorageObjectNotFound::new("s3://lake/t/f.parquet").into(), "STORAGE_OBJECT_NOT_FOUND", "storage object not found: path s3://lake/t/f.parquet"),
+        (StorageObjectNotFound::new("s3://lake/t/f.parquet").into(), "STORAGE_OBJECT_NOT_FOUND", "storage object not found: path s3://lake/t/f.parquet"),
+        (StoragePathParseFailed::new("https://engine.example:8443", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STORAGE_PATH_PARSE_FAILED", "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up"),
+        (StoragePathParseFailed::new("https://engine.example:8443", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STORAGE_PATH_PARSE_FAILED", "storage path parse failed: url https://engine.example:8443: connection reset: retried, gave up"),
+        (StorageReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).path("s3://lake/t/f.parquet").into(), "STORAGE_READ_FAILED", "storage read failed: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (StorageReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STORAGE_READ_FAILED", "storage read failed: connection reset: retried, gave up"),
+        (StorageWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).path("s3://lake/t/f.parquet").into(), "STORAGE_WRITE_FAILED", "storage write failed: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (StorageWriteFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "STORAGE_WRITE_FAILED", "storage write failed: connection reset: retried, gave up"),
+        (TableAlreadyExists::new("test.default.orders").r#ref("main").operation("amount").into(), "TABLE_ALREADY_EXISTS", "table test.default.orders already exists: ref main, operation amount"),
+        (TableAlreadyExists::new("test.default.orders").into(), "TABLE_ALREADY_EXISTS", "table test.default.orders already exists"),
+        (TableNotFound::new("test.default.orders").r#ref("main").namespace("test.default.orders").pipeline("amount").seq(42).tables(["a", "b"]).into(), "TABLE_NOT_FOUND", "table test.default.orders not found: ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b"),
+        (TableNotFound::new("test.default.orders").into(), "TABLE_NOT_FOUND", "table test.default.orders not found"),
+        (TableNotFound::new("test.default.orders").r#ref("main").namespace("test.default.orders").pipeline("amount").seq(42).tables(["a", "b"]).at_sequence().into(), "TABLE_NOT_FOUND.AT_SEQUENCE", "table test.default.orders not found (at sequence): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b"),
+        (TableNotFound::new("test.default.orders").at_sequence().into(), "TABLE_NOT_FOUND.AT_SEQUENCE", "table test.default.orders not found (at sequence)"),
+        (TableNotFound::new("test.default.orders").r#ref("main").namespace("test.default.orders").pipeline("amount").seq(42).tables(["a", "b"]).in_any_branch().into(), "TABLE_NOT_FOUND.IN_ANY_BRANCH", "table test.default.orders not found (in any branch): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b"),
+        (TableNotFound::new("test.default.orders").in_any_branch().into(), "TABLE_NOT_FOUND.IN_ANY_BRANCH", "table test.default.orders not found (in any branch)"),
+        (TableNotFound::new("test.default.orders").r#ref("main").namespace("test.default.orders").pipeline("amount").seq(42).tables(["a", "b"]).at_statement_start().into(), "TABLE_NOT_FOUND.AT_STATEMENT_START", "table test.default.orders not found (at statement start): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b"),
+        (TableNotFound::new("test.default.orders").at_statement_start().into(), "TABLE_NOT_FOUND.AT_STATEMENT_START", "table test.default.orders not found (at statement start)"),
+        (TableNotFound::new("test.default.orders").r#ref("main").namespace("test.default.orders").pipeline("amount").seq(42).tables(["a", "b"]).in_table_list().into(), "TABLE_NOT_FOUND.IN_TABLE_LIST", "table test.default.orders not found (in table list): ref main, namespace test.default.orders, pipeline amount, seq 42, tables a, b"),
+        (TableNotFound::new("test.default.orders").in_table_list().into(), "TABLE_NOT_FOUND.IN_TABLE_LIST", "table test.default.orders not found (in table list)"),
+        (TableSnapshotConflict::new("test.default.orders").into(), "TABLE_SNAPSHOT_CONFLICT", "table test.default.orders snapshot conflict"),
+        (TableSnapshotConflict::new("test.default.orders").into(), "TABLE_SNAPSHOT_CONFLICT", "table test.default.orders snapshot conflict"),
+        (TableSnapshotNotFound::new("test.default.orders", "main").point("main@42").seq(42).time("2026-12-08T10:00:00Z").into(), "TABLE_SNAPSHOT_NOT_FOUND", "table test.default.orders snapshot not found: ref main, point main@42, seq 42, time 2026-12-08T10:00:00Z"),
+        (TableSnapshotNotFound::new("test.default.orders", "main").into(), "TABLE_SNAPSHOT_NOT_FOUND", "table test.default.orders snapshot not found: ref main"),
+        (TableSnapshotNotFound::new("test.default.orders", "main").point("main@42").seq(42).time("2026-12-08T10:00:00Z").no_snapshot().into(), "TABLE_SNAPSHOT_NOT_FOUND.NO_SNAPSHOT", "table test.default.orders snapshot not found (no snapshot): ref main, point main@42, seq 42, time 2026-12-08T10:00:00Z"),
+        (TableSnapshotNotFound::new("test.default.orders", "main").no_snapshot().into(), "TABLE_SNAPSHOT_NOT_FOUND.NO_SNAPSHOT", "table test.default.orders snapshot not found (no snapshot): ref main"),
+        (TableSnapshotNotFound::new("test.default.orders", "main").point("main@42").seq(42).time("2026-12-08T10:00:00Z").before_creation().into(), "TABLE_SNAPSHOT_NOT_FOUND.BEFORE_CREATION", "table test.default.orders snapshot not found (before creation): ref main, point main@42, seq 42, time 2026-12-08T10:00:00Z"),
+        (TableSnapshotNotFound::new("test.default.orders", "main").before_creation().into(), "TABLE_SNAPSHOT_NOT_FOUND.BEFORE_CREATION", "table test.default.orders snapshot not found (before creation): ref main"),
+        (TimestampOutOfRange::new(42).into(), "TIMESTAMP_OUT_OF_RANGE", "timestamp out of range: seq 42"),
+        (TimestampOutOfRange::new(42).into(), "TIMESTAMP_OUT_OF_RANGE", "timestamp out of range: seq 42"),
+        (TimeNotStable::new("2026-12-08T10:00:00Z").r#ref("main").into(), "TIME_NOT_STABLE", "time 2026-12-08T10:00:00Z not stable: ref main"),
+        (TimeNotStable::new("2026-12-08T10:00:00Z").into(), "TIME_NOT_STABLE", "time 2026-12-08T10:00:00Z not stable"),
+        (UiAccessDenied::new("https://engine.example:8443").host("amount").into(), "UI_ACCESS_DENIED", "ui https://engine.example:8443 access denied: host amount"),
+        (UiAccessDenied::new("https://engine.example:8443").into(), "UI_ACCESS_DENIED", "ui https://engine.example:8443 access denied"),
+        (UiAccessDenied::new("https://engine.example:8443").host("amount").unexpected_host().into(), "UI_ACCESS_DENIED.UNEXPECTED_HOST", "ui https://engine.example:8443 access denied (unexpected host): host amount"),
+        (UiAccessDenied::new("https://engine.example:8443").unexpected_host().into(), "UI_ACCESS_DENIED.UNEXPECTED_HOST", "ui https://engine.example:8443 access denied (unexpected host)"),
+        (UiAccessDenied::new("https://engine.example:8443").host("amount").missing_credential().into(), "UI_ACCESS_DENIED.MISSING_CREDENTIAL", "ui https://engine.example:8443 access denied (missing credential): host amount"),
+        (UiAccessDenied::new("https://engine.example:8443").missing_credential().into(), "UI_ACCESS_DENIED.MISSING_CREDENTIAL", "ui https://engine.example:8443 access denied (missing credential)"),
+        (UiAccessDenied::new("https://engine.example:8443").host("amount").origin().into(), "UI_ACCESS_DENIED.ORIGIN", "ui https://engine.example:8443 access denied (origin): host amount"),
+        (UiAccessDenied::new("https://engine.example:8443").origin().into(), "UI_ACCESS_DENIED.ORIGIN", "ui https://engine.example:8443 access denied (origin)"),
+        (UiCredentialReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UI_CREDENTIAL_READ_FAILED", "ui credential read failed: connection reset: retried, gave up"),
+        (UiCredentialReadFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UI_CREDENTIAL_READ_FAILED", "ui credential read failed: connection reset: retried, gave up"),
+        (UiLakeNotConfigured::new("s3://lake/t/f.parquet").into(), "UI_LAKE_NOT_CONFIGURED", "ui lake s3://lake/t/f.parquet not configured"),
+        (UiLakeNotConfigured::new("s3://lake/t/f.parquet").into(), "UI_LAKE_NOT_CONFIGURED", "ui lake s3://lake/t/f.parquet not configured"),
+        (UiPortInUse::new("https://engine.example:8443", 3).into(), "UI_PORT_IN_USE", "ui https://engine.example:8443 port in use: port 3"),
+        (UiPortInUse::new("https://engine.example:8443", 3).into(), "UI_PORT_IN_USE", "ui https://engine.example:8443 port in use: port 3"),
+        (UiQueryParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UI_QUERY_PARSE_FAILED", "ui query parse failed: connection reset: retried, gave up"),
+        (UiQueryParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UI_QUERY_PARSE_FAILED", "ui query parse failed: connection reset: retried, gave up"),
+        (UiRouteNotFound::new("s3://lake/t/f.parquet").into(), "UI_ROUTE_NOT_FOUND", "ui route not found: path s3://lake/t/f.parquet"),
+        (UiRouteNotFound::new("s3://lake/t/f.parquet").into(), "UI_ROUTE_NOT_FOUND", "ui route not found: path s3://lake/t/f.parquet"),
+        (UiStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UI_START_FAILED", "ui start failed: connection reset: retried, gave up"),
+        (UiStartFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UI_START_FAILED", "ui start failed: connection reset: retried, gave up"),
+        (UnexpectedConnectionStringCredential::new("x, y: z").into(), "UNEXPECTED_CONNECTION_STRING_CREDENTIAL", "unexpected connection string credential: value x, y: z"),
+        (UnexpectedConnectionStringCredential::new("x, y: z").into(), "UNEXPECTED_CONNECTION_STRING_CREDENTIAL", "unexpected connection string credential: value x, y: z"),
+        (UnexpectedEngineOption::new("x, y: z").engine_type("amount").field("amount").into(), "UNEXPECTED_ENGINE_OPTION", "unexpected engine option: value x, y: z, engine type amount, field amount"),
+        (UnexpectedEngineOption::new("x, y: z").into(), "UNEXPECTED_ENGINE_OPTION", "unexpected engine option: value x, y: z"),
+        (UnexpectedEngineUrlPart::new("x, y: z").engine_type("amount").into(), "UNEXPECTED_ENGINE_URL_PART", "unexpected engine url part: value x, y: z, engine type amount"),
+        (UnexpectedEngineUrlPart::new("x, y: z").into(), "UNEXPECTED_ENGINE_URL_PART", "unexpected engine url part: value x, y: z"),
+        (UnknownCondition::new("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UNKNOWN_CONDITION", "unknown condition x, y: z: connection reset: retried, gave up"),
+        (UnknownCondition::new("x, y: z").into(), "UNKNOWN_CONDITION", "unknown condition x, y: z"),
+        (UnsupportedArrowType::new("decimal(10,2)").column("amount").value("x, y: z").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UNSUPPORTED_ARROW_TYPE", "unsupported arrow type decimal(10,2): column amount, value x, y: z: connection reset: retried, gave up"),
+        (UnsupportedArrowType::new("decimal(10,2)").into(), "UNSUPPORTED_ARROW_TYPE", "unsupported arrow type decimal(10,2)"),
+        (UnsupportedChangeFeedColumnChange::new("test.default.orders").seq(42).path("s3://lake/t/f.parquet").position(42).problems(["a", "b"]).into(), "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE", "unsupported change feed column change: table test.default.orders, seq 42, path s3://lake/t/f.parquet, position 42, problems a, b"),
+        (UnsupportedChangeFeedColumnChange::new("test.default.orders").into(), "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE", "unsupported change feed column change: table test.default.orders"),
+        (UnsupportedChangeFeedColumnChange::new("test.default.orders").seq(42).path("s3://lake/t/f.parquet").position(42).problems(["a", "b"]).csv_output().into(), "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.CSV_OUTPUT", "unsupported change feed column change (csv output): table test.default.orders, seq 42, path s3://lake/t/f.parquet, position 42, problems a, b"),
+        (UnsupportedChangeFeedColumnChange::new("test.default.orders").csv_output().into(), "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.CSV_OUTPUT", "unsupported change feed column change (csv output): table test.default.orders"),
+        (UnsupportedChangeFeedColumnChange::new("test.default.orders").seq(42).path("s3://lake/t/f.parquet").position(42).problems(["a", "b"]).not_additive().into(), "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.NOT_ADDITIVE", "unsupported change feed column change (not additive): table test.default.orders, seq 42, path s3://lake/t/f.parquet, position 42, problems a, b"),
+        (UnsupportedChangeFeedColumnChange::new("test.default.orders").not_additive().into(), "UNSUPPORTED_CHANGE_FEED_COLUMN_CHANGE.NOT_ADDITIVE", "unsupported change feed column change (not additive): table test.default.orders"),
+        (UnsupportedChangeFeedOnChildBranch::new("main").into(), "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH", "unsupported change feed on child branch: ref main"),
+        (UnsupportedChangeFeedOnChildBranch::new("main").into(), "UNSUPPORTED_CHANGE_FEED_ON_CHILD_BRANCH", "unsupported change feed on child branch: ref main"),
+        (UnsupportedCreateCatalog::new("amount").into(), "UNSUPPORTED_CREATE_CATALOG", "unsupported create catalog amount"),
+        (UnsupportedCreateCatalog::new("amount").into(), "UNSUPPORTED_CREATE_CATALOG", "unsupported create catalog amount"),
+        (UnsupportedDistributedRowPositions::new().statement("select 1").into(), "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS", "unsupported distributed row positions: statement select 1"),
+        (UnsupportedDistributedRowPositions::new().into(), "UNSUPPORTED_DISTRIBUTED_ROW_POSITIONS", "unsupported distributed row positions"),
+        (UnsupportedEnginePoint::new("main", "amount").into(), "UNSUPPORTED_ENGINE_POINT", "unsupported engine point: engine amount, ref main"),
+        (UnsupportedEnginePoint::new("main", "amount").into(), "UNSUPPORTED_ENGINE_POINT", "unsupported engine point: engine amount, ref main"),
+        (UnsupportedEngineStorage::new("amount", "s3://lake/t/f.parquet").into(), "UNSUPPORTED_ENGINE_STORAGE", "unsupported engine amount storage: warehouse s3://lake/t/f.parquet"),
+        (UnsupportedEngineStorage::new("amount", "s3://lake/t/f.parquet").into(), "UNSUPPORTED_ENGINE_STORAGE", "unsupported engine amount storage: warehouse s3://lake/t/f.parquet"),
+        (UnsupportedFork::new().lake("s3://lake/t/f.parquet").into(), "UNSUPPORTED_FORK", "unsupported fork: lake s3://lake/t/f.parquet"),
         (UnsupportedFork::new().into(), "UNSUPPORTED_FORK", "unsupported fork"),
-        (
-            UnsupportedFormatVersion::new("amount")
-                .format_version("3")
-                .known(["a", "b"])
-                .value("x, y: z")
-                .into(),
-            "UNSUPPORTED_FORMAT_VERSION",
-            "unsupported format version: catalog amount, format version 3, known a, b, value x, y: z",
-        ),
-        (
-            UnsupportedFormatVersion::new("amount").into(),
-            "UNSUPPORTED_FORMAT_VERSION",
-            "unsupported format version: catalog amount",
-        ),
-        (
-            UnsupportedInsertReplace::new("test.default.orders", "amount").into(),
-            "UNSUPPORTED_INSERT_REPLACE",
-            "unsupported insert replace: operation amount, table test.default.orders",
-        ),
-        (
-            UnsupportedInsertReplace::new("test.default.orders", "amount").into(),
-            "UNSUPPORTED_INSERT_REPLACE",
-            "unsupported insert replace: operation amount, table test.default.orders",
-        ),
-        (
-            UnsupportedMultipleStatements::new(3).into(),
-            "UNSUPPORTED_MULTIPLE_STATEMENTS",
-            "unsupported multiple statements: count 3",
-        ),
-        (
-            UnsupportedMultipleStatements::new(3).into(),
-            "UNSUPPORTED_MULTIPLE_STATEMENTS",
-            "unsupported multiple statements: count 3",
-        ),
-        (
-            UnsupportedOrcLayout::new("s3://lake/t/f.parquet").into(),
-            "UNSUPPORTED_ORC_LAYOUT",
-            "unsupported orc layout: path s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedOrcLayout::new("s3://lake/t/f.parquet").into(),
-            "UNSUPPORTED_ORC_LAYOUT",
-            "unsupported orc layout: path s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedOrcLayout::new("s3://lake/t/f.parquet").hive_acid().into(),
-            "UNSUPPORTED_ORC_LAYOUT.HIVE_ACID",
-            "unsupported orc layout (hive acid): path s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedOrcLayout::new("s3://lake/t/f.parquet").hive_acid().into(),
-            "UNSUPPORTED_ORC_LAYOUT.HIVE_ACID",
-            "unsupported orc layout (hive acid): path s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedOrcLayout::new("s3://lake/t/f.parquet")
-                .subdirectories()
-                .into(),
-            "UNSUPPORTED_ORC_LAYOUT.SUBDIRECTORIES",
-            "unsupported orc layout (subdirectories): path s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedOrcLayout::new("s3://lake/t/f.parquet")
-                .subdirectories()
-                .into(),
-            "UNSUPPORTED_ORC_LAYOUT.SUBDIRECTORIES",
-            "unsupported orc layout (subdirectories): path s3://lake/t/f.parquet",
-        ),
-        (
-            UnsupportedPartitionedWriteOnCreate::new("test.default.orders").into(),
-            "UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE",
-            "unsupported partitioned write on create: table test.default.orders",
-        ),
-        (
-            UnsupportedPartitionedWriteOnCreate::new("test.default.orders").into(),
-            "UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE",
-            "unsupported partitioned write on create: table test.default.orders",
-        ),
-        (
-            UnsupportedPartitionSourceType::new("amount", "amount", "decimal(10,2)").into(),
-            "UNSUPPORTED_PARTITION_SOURCE_TYPE",
-            "unsupported partition source type: partition field amount, column amount, type decimal(10,2)",
-        ),
-        (
-            UnsupportedPartitionSourceType::new("amount", "amount", "decimal(10,2)").into(),
-            "UNSUPPORTED_PARTITION_SOURCE_TYPE",
-            "unsupported partition source type: partition field amount, column amount, type decimal(10,2)",
-        ),
-        (
-            UnsupportedPipelineColumnType::new(
-                "amount",
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .table("test.default.orders")
-            .into(),
-            "UNSUPPORTED_PIPELINE_COLUMN_TYPE",
-            "unsupported pipeline column amount type: path s3://lake/t/f.parquet, table test.default.orders: connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedPipelineColumnType::new(
-                "amount",
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "UNSUPPORTED_PIPELINE_COLUMN_TYPE",
-            "unsupported pipeline column amount type: path s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedPipelineOnLocalPostgres::new("amount")
-                .variable("amount")
-                .into(),
-            "UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES",
-            "unsupported pipeline amount on local postgres: variable amount",
-        ),
-        (
-            UnsupportedPipelineOnLocalPostgres::new("amount").into(),
-            "UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES",
-            "unsupported pipeline amount on local postgres",
-        ),
-        (
-            UnsupportedPipelineParallelismChange::new("test.default.orders", "x, y: z", "x, y: z").into(),
-            "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE",
-            "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z",
-        ),
-        (
-            UnsupportedPipelineParallelismChange::new("test.default.orders", "x, y: z", "x, y: z").into(),
-            "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE",
-            "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z",
-        ),
-        (
-            UnsupportedPipelineRunnerPlatform::new("amount")
-                .variable("amount")
-                .into(),
-            "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM",
-            "unsupported pipeline amount runner platform: variable amount",
-        ),
-        (
-            UnsupportedPipelineRunnerPlatform::new("amount").into(),
-            "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM",
-            "unsupported pipeline amount runner platform",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT",
-            "unsupported pipeline statement select 1: connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1").into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT",
-            "unsupported pipeline statement select 1",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .not_insert()
-                .into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT.NOT_INSERT",
-            "unsupported pipeline statement select 1 (not insert): connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1").not_insert().into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT.NOT_INSERT",
-            "unsupported pipeline statement select 1 (not insert)",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .table_declaration()
-                .into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT.TABLE_DECLARATION",
-            "unsupported pipeline statement select 1 (table declaration): connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1").table_declaration().into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT.TABLE_DECLARATION",
-            "unsupported pipeline statement select 1 (table declaration)",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .missing_target_table()
-                .into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT.MISSING_TARGET_TABLE",
-            "unsupported pipeline statement select 1 (missing target table): connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedPipelineStatement::new("select 1")
-                .missing_target_table()
-                .into(),
-            "UNSUPPORTED_PIPELINE_STATEMENT.MISSING_TARGET_TABLE",
-            "unsupported pipeline statement select 1 (missing target table)",
-        ),
-        (
-            UnsupportedProjectedPartitionType::new("amount", "x, y: z")
-                .r#type("decimal(10,2)")
-                .into(),
-            "UNSUPPORTED_PROJECTED_PARTITION_TYPE",
-            "unsupported projected partition type: partition field amount, value x, y: z, type decimal(10,2)",
-        ),
-        (
-            UnsupportedProjectedPartitionType::new("amount", "x, y: z").into(),
-            "UNSUPPORTED_PROJECTED_PARTITION_TYPE",
-            "unsupported projected partition type: partition field amount, value x, y: z",
-        ),
-        (
-            UnsupportedRegisterPartition::new("amount", "test.default.orders", "amount").into(),
-            "UNSUPPORTED_REGISTER_PARTITION",
-            "unsupported register partition: table test.default.orders, field amount, partition field amount",
-        ),
-        (
-            UnsupportedRegisterPartition::new("amount", "test.default.orders", "amount").into(),
-            "UNSUPPORTED_REGISTER_PARTITION",
-            "unsupported register partition: table test.default.orders, field amount, partition field amount",
-        ),
-        (
-            UnsupportedSqlFeature::new()
-                .feature("amount")
-                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .into(),
-            "UNSUPPORTED_SQL_FEATURE",
-            "unsupported sql feature: feature amount: connection reset: retried, gave up",
-        ),
-        (
-            UnsupportedSqlFeature::new().into(),
-            "UNSUPPORTED_SQL_FEATURE",
-            "unsupported sql feature",
-        ),
-        (
-            UnsupportedStreamingSelect::new("select 1", "https://engine.example:8443").into(),
-            "UNSUPPORTED_STREAMING_SELECT",
-            "unsupported streaming select: url https://engine.example:8443, statement select 1",
-        ),
-        (
-            UnsupportedStreamingSelect::new("select 1", "https://engine.example:8443").into(),
-            "UNSUPPORTED_STREAMING_SELECT",
-            "unsupported streaming select: url https://engine.example:8443, statement select 1",
-        ),
-        (
-            UnsupportedTableClause::new("test.default.orders")
-                .clause("select 1")
-                .into(),
-            "UNSUPPORTED_TABLE_CLAUSE",
-            "unsupported table test.default.orders clause: clause select 1",
-        ),
-        (
-            UnsupportedTableClause::new("test.default.orders").into(),
-            "UNSUPPORTED_TABLE_CLAUSE",
-            "unsupported table test.default.orders clause",
-        ),
-        (
-            UnsupportedType::new("decimal(10,2)", "x, y: z").into(),
-            "UNSUPPORTED_TYPE",
-            "unsupported type decimal(10,2): value x, y: z",
-        ),
-        (
-            UnsupportedType::new("decimal(10,2)", "x, y: z").into(),
-            "UNSUPPORTED_TYPE",
-            "unsupported type decimal(10,2): value x, y: z",
-        ),
-        (
-            UnsupportedWarehouseScheme::new("s3://lake/t/f.parquet", "x, y: z").into(),
-            "UNSUPPORTED_WAREHOUSE_SCHEME",
-            "unsupported warehouse s3://lake/t/f.parquet scheme: value x, y: z",
-        ),
-        (
-            UnsupportedWarehouseScheme::new("s3://lake/t/f.parquet", "x, y: z").into(),
-            "UNSUPPORTED_WAREHOUSE_SCHEME",
-            "unsupported warehouse s3://lake/t/f.parquet scheme: value x, y: z",
-        ),
-        (
-            UnsupportedWriterVersion::new("amount")
-                .writer_version("3")
-                .value("x, y: z")
-                .into(),
-            "UNSUPPORTED_WRITER_VERSION",
-            "unsupported writer version: catalog amount, writer version 3, value x, y: z",
-        ),
-        (
-            UnsupportedWriterVersion::new("amount").into(),
-            "UNSUPPORTED_WRITER_VERSION",
-            "unsupported writer version: catalog amount",
-        ),
-        (
-            UrlParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
-                .path("s3://lake/t/f.parquet")
-                .url("https://engine.example:8443")
-                .warehouse("s3://lake/t/f.parquet")
-                .into(),
-            "URL_PARSE_FAILED",
-            "url parse failed: path s3://lake/t/f.parquet, url https://engine.example:8443, warehouse s3://lake/t/f.parquet: connection reset: retried, gave up",
-        ),
-        (
-            UrlParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "URL_PARSE_FAILED",
-            "url parse failed: connection reset: retried, gave up",
-        ),
-        (
-            WarehouseNotConfigured::new("amount").into(),
-            "WAREHOUSE_NOT_CONFIGURED",
-            "warehouse not configured: catalog amount",
-        ),
-        (
-            WarehouseNotConfigured::new("amount").into(),
-            "WAREHOUSE_NOT_CONFIGURED",
-            "warehouse not configured: catalog amount",
-        ),
-        (
-            WarehouseNotConfigured::new("amount").distributed_engine().into(),
-            "WAREHOUSE_NOT_CONFIGURED.DISTRIBUTED_ENGINE",
-            "warehouse not configured (distributed engine): catalog amount",
-        ),
-        (
-            WarehouseNotConfigured::new("amount").distributed_engine().into(),
-            "WAREHOUSE_NOT_CONFIGURED.DISTRIBUTED_ENGINE",
-            "warehouse not configured (distributed engine): catalog amount",
-        ),
-        (
-            WarehousePathMismatch::new("x, y: z", "x, y: z")
-                .url("https://engine.example:8443")
-                .warehouse("s3://lake/t/f.parquet")
-                .into(),
-            "WAREHOUSE_PATH_MISMATCH",
-            "warehouse path mismatch: value x, y: z, expected x, y: z, url https://engine.example:8443, warehouse s3://lake/t/f.parquet",
-        ),
-        (
-            WarehousePathMismatch::new("x, y: z", "x, y: z").into(),
-            "WAREHOUSE_PATH_MISMATCH",
-            "warehouse path mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            WarehouseProbeFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "WAREHOUSE_PROBE_FAILED",
-            "warehouse s3://lake/t/f.parquet probe failed: connection reset: retried, gave up",
-        ),
-        (
-            WarehouseProbeFailed::new(
-                "s3://lake/t/f.parquet",
-                metalake_errors::Cause::foreign("connection reset: retried, gave up"),
-            )
-            .into(),
-            "WAREHOUSE_PROBE_FAILED",
-            "warehouse s3://lake/t/f.parquet probe failed: connection reset: retried, gave up",
-        ),
-        (
-            WriterColumnsMismatch::new("x, y: z", "x, y: z").into(),
-            "WRITER_COLUMNS_MISMATCH",
-            "writer columns mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            WriterColumnsMismatch::new("x, y: z", "x, y: z").into(),
-            "WRITER_COLUMNS_MISMATCH",
-            "writer columns mismatch: value x, y: z, expected x, y: z",
-        ),
-        (
-            WriterColumnNotFound::new("amount", "test.default.orders").into(),
-            "WRITER_COLUMN_NOT_FOUND",
-            "writer column amount not found: table test.default.orders",
-        ),
-        (
-            WriterColumnNotFound::new("amount", "test.default.orders").into(),
-            "WRITER_COLUMN_NOT_FOUND",
-            "writer column amount not found: table test.default.orders",
-        ),
-        (
-            WriterInputReadFailed::new(3, metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "WRITER_INPUT_READ_FAILED",
-            "writer input read failed: count 3: connection reset: retried, gave up",
-        ),
-        (
-            WriterInputReadFailed::new(3, metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(),
-            "WRITER_INPUT_READ_FAILED",
-            "writer input read failed: count 3: connection reset: retried, gave up",
-        ),
-        (
-            WriterNotOpen::new("test.default.orders").into(),
-            "WRITER_NOT_OPEN",
-            "writer not open: table test.default.orders",
-        ),
-        (
-            WriterNotOpen::new("test.default.orders").into(),
-            "WRITER_NOT_OPEN",
-            "writer not open: table test.default.orders",
-        ),
-        (
-            WriteColumnsMismatch::new("x, y: z", "x, y: z")
-                .table("test.default.orders")
-                .into(),
-            "WRITE_COLUMNS_MISMATCH",
-            "write columns mismatch: value x, y: z, expected x, y: z, table test.default.orders",
-        ),
-        (
-            WriteColumnsMismatch::new("x, y: z", "x, y: z").into(),
-            "WRITE_COLUMNS_MISMATCH",
-            "write columns mismatch: value x, y: z, expected x, y: z",
-        ),
+        (UnsupportedFormatVersion::new("amount").format_version("3").known(["a", "b"]).value("x, y: z").into(), "UNSUPPORTED_FORMAT_VERSION", "unsupported format version: catalog amount, format version 3, known a, b, value x, y: z"),
+        (UnsupportedFormatVersion::new("amount").into(), "UNSUPPORTED_FORMAT_VERSION", "unsupported format version: catalog amount"),
+        (UnsupportedInsertReplace::new("test.default.orders", "amount").into(), "UNSUPPORTED_INSERT_REPLACE", "unsupported insert replace: operation amount, table test.default.orders"),
+        (UnsupportedInsertReplace::new("test.default.orders", "amount").into(), "UNSUPPORTED_INSERT_REPLACE", "unsupported insert replace: operation amount, table test.default.orders"),
+        (UnsupportedMultipleStatements::new(3).into(), "UNSUPPORTED_MULTIPLE_STATEMENTS", "unsupported multiple statements: count 3"),
+        (UnsupportedMultipleStatements::new(3).into(), "UNSUPPORTED_MULTIPLE_STATEMENTS", "unsupported multiple statements: count 3"),
+        (UnsupportedOrcLayout::new("s3://lake/t/f.parquet").into(), "UNSUPPORTED_ORC_LAYOUT", "unsupported orc layout: path s3://lake/t/f.parquet"),
+        (UnsupportedOrcLayout::new("s3://lake/t/f.parquet").into(), "UNSUPPORTED_ORC_LAYOUT", "unsupported orc layout: path s3://lake/t/f.parquet"),
+        (UnsupportedOrcLayout::new("s3://lake/t/f.parquet").hive_acid().into(), "UNSUPPORTED_ORC_LAYOUT.HIVE_ACID", "unsupported orc layout (hive acid): path s3://lake/t/f.parquet"),
+        (UnsupportedOrcLayout::new("s3://lake/t/f.parquet").hive_acid().into(), "UNSUPPORTED_ORC_LAYOUT.HIVE_ACID", "unsupported orc layout (hive acid): path s3://lake/t/f.parquet"),
+        (UnsupportedOrcLayout::new("s3://lake/t/f.parquet").subdirectories().into(), "UNSUPPORTED_ORC_LAYOUT.SUBDIRECTORIES", "unsupported orc layout (subdirectories): path s3://lake/t/f.parquet"),
+        (UnsupportedOrcLayout::new("s3://lake/t/f.parquet").subdirectories().into(), "UNSUPPORTED_ORC_LAYOUT.SUBDIRECTORIES", "unsupported orc layout (subdirectories): path s3://lake/t/f.parquet"),
+        (UnsupportedPartitionedWriteOnCreate::new("test.default.orders").into(), "UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE", "unsupported partitioned write on create: table test.default.orders"),
+        (UnsupportedPartitionedWriteOnCreate::new("test.default.orders").into(), "UNSUPPORTED_PARTITIONED_WRITE_ON_CREATE", "unsupported partitioned write on create: table test.default.orders"),
+        (UnsupportedPartitionSourceType::new("amount", "amount", "decimal(10,2)").into(), "UNSUPPORTED_PARTITION_SOURCE_TYPE", "unsupported partition source type: partition field amount, column amount, type decimal(10,2)"),
+        (UnsupportedPartitionSourceType::new("amount", "amount", "decimal(10,2)").into(), "UNSUPPORTED_PARTITION_SOURCE_TYPE", "unsupported partition source type: partition field amount, column amount, type decimal(10,2)"),
+        (UnsupportedPipelineColumnType::new("amount", "s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).table("test.default.orders").into(), "UNSUPPORTED_PIPELINE_COLUMN_TYPE", "unsupported pipeline column amount type: path s3://lake/t/f.parquet, table test.default.orders: connection reset: retried, gave up"),
+        (UnsupportedPipelineColumnType::new("amount", "s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UNSUPPORTED_PIPELINE_COLUMN_TYPE", "unsupported pipeline column amount type: path s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (UnsupportedPipelineOnLocalPostgres::new("amount").variable("amount").into(), "UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES", "unsupported pipeline amount on local postgres: variable amount"),
+        (UnsupportedPipelineOnLocalPostgres::new("amount").into(), "UNSUPPORTED_PIPELINE_ON_LOCAL_POSTGRES", "unsupported pipeline amount on local postgres"),
+        (UnsupportedPipelineParallelismChange::new("test.default.orders", "x, y: z", "x, y: z").into(), "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE", "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z"),
+        (UnsupportedPipelineParallelismChange::new("test.default.orders", "x, y: z", "x, y: z").into(), "UNSUPPORTED_PIPELINE_PARALLELISM_CHANGE", "unsupported pipeline parallelism change: table test.default.orders, value x, y: z, expected x, y: z"),
+        (UnsupportedPipelineRunnerPlatform::new("amount").variable("amount").into(), "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM", "unsupported pipeline amount runner platform: variable amount"),
+        (UnsupportedPipelineRunnerPlatform::new("amount").into(), "UNSUPPORTED_PIPELINE_RUNNER_PLATFORM", "unsupported pipeline amount runner platform"),
+        (UnsupportedPipelineStatement::new("select 1").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UNSUPPORTED_PIPELINE_STATEMENT", "unsupported pipeline statement select 1: connection reset: retried, gave up"),
+        (UnsupportedPipelineStatement::new("select 1").into(), "UNSUPPORTED_PIPELINE_STATEMENT", "unsupported pipeline statement select 1"),
+        (UnsupportedPipelineStatement::new("select 1").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).not_insert().into(), "UNSUPPORTED_PIPELINE_STATEMENT.NOT_INSERT", "unsupported pipeline statement select 1 (not insert): connection reset: retried, gave up"),
+        (UnsupportedPipelineStatement::new("select 1").not_insert().into(), "UNSUPPORTED_PIPELINE_STATEMENT.NOT_INSERT", "unsupported pipeline statement select 1 (not insert)"),
+        (UnsupportedPipelineStatement::new("select 1").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).table_declaration().into(), "UNSUPPORTED_PIPELINE_STATEMENT.TABLE_DECLARATION", "unsupported pipeline statement select 1 (table declaration): connection reset: retried, gave up"),
+        (UnsupportedPipelineStatement::new("select 1").table_declaration().into(), "UNSUPPORTED_PIPELINE_STATEMENT.TABLE_DECLARATION", "unsupported pipeline statement select 1 (table declaration)"),
+        (UnsupportedPipelineStatement::new("select 1").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).missing_target_table().into(), "UNSUPPORTED_PIPELINE_STATEMENT.MISSING_TARGET_TABLE", "unsupported pipeline statement select 1 (missing target table): connection reset: retried, gave up"),
+        (UnsupportedPipelineStatement::new("select 1").missing_target_table().into(), "UNSUPPORTED_PIPELINE_STATEMENT.MISSING_TARGET_TABLE", "unsupported pipeline statement select 1 (missing target table)"),
+        (UnsupportedProjectedPartitionType::new("amount", "x, y: z").r#type("decimal(10,2)").into(), "UNSUPPORTED_PROJECTED_PARTITION_TYPE", "unsupported projected partition type: partition field amount, value x, y: z, type decimal(10,2)"),
+        (UnsupportedProjectedPartitionType::new("amount", "x, y: z").into(), "UNSUPPORTED_PROJECTED_PARTITION_TYPE", "unsupported projected partition type: partition field amount, value x, y: z"),
+        (UnsupportedRegisterPartition::new("amount", "test.default.orders", "amount").into(), "UNSUPPORTED_REGISTER_PARTITION", "unsupported register partition: table test.default.orders, field amount, partition field amount"),
+        (UnsupportedRegisterPartition::new("amount", "test.default.orders", "amount").into(), "UNSUPPORTED_REGISTER_PARTITION", "unsupported register partition: table test.default.orders, field amount, partition field amount"),
+        (UnsupportedSqlFeature::new().feature("amount").cause(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "UNSUPPORTED_SQL_FEATURE", "unsupported sql feature: feature amount: connection reset: retried, gave up"),
+        (UnsupportedSqlFeature::new().into(), "UNSUPPORTED_SQL_FEATURE", "unsupported sql feature"),
+        (UnsupportedStreamingSelect::new("select 1", "https://engine.example:8443").into(), "UNSUPPORTED_STREAMING_SELECT", "unsupported streaming select: url https://engine.example:8443, statement select 1"),
+        (UnsupportedStreamingSelect::new("select 1", "https://engine.example:8443").into(), "UNSUPPORTED_STREAMING_SELECT", "unsupported streaming select: url https://engine.example:8443, statement select 1"),
+        (UnsupportedTableClause::new("test.default.orders").clause("select 1").into(), "UNSUPPORTED_TABLE_CLAUSE", "unsupported table test.default.orders clause: clause select 1"),
+        (UnsupportedTableClause::new("test.default.orders").into(), "UNSUPPORTED_TABLE_CLAUSE", "unsupported table test.default.orders clause"),
+        (UnsupportedType::new("decimal(10,2)", "x, y: z").into(), "UNSUPPORTED_TYPE", "unsupported type decimal(10,2): value x, y: z"),
+        (UnsupportedType::new("decimal(10,2)", "x, y: z").into(), "UNSUPPORTED_TYPE", "unsupported type decimal(10,2): value x, y: z"),
+        (UnsupportedWarehouseScheme::new("s3://lake/t/f.parquet", "x, y: z").into(), "UNSUPPORTED_WAREHOUSE_SCHEME", "unsupported warehouse s3://lake/t/f.parquet scheme: value x, y: z"),
+        (UnsupportedWarehouseScheme::new("s3://lake/t/f.parquet", "x, y: z").into(), "UNSUPPORTED_WAREHOUSE_SCHEME", "unsupported warehouse s3://lake/t/f.parquet scheme: value x, y: z"),
+        (UnsupportedWriterVersion::new("amount").writer_version("3").value("x, y: z").into(), "UNSUPPORTED_WRITER_VERSION", "unsupported writer version: catalog amount, writer version 3, value x, y: z"),
+        (UnsupportedWriterVersion::new("amount").into(), "UNSUPPORTED_WRITER_VERSION", "unsupported writer version: catalog amount"),
+        (UrlParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).path("s3://lake/t/f.parquet").url("https://engine.example:8443").warehouse("s3://lake/t/f.parquet").into(), "URL_PARSE_FAILED", "url parse failed: path s3://lake/t/f.parquet, url https://engine.example:8443, warehouse s3://lake/t/f.parquet: connection reset: retried, gave up"),
+        (UrlParseFailed::new(metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "URL_PARSE_FAILED", "url parse failed: connection reset: retried, gave up"),
+        (WarehouseNotConfigured::new("amount").into(), "WAREHOUSE_NOT_CONFIGURED", "warehouse not configured: catalog amount"),
+        (WarehouseNotConfigured::new("amount").into(), "WAREHOUSE_NOT_CONFIGURED", "warehouse not configured: catalog amount"),
+        (WarehouseNotConfigured::new("amount").distributed_engine().into(), "WAREHOUSE_NOT_CONFIGURED.DISTRIBUTED_ENGINE", "warehouse not configured (distributed engine): catalog amount"),
+        (WarehouseNotConfigured::new("amount").distributed_engine().into(), "WAREHOUSE_NOT_CONFIGURED.DISTRIBUTED_ENGINE", "warehouse not configured (distributed engine): catalog amount"),
+        (WarehousePathMismatch::new("x, y: z", "x, y: z").url("https://engine.example:8443").warehouse("s3://lake/t/f.parquet").into(), "WAREHOUSE_PATH_MISMATCH", "warehouse path mismatch: value x, y: z, expected x, y: z, url https://engine.example:8443, warehouse s3://lake/t/f.parquet"),
+        (WarehousePathMismatch::new("x, y: z", "x, y: z").into(), "WAREHOUSE_PATH_MISMATCH", "warehouse path mismatch: value x, y: z, expected x, y: z"),
+        (WarehouseProbeFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "WAREHOUSE_PROBE_FAILED", "warehouse s3://lake/t/f.parquet probe failed: connection reset: retried, gave up"),
+        (WarehouseProbeFailed::new("s3://lake/t/f.parquet", metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "WAREHOUSE_PROBE_FAILED", "warehouse s3://lake/t/f.parquet probe failed: connection reset: retried, gave up"),
+        (WriterColumnsMismatch::new("x, y: z", "x, y: z").into(), "WRITER_COLUMNS_MISMATCH", "writer columns mismatch: value x, y: z, expected x, y: z"),
+        (WriterColumnsMismatch::new("x, y: z", "x, y: z").into(), "WRITER_COLUMNS_MISMATCH", "writer columns mismatch: value x, y: z, expected x, y: z"),
+        (WriterColumnNotFound::new("amount", "test.default.orders").into(), "WRITER_COLUMN_NOT_FOUND", "writer column amount not found: table test.default.orders"),
+        (WriterColumnNotFound::new("amount", "test.default.orders").into(), "WRITER_COLUMN_NOT_FOUND", "writer column amount not found: table test.default.orders"),
+        (WriterInputReadFailed::new(3, metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "WRITER_INPUT_READ_FAILED", "writer input read failed: count 3: connection reset: retried, gave up"),
+        (WriterInputReadFailed::new(3, metalake_errors::Cause::foreign("connection reset: retried, gave up")).into(), "WRITER_INPUT_READ_FAILED", "writer input read failed: count 3: connection reset: retried, gave up"),
+        (WriterNotOpen::new("test.default.orders").into(), "WRITER_NOT_OPEN", "writer not open: table test.default.orders"),
+        (WriterNotOpen::new("test.default.orders").into(), "WRITER_NOT_OPEN", "writer not open: table test.default.orders"),
+        (WriteColumnsMismatch::new("x, y: z", "x, y: z").table("test.default.orders").into(), "WRITE_COLUMNS_MISMATCH", "write columns mismatch: value x, y: z, expected x, y: z, table test.default.orders"),
+        (WriteColumnsMismatch::new("x, y: z", "x, y: z").into(), "WRITE_COLUMNS_MISMATCH", "write columns mismatch: value x, y: z, expected x, y: z"),
     ];
     for (e, name, message) in cases {
         assert_eq!(e.name(), name);

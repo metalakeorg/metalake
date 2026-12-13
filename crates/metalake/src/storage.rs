@@ -190,7 +190,11 @@ impl Storage {
         }
         let parsed = url::Url::parse(url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         if format!("{}://{}", parsed.scheme(), parsed.authority()) != self.base {
-            return Err(Error::new(WarehousePathMismatch::new(url, &self.base)));
+            // Where it was looked for: the warehouse, and each remote path.
+            let expected: Vec<&str> = std::iter::once(self.base.as_str())
+                .chain(self.remote.paths.iter().map(|(p, _)| p.url.as_str()))
+                .collect();
+            return Err(Error::new(WarehousePathMismatch::new(url, expected.join(", "))));
         }
         Ok(Place::Warehouse)
     }
@@ -563,6 +567,10 @@ mod remote {
         for outside in ["memory://acme/datos2/a.parquet", "memory://other/datos/a.parquet"] {
             let refused = storage.path(outside).unwrap_err();
             assert_eq!(condition(&refused), "WAREHOUSE_PATH_MISMATCH", "{outside}");
+            assert_eq!(
+                refused.param("expected").as_deref(),
+                Some("memory://, memory://acme/datos/")
+            );
         }
         let url = "memory://acme/datos/a.parquet";
         let refused = storage.put(url, Bytes::from_static(b"x")).await.unwrap_err();

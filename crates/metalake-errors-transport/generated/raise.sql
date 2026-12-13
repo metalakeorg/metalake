@@ -3372,6 +3372,21 @@ begin
     )::text;
 end $$;
 
+-- INVALID_REMOTE_PATH_URL: SQLSTATE 22023 · usage · never.
+create or replace function @schema@.raise_invalid_remote_path_url(remote_path text, url text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render('invalid remote path <remote_path> url: url <url>', jsonb_build_object(
+      'remote_path', remote_path, 'url', url
+    )),
+    detail = jsonb_build_object(
+      'condition', 'INVALID_REMOTE_PATH_URL',
+      'params', jsonb_strip_nulls(jsonb_build_object('remote_path', remote_path, 'url', url))
+    )::text;
+end $$;
+
 -- INVALID_REPLACE_COMMIT: SQLSTATE 22023 · usage · never. Optional: commit, table, expected, value, problems.
 -- Subconditions, by `reason`: UNEXPECTED_CHANGES, ROW_COUNT_MISMATCH.
 create or replace function @schema@.raise_invalid_replace_commit(
@@ -5362,6 +5377,24 @@ begin
     )::text;
 end $$;
 
+-- REMOTE_PATH_ALREADY_EXISTS: SQLSTATE 42710 · usage · never. Optional: url.
+create or replace function @schema@.raise_remote_path_already_exists(
+  remote_path text,
+  url text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42710',
+    message = @schema@.render('remote path <remote_path> already exists[, url <url>]', jsonb_build_object(
+      'remote_path', remote_path, 'url', url
+    )),
+    detail = jsonb_build_object(
+      'condition', 'REMOTE_PATH_ALREADY_EXISTS',
+      'params', jsonb_strip_nulls(jsonb_build_object('remote_path', remote_path, 'url', url))
+    )::text;
+end $$;
+
 -- REMOTE_PATH_CREDENTIAL_UNRESOLVED: SQLSTATE 28000 · failed · never. Optional: cause. Subconditions, by `reason`:
 -- NOT_FOUND, FAILED.
 create or replace function @schema@.raise_remote_path_credential_unresolved(
@@ -5387,6 +5420,67 @@ begin
     detail = jsonb_build_object(
       'condition', case when reason is null then 'REMOTE_PATH_CREDENTIAL_UNRESOLVED' else 'REMOTE_PATH_CREDENTIAL_UNRESOLVED.' || reason end,
       'params', jsonb_strip_nulls(jsonb_build_object('credential', credential, 'url', url, 'cause', cause))
+    )::text;
+end $$;
+
+-- REMOTE_PATH_IN_USE: SQLSTATE 2BP01 · usage · never. Optional: path.
+create or replace function @schema@.raise_remote_path_in_use(
+  remote_path text,
+  url text,
+  path text default null
+) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '2BP01',
+    message = @schema@.render('remote path <remote_path> in use: url <url>[, path <path>]', jsonb_build_object(
+      'remote_path', remote_path, 'url', url, 'path', path
+    )),
+    detail = jsonb_build_object(
+      'condition', 'REMOTE_PATH_IN_USE',
+      'params', jsonb_strip_nulls(jsonb_build_object('remote_path', remote_path, 'url', url, 'path', path))
+    )::text;
+end $$;
+
+-- REMOTE_PATH_NOT_FOUND: SQLSTATE 42704 · usage · never.
+create or replace function @schema@.raise_remote_path_not_found(remote_path text) returns void
+language plpgsql as $$
+begin
+  raise exception using
+    errcode = '42704',
+    message = @schema@.render('remote path <remote_path> not found', jsonb_build_object('remote_path', remote_path)),
+    detail = jsonb_build_object(
+      'condition', 'REMOTE_PATH_NOT_FOUND',
+      'params', jsonb_strip_nulls(jsonb_build_object('remote_path', remote_path))
+    )::text;
+end $$;
+
+-- REMOTE_PATH_OVERLAP: SQLSTATE 22023 · usage · never. Subconditions, by `reason`: REMOTE_PATH, WAREHOUSE,
+-- TABLE_LOCATION.
+create or replace function @schema@.raise_remote_path_overlap(
+  remote_path text,
+  url text,
+  prefix text,
+  reason text default null
+) returns void
+language plpgsql as $$
+declare
+  template text := case reason
+    when 'REMOTE_PATH' then 'remote path <remote_path> overlap (remote path): url <url>, prefix <prefix>'
+    when 'WAREHOUSE' then 'remote path <remote_path> overlap (warehouse): url <url>, prefix <prefix>'
+    when 'TABLE_LOCATION' then 'remote path <remote_path> overlap (table location): url <url>, prefix <prefix>'
+    else 'remote path <remote_path> overlap: url <url>, prefix <prefix>'
+  end;
+begin
+  if reason is not null and reason not in ('REMOTE_PATH', 'WAREHOUSE', 'TABLE_LOCATION') then
+    raise exception 'REMOTE_PATH_OVERLAP has no subcondition %', reason using errcode = 'XX000';
+  end if;
+  raise exception using
+    errcode = '22023',
+    message = @schema@.render(template, jsonb_build_object('remote_path', remote_path, 'url', url, 'prefix', prefix)),
+    detail = jsonb_build_object(
+      'condition', case when reason is null then 'REMOTE_PATH_OVERLAP' else 'REMOTE_PATH_OVERLAP.' || reason end,
+      'params', jsonb_strip_nulls(jsonb_build_object('remote_path', remote_path, 'url', url, 'prefix', prefix))
     )::text;
 end $$;
 

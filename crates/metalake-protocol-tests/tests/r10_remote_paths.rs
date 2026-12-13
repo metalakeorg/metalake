@@ -54,35 +54,78 @@ fn create(name: &str, location: &str) -> Value {
     })
 }
 
-/// The SQLSTATE each catalog refuses `call` with, `call` being a function of both, or None where it ran.
+/// How each catalog refuses `call`, a function of both: the protocol by its condition, the reference by its SQLSTATE
+/// (it names no condition); None where it ran.
 async fn refusals(pair: &Pair, call: &str) -> Result<(Option<String>, Option<String>), Error> {
-    let state = |r: Result<Vec<tokio_postgres::Row>, tokio_postgres::Error>| {
-        r.err().and_then(|e| e.code().map(|c| c.code().to_string()))
-    };
     let by_protocol = pair
         .on_protocol
         .query(&format!("select {}.{call}", quote_ident(&pair.protocol)), &[])
-        .await;
-    let by_reference = pair.on_reference.query(&format!("select {call}"), &[]).await;
-    Ok((state(by_protocol), state(by_reference)))
+        .await
+        .err()
+        .and_then(|e| e.as_db_error().and_then(|d| d.detail()).map(str::to_owned))
+        .map(|detail| {
+            let detail: Value = serde_json::from_str(&detail).unwrap_or_default();
+            detail["condition"].as_str().unwrap_or("none").to_owned()
+        });
+    let by_reference = pair
+        .on_reference
+        .query(&format!("select {call}"), &[])
+        .await
+        .err()
+        .and_then(|e| e.code().map(|c| c.code().to_string()));
+    Ok((by_protocol, by_reference))
+}
+
+/// Refused by the protocol as `condition`, and by the reference.
+fn refused(condition: &str) -> (Option<String>, Option<String>) {
+    (Some(condition.into()), Some("22023".into()))
 }
 
 #[tokio::test]
 async fn rp1_to_rp5_match_reference() -> Result<(), Error> {
     let pair = fresh().await?;
-    let refused = (Some("22023".to_string()), Some("22023".to_string()));
 
     // RP-1, RP-5: a remote path, by a commit on main; RP-2: one under it, or holding it, is refused.
     pair.both("select create_remote_path('acme', 's3://acme/datos/', 'acme-key')")
         .await?;
     pair.same_rows().await?;
-    for call in [
-        "create_remote_path('a', 's3://acme/datos/ventas/', 'k')",
-        "create_remote_path('a', 's3://acme/', 'k')",
-        "create_remote_path('a', 's3://acme/otros', 'k')",
-        "create_remote_path('acme', 's3://other/', 'k')",
+    pair.both(
+        "insert into meta values ('warehouse', 'gs://lake/wh') on conflict (key) do update set value = excluded.value",
+    )
+    .await?;
+    let t0 = Uuid::from_u128(0xc10);
+    let other = pair
+        .commit(&change(t0, &[], &[], Some(create("o", "gs://other/o"))))
+        .await?;
+    assert!(matches!(other, Outcome::Committed(_)));
+    for (call, condition) in [
+        (
+            "create_remote_path('a', 's3://acme/datos/ventas/', 'k')",
+            "REMOTE_PATH_OVERLAP.REMOTE_PATH",
+        ),
+        (
+            "create_remote_path('a', 's3://acme/', 'k')",
+            "REMOTE_PATH_OVERLAP.REMOTE_PATH",
+        ),
+        (
+            "create_remote_path('a', 'gs://lake/wh/raw/', 'k')",
+            "REMOTE_PATH_OVERLAP.WAREHOUSE",
+        ),
+        (
+            "create_remote_path('a', 'gs://other/', 'k')",
+            "REMOTE_PATH_OVERLAP.TABLE_LOCATION",
+        ),
+        (
+            "create_remote_path('a', 's3://acme/otros', 'k')",
+            "INVALID_REMOTE_PATH_URL",
+        ),
+        (
+            "create_remote_path('acme', 's3://other/', 'k')",
+            "REMOTE_PATH_ALREADY_EXISTS",
+        ),
+        ("drop_remote_path('nadie')", "REMOTE_PATH_NOT_FOUND"),
     ] {
-        assert_eq!(refusals(&pair, call).await?, refused, "{call}");
+        assert_eq!(refusals(&pair, call).await?, refused(condition), "{call}");
     }
     let listed: Vec<(String, String, String)> = pair
         .on_protocol
@@ -119,7 +162,10 @@ async fn rp1_to_rp5_match_reference() -> Result<(), Error> {
     }
 
     // RP-5: no drop while a row holds a path under it, a removed file's included until it expires.
-    assert_eq!(refusals(&pair, "drop_remote_path('acme')").await?, refused);
+    assert_eq!(
+        refusals(&pair, "drop_remote_path('acme')").await?,
+        refused("REMOTE_PATH_IN_USE")
+    );
     let id: i64 = pair
         .on_protocol
         .query_one(
@@ -132,12 +178,18 @@ async fn rp1_to_rp5_match_reference() -> Result<(), Error> {
         .await?
         .get(0);
     assert!(committed(pair.commit(&change(t, &[], &[id], None)).await?));
-    assert_eq!(refusals(&pair, "drop_remote_path('acme')").await?, refused);
+    assert_eq!(
+        refusals(&pair, "drop_remote_path('acme')").await?,
+        refused("REMOTE_PATH_IN_USE")
+    );
     pair.both("select set_retention(1, min_snapshots => 0); select expire()")
         .await?;
     pair.both("select drop_remote_path('acme')").await?;
     pair.same_rows().await?;
-    assert_eq!(refusals(&pair, "drop_remote_path('acme')").await?, refused);
+    assert_eq!(
+        refusals(&pair, "drop_remote_path('acme')").await?,
+        refused("REMOTE_PATH_NOT_FOUND")
+    );
 
     pair.drop().await
 }
