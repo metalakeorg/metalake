@@ -49,12 +49,25 @@ pub struct Gcs {
     /// An emulator's address, which serves storage and the token service at once.
     emulator: Option<String>,
     client: reqwest::Client,
+    /// A remote path's options (§13.5); none for the server's own credential.
+    options: Option<Vec<(String, String)>>,
 }
 
 impl Gcs {
     /// As the environment says, as the server's store reads it.
     pub fn from_env() -> Self {
-        let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        Self::from_vars(super::env_var)
+    }
+
+    /// As a remote path's credential says, in `object_store`'s options.
+    pub fn from_options(options: &[(String, String)]) -> Self {
+        Self {
+            options: Some(options.to_vec()),
+            ..Self::from_vars(super::option_var(options))
+        }
+    }
+
+    fn from_vars(var: impl Fn(&str) -> Option<String>) -> Self {
         let key = var("GOOGLE_SERVICE_ACCOUNT_KEY").or_else(|| {
             var("GOOGLE_SERVICE_ACCOUNT")
                 .or_else(|| var("GOOGLE_APPLICATION_CREDENTIALS"))
@@ -64,6 +77,7 @@ impl Gcs {
             account: key.and_then(|json| serde_json::from_str(&json).ok()),
             emulator: var("STORAGE_EMULATOR_HOST").map(|host| host.trim_end_matches('/').to_string()),
             client: reqwest::Client::new(),
+            options: None,
         }
     }
 
@@ -79,17 +93,20 @@ impl Gcs {
         if let Some(account) = &self.account {
             return self.exchange_jwt(account).await;
         }
-        let store = GoogleCloudStorageBuilder::from_env()
-            .with_bucket_name(bucket)
-            .build()
-            .map_err(|e| {
-                Report::new(
-                    not_minted("gcs")
-                        .part("store")
-                        .cause(metalake_errors::Cause::of(e))
-                        .own_credential(),
-                )
-            })?;
+        let builder = match &self.options {
+            None => GoogleCloudStorageBuilder::from_env(),
+            Some(options) => {
+                super::configured(GoogleCloudStorageBuilder::new(), options, |b, k, v| b.with_config(k, v))
+            }
+        };
+        let store = builder.with_bucket_name(bucket).build().map_err(|e| {
+            Report::new(
+                not_minted("gcs")
+                    .part("store")
+                    .cause(metalake_errors::Cause::of(e))
+                    .own_credential(),
+            )
+        })?;
         let credential = store.credentials().get_credential().await.map_err(|e| {
             Report::new(
                 not_minted("gcs")

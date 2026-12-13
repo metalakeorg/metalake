@@ -62,7 +62,7 @@ fn outdated_catalog_refused() {
     );
 
     ok(&dir, &["migrate"]);
-    assert!(ok(&dir, &["status"]).contains("protocol   2"));
+    assert!(ok(&dir, &["status"]).contains("protocol   3"));
     assert_eq!(rows(&dir), "k\n1\n");
 }
 
@@ -87,7 +87,7 @@ fn protocol_one_catalog_refused() {
     );
 
     ok(&dir, &["migrate"]);
-    assert!(ok(&dir, &["status"]).contains("protocol   2"));
+    assert!(ok(&dir, &["status"]).contains("protocol   3"));
     let output = Command::new("docker")
         .args(["exec", "metalake-protocol-pg", "psql", "-U", "postgres", "-c"])
         .arg(format!("select {schema}.create_ref('dev@1', 1)"))

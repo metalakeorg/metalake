@@ -83,6 +83,7 @@ reference DDL are recommendations.
 |---|---|---|
 | `tbl` | `table_id uuid` pk, `location text`, `created_seq bigint` | Immutable. `location` is the prefix new files are written under. |
 | `owned_prefix` | `table_id uuid`, `prefix text`, `adopted_seq bigint`; pk `(table_id, prefix)` | *0.5.* Prefixes a table owns besides its location (OWN-1). Not versioned: whether an object may be deleted is a fact of storage, the same on every ref. |
+| `remote_path` | `id uuid` pk, `name text` unique, `url text`, `credential text`, `created_seq bigint` | *0.9.* Prefixes of stores outside the warehouse whose files tables reference and never write (§13.5). Not versioned, as `owned_prefix`. |
 | `table_counter` | `table_id uuid` pk, `last_field_id int`, `last_spec_id int`, `last_partition_field_id int`, `last_sort_order_id int` | The per-table id counters (ID-5). |
 | `table_name` (V) | `table_id uuid`, `namespace text[]`, `name text`, `dropped bool` | The name of a table, and whether it is dropped (§6). |
 | `table_property` (V) | `table_id uuid`, `key text`, `value text` null, `dropped bool` | Table properties, as in Iceberg. |
@@ -700,6 +701,23 @@ MetaLake reads, branches and merges them, and deletes only what the table owns.
   removes one. A prefix has the scheme and authority of a path the table holds, and no query or fragment. Adopting
   deletes nothing by itself: a referenced path that no row holds any more is found under the prefix by RET-7b.
 
+### 13.5 Remote paths
+
+*0.9.* A remote path is a prefix of a store outside the warehouse, such as another account's bucket, whose files
+tables register in place and read. Its row names the prefix and a credential to read it with; MetaLake never writes,
+adopts or deletes under it.
+
+- **RP-1.** A remote path's `url` is a scheme, an authority and a prefix that ends in `/`, with no query or fragment.
+  Its `name` is unique in the catalog. A path lies **under** a remote path as under a prefix (OWN-1).
+- **RP-2.** Remote paths do not overlap: no remote path lies under another, under the warehouse, or under a table's
+  `location`, and none holds the warehouse or a table's `location`.
+- **RP-3.** `credential` is a reference that the reader resolves into what opens the store, never a secret. The
+  catalog stores it and does not interpret it; a reader that cannot resolve it reads no file under the remote path.
+- **RP-4.** No table owns a path under a remote path. A table's `location` never lies under one, and OWN-2 refuses a
+  prefix that lies under one or holds one, so RET-4 and RET-7b never delete there.
+- **RP-5.** A remote path is created and dropped by a commit on `main`, whose `commit_seq` a creation keeps as
+  `created_seq`. A drop is refused while a row holds a path under it, as RET-4 says a row holds one.
+
 ## 14. Time and changes
 
 - **TT-1.** Implementations MUST run with `track_commit_timestamp = on`. A commit's time is its transaction's
@@ -932,6 +950,11 @@ Iceberg REST server of the projection, and are checked by its tests.
   server on that user's machine is, holds a token of its own as a `writer`'s, kept where that user alone reads it, and
   it is what that user's engines bear: no address, the loopback's included, stands for a token. A table whose files
   are local vends none: a load answers no `storage-credentials`, and its clients read its files as they are.
+  *0.9.* A table registered from under a remote path (§13.5), its source the property `metalake.register.source`, is
+  given one more: for that source, minted from the remote path's credential as the service resolves it (RP-3), and
+  narrowed to reading for every caller, a `writer` included (RP-4). One that cannot be narrowed so, as a key of S3 with
+  no role to assume, is minted for none: the load that asks for credentials is refused, as REST-11 refuses one it
+  cannot serve.
 - **REST-12.** *0.4.* `updateTable` and `transactions/commit` hold `assert-current-schema-id`,
   `assert-last-assigned-field-id`, `assert-last-assigned-partition-id`, `assert-default-spec-id` and
   `assert-default-sort-order-id` to the table's definition as a load serves it, `main`'s (ICE-1), whatever the ref the
@@ -1008,6 +1031,12 @@ shows conformance by running them with its own operations in place of the refere
 - *0.8.* Revision 0.8 is `writer_version` 4 and `protocol_version` 2. It withdraws the notifications of CMT-10 and
   BR-5, which no row holds, so it migrates nothing: a catalog whose functions predate it still notifies, which no
   follower of 0.8 waits for, until `metalake migrate` installs the functions of 0.8.
+- *0.9.* Revision 0.9 is `writer_version` 5 and `protocol_version` 3. It adds `remote_path` and RP-1 to RP-5. A
+  writer of 0.8 could create a table located under a remote path, or adopt a prefix that holds one, and then write or
+  delete there, so its writers stop at `writer_version` 5 (LAY-5); the functions that create, drop and list remote
+  paths, and refuse those commits, are protocol 3.
+  - **Migrating from 0.8** creates `remote_path`, empty, and sets `writer_version` to `5`. It changes no row: no
+    remote path exists before it, so none is overlapped or owned.
 
 ## 19. Not in v0
 

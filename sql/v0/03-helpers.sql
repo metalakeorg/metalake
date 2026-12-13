@@ -6,6 +6,18 @@ begin
   raise exception 'metalake conflict: %', what using errcode = '40001', detail = rule;
 end $$;
 
+-- LAY-5: a writer of revision 0.9 writes writer_version 5 only.
+create function @schema@.writable() returns void language plpgsql stable
+set search_path = @schema@, pg_catalog, pg_temp as $$
+declare v text := coalesce((select m.value from meta m where m.key = 'writer_version'), '0');
+begin
+  if v <> '5' then
+    raise exception 'metalake unsupported: writer_version %', v using errcode = '0A000',
+      detail = jsonb_build_object('condition', 'UNSUPPORTED_WRITER_VERSION',
+                                  'params', jsonb_build_object('catalog', current_schema(), 'value', v))::text;
+  end if;
+end $$;
+
 create function @schema@.refuse_invalid(rule text, what text) returns void language plpgsql as $$
 begin
   raise exception 'metalake invalid: %', what using errcode = '22023', detail = rule;

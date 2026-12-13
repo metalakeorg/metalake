@@ -4835,6 +4835,17 @@
    "sqlstate": "42601",
    "estado": "activo"
   },
+  "INVALID_REMOTE_PATH_URL": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "remote_path": "identifier!",
+    "url": "url!"
+   }
+  },
   "INVALID_REPLACE_COMMIT": {
    "tipo": "condicion",
    "claves": [
@@ -7141,6 +7152,108 @@
     "expected": "value!",
     "value": "value!",
     "partition_field": "identifier!"
+   }
+  },
+  "REMOTE_PATH_ALREADY_EXISTS": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42710",
+   "estado": "activo",
+   "firma": {
+    "remote_path": "identifier!",
+    "url": "url"
+   }
+  },
+  "REMOTE_PATH_CREDENTIAL_UNRESOLVED": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo",
+   "firma": {
+    "credential": "identifier!",
+    "url": "url!",
+    "cause": "cause"
+   }
+  },
+  "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "28000",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_IN_USE": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "2BP01",
+   "estado": "activo",
+   "firma": {
+    "remote_path": "identifier!",
+    "url": "url!",
+    "path": "path"
+   }
+  },
+  "REMOTE_PATH_NOT_FOUND": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "42704",
+   "estado": "activo",
+   "firma": {
+    "remote_path": "identifier!"
+   }
+  },
+  "REMOTE_PATH_OVERLAP": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo",
+   "firma": {
+    "remote_path": "identifier!",
+    "url": "url!",
+    "prefix": "path!"
+   }
+  },
+  "REMOTE_PATH_OVERLAP.REMOTE_PATH": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_OVERLAP.TABLE_LOCATION": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_OVERLAP.WAREHOUSE": {
+   "tipo": "subcondicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "22023",
+   "estado": "activo"
+  },
+  "REMOTE_PATH_READ_ONLY": {
+   "tipo": "condicion",
+   "claves": [],
+   "puntos": [],
+   "sqlstate": "25006",
+   "estado": "activo",
+   "firma": {
+    "url": "url!"
    }
   },
   "RESOURCES_EXHAUSTED": {

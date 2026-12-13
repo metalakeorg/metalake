@@ -35,7 +35,15 @@ impl Lake {
                     .map_err(|e| option(&name, &format!("storage.{k}"), e))
             })
             .collect::<Result<Vec<(String, String)>, DataflowError>>()?;
-        let storage = Storage::new(table.location(), options).map_err(|e| core(&name, e))?;
+        // A table registered from under a remote path reads its files there, with the credential the environment
+        // gives it (EnvResolver); what the table writes is under its location.
+        let remote = catalog
+            .remote(std::sync::Arc::new(environment::EnvResolver))
+            .await
+            .map_err(|e| core(&name, e))?;
+        let storage = Storage::new(table.location(), options)
+            .map_err(|e| core(&name, e))?
+            .with_remote(remote);
         Ok(Self {
             catalog,
             branch,

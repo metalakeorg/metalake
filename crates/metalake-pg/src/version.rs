@@ -11,12 +11,14 @@ pub const FORMAT_VERSION: &str = "0";
 /// The formats this SDK reads and writes: `1` is a catalog with a name mapping, whose files may be read by name
 /// (revision 0.5, ENG-3).
 pub const FORMAT_VERSIONS: &[&str] = &["0", "1"];
-/// The newest writer version this SDK writes (revision 0.5). A catalog with a newer one is read, never written.
-pub const WRITER_VERSION: u32 = 4;
+/// The newest writer version this SDK writes (revision 0.9). A catalog with a newer one is read, never written.
+pub const WRITER_VERSION: u32 = 5;
 /// The protocol these sources install. `1` collects only what a table owns (OWN-1): a catalog that installed `0`
 /// would delete files it only references. `2` refuses a ref's name with `@` (BR-4): a catalog that installed `1`
-/// would create one through its own `create_ref`. Each is refused until migrated.
-pub const PROTOCOL_VERSION: &str = "2";
+/// would create one through its own `create_ref`. `3` creates, drops and lists remote paths, and refuses a table or a
+/// prefix that would own a path under one (RP-4): a catalog that installed `2` would commit them. Each is refused until
+/// migrated.
+pub const PROTOCOL_VERSION: &str = "3";
 
 /// The three versions of a catalog, as `versions()` answers them.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -4674,6 +4674,16 @@ fn every_constructor_builds_its_condition() {
             "invalid register syntax (missing from): statement select 1",
         ),
         (
+            InvalidRemotePathUrl::new("amount", "https://engine.example:8443").into(),
+            "INVALID_REMOTE_PATH_URL",
+            "invalid remote path amount url: url https://engine.example:8443",
+        ),
+        (
+            InvalidRemotePathUrl::new("amount", "https://engine.example:8443").into(),
+            "INVALID_REMOTE_PATH_URL",
+            "invalid remote path amount url: url https://engine.example:8443",
+        ),
+        (
             InvalidReplaceCommit::new()
                 .commit(42)
                 .table("test.default.orders")
@@ -6833,6 +6843,144 @@ fn every_constructor_builds_its_condition() {
             RegisterPartitionConflict::new("amount", "test.default.orders", "x, y: z", "x, y: z").into(),
             "REGISTER_PARTITION_CONFLICT",
             "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
+        ),
+        (
+            RemotePathAlreadyExists::new("amount")
+                .url("https://engine.example:8443")
+                .into(),
+            "REMOTE_PATH_ALREADY_EXISTS",
+            "remote path amount already exists: url https://engine.example:8443",
+        ),
+        (
+            RemotePathAlreadyExists::new("amount").into(),
+            "REMOTE_PATH_ALREADY_EXISTS",
+            "remote path amount already exists",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+            "remote path credential amount unresolved: url https://engine.example:8443: connection reset: retried, gave up",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443").into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+            "remote path credential amount unresolved: url https://engine.example:8443",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .not_found()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+            "remote path credential amount unresolved (not found): url https://engine.example:8443: connection reset: retried, gave up",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .not_found()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+            "remote path credential amount unresolved (not found): url https://engine.example:8443",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .cause(metalake_errors::Cause::foreign("connection reset: retried, gave up"))
+                .failed()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+            "remote path credential amount unresolved (failed): url https://engine.example:8443: connection reset: retried, gave up",
+        ),
+        (
+            RemotePathCredentialUnresolved::new("amount", "https://engine.example:8443")
+                .failed()
+                .into(),
+            "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+            "remote path credential amount unresolved (failed): url https://engine.example:8443",
+        ),
+        (
+            RemotePathInUse::new("amount", "https://engine.example:8443")
+                .path("s3://lake/t/f.parquet")
+                .into(),
+            "REMOTE_PATH_IN_USE",
+            "remote path amount in use: url https://engine.example:8443, path s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathInUse::new("amount", "https://engine.example:8443").into(),
+            "REMOTE_PATH_IN_USE",
+            "remote path amount in use: url https://engine.example:8443",
+        ),
+        (
+            RemotePathNotFound::new("amount").into(),
+            "REMOTE_PATH_NOT_FOUND",
+            "remote path amount not found",
+        ),
+        (
+            RemotePathNotFound::new("amount").into(),
+            "REMOTE_PATH_NOT_FOUND",
+            "remote path amount not found",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").into(),
+            "REMOTE_PATH_OVERLAP",
+            "remote path amount overlap: url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet").into(),
+            "REMOTE_PATH_OVERLAP",
+            "remote path amount overlap: url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet")
+                .remote_path()
+                .into(),
+            "REMOTE_PATH_OVERLAP.REMOTE_PATH",
+            "remote path amount overlap (remote path): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet")
+                .remote_path()
+                .into(),
+            "REMOTE_PATH_OVERLAP.REMOTE_PATH",
+            "remote path amount overlap (remote path): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet")
+                .warehouse()
+                .into(),
+            "REMOTE_PATH_OVERLAP.WAREHOUSE",
+            "remote path amount overlap (warehouse): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet")
+                .warehouse()
+                .into(),
+            "REMOTE_PATH_OVERLAP.WAREHOUSE",
+            "remote path amount overlap (warehouse): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet")
+                .table_location()
+                .into(),
+            "REMOTE_PATH_OVERLAP.TABLE_LOCATION",
+            "remote path amount overlap (table location): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathOverlap::new("amount", "https://engine.example:8443", "s3://lake/t/f.parquet")
+                .table_location()
+                .into(),
+            "REMOTE_PATH_OVERLAP.TABLE_LOCATION",
+            "remote path amount overlap (table location): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+        ),
+        (
+            RemotePathReadOnly::new("https://engine.example:8443").into(),
+            "REMOTE_PATH_READ_ONLY",
+            "remote path read only: url https://engine.example:8443",
+        ),
+        (
+            RemotePathReadOnly::new("https://engine.example:8443").into(),
+            "REMOTE_PATH_READ_ONLY",
+            "remote path read only: url https://engine.example:8443",
         ),
         (
             ResourcesExhausted::new()

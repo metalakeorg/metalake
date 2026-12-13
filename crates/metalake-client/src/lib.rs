@@ -2,6 +2,7 @@
 //! form, and decides nothing: which lake is meant and what each verb does live here, once.
 
 mod catalogs_sql;
+mod credentials;
 mod details;
 mod engine;
 mod error;
@@ -19,6 +20,7 @@ mod refs;
 mod refs_sql;
 mod register;
 mod register_sql;
+mod remote_path_sql;
 pub mod server;
 mod session;
 mod status;
@@ -28,6 +30,7 @@ mod write;
 /// The ref a lake starts on, and a session reads and writes unless told another.
 pub const MAIN: &str = "main";
 
+pub use credentials::{Credential, CredentialValue, Credentials, TomlResolver, credential_rows};
 pub use details::{Column, RefDetails, SchemaDetails, SchemaSummary, Size, TableDetails, TableSize, TableSummary};
 pub use engine::{
     CATALOG, Checked, EngineConfig, EngineKind, Engines, Flink, LOCAL, Link, LocalFailure, LocalRunner, NotAsked, OWN,

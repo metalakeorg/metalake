@@ -61,6 +61,9 @@ impl State {
                 kept.map_err(|e| e.to_string())
             }
         });
+        // The catalog's remote paths, their credentials from the environment, as a service with no lake's file has
+        // them (`METALAKE_CREDENTIAL_<NAME>__<OPTION>`): what a table registered from under one is given (§13.5).
+        let remote = catalog.remote(Arc::new(metalake::environment::EnvResolver)).await?;
         Ok(Self {
             catalog,
             main,
@@ -69,7 +72,7 @@ impl State {
             pruned: Arc::default(),
             sessions: Arc::default(),
             generations: Generations::default(),
-            vendor: stores(),
+            vendor: stores().with_remote(remote),
         })
     }
 
@@ -79,6 +82,19 @@ impl State {
     /// Vends credentials for tables whose location is of `scheme`, through `minter` (REST-11).
     pub fn vending(mut self, scheme: &str, minter: std::sync::Arc<dyn Minter>) -> Self {
         self.vendor = self.vendor.with(scheme, minter);
+        self
+    }
+
+    /// Resolves the remote paths' credentials with `resolver` instead of the environment: a host's own, as a lake's file.
+    pub async fn resolving(mut self, resolver: Arc<dyn metalake::CredentialResolver>) -> Result<Self> {
+        let remote = self.catalog.remote(resolver).await?;
+        self.vendor = self.vendor.with_remote(remote);
+        Ok(self)
+    }
+
+    /// Mints the remote paths' credentials through `minter`, by their store's scheme (REST-11).
+    pub fn remote_minting(mut self, minter: crate::vend::RemoteMinter) -> Self {
+        self.vendor = self.vendor.with_remote_minter(minter);
         self
     }
 

@@ -8,7 +8,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use metalake::environment::{self, has_password, storage_options, without_password};
-use metalake::{Auth, Catalog, CatalogConfig, Storage};
+use metalake::{Auth, Catalog, CatalogConfig, RemotePaths, Storage};
 use metalake_errors::{
     AmbiguousPostgresCredential, CannotUseCloudCredentialOnLocalPostgres, Cause, EngineAlreadyExists,
     InternalErrorClient, InvalidLakeFile, InvalidLakePath, InvalidWarehousePath, LakeFileAlreadyExists,
@@ -20,6 +20,7 @@ use metalake_local::{Binaries, Cluster};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use crate::credentials::{Credential, CredentialValue, Credentials, TomlResolver};
 use crate::engine::{EngineConfig, Engines, check_engine_name};
 use crate::{Error, Result};
 
@@ -50,6 +51,9 @@ struct Location {
     /// Engines its faces send statements to, by name (`[engines.<name>]`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     engines: Engines,
+    /// Credentials of its remote paths, by name (`[credentials.<name>]`), which a remote path's row names (§13.5).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    credentials: Credentials,
     /// The directory of the file that named the lake, if a file did: where the lake's own things beside it go.
     #[serde(skip)]
     directory: Option<PathBuf>,
@@ -161,6 +165,7 @@ impl Location {
                 scheduler: None,
                 auth: Self::auth_of_env(),
                 engines: Engines::new(),
+                credentials: Credentials::new(),
                 directory: None,
             });
         }
@@ -185,6 +190,7 @@ impl Location {
                 scheduler: None,
                 auth: Self::auth_of_env(),
                 engines: Engines::new(),
+                credentials: Credentials::new(),
                 directory: None,
             },
             Some(directory) => {
@@ -202,6 +208,7 @@ impl Location {
                         scheduler: None,
                         auth: None,
                         engines: Engines::new(),
+                        credentials: Credentials::new(),
                         directory: None,
                     },
                     _ => {
@@ -237,13 +244,18 @@ impl Location {
 /// The engines a lake's file names, edited in place: what else the file holds, comments too, is kept. Written whole to a
 /// file beside it, then renamed over it, so that a reader never sees half of it.
 fn edit_engines<T>(file: &Path, edit: impl FnOnce(&mut toml_edit::Table) -> Result<T>) -> Result<T> {
+    edit_section(file, "engines", edit)
+}
+
+/// A section of a lake's file, `[engines]` or `[credentials]`, edited in place as [`edit_engines`] says.
+fn edit_section<T>(file: &Path, key: &str, edit: impl FnOnce(&mut toml_edit::Table) -> Result<T>) -> Result<T> {
     let text = fs::read_to_string(file)
         .map_err(|e| Error::new(LakeFileReadFailed::new(file.display().to_string(), Cause::of(e))))?;
     let mut document: toml_edit::DocumentMut = text
         .parse()
         .map_err(|e| Error::new(LakeFileParseFailed::new(file.display().to_string(), Cause::of(e))))?;
     let engines = document
-        .entry("engines")
+        .entry(key)
         .or_insert_with(|| {
             let mut table = toml_edit::Table::new();
             table.set_implicit(true);
@@ -329,6 +341,40 @@ impl LakeFile {
     pub fn engine(&self, name: &str) -> Result<crate::Remote> {
         crate::Remote::new(name, &named_engine(self.engines()?, name)?)
     }
+
+    /// The credentials of remote paths it names.
+    pub fn credentials(&self) -> Result<Credentials> {
+        Ok(Location::read(&self.path)?.credentials)
+    }
+
+    /// Names a credential, or names it again with these options: what it reaches is checked when a remote path's
+    /// store is opened.
+    pub fn add_credential(&self, name: &str, options: &Credential) -> Result<()> {
+        edit_section(&self.path, "credentials", |credentials| {
+            let mut table = toml_edit::Table::new();
+            for (key, value) in options {
+                table[key.as_str()] = match value {
+                    CredentialValue::Given(value) => toml_edit::value(value),
+                    CredentialValue::Env { env } => {
+                        let mut inline = toml_edit::InlineTable::new();
+                        inline.insert("env", env.as_str().into());
+                        toml_edit::value(inline)
+                    }
+                };
+            }
+            credentials.insert(name, toml_edit::Item::Table(table));
+            Ok(())
+        })
+    }
+
+    /// Forgets a credential; one it does not name is not an error. A remote path that names it reads nothing until a
+    /// credential of that name is given again.
+    pub fn remove_credential(&self, name: &str) -> Result<()> {
+        edit_section(&self.path, "credentials", |credentials| {
+            credentials.remove(name);
+            Ok(())
+        })
+    }
 }
 
 /// One engine of `engines`, or why there is none.
@@ -368,6 +414,9 @@ fn remove_engine_in(file: &Path, name: &str) -> Result<()> {
 pub struct Lake {
     pub catalog: Catalog,
     location: Location,
+    /// The catalog's remote paths, their credentials resolved by the lake's file: every storage of the lake, and of
+    /// its sessions, reads under them as they are now.
+    remote: RemotePaths,
 }
 
 impl Lake {
@@ -427,11 +476,42 @@ impl Lake {
         remove_engine_in(&self.file()?, name)
     }
 
+    /// A lake reached, with its catalog's remote paths.
+    async fn reached(catalog: Catalog, location: Location) -> Result<Self> {
+        let remote = RemotePaths::new(Self::resolver_of(&location));
+        remote.set(catalog.remote_paths().await?);
+        Ok(Self {
+            catalog,
+            location,
+            remote,
+        })
+    }
+
+    /// How the lake resolves its remote paths' credentials (§13.5): by its file, read each time, when a file names it;
+    /// else by the environment (`METALAKE_CREDENTIAL_<NAME>__<OPTION>`). What a server of the lake's resolves by too.
+    pub fn credential_resolver(&self) -> std::sync::Arc<dyn metalake::CredentialResolver> {
+        Self::resolver_of(&self.location)
+    }
+
+    fn resolver_of(location: &Location) -> std::sync::Arc<dyn metalake::CredentialResolver> {
+        match &location.directory {
+            Some(directory) => std::sync::Arc::new(TomlResolver::of_file(directory.join(FILE))),
+            None => std::sync::Arc::new(metalake::environment::EnvResolver),
+        }
+    }
+
+    /// Reads the catalog's remote paths again, for this lake's storages and its sessions': after one is created or
+    /// dropped, here or elsewhere.
+    pub async fn reload_remote_paths(&self) -> Result<()> {
+        self.remote.set(self.catalog.remote_paths().await?);
+        Ok(())
+    }
+
     /// The lake a command means.
     pub async fn open(dir: Option<&Path>) -> Result<Self> {
         let location = Location::find(dir)?;
         let catalog = Catalog::connect(location.config(Self::ONE_COMMAND)?).await?;
-        Ok(Self { catalog, location })
+        Self::reached(catalog, location).await
     }
 
     /// The lake a long-lived program names, with the core's default of connections. A password may come in the
@@ -439,7 +519,7 @@ impl Lake {
     pub async fn connect(target: Option<&str>, schema: Option<&str>) -> Result<Self> {
         let location = Location::named(target, schema)?;
         let catalog = Catalog::connect(location.config(None)?).await?;
-        Ok(Self { catalog, location })
+        Self::reached(catalog, location).await
     }
 
     /// Stops a lake's own Postgres, and answers where it is. The next command brings it up again.
@@ -482,7 +562,7 @@ impl Lake {
         let config = location.config(connections)?;
         let format_migration = Catalog::migrate(&config).await?;
         let catalog = Catalog::connect(config).await?;
-        Ok((Self { catalog, location }, format_migration))
+        Ok((Self::reached(catalog, location).await?, format_migration))
     }
 
     /// A lake a program makes: its file beside it wherever the program runs, with the core's default of connections.
@@ -554,6 +634,7 @@ impl Lake {
             scheduler: None,
             auth: (auth != Auth::Password).then(|| auth.name().to_string()),
             engines: Engines::new(),
+            credentials: Credentials::new(),
             directory: None,
         };
         // A lake's own Postgres is refused a cloud's auth before anything is written.
@@ -603,7 +684,7 @@ impl Lake {
         };
         // The catalog and the schema a name without them is in (I7): `t` is `workspace.default.t`.
         catalog.seed().await?;
-        Ok(Self { catalog, location })
+        Self::reached(catalog, location).await
     }
 
     /// Closes the connections of this lake. Its server stays up: it is the lake's, and others may be on it.
@@ -619,7 +700,7 @@ impl Lake {
                 self.location.schema.clone().unwrap_or_default(),
             ))
         })?;
-        Storage::new(warehouse, storage_options(env::vars_os()))
+        Ok(Storage::new(warehouse, storage_options(env::vars_os()))?.with_remote(self.remote.clone()))
     }
 
     pub fn schema(&self) -> &str {
@@ -754,6 +835,7 @@ mod tests {
             scheduler: None,
             auth: None,
             engines: Engines::new(),
+            credentials: Credentials::new(),
             directory: None,
         };
         assert_eq!(
@@ -767,6 +849,7 @@ mod tests {
             scheduler: None,
             auth: Some("aws-iam".into()),
             engines: Engines::new(),
+            credentials: Credentials::new(),
             directory: None,
         };
         let own = Location {
@@ -776,6 +859,7 @@ mod tests {
             scheduler: None,
             auth: None,
             engines: Engines::new(),
+            credentials: Credentials::new(),
             directory: None,
         };
         assert!(toml::to_string(&named).unwrap().contains("auth = \"aws-iam\"\n"));

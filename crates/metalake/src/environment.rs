@@ -22,6 +22,10 @@ pub const PASSWORD: &str = "PGPASSWORD";
 pub const DEFAULT_SCHEMA: &str = "metalake";
 /// The services whose variables `object_store` reads, by the same names in lower case.
 pub const STORAGE_PREFIXES: [&str; 3] = ["AWS_", "GOOGLE_", "AZURE_"];
+/// The variables of a remote path's credential `<name>` (§13.5): `METALAKE_CREDENTIAL_<NAME>__<OPTION>`, each an option
+/// of `object_store`, and `METALAKE_CREDENTIAL_<NAME>` alone for one that takes no option. The name in upper case, any
+/// character but a letter or a digit as `_`.
+pub const CREDENTIAL: &str = "METALAKE_CREDENTIAL_";
 
 /// Whether a connection string is a URL, as opposed to libpq's `key=value` pairs.
 pub fn is_url(postgres: &str) -> bool {
@@ -88,6 +92,63 @@ fn joined(postgres: &str, password: &str) -> String {
     }
 }
 
+/// Resolves a remote path's credential from the process's environment, as [`CREDENTIAL`] names its variables: what a
+/// host with no lake's file gives its readers, a pipeline's workers or a distributed engine's executors.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EnvResolver;
+
+impl EnvResolver {
+    /// The options of `credential` among `vars`, or none if no variable names it.
+    pub fn options(
+        credential: &str,
+        vars: impl Iterator<Item = (OsString, OsString)>,
+    ) -> Option<Vec<(String, String)>> {
+        let name: String = credential
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_uppercase()
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let alone = format!("{CREDENTIAL}{name}");
+        let prefix = format!("{alone}__");
+        let mut named = false;
+        let mut options = Vec::new();
+        for (key, value) in vars.filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))) {
+            if key == alone {
+                named = true;
+            } else if let Some(option) = key.strip_prefix(&prefix) {
+                named = true;
+                options.push((option.to_ascii_lowercase(), value));
+            }
+        }
+        options.sort();
+        named.then_some(options)
+    }
+}
+
+impl crate::CredentialResolver for EnvResolver {
+    fn resolve<'a>(
+        &'a self,
+        credential: &'a str,
+        url: &'a str,
+    ) -> futures_util::future::BoxFuture<'a, crate::Result<crate::StoreCredential>> {
+        let found = Self::options(credential, std::env::vars_os());
+        Box::pin(async move {
+            let options = found.ok_or_else(|| {
+                crate::Error::new(metalake_errors::RemotePathCredentialUnresolved::new(credential, url).not_found())
+            })?;
+            Ok(crate::StoreCredential {
+                options,
+                expires_at: None,
+            })
+        })
+    }
+}
+
 /// Whether a variable is one of the object store's.
 pub fn is_storage_variable(name: &str) -> bool {
     STORAGE_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
@@ -104,6 +165,36 @@ pub fn storage_options(vars: impl Iterator<Item = (OsString, OsString)>) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_credential_s_options_from_its_variables() {
+        let vars = |pairs: &[(&str, &str)]| -> Vec<(OsString, OsString)> {
+            pairs
+                .iter()
+                .map(|(k, v)| (OsString::from(k), OsString::from(v)))
+                .collect()
+        };
+        let env = vars(&[
+            ("METALAKE_CREDENTIAL_ACME__AWS_REGION", "eu-west-1"),
+            ("METALAKE_CREDENTIAL_ACME__AWS_ACCESS_KEY_ID", "AKIA"),
+            ("METALAKE_CREDENTIAL_ACME_AWS__AWS_REGION", "us-east-1"),
+            ("METALAKE_CREDENTIAL_LOCAL", ""),
+            ("AWS_REGION", "elsewhere"),
+        ]);
+        assert_eq!(
+            EnvResolver::options("acme", env.clone().into_iter()),
+            Some(vec![
+                ("aws_access_key_id".into(), "AKIA".into()),
+                ("aws_region".into(), "eu-west-1".into())
+            ])
+        );
+        assert_eq!(
+            EnvResolver::options("acme-aws", env.clone().into_iter()),
+            Some(vec![("aws_region".into(), "us-east-1".into())])
+        );
+        assert_eq!(EnvResolver::options("local", env.clone().into_iter()), Some(vec![]));
+        assert_eq!(EnvResolver::options("other", env.into_iter()), None);
+    }
 
     #[test]
     fn tls_kept_with_and_without_password() {

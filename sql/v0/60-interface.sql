@@ -289,3 +289,86 @@ create function @schema@.owned_prefixes(table_id uuid) returns setof text langua
 set search_path = @schema@, pg_catalog, pg_temp as $$
   select o.prefix from owned_prefix o where o.table_id = $1 order by o.prefix;
 $$;
+
+-- RP-1, RP-2, RP-5: creates a remote path by a commit on main, whose sequence it keeps. Answers its id.
+create function @schema@.create_remote_path(name text, url text, credential text, author text default 'metalake')
+returns uuid language plpgsql
+set search_path = @schema@, pg_catalog, pg_temp as $$
+declare
+  given constant text := create_remote_path.url;
+  warehouse constant text := (select m.value from meta m where m.key = 'warehouse');
+  id uuid := gen_random_uuid();
+  seq bigint;
+  other text;
+begin
+  perform writable();
+  perform lock_ref(1);
+  if not (given ~ '^[a-z][a-z0-9+.-]*://[^/?#]*/[^?#]*$' and given like '%/') then
+    perform refuse_invalid('RP-1', format('%s is no scheme, authority and prefix ending in /', given),
+      'INVALID_REMOTE_PATH_URL', jsonb_build_object('remote_path', create_remote_path.name, 'url', given));
+  end if;
+  select p.url into other from remote_path p where p.name = create_remote_path.name;
+  if other is not null then
+    perform refuse_invalid('RP-1', format('a remote path is named %s', create_remote_path.name),
+      'REMOTE_PATH_ALREADY_EXISTS', jsonb_build_object('remote_path', create_remote_path.name, 'url', other));
+  end if;
+  -- RP-2: no overlap with another remote path, the warehouse or a table's location; the first found is said.
+  select p.url into other from remote_path p where under(p.url, given) or under(given, p.url) order by p.url limit 1;
+  if other is not null then
+    perform refuse_invalid('RP-2', format('%s overlaps remote path %s', given, other), 'REMOTE_PATH_OVERLAP.REMOTE_PATH',
+      jsonb_build_object('remote_path', create_remote_path.name, 'url', given, 'prefix', other));
+  end if;
+  if warehouse is not null and (under(warehouse, given) or under(given, warehouse)) then
+    perform refuse_invalid('RP-2', format('%s overlaps the warehouse %s', given, warehouse), 'REMOTE_PATH_OVERLAP.WAREHOUSE',
+      jsonb_build_object('remote_path', create_remote_path.name, 'url', given, 'prefix', warehouse));
+  end if;
+  select t.location into other from tbl t where under(t.location, given) or under(given, t.location)
+   order by t.location limit 1;
+  if other is not null then
+    perform refuse_invalid('RP-2', format('%s overlaps the location %s', given, other), 'REMOTE_PATH_OVERLAP.TABLE_LOCATION',
+      jsonb_build_object('remote_path', create_remote_path.name, 'url', given, 'prefix', other));
+  end if;
+  seq := nextval('commit_seq_gen');
+  insert into commit values (seq, 1, pg_current_xact_id(), null, author, author, 'create_remote_path', null, null, null,
+                             create_remote_path.name);
+  insert into remote_path values (id, create_remote_path.name, given, create_remote_path.credential, seq);
+  return id;
+end $$;
+
+-- RP-5: drops a remote path by a commit on main, refused while a row holds a path under it. Answers the commit's
+-- sequence.
+create function @schema@.drop_remote_path(name text, author text default 'metalake') returns bigint language plpgsql
+set search_path = @schema@, pg_catalog, pg_temp as $$
+declare
+  p remote_path;
+  seq bigint;
+  held text;
+begin
+  perform writable();
+  perform lock_ref(1);
+  select * into p from remote_path x where x.name = drop_remote_path.name;
+  if p.id is null then
+    perform refuse_invalid('RP-5', format('no remote path is named %s', drop_remote_path.name),
+      'REMOTE_PATH_NOT_FOUND', jsonb_build_object('remote_path', drop_remote_path.name));
+  end if;
+  select x.path into held from (
+    select d.path from data_file d where under(p.url, d.path)
+    union all
+    select v.path from deletion_vector v where v.path is not null and under(p.url, v.path)) x limit 1;
+  if held is not null then
+    perform refuse_invalid('RP-5', format('a row holds %s, under %s', held, p.url), 'REMOTE_PATH_IN_USE',
+      jsonb_build_object('remote_path', p.name, 'url', p.url, 'path', held));
+  end if;
+  seq := nextval('commit_seq_gen');
+  insert into commit values (seq, 1, pg_current_xact_id(), null, author, author, 'drop_remote_path', null, null, null,
+                             p.name);
+  delete from remote_path x where x.id = p.id;
+  return seq;
+end $$;
+
+-- RP-3: the remote paths, by name, with the credential each keeps for its reader to resolve.
+create function @schema@.remote_paths()
+returns table (id uuid, name text, url text, credential text, created_seq bigint) language sql stable
+set search_path = @schema@, pg_catalog, pg_temp as $$
+  select p.id, p.name, p.url, p.credential, p.created_seq from remote_path p order by p.name;
+$$;

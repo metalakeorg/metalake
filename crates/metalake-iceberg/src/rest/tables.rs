@@ -57,20 +57,39 @@ async fn credentials_for(
     caller: Option<Caller>,
     asked: bool,
     location: &str,
+    source: Option<&str>,
     refresh: Option<String>,
 ) -> Result<Vec<StorageCredential>, Failure> {
-    if !asked || !state.vendor().serves(location) {
+    let vendor = state.vendor();
+    let remote = source.filter(|s| vendor.serves_remote(s));
+    if !asked || (!vendor.serves(location) && remote.is_none()) {
         return Ok(Vec::new());
     }
     let access = match caller.unwrap_or(Caller::Anonymous) {
         Caller::Writer => Access::ReadWrite,
         Caller::Anonymous => return Err(Failure::credentials_refused()),
     };
-    state
-        .vendor()
+    let mut credentials = vendor
         .vend(location, access, refresh.as_deref())
         .await
-        .map_err(Failure::not_minted)
+        .map_err(Failure::not_minted)?;
+    // A table registered from under a remote path: a credential for its source too, to read alone (§13.5).
+    if let Some(source) = remote {
+        let more = vendor
+            .vend_remote(source, refresh.as_deref())
+            .await
+            .map_err(Failure::not_minted)?;
+        credentials.extend(more);
+    }
+    Ok(credentials)
+}
+
+/// Where a table was registered from, if it was (`metalake.register.source`).
+fn source(table: &metalake::Table) -> Option<&str> {
+    table
+        .properties()
+        .get(metalake::register::SOURCE_PROPERTY)
+        .map(String::as_str)
 }
 
 pub(super) fn levels(namespace: &str) -> Vec<&str> {
@@ -167,7 +186,7 @@ pub(crate) async fn create(
         let metadata = staged(new.table_id.to_string(), described);
         // A staged table's files are written before its commit: its client is given credentials for them now. They
         // name no endpoint to refresh them, as `loadCredentials` finds only a table committed.
-        let storage_credentials = credentials_for(&state, caller, asked, &metadata.location, None).await?;
+        let storage_credentials = credentials_for(&state, caller, asked, &metadata.location, None, None).await?;
         return Ok(Json(LoadTableResult {
             metadata_location: None,
             metadata,
@@ -186,6 +205,7 @@ pub(crate) async fn create(
         caller,
         asked,
         &location,
+        None,
         Some(renewal(&on, &catalog, &namespace, &name)),
     )
     .await?;
@@ -219,6 +239,7 @@ pub(crate) async fn get(
         caller,
         asks(&headers),
         table.location(),
+        source(&table),
         Some(renewal(&on, &catalog, &namespace, &name)),
     )
     .await?;
@@ -241,6 +262,7 @@ pub(crate) async fn credentials(
         caller,
         true,
         table.location(),
+        source(&table),
         Some(renewal(&on, &catalog, &namespace, &name)),
     )
     .await?;

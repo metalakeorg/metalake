@@ -28,13 +28,28 @@ pub struct S3 {
     endpoint: Option<String>,
     region: String,
     client: reqwest::Client,
+    /// A remote path's options (§13.5), its own credential among them; none for the server's own, from where
+    /// `object_store` finds it.
+    options: Option<Vec<(String, String)>>,
 }
 
 impl S3 {
     /// As the environment says, as the server's store reads it.
     pub fn from_env() -> Self {
-        let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        Self::from_vars(super::env_var)
+    }
+
+    /// As a remote path's credential says, in `object_store`'s options; its role, if any, as `metalake_s3_role_arn`.
+    pub fn from_options(options: &[(String, String)]) -> Self {
         Self {
+            options: Some(options.to_vec()),
+            ..Self::from_vars(super::option_var(options))
+        }
+    }
+
+    fn from_vars(var: impl Fn(&str) -> Option<String>) -> Self {
+        Self {
+            options: None,
             role: var(ROLE),
             endpoint: var("AWS_ENDPOINT").or_else(|| var("AWS_ENDPOINT_URL")),
             region: var("AWS_REGION")
@@ -58,17 +73,18 @@ impl S3 {
 
     async fn mint_s3(&self, prefix: &str, access: Access) -> Result<Minted, NotMinted> {
         let (bucket, key) = bucket_and_key(prefix)?;
-        let store = AmazonS3Builder::from_env()
-            .with_bucket_name(bucket)
-            .build()
-            .map_err(|e| {
-                Report::new(
-                    not_minted("s3")
-                        .part("store")
-                        .cause(metalake_errors::Cause::of(e))
-                        .own_credential(),
-                )
-            })?;
+        let builder = match &self.options {
+            None => AmazonS3Builder::from_env(),
+            Some(options) => super::configured(AmazonS3Builder::new(), options, |b, k, v| b.with_config(k, v)),
+        };
+        let store = builder.with_bucket_name(bucket).build().map_err(|e| {
+            Report::new(
+                not_minted("s3")
+                    .part("store")
+                    .cause(metalake_errors::Cause::of(e))
+                    .own_credential(),
+            )
+        })?;
         let own = store.credentials().get_credential().await.map_err(|e| {
             Report::new(
                 not_minted("s3")
@@ -355,6 +371,33 @@ mod tests {
         assert!(bucket_and_key("bucket/key").is_err());
     }
 
+    /// A remote path's credential (§13.5): its role, region and endpoint from its options, as the server's are from the
+    /// environment; with no role it narrows nothing, and reading is refused rather than given unnarrowed.
+    #[tokio::test]
+    async fn a_remote_path_s_credential_mints_from_its_options() {
+        let options = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+            pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        };
+        let s3 = S3::from_options(&options(&[
+            ("aws_region", "eu-west-1"),
+            ("metalake_s3_role_arn", "arn:aws:iam::123456789012:role/reader"),
+            ("aws_access_key_id", "AKIA"),
+        ]));
+        assert_eq!(
+            (s3.role.as_deref(), s3.region.as_str(), s3.narrows()),
+            (Some("arn:aws:iam::123456789012:role/reader"), "eu-west-1", true)
+        );
+        assert_eq!(s3.token_service(), "https://sts.eu-west-1.amazonaws.com/");
+
+        let keyed = S3::from_options(&options(&[
+            ("aws_access_key_id", "AKIA"),
+            ("aws_secret_access_key", "s"),
+        ]));
+        assert!(!keyed.narrows());
+        let refused = keyed.mint("s3://acme/datos/ventas/", Access::Read).await.unwrap_err();
+        assert_eq!(refused.condition().name(), "CLOUD_CREDENTIAL_FAILED.NOT_CONFIGURED");
+    }
+
     #[test]
     fn config_spellings() {
         let mut s3 = S3 {
@@ -362,6 +405,7 @@ mod tests {
             endpoint: Some("http://127.0.0.1:9000".into()),
             region: "eu-west-1".into(),
             client: reqwest::Client::new(),
+            options: None,
         };
         let issued = issued(ASSUMED).unwrap();
         let config = s3.config(&issued);

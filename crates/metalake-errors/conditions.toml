@@ -2937,6 +2937,20 @@ params = []
 message = "invalid register syntax (missing from): statement <statement>[, clause <clause>]"
 params = []
 
+[conditions.INVALID_REMOTE_PATH_URL]
+class = "condition"
+area = "storage"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+rules = ["RP-1"]
+message = "invalid remote path <remote_path> url: url <url>"
+params = [
+  { name = "remote_path", type = "identifier" },
+  { name = "url", type = "url" },
+]
+
 [conditions.INVALID_REPLACE_COMMIT]
 class = "condition"
 area = "writes"
@@ -4554,6 +4568,109 @@ params = [
   { name = "table", type = "qualified_name" },
   { name = "expected", type = "value" },
   { name = "value", type = "value" },
+]
+
+[conditions.REMOTE_PATH_ALREADY_EXISTS]
+class = "condition"
+area = "storage"
+sqlstate = "42710"
+kind = "usage"
+retry = "never"
+http = 409
+rules = ["RP-1"]
+message = "remote path <remote_path> already exists[, url <url>]"
+params = [
+  { name = "remote_path", type = "identifier" },
+  { name = "url", type = "url", optional = true },
+]
+
+[conditions.REMOTE_PATH_CREDENTIAL_UNRESOLVED]
+class = "condition"
+area = "storage"
+sqlstate = "28000"
+kind = "failed"
+retry = "never"
+http = 500
+message = "remote path credential <credential> unresolved: url <url>[: <cause>]"
+params = [
+  { name = "credential", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "cause", type = "cause", optional = true },
+]
+
+[conditions.REMOTE_PATH_CREDENTIAL_UNRESOLVED.sub.NOT_FOUND]
+message = "remote path credential <credential> unresolved (not found): url <url>[: <cause>]"
+params = []
+
+[conditions.REMOTE_PATH_CREDENTIAL_UNRESOLVED.sub.FAILED]
+message = "remote path credential <credential> unresolved (failed): url <url>[: <cause>]"
+params = []
+
+[conditions.REMOTE_PATH_IN_USE]
+class = "condition"
+area = "storage"
+sqlstate = "2BP01"
+kind = "usage"
+retry = "never"
+http = 409
+rules = ["RP-5"]
+message = "remote path <remote_path> in use: url <url>[, path <path>]"
+params = [
+  { name = "remote_path", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "path", type = "path", optional = true },
+]
+
+[conditions.REMOTE_PATH_NOT_FOUND]
+class = "condition"
+area = "storage"
+sqlstate = "42704"
+kind = "usage"
+retry = "never"
+http = 404
+rules = ["RP-5"]
+message = "remote path <remote_path> not found"
+params = [
+  { name = "remote_path", type = "identifier" },
+]
+
+[conditions.REMOTE_PATH_OVERLAP]
+class = "condition"
+area = "storage"
+sqlstate = "22023"
+kind = "usage"
+retry = "never"
+http = 400
+rules = ["RP-2"]
+message = "remote path <remote_path> overlap: url <url>, prefix <prefix>"
+params = [
+  { name = "remote_path", type = "identifier" },
+  { name = "url", type = "url" },
+  { name = "prefix", type = "path" },
+]
+
+[conditions.REMOTE_PATH_OVERLAP.sub.REMOTE_PATH]
+message = "remote path <remote_path> overlap (remote path): url <url>, prefix <prefix>"
+params = []
+
+[conditions.REMOTE_PATH_OVERLAP.sub.WAREHOUSE]
+message = "remote path <remote_path> overlap (warehouse): url <url>, prefix <prefix>"
+params = []
+
+[conditions.REMOTE_PATH_OVERLAP.sub.TABLE_LOCATION]
+message = "remote path <remote_path> overlap (table location): url <url>, prefix <prefix>"
+params = []
+
+[conditions.REMOTE_PATH_READ_ONLY]
+class = "condition"
+area = "storage"
+sqlstate = "25006"
+kind = "usage"
+retry = "never"
+http = 403
+message = "remote path read only: url <url>"
+params = [
+  { name = "url", type = "url" },
 ]
 
 [conditions.RESOURCES_EXHAUSTED]

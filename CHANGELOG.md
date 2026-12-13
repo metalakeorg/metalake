@@ -3,6 +3,35 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.13.0
+
+Released on 2026-12-14.
+
+Remote paths: tables registered in place from stores outside the warehouse, read and never written there.
+
+### Upgrading from 0.12.2
+
+- **Run `metalake migrate`.** The catalog moves to protocol 3 and `writer_version` 5, and gains `remote_path`. A client of 0.12 refuses a migrated catalog ([#113](https://github.com/metalakeorg/metalake/pull/113))
+
+### SQL
+
+- **Create a remote path.** `CREATE REMOTE PATH acme URL 's3://acme/datos/' CREDENTIAL acme`: a prefix of another store and the name of its credential, never the secret ([#113](https://github.com/metalakeorg/metalake/pull/113))
+- **List and drop remote paths.** `SHOW REMOTE PATHS`; `DROP REMOTE PATH acme`, refused while a table holds a file under it ([#113](https://github.com/metalakeorg/metalake/pull/113))
+- **Register in place from a remote path.** `REGISTER TABLE ventas FROM 's3://acme/datos/ventas'`: no byte copied; what the table writes goes to the warehouse ([#113](https://github.com/metalakeorg/metalake/pull/113))
+
+### CLI
+
+- **Name a remote path's credential.** `metalake credential add acme --option aws_region=eu-west-1 --option-env aws_secret_access_key=ACME_SECRET` writes `[credentials.acme]` in `metalake.toml`; `list`, `remove` ([#113](https://github.com/metalakeorg/metalake/pull/113))
+- **Give a credential through the environment.** `METALAKE_CREDENTIAL_ACME__AWS_REGION`, for a host with no `metalake.toml` ([#113](https://github.com/metalakeorg/metalake/pull/113))
+
+### Engines
+
+- **Read remote paths from pipelines and distributed queries.** Arroyo and Ballista resolve their credentials from the environment ([#113](https://github.com/metalakeorg/metalake/pull/113))
+
+### Iceberg
+
+- **Vend a read-only credential for a table's remote source.** Narrowed to its prefix for every caller; S3 needs a role (`metalake_s3_role_arn`), else the load that asks is refused ([#113](https://github.com/metalakeorg/metalake/pull/113))
+
 ## 0.12.2
 
 Released on 2026-12-13.

@@ -1123,6 +1123,12 @@ export interface InvalidRegisterSyntax {
   params: { statement: string; clause?: string };
 }
 
+/** `INVALID_REMOTE_PATH_URL`: invalid remote path <remote_path> url: url <url> */
+export interface InvalidRemotePathUrl {
+  condition: 'INVALID_REMOTE_PATH_URL';
+  params: { remote_path: string; url: string };
+}
+
 /** `INVALID_REPLACE_COMMIT`: invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>] */
 export interface InvalidReplaceCommit {
   condition:
@@ -1820,6 +1826,49 @@ export interface RegisterPartitionConflict {
   params: { partition_field: string; table: string; expected: string; value: string };
 }
 
+/** `REMOTE_PATH_ALREADY_EXISTS`: remote path <remote_path> already exists[, url <url>] */
+export interface RemotePathAlreadyExists {
+  condition: 'REMOTE_PATH_ALREADY_EXISTS';
+  params: { remote_path: string; url?: string };
+}
+
+/** `REMOTE_PATH_CREDENTIAL_UNRESOLVED`: remote path credential <credential> unresolved: url <url>[: <cause>] */
+export interface RemotePathCredentialUnresolved {
+  condition:
+    | 'REMOTE_PATH_CREDENTIAL_UNRESOLVED'
+    | 'REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND'
+    | 'REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED';
+  params: { credential: string; url: string; cause?: string };
+}
+
+/** `REMOTE_PATH_IN_USE`: remote path <remote_path> in use: url <url>[, path <path>] */
+export interface RemotePathInUse {
+  condition: 'REMOTE_PATH_IN_USE';
+  params: { remote_path: string; url: string; path?: string };
+}
+
+/** `REMOTE_PATH_NOT_FOUND`: remote path <remote_path> not found */
+export interface RemotePathNotFound {
+  condition: 'REMOTE_PATH_NOT_FOUND';
+  params: { remote_path: string };
+}
+
+/** `REMOTE_PATH_OVERLAP`: remote path <remote_path> overlap: url <url>, prefix <prefix> */
+export interface RemotePathOverlap {
+  condition:
+    | 'REMOTE_PATH_OVERLAP'
+    | 'REMOTE_PATH_OVERLAP.REMOTE_PATH'
+    | 'REMOTE_PATH_OVERLAP.WAREHOUSE'
+    | 'REMOTE_PATH_OVERLAP.TABLE_LOCATION';
+  params: { remote_path: string; url: string; prefix: string };
+}
+
+/** `REMOTE_PATH_READ_ONLY`: remote path read only: url <url> */
+export interface RemotePathReadOnly {
+  condition: 'REMOTE_PATH_READ_ONLY';
+  params: { url: string };
+}
+
 /** `RESOURCES_EXHAUSTED`: resources exhausted[: <cause>] */
 export interface ResourcesExhausted {
   condition: 'RESOURCES_EXHAUSTED';
@@ -2430,6 +2479,7 @@ export type Condition =
   | InvalidRegisterPartitionField
   | InvalidRegisterSchemaSource
   | InvalidRegisterSyntax
+  | InvalidRemotePathUrl
   | InvalidReplaceCommit
   | InvalidRetentionScope
   | InvalidSessionOptionValue
@@ -2531,6 +2581,12 @@ export type Condition =
   | RefStartNotRetained
   | RegisterFilesNotFound
   | RegisterPartitionConflict
+  | RemotePathAlreadyExists
+  | RemotePathCredentialUnresolved
+  | RemotePathInUse
+  | RemotePathNotFound
+  | RemotePathOverlap
+  | RemotePathReadOnly
   | ResourcesExhausted
   | RetentionOutOfRange
   | RowKeyViolation
@@ -2755,6 +2811,7 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'INVALID_REGISTER_PARTITION_FIELD',
   'INVALID_REGISTER_SCHEMA_SOURCE',
   'INVALID_REGISTER_SYNTAX',
+  'INVALID_REMOTE_PATH_URL',
   'INVALID_REPLACE_COMMIT',
   'INVALID_RETENTION_SCOPE',
   'INVALID_SESSION_OPTION_VALUE',
@@ -2856,6 +2913,12 @@ export const CONDITIONS: ReadonlySet<string> = new Set([
   'REF_START_NOT_RETAINED',
   'REGISTER_FILES_NOT_FOUND',
   'REGISTER_PARTITION_CONFLICT',
+  'REMOTE_PATH_ALREADY_EXISTS',
+  'REMOTE_PATH_CREDENTIAL_UNRESOLVED',
+  'REMOTE_PATH_IN_USE',
+  'REMOTE_PATH_NOT_FOUND',
+  'REMOTE_PATH_OVERLAP',
+  'REMOTE_PATH_READ_ONLY',
   'RESOURCES_EXHAUSTED',
   'RETENTION_OUT_OF_RANGE',
   'ROW_KEY_VIOLATION',

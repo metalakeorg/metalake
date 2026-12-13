@@ -4416,6 +4416,16 @@ const CASES: &[Case] = &[
         "invalid register syntax (missing from): statement select 1",
     ),
     (
+        "INVALID_REMOTE_PATH_URL",
+        &[("remote_path", "amount"), ("url", "https://engine.example:8443")],
+        "invalid remote path amount url: url https://engine.example:8443",
+    ),
+    (
+        "INVALID_REMOTE_PATH_URL",
+        &[("remote_path", "amount"), ("url", "https://engine.example:8443")],
+        "invalid remote path amount url: url https://engine.example:8443",
+    ),
+    (
         "INVALID_REPLACE_COMMIT",
         &[
             ("commit", "42"),
@@ -6358,6 +6368,164 @@ const CASES: &[Case] = &[
             ("value", "x, y: z"),
         ],
         "register partition conflict: table test.default.orders, expected x, y: z, value x, y: z, partition field amount",
+    ),
+    (
+        "REMOTE_PATH_ALREADY_EXISTS",
+        &[("remote_path", "amount"), ("url", "https://engine.example:8443")],
+        "remote path amount already exists: url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_ALREADY_EXISTS",
+        &[("remote_path", "amount")],
+        "remote path amount already exists",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+        &[
+            ("credential", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "remote path credential amount unresolved: url https://engine.example:8443: connection reset: retried, gave up",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED",
+        &[("credential", "amount"), ("url", "https://engine.example:8443")],
+        "remote path credential amount unresolved: url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+        &[
+            ("credential", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "remote path credential amount unresolved (not found): url https://engine.example:8443: connection reset: retried, gave up",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
+        &[("credential", "amount"), ("url", "https://engine.example:8443")],
+        "remote path credential amount unresolved (not found): url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+        &[
+            ("credential", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("cause", "connection reset: retried, gave up"),
+        ],
+        "remote path credential amount unresolved (failed): url https://engine.example:8443: connection reset: retried, gave up",
+    ),
+    (
+        "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED",
+        &[("credential", "amount"), ("url", "https://engine.example:8443")],
+        "remote path credential amount unresolved (failed): url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_IN_USE",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("path", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount in use: url https://engine.example:8443, path s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_IN_USE",
+        &[("remote_path", "amount"), ("url", "https://engine.example:8443")],
+        "remote path amount in use: url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_NOT_FOUND",
+        &[("remote_path", "amount")],
+        "remote path amount not found",
+    ),
+    (
+        "REMOTE_PATH_NOT_FOUND",
+        &[("remote_path", "amount")],
+        "remote path amount not found",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap: url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap: url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP.REMOTE_PATH",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap (remote path): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP.REMOTE_PATH",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap (remote path): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP.WAREHOUSE",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap (warehouse): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP.WAREHOUSE",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap (warehouse): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP.TABLE_LOCATION",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap (table location): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_OVERLAP.TABLE_LOCATION",
+        &[
+            ("remote_path", "amount"),
+            ("url", "https://engine.example:8443"),
+            ("prefix", "s3://lake/t/f.parquet"),
+        ],
+        "remote path amount overlap (table location): url https://engine.example:8443, prefix s3://lake/t/f.parquet",
+    ),
+    (
+        "REMOTE_PATH_READ_ONLY",
+        &[("url", "https://engine.example:8443")],
+        "remote path read only: url https://engine.example:8443",
+    ),
+    (
+        "REMOTE_PATH_READ_ONLY",
+        &[("url", "https://engine.example:8443")],
+        "remote path read only: url https://engine.example:8443",
     ),
     (
         "RESOURCES_EXHAUSTED",

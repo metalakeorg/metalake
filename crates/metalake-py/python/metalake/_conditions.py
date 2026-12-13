@@ -2040,6 +2040,20 @@ class InvalidRegisterSyntax(UsageError):
     class_: ClassVar[str] = "condition"
 
 
+class InvalidRemotePathUrl(UsageError):
+    """INVALID_REMOTE_PATH_URL: invalid remote path <remote_path> url: url <url>
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    """
+
+    name: ClassVar[str] = "INVALID_REMOTE_PATH_URL"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RP-1",)
+
+
 class InvalidReplaceCommit(UsageError):
     """INVALID_REPLACE_COMMIT: invalid replace commit[, commit <commit>][, table <table>][, expected <expected>][, value <value>][, problems <problems>]
 
@@ -3399,6 +3413,90 @@ class RegisterPartitionConflict(ConflictError):
     class_: ClassVar[str] = "condition"
 
 
+class RemotePathAlreadyExists(UsageError):
+    """REMOTE_PATH_ALREADY_EXISTS: remote path <remote_path> already exists[, url <url>]
+
+    SQLSTATE 42710 · usage · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_ALREADY_EXISTS"
+    sqlstate: ClassVar[str] = "42710"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RP-1",)
+
+
+class RemotePathCredentialUnresolved(MetaLakeError):
+    """REMOTE_PATH_CREDENTIAL_UNRESOLVED: remote path credential <credential> unresolved: url <url>[: <cause>]
+
+    SQLSTATE 28000 · failed · never retried · HTTP 500.
+    Subconditions: NOT_FOUND, FAILED.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_CREDENTIAL_UNRESOLVED"
+    sqlstate: ClassVar[str] = "28000"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 500
+    class_: ClassVar[str] = "condition"
+
+
+class RemotePathInUse(UsageError):
+    """REMOTE_PATH_IN_USE: remote path <remote_path> in use: url <url>[, path <path>]
+
+    SQLSTATE 2BP01 · usage · never retried · HTTP 409.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_IN_USE"
+    sqlstate: ClassVar[str] = "2BP01"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 409
+    class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RP-5",)
+
+
+class RemotePathNotFound(UsageError):
+    """REMOTE_PATH_NOT_FOUND: remote path <remote_path> not found
+
+    SQLSTATE 42704 · usage · never retried · HTTP 404.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_NOT_FOUND"
+    sqlstate: ClassVar[str] = "42704"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 404
+    class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RP-5",)
+
+
+class RemotePathOverlap(UsageError):
+    """REMOTE_PATH_OVERLAP: remote path <remote_path> overlap: url <url>, prefix <prefix>
+
+    SQLSTATE 22023 · usage · never retried · HTTP 400.
+    Subconditions: REMOTE_PATH, WAREHOUSE, TABLE_LOCATION.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_OVERLAP"
+    sqlstate: ClassVar[str] = "22023"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 400
+    class_: ClassVar[str] = "condition"
+    rules: ClassVar[tuple[str, ...]] = ("RP-2",)
+
+
+class RemotePathReadOnly(UsageError):
+    """REMOTE_PATH_READ_ONLY: remote path read only: url <url>
+
+    SQLSTATE 25006 · usage · never retried · HTTP 403.
+    """
+
+    name: ClassVar[str] = "REMOTE_PATH_READ_ONLY"
+    sqlstate: ClassVar[str] = "25006"
+    retry: ClassVar[str] = "never"
+    http: ClassVar[int] = 403
+    class_: ClassVar[str] = "condition"
+
+
 class ResourcesExhausted(MetaLakeError):
     """RESOURCES_EXHAUSTED: resources exhausted[: <cause>]
 
@@ -4489,6 +4587,7 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "INVALID_REGISTER_PARTITION_FIELD": InvalidRegisterPartitionField,
     "INVALID_REGISTER_SCHEMA_SOURCE": InvalidRegisterSchemaSource,
     "INVALID_REGISTER_SYNTAX": InvalidRegisterSyntax,
+    "INVALID_REMOTE_PATH_URL": InvalidRemotePathUrl,
     "INVALID_REPLACE_COMMIT": InvalidReplaceCommit,
     "INVALID_RETENTION_SCOPE": InvalidRetentionScope,
     "INVALID_SESSION_OPTION_VALUE": InvalidSessionOptionValue,
@@ -4590,6 +4689,12 @@ CONDITIONS: dict[str, type[MetaLakeError]] = {
     "REF_START_NOT_RETAINED": RefStartNotRetained,
     "REGISTER_FILES_NOT_FOUND": RegisterFilesNotFound,
     "REGISTER_PARTITION_CONFLICT": RegisterPartitionConflict,
+    "REMOTE_PATH_ALREADY_EXISTS": RemotePathAlreadyExists,
+    "REMOTE_PATH_CREDENTIAL_UNRESOLVED": RemotePathCredentialUnresolved,
+    "REMOTE_PATH_IN_USE": RemotePathInUse,
+    "REMOTE_PATH_NOT_FOUND": RemotePathNotFound,
+    "REMOTE_PATH_OVERLAP": RemotePathOverlap,
+    "REMOTE_PATH_READ_ONLY": RemotePathReadOnly,
     "RESOURCES_EXHAUSTED": ResourcesExhausted,
     "RETENTION_OUT_OF_RANGE": RetentionOutOfRange,
     "ROW_KEY_VIOLATION": RowKeyViolation,
@@ -4816,6 +4921,7 @@ __all__ = [
     "InvalidRegisterPartitionField",
     "InvalidRegisterSchemaSource",
     "InvalidRegisterSyntax",
+    "InvalidRemotePathUrl",
     "InvalidReplaceCommit",
     "InvalidRetentionScope",
     "InvalidSessionOptionValue",
@@ -4917,6 +5023,12 @@ __all__ = [
     "RefStartNotRetained",
     "RegisterFilesNotFound",
     "RegisterPartitionConflict",
+    "RemotePathAlreadyExists",
+    "RemotePathCredentialUnresolved",
+    "RemotePathInUse",
+    "RemotePathNotFound",
+    "RemotePathOverlap",
+    "RemotePathReadOnly",
     "ResourcesExhausted",
     "RetentionOutOfRange",
     "RowKeyViolation",

@@ -124,7 +124,7 @@ update meta set value = '3' where key = 'writer_version';
 select expect_error(format($$select cm(tj(%L, '{"properties": {"x": "y"}}'::jsonb))$$, :'t'), '0A000', 'not migrated');
 create temp table rows_before as select (select count(*) from data_file) f, (select count(*) from snapshot) s;
 select expect(migrate() is null, 'no commit');
-select expect((select value from meta where key = 'writer_version') = '4', 'writer_version 4');
+select expect((select value from meta where key = 'writer_version') = '5', 'writer_version 5');
 select expect(to_regclass('owned_prefix') is not null and (select count(*) from owned_prefix) = 0, 'owned_prefix, empty');
 select expect((select (f, s) from rows_before) = ((select count(*) from data_file), (select count(*) from snapshot)),
   'no row changed');
