@@ -34,7 +34,11 @@ pub async fn run(verb: &IcebergVerb, lake: &Lake, out: &Out) -> Result<(), Error
 /// a request to `POST /metalake/shutdown` that bears it. With a runtime file, it says there where it listens once it
 /// does, and removes it as it stops.
 async fn serve(args: &IcebergServe, lake: &Lake) -> Result<(), Error> {
-    let mut state = State::connect_with(&lake.catalog_postgres()?, lake.schema(), lake.catalog_auth()?).await?;
+    let mut state = State::connect_with(&lake.catalog_postgres()?, lake.schema(), lake.catalog_auth()?)
+        .await?
+        // Its remote paths' credentials as the lake's file names them, as the lake's other faces read them (§13.5).
+        .resolving(lake.credential_resolver())
+        .await?;
     if args.materialize == Switch::On {
         state = state.materializing();
     }

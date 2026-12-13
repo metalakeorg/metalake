@@ -950,6 +950,11 @@ Iceberg REST server of the projection, and are checked by its tests.
   server on that user's machine is, holds a token of its own as a `writer`'s, kept where that user alone reads it, and
   it is what that user's engines bear: no address, the loopback's included, stands for a token. A table whose files
   are local vends none: a load answers no `storage-credentials`, and its clients read its files as they are.
+  *0.9.* A table registered from under a remote path (§13.5), its source the property `metalake.register.source`, is
+  given one more: for that source, minted from the remote path's credential as the service resolves it (RP-3), and
+  narrowed to reading for every caller, a `writer` included (RP-4). One that cannot be narrowed so, as a key of S3 with
+  no role to assume, is minted for none: the load that asks for credentials is refused, as REST-11 refuses one it
+  cannot serve.
 - **REST-12.** *0.4.* `updateTable` and `transactions/commit` hold `assert-current-schema-id`,
   `assert-last-assigned-field-id`, `assert-last-assigned-partition-id`, `assert-default-spec-id` and
   `assert-default-sort-order-id` to the table's definition as a load serves it, `main`'s (ICE-1), whatever the ref the

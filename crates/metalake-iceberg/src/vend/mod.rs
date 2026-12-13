@@ -38,6 +38,34 @@ pub struct Minted {
 /// Why a credential was not minted: CLOUD_CREDENTIAL_FAILED, as each store says it, in its report.
 pub type NotMinted = Report;
 
+/// A variable of the environment, unless empty: where a minter of the server's own credential reads its settings.
+pub(crate) fn env_var(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+/// The same setting among a remote path's options (§13.5), which name it in lower case, as `object_store` does.
+pub(crate) fn option_var<'a>(options: &'a [(String, String)]) -> impl Fn(&str) -> Option<String> + 'a {
+    move |name: &str| {
+        let key = name.to_ascii_lowercase();
+        options
+            .iter()
+            .find(|(k, v)| *k == key && !v.is_empty())
+            .map(|(_, v)| v.clone())
+    }
+}
+
+/// An `object_store` builder with a remote path's options, each it knows; what it does not is the minter's.
+pub(crate) fn configured<B, K: std::str::FromStr>(
+    builder: B,
+    options: &[(String, String)],
+    with: impl Fn(B, K, &str) -> B,
+) -> B {
+    options.iter().fold(builder, |b, (k, v)| match k.parse::<K>() {
+        Ok(key) => with(b, key, v),
+        Err(_) => b,
+    })
+}
+
 /// A credential of `provider` (`s3`, `azure`, `gcs`) not minted, to say why on.
 pub(crate) fn not_minted(provider: &str) -> CloudCredentialFailed {
     CloudCredentialFailed::new().provider(provider)
@@ -52,10 +80,42 @@ pub trait Minter: Send + Sync {
 const MARGIN_MS: i64 = 5 * 60 * 1000;
 
 /// The minters of the stores a server vends for, by the scheme of a table's location, and what they minted.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Vendor {
     minters: HashMap<String, Arc<dyn Minter>>,
     kept: Arc<Mutex<HashMap<(String, Access), Minted>>>,
+    /// The catalog's remote paths, whose credentials the server's host resolves (§13.5).
+    remote: metalake::RemotePaths,
+    /// The minter of a remote path's store, by its scheme, from the options its credential resolves into.
+    remote_minter: RemoteMinter,
+}
+
+/// How a remote path's store mints, by its scheme, from its credential's options; none for a store it cannot.
+pub type RemoteMinter = Arc<dyn Fn(&str, &[(String, String)]) -> Option<Arc<dyn Minter>> + Send + Sync>;
+
+/// S3's, Google's and Azure's, from a remote path's options.
+fn remote_minters() -> RemoteMinter {
+    Arc::new(
+        |scheme: &str, options: &[(String, String)]| -> Option<Arc<dyn Minter>> {
+            match scheme {
+                "s3" | "s3a" => Some(Arc::new(s3::S3::from_options(options))),
+                "gs" => Some(Arc::new(gcs::Gcs::from_options(options))),
+                "abfs" | "abfss" | "az" | "azure" => Some(Arc::new(azure::Azure::from_options(options))),
+                _ => None,
+            }
+        },
+    )
+}
+
+impl Default for Vendor {
+    fn default() -> Self {
+        Self {
+            minters: HashMap::new(),
+            kept: Arc::default(),
+            remote: metalake::RemotePaths::default(),
+            remote_minter: remote_minters(),
+        }
+    }
 }
 
 impl std::fmt::Debug for Vendor {
@@ -71,6 +131,52 @@ impl Vendor {
     pub fn with(mut self, scheme: &str, minter: Arc<dyn Minter>) -> Self {
         self.minters.insert(scheme.to_string(), minter);
         self
+    }
+
+    /// Vends for a table registered from under one of `remote` too (§13.5, REST-11).
+    pub fn with_remote(mut self, remote: metalake::RemotePaths) -> Self {
+        self.remote = remote;
+        self
+    }
+
+    /// Mints a remote path's credentials through `minter` instead of S3's, Google's and Azure's.
+    pub fn with_remote_minter(mut self, minter: RemoteMinter) -> Self {
+        self.remote_minter = minter;
+        self
+    }
+
+    /// The credential for a table registered from `source` (`metalake.register.source`), if it lies under a remote
+    /// path: narrowed to `source` and to reading, whatever the caller may do (RP-4), and minted from the remote path's
+    /// credential. A store no minter is known for vends none; one that cannot narrow it so refuses.
+    pub async fn vend_remote(&self, source: &str, refresh: Option<&str>) -> Result<Vec<StorageCredential>, NotMinted> {
+        let Some(path) = self.remote.holding(source) else {
+            return Ok(Vec::new());
+        };
+        let prefix = prefix(source);
+        let key = (prefix.clone(), Access::Read);
+        let kept = self.kept.lock().expect("kept credentials").get(&key).cloned();
+        let minted = match kept.filter(|m| m.expires_at_ms - MARGIN_MS > now_ms()) {
+            Some(minted) => minted,
+            None => {
+                let credential = self.remote.resolve(&path).await?;
+                let Some(minter) = scheme(source).and_then(|s| (self.remote_minter)(s, &credential.options)) else {
+                    return Ok(Vec::new());
+                };
+                let minted = minter.mint(&prefix, Access::Read).await?;
+                self.kept.lock().expect("kept credentials").insert(key, minted.clone());
+                minted
+            }
+        };
+        let mut config = minted.config;
+        if let Some(refresh) = refresh {
+            config.insert(refresh_key(source).to_string(), refresh.to_string());
+        }
+        Ok(vec![StorageCredential { prefix, config }])
+    }
+
+    /// Whether a table registered from `source` is given a credential for it: it lies under a remote path.
+    pub fn serves_remote(&self, source: &str) -> bool {
+        self.remote.holding(source).is_some()
     }
 
     fn minter(&self, location: &str) -> Option<&Arc<dyn Minter>> {

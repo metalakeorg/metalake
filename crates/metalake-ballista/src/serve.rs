@@ -154,7 +154,7 @@ pub async fn run_scheduler(settings: SchedulerSettings) -> Result<()> {
             ))
         })?
         .to_string();
-    let storage = storage(&warehouse)?;
+    let storage = storage(&warehouse)?.with_remote(remote(&catalog).await?);
     let lake = MetaLake::new(catalog, storage)
         .await
         .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
@@ -196,7 +196,12 @@ pub async fn run_executor(settings: ExecutorSettings) -> Result<()> {
             .to_string(),
         (None, None) => unreachable!("settings name a warehouse or a catalog"),
     };
-    let parts = executor::executor(storage(&warehouse)?, catalog)?;
+    // An executor that reaches the catalog reads under its remote paths too; one given a warehouse alone does not.
+    let storage = match &catalog {
+        Some(catalog) => storage(&warehouse)?.with_remote(remote(catalog).await?),
+        None => storage(&warehouse)?,
+    };
+    let parts = executor::executor(storage, catalog)?;
     let config = ExecutorProcessConfig {
         scheduler_host: settings.scheduler.0,
         scheduler_port: settings.scheduler.1,
@@ -225,6 +230,14 @@ fn catalog() -> Option<CatalogConfig> {
 /// The store of `warehouse`, with the environment's credentials.
 fn storage(warehouse: &str) -> Result<Storage> {
     Storage::new(warehouse, storage_options(env::vars_os()))
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)
+}
+
+/// The catalog's remote paths, their credentials from the environment (`METALAKE_CREDENTIAL_<NAME>__<OPTION>`).
+async fn remote(catalog: &Catalog) -> Result<metalake::RemotePaths> {
+    catalog
+        .remote(Arc::new(environment::EnvResolver))
+        .await
         .map_err(metalake_errors_transport::codec::datafusion::tunnel)
 }
 

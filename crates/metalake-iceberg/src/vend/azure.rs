@@ -44,12 +44,25 @@ pub struct Azure {
     client: reqwest::Client,
     /// The keys delegated to the server's identity, by account.
     delegated: Arc<Mutex<HashMap<String, Delegated>>>,
+    /// A remote path's options (§13.5); none for the server's own credential.
+    options: Option<Vec<(String, String)>>,
 }
 
 impl Azure {
     /// As the environment says, as the server's store reads it.
     pub fn from_env() -> Self {
-        let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        Self::from_vars(super::env_var)
+    }
+
+    /// As a remote path's credential says, in `object_store`'s options.
+    pub fn from_options(options: &[(String, String)]) -> Self {
+        Self {
+            options: Some(options.to_vec()),
+            ..Self::from_vars(super::option_var(options))
+        }
+    }
+
+    fn from_vars(var: impl Fn(&str) -> Option<String>) -> Self {
         let emulator = var("AZURE_STORAGE_USE_EMULATOR").is_some_and(|v| v.eq_ignore_ascii_case("true"));
         let endpoint = var("AZURE_STORAGE_ENDPOINT").or_else(|| var("AZURE_ENDPOINT"));
         let key = var("AZURE_STORAGE_ACCOUNT_KEY")
@@ -63,6 +76,7 @@ impl Azure {
             endpoint,
             client: reqwest::Client::new(),
             delegated: Arc::default(),
+            options: None,
         }
     }
 
@@ -123,7 +137,11 @@ impl Azure {
 
     /// The Entra token the server's store reaches its account with.
     async fn identity_token(&self, place: &Place) -> Result<String, NotMinted> {
-        let store = MicrosoftAzureBuilder::from_env()
+        let builder = match &self.options {
+            None => MicrosoftAzureBuilder::from_env(),
+            Some(options) => super::configured(MicrosoftAzureBuilder::new(), options, |b, k, v| b.with_config(k, v)),
+        };
+        let store = builder
             .with_account(&place.account)
             .with_container_name(&place.container)
             .build()
@@ -538,6 +556,29 @@ mod tests {
         );
     }
 
+    /// A remote path's credential (§13.5): its account and key from its options, a SAS to read its prefix alone.
+    #[tokio::test]
+    async fn a_remote_path_s_credential_signs_with_its_account_key() {
+        let options: Vec<(String, String)> = [
+            ("azure_storage_account_name", "acct"),
+            ("azure_storage_account_key", EMULATOR_KEY),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let azure = Azure::from_options(&options);
+        assert_eq!((azure.account.as_deref(), azure.key.is_some()), (Some("acct"), true));
+        let minted = azure
+            .mint_azure("abfss://datos@acct.dfs.core.windows.net/ventas/", Access::Read)
+            .await
+            .unwrap();
+        let sas = minted
+            .config
+            .get("adls.sas-token.acct.dfs.core.windows.net")
+            .expect("a SAS for the account's host");
+        assert!(sas.contains("sp=rl") || sas.contains("sp=r"), "{sas}");
+    }
+
     #[tokio::test]
     async fn config_by_host() {
         let azure = Azure {
@@ -547,6 +588,7 @@ mod tests {
             http: false,
             client: reqwest::Client::new(),
             delegated: Arc::default(),
+            options: None,
         };
         let minted = azure
             .mint_azure("abfss://lake@acct.dfs.core.windows.net/db/t/", Access::Read)

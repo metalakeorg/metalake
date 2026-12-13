@@ -219,3 +219,88 @@ async fn rest11_staged_create_not_refreshable() -> Result<(), Failure> {
     );
     Ok(())
 }
+
+/// A catalog with `db.r`, registered from `s3://acme/datos/ventas` under remote path `acme` (§13.5), served with the
+/// lake's token: the location's credential minted by the fake minter, the remote path's by `remote`.
+async fn served_remote(remote: Arc<dyn Minter>) -> Result<String, Failure> {
+    let schema = fresh_schema();
+    let (catalog, _, _) = local_catalog(&schema).await?;
+    let main = catalog.branch("main").await?;
+    main.transaction()
+        .create_namespace(&["workspace", "db"])
+        .commit()
+        .await?;
+    let shape = common::batch(0..1).schema();
+    let (tx, _) = main.transaction().create_table(metalake::NewTable {
+        namespace: &["workspace", "db"],
+        name: "r",
+        schema: &shape,
+        location: None,
+        cluster_key: vec![],
+        partitioning: vec![],
+        properties: vec![(metalake::register::SOURCE_PROPERTY, "s3://acme/datos/ventas")],
+    })?;
+    tx.commit().await?;
+    catalog
+        .create_remote_path("acme", "s3://acme/datos/", "c18_acme")
+        .await?;
+    // SAFETY: a variable no other test reads: the credential, with no option, as the environment names it.
+    unsafe { std::env::set_var("METALAKE_CREDENTIAL_C18_ACME", "") };
+    let state = State::connect(&common::url(), &schema)
+        .await?
+        .vending("file", Arc::new(Fake))
+        .remote_minting(Arc::new(move |scheme: &str, _: &[(String, String)]| {
+            (scheme == "s3").then(|| remote.clone())
+        }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    tokio::spawn(metalake_iceberg::serve_with(
+        listener,
+        state,
+        std::future::pending(),
+        Some(TOKEN),
+    ));
+    Ok(address.to_string())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rest11_a_table_from_under_a_remote_path_is_given_its_source_to_read() -> Result<(), Failure> {
+    let address = served_remote(Arc::new(Fake)).await?;
+    let token = bearer(TOKEN);
+    let (status, loaded) = get(&address, "/v1/namespaces/db/tables/r", &[ASK, (token.0, &token.1)])?;
+    assert_eq!(status, 200, "{loaded}");
+    let vended = loaded["storage-credentials"].as_array().expect("credentials");
+    assert_eq!(vended.len(), 2, "its location's and its source's: {loaded}");
+    assert_eq!(
+        vended[0]["config"]["fake.access"], "ReadWrite",
+        "its location, a writer's"
+    );
+    assert_eq!(vended[1]["prefix"], "s3://acme/datos/ventas/");
+    assert_eq!(
+        vended[1]["config"]["fake.access"], "Read",
+        "its source, to read alone (RP-4)"
+    );
+    assert!(vended[1]["config"]["client.refresh-credentials-endpoint"].is_string());
+
+    // loadCredentials renews both.
+    let (status, renewed) = get(
+        &address,
+        "/v1/namespaces/db/tables/r/credentials",
+        &[(token.0, &token.1)],
+    )?;
+    assert_eq!(status, 200, "{renewed}");
+    assert_eq!(renewed["storage-credentials"].as_array().map(Vec::len), Some(2));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rest11_a_remote_path_s_credential_unminted_refuses_the_load_that_asks() -> Result<(), Failure> {
+    let address = served_remote(Arc::new(Down)).await?;
+    let token = bearer(TOKEN);
+    let (status, refused) = get(&address, "/v1/namespaces/db/tables/r", &[ASK, (token.0, &token.1)])?;
+    assert_eq!(status, 503, "{refused}");
+    // Not asked, it loads.
+    let (status, _) = get(&address, "/v1/namespaces/db/tables/r", &[(token.0, &token.1)])?;
+    assert_eq!(status, 200);
+    Ok(())
+}
