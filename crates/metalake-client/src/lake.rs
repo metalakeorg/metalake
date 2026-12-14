@@ -476,6 +476,21 @@ impl Lake {
         remove_engine_in(&self.file()?, name)
     }
 
+    /// The credentials of remote paths the lake's file names.
+    pub fn credentials(&self) -> Result<Credentials> {
+        LakeFile { path: self.file()? }.credentials()
+    }
+
+    /// Names a credential of remote paths in the lake's file, or names it again with these options.
+    pub fn add_credential(&self, name: &str, options: &Credential) -> Result<()> {
+        LakeFile { path: self.file()? }.add_credential(name, options)
+    }
+
+    /// Forgets a credential the lake's file names.
+    pub fn remove_credential(&self, name: &str) -> Result<()> {
+        LakeFile { path: self.file()? }.remove_credential(name)
+    }
+
     /// A lake reached, with its catalog's remote paths.
     async fn reached(catalog: Catalog, location: Location) -> Result<Self> {
         let remote = RemotePaths::new(Self::resolver_of(&location));

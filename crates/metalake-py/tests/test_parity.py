@@ -52,6 +52,9 @@ FACES = {
     ("engine", "list"): (Lake.engines, {}),
     ("engine", "remove"): (Lake.remove_engine, {}),
     ("engine", "check"): (metalake.Engine.check, {}),
+    ("credential", "add"): (Lake.add_credential, {"option": "options", "option-env": "options_env"}),
+    ("credential", "list"): (Lake.credentials, {}),
+    ("credential", "remove"): (Lake.remove_credential, {}),
 }
 
 # What belongs to a terminal, or to the process of a command, and has no meaning in a program.

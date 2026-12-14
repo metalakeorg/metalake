@@ -266,6 +266,57 @@ impl PyLake {
         self.lake.remove_engine(&name).map_err(|e| to_python(py, e))
     }
 
+    /// Names a credential of remote paths in the lake's `metalake.toml`, which `CREATE REMOTE PATH … CREDENTIAL` names:
+    /// `options` as they are, `options_env` as the variables of the environment that hold them, never a secret.
+    #[pyo3(signature = (name, *, options=None, options_env=None))]
+    fn add_credential(
+        &self,
+        py: Python<'_>,
+        name: String,
+        options: Option<std::collections::BTreeMap<String, String>>,
+        options_env: Option<std::collections::BTreeMap<String, String>>,
+    ) -> PyResult<()> {
+        self.owner.check(py, "Lake")?;
+        let mut credential = metalake_client::Credential::new();
+        for (key, value) in options.unwrap_or_default() {
+            credential.insert(key, metalake_client::CredentialValue::Given(value));
+        }
+        for (key, env) in options_env.unwrap_or_default() {
+            credential.insert(key, metalake_client::CredentialValue::Env { env });
+        }
+        self.lake
+            .add_credential(&name, &credential)
+            .map_err(|e| to_python(py, e))
+    }
+
+    /// The credentials of remote paths the lake's file names: each one's options, a variable as `$VARIABLE`.
+    fn credentials(
+        &self,
+        py: Python<'_>,
+    ) -> PyResult<std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>> {
+        self.owner.check(py, "Lake")?;
+        let credentials = self.lake.credentials().map_err(|e| to_python(py, e))?;
+        Ok(credentials
+            .into_iter()
+            .map(|(name, options)| {
+                let said = options
+                    .into_iter()
+                    .map(|(key, value)| match value {
+                        metalake_client::CredentialValue::Given(v) => (key, v),
+                        metalake_client::CredentialValue::Env { env } => (key, format!("${env}")),
+                    })
+                    .collect();
+                (name, said)
+            })
+            .collect())
+    }
+
+    /// Forgets a credential the lake's file names.
+    fn remove_credential(&self, py: Python<'_>, name: String) -> PyResult<()> {
+        self.owner.check(py, "Lake")?;
+        self.lake.remove_credential(&name).map_err(|e| to_python(py, e))
+    }
+
     /// Every pipeline of the lake, by name.
     fn pipelines(&self, py: Python<'_>) -> PyResult<Vec<PyPipeline>> {
         self.owner.check(py, "Lake")?;
