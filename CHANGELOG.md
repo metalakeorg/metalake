@@ -11,6 +11,10 @@ Released on 2026-12-14.
 
 - **Resolve a lake's remote paths with the host's own credentials.** `Lake::resolving(resolver)` gives a lake a `CredentialResolver` of its host, for its storages, its sessions' and its servers', instead of its file's or the environment's ([#118](https://github.com/metalakeorg/metalake/pull/118))
 
+### Fixes
+
+- **Fix `metalake migrate` of a catalog from before 0.13.** Its functions went in before the `remote_path` table they name, and the migration failed with `type "remote_path" does not exist` ([#119](https://github.com/metalakeorg/metalake/pull/119))
+
 ## 0.13.0
 
 Released on 2026-12-14.
