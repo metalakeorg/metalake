@@ -27,6 +27,7 @@ Remote paths: tables registered in place from stores outside the warehouse, read
 ### Engines
 
 - **Read remote paths from pipelines and distributed queries.** Arroyo and Ballista resolve their credentials from the environment ([#113](https://github.com/metalakeorg/metalake/pull/113))
+- **Renew a remote path's credential before it expires.** A store opened with a credential that expires is opened again with a fresh one 5 minutes before: a long session, a pipeline or the Iceberg service keeps reading ([#117](https://github.com/metalakeorg/metalake/pull/117))
 
 ### Iceberg
 

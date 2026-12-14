@@ -20,7 +20,7 @@ use metalake_errors::{
 };
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
-use tokio::sync::OnceCell;
+use tokio::sync::Mutex;
 
 use crate::error::{Error, Result};
 
@@ -81,7 +81,21 @@ pub struct Storage {
 }
 
 /// A remote path's store, opened the first time a path under it is asked for.
-type Opened = Arc<OnceCell<Arc<dyn ObjectStore>>>;
+type Opened = Arc<Mutex<Option<OpenStore>>>;
+
+/// A remote path's store as opened, and when the credential it was opened with expires: none, never.
+type OpenStore = (Arc<dyn ObjectStore>, Option<SystemTime>);
+
+/// How long before its credential expires a remote path's store is opened again: a read begun then ends in time.
+const RENEW_BEFORE: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+
+/// Whether a store opened with a credential that expires at `expires` serves a read begun now.
+fn fresh(expires: Option<SystemTime>) -> bool {
+    expires.is_none_or(|at| {
+        at.duration_since(SystemTime::now())
+            .is_ok_and(|left| left > RENEW_BEFORE)
+    })
+}
 
 /// The remote paths a host gives its storages, with the resolver of their credentials: one registry, shared by every
 /// storage given it and their clones, which a host sets again when the catalog's remote paths change.
@@ -230,7 +244,7 @@ impl Storage {
     /// `object_store` roots the store of its URL. The remote paths it had stay.
     pub fn with_remote_store(self, path: RemotePath, store: Arc<dyn ObjectStore>) -> Self {
         let mut paths = self.remote.held();
-        paths.push((path, Arc::new(OnceCell::new_with(Some(store)))));
+        paths.push((path, Arc::new(Mutex::new(Some((store, None))))));
         paths.sort_by_key(|(p, _)| std::cmp::Reverse(p.url.len()));
         let remote = RemotePaths {
             inner: Arc::new(RemoteInner {
@@ -267,14 +281,23 @@ impl Storage {
         match self.place(url)? {
             Place::Warehouse => Ok((self.store.clone(), path)),
             Place::Remote(remote, cell) => {
-                let store = cell.get_or_try_init(|| self.open(&remote)).await?;
-                Ok((store.clone(), path))
+                // One read at a time opens it, or opens it again when its credential is about to expire.
+                let mut held = cell.lock().await;
+                if let Some((store, expires)) = held.as_ref()
+                    && fresh(*expires)
+                {
+                    return Ok((store.clone(), path));
+                }
+                let opened = self.open(&remote).await?;
+                let store = opened.0.clone();
+                *held = Some(opened);
+                Ok((store, path))
             }
         }
     }
 
-    /// The store of a remote path, with the options its credential resolves into.
-    async fn open(&self, remote: &RemotePath) -> Result<Arc<dyn ObjectStore>> {
+    /// The store of a remote path, with the options its credential resolves into, and when they expire.
+    async fn open(&self, remote: &RemotePath) -> Result<OpenStore> {
         let unresolved = || RemotePathCredentialUnresolved::new(remote.credential.as_str(), remote.url.as_str());
         let Some(resolver) = &self.remote.inner.resolver else {
             return Err(Error::new(unresolved().not_found()));
@@ -283,7 +306,7 @@ impl Storage {
         let url = url::Url::parse(&remote.url).map_err(|e| Error::new(UrlParseFailed::new(Cause::of(e))))?;
         let (store, _) = object_store::parse_url_opts(&url, credential.options)
             .map_err(|e| Error::new(unresolved().cause(Cause::of(e)).failed()))?;
-        Ok(Arc::from(store))
+        Ok((Arc::from(store), credential.expires_at))
     }
 
     /// Refuses to write or delete under a remote path: the lake only reads there.
@@ -566,6 +589,8 @@ mod remote {
         known: &'static str,
         options: Vec<(String, String)>,
         calls: AtomicUsize,
+        /// How long what it resolves lasts: forever when none.
+        lasting: Option<std::time::Duration>,
     }
 
     impl CredentialResolver for Counting {
@@ -573,7 +598,7 @@ mod remote {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let found = (credential == self.known).then(|| StoreCredential {
                 options: self.options.clone(),
-                expires_at: None,
+                expires_at: self.lasting.map(|d| SystemTime::now() + d),
             });
             async move {
                 found.ok_or_else(|| Error::new(RemotePathCredentialUnresolved::new(credential, url).not_found()))
@@ -665,6 +690,7 @@ mod remote {
             known: "acme",
             options: vec![],
             calls: AtomicUsize::new(0),
+            lasting: None,
         });
         let storage =
             Storage::in_memory().with_remote_paths(vec![remote("acme", "memory:///acme/datos/")], resolver.clone());
@@ -685,6 +711,27 @@ mod remote {
         assert_eq!(condition(&refused), "REMOTE_PATH_CREDENTIAL_UNRESOLVED.FAILED");
     }
 
+    #[tokio::test]
+    async fn a_remote_store_is_opened_again_as_its_credential_is_about_to_expire() {
+        let reads = |minutes: u64| async move {
+            let resolver = Arc::new(Counting {
+                known: "acme",
+                options: vec![],
+                calls: AtomicUsize::new(0),
+                lasting: Some(std::time::Duration::from_secs(minutes * 60)),
+            });
+            let storage =
+                Storage::in_memory().with_remote_paths(vec![remote("acme", "memory:///acme/datos/")], resolver.clone());
+            for _ in 0..3 {
+                assert!(!storage.clone().exists("memory:///acme/datos/a").await.unwrap());
+            }
+            resolver.calls.load(Ordering::SeqCst)
+        };
+        // A credential of an hour serves each read; one of a minute is resolved again for each.
+        assert_eq!(reads(60).await, 1);
+        assert_eq!(reads(1).await, 3);
+    }
+
     #[cfg(feature = "s3")]
     #[tokio::test]
     async fn an_s3_remote_path_opens_with_its_options() {
@@ -697,6 +744,7 @@ mod remote {
             known: "acme",
             options: options.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
             calls: AtomicUsize::new(0),
+            lasting: None,
         });
         let storage = Storage::in_memory().with_remote_paths(vec![remote("acme", "s3://acme/datos/")], resolver);
         let (store, path) = storage.store_for("s3://acme/datos/ventas/a.parquet").await.unwrap();
