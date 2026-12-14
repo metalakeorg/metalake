@@ -414,9 +414,11 @@ fn remove_engine_in(file: &Path, name: &str) -> Result<()> {
 pub struct Lake {
     pub catalog: Catalog,
     location: Location,
-    /// The catalog's remote paths, their credentials resolved by the lake's file: every storage of the lake, and of
-    /// its sessions, reads under them as they are now.
+    /// The catalog's remote paths, their credentials resolved by `resolver`: every storage of the lake, and of its
+    /// sessions, reads under them as they are now.
     remote: RemotePaths,
+    /// How their credentials resolve: by the lake's file or the environment, unless the host gives its own.
+    resolver: std::sync::Arc<dyn metalake::CredentialResolver>,
 }
 
 impl Lake {
@@ -493,19 +495,36 @@ impl Lake {
 
     /// A lake reached, with its catalog's remote paths.
     async fn reached(catalog: Catalog, location: Location) -> Result<Self> {
-        let remote = RemotePaths::new(Self::resolver_of(&location));
+        let resolver = Self::resolver_of(&location);
+        let remote = RemotePaths::new(resolver.clone());
         remote.set(catalog.remote_paths().await?);
         Ok(Self {
             catalog,
             location,
             remote,
+            resolver,
         })
     }
 
-    /// How the lake resolves its remote paths' credentials (§13.5): by its file, read each time, when a file names it;
-    /// else by the environment (`METALAKE_CREDENTIAL_<NAME>__<OPTION>`). What a server of the lake's resolves by too.
+    /// This lake, its remote paths' credentials resolved by `resolver`: a host's own, as a managed engine resolves
+    /// them from its origins (§13.5, RP-3). Every storage it makes from now on, its sessions' included, resolves so,
+    /// and a server of the lake's too.
+    ///
+    /// # Errors
+    /// The catalog's remote paths cannot be read.
+    pub async fn resolving(mut self, resolver: std::sync::Arc<dyn metalake::CredentialResolver>) -> Result<Self> {
+        let remote = RemotePaths::new(resolver.clone());
+        remote.set(self.catalog.remote_paths().await?);
+        self.remote = remote;
+        self.resolver = resolver;
+        Ok(self)
+    }
+
+    /// How the lake resolves its remote paths' credentials (§13.5): the host's, given to [`Lake::resolving`]; else by its
+    /// file, read each time, when a file names it; else by the environment (`METALAKE_CREDENTIAL_<NAME>__<OPTION>`).
+    /// What a server of the lake's resolves by too.
     pub fn credential_resolver(&self) -> std::sync::Arc<dyn metalake::CredentialResolver> {
-        Self::resolver_of(&self.location)
+        self.resolver.clone()
     }
 
     fn resolver_of(location: &Location) -> std::sync::Arc<dyn metalake::CredentialResolver> {
