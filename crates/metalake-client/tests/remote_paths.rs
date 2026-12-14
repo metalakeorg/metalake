@@ -2,6 +2,7 @@
 //! names it, a table registered from under it and read, its files left where they were; the drop refused while the
 //! table holds them, and a credential the file does not name refused when a file under it is read.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use datafusion::arrow::util::pretty::pretty_format_batches;
@@ -97,4 +98,42 @@ async fn a_table_registered_and_read_from_under_a_remote_path() {
         "REMOTE_PATH_CREDENTIAL_UNRESOLVED.NOT_FOUND",
         "{unresolved}"
     );
+
+    // A host that resolves them itself, as a managed engine does from its origins: the same table reads again.
+    let host = Arc::new(Host::default());
+    let hosted = Lake::open(Some(&dir))
+        .await
+        .unwrap()
+        .resolving(host.clone())
+        .await
+        .unwrap();
+    let session = Session::new(&hosted).await.unwrap();
+    let read = sql(&session, "SELECT k FROM ventas ORDER BY k").await;
+    assert!(read.contains("| 1 |"), "{read}");
+    assert!(host.asked.load(Ordering::SeqCst) >= 1);
+    assert_eq!(host.asked_for.lock().unwrap().as_deref(), Some("local"));
+}
+
+/// Resolves any credential into no option, as a local store takes none, and says what it was asked.
+#[derive(Debug, Default)]
+struct Host {
+    asked: AtomicU32,
+    asked_for: std::sync::Mutex<Option<String>>,
+}
+
+impl metalake::CredentialResolver for Host {
+    fn resolve<'a>(
+        &'a self,
+        credential: &'a str,
+        _url: &'a str,
+    ) -> futures_util::future::BoxFuture<'a, metalake::Result<metalake::StoreCredential>> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        *self.asked_for.lock().unwrap() = Some(credential.to_owned());
+        Box::pin(async {
+            Ok(metalake::StoreCredential {
+                options: Vec::new(),
+                expires_at: None,
+            })
+        })
+    }
 }
