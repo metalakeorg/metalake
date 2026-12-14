@@ -114,9 +114,13 @@ pub async fn migrate(client: &mut Client, schema: &str) -> Result<Option<i64>> {
     tx.batch_execute(&statements.join(";"))
         .await
         .map_err(crate::entrada::postgres)?;
-    tx.batch_execute(&format!("set local search_path = {q}"))
-        .await
-        .map_err(crate::entrada::postgres)?;
+    // The functions go in before `migrate()` makes what a newer revision adds, a table they name among them: their bodies
+    // are checked as they run, as pg_dump restores them.
+    tx.batch_execute(&format!(
+        "set local search_path = {q}; set local check_function_bodies = off"
+    ))
+    .await
+    .map_err(crate::entrada::postgres)?;
     for source in installed {
         tx.batch_execute(&source.sql).await.map_err(|e| {
             crate::entrada::postgres(e).attach(metalake_errors_transport::report::FrameKind::operation(source.name))

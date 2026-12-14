@@ -80,6 +80,17 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         return Err(format!("versions {versions:?}").into());
     }
 
+    // A catalog of protocol 2 and writer_version 4, before remote paths: its functions go in before the table they name, which migrate()
+    // makes.
+    on.batch_execute(&format!(
+        "drop table {p}.remote_path cascade; update {p}.meta set value = '2' where key = 'protocol_version'; \
+         update {p}.meta set value = '4' where key = 'writer_version'"
+    ))
+    .await?;
+    migrate_protocol(&on, &schema).await?;
+    on.query_one(&format!("select count(*) from {p}.remote_paths()"), &[])
+        .await?;
+
     // A catalog of revision 0.2 migrates to 0.9 with no row changed: writer_version, owned_prefix and remote_path empty
     // (§18).
     on.batch_execute(&format!("update {p}.meta set value = '2' where key = 'writer_version'"))
