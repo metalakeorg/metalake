@@ -409,7 +409,7 @@ fn typed(at: i64) -> RecordBatch {
 }
 
 /// Postgres leaves files out by the bounds of any column, of every type (STA-10), and no row with them: the files each
-/// filter plans, and the rows the core reads unfiltered. Then a `delete` and an `update` by a column that is not the key.
+/// filter plans, and the rows the core reads unfiltered. Then deletes and an `update` by columns that are not the key.
 #[tokio::test]
 async fn sta10_pruned_by_any_column() -> Result<(), Box<dyn std::error::Error>> {
     let (catalog, main, storage, _) = lake(Arc::default()).await?;
@@ -445,15 +445,21 @@ async fn sta10_pruned_by_any_column() -> Result<(), Box<dyn std::error::Error>> 
         ("x between 20 and 22", 1),
         ("x = 0.0", 1),
         ("x = -0.0", 1),
-        // One column of several: the key, though it rules out none; else the equality.
-        ("k >= 0 and id = 21", 4),
-        ("n >= 0 and id = 21", 1),
+        // Several columns at once, the key's range and the first ones ruling out none, some or no file of their own.
+        ("k >= 0 and id = 21", 1),
+        ("id >= 10", 3),
+        ("day < '1970-01-16'", 2),
+        ("id >= 10 and day < '1970-01-16'", 1),
+        ("id >= 10 and s < 's030' and not flag and price > 15.00", 1),
+        ("id = 11 and n = 21", 0),
+        // The open range on x prunes nothing, and the other column still does.
+        ("x > 22 and id < 15", 2),
         ("id = 99", 0),
     ] {
         let plan = plan(&context, &format!("select id from db.t where {filter}")).await?;
         assert_eq!(plan.matches(".parquet").count(), files, "{filter}: {plan}");
         // DataFusion's own pruning of a Parquet file loses the NaN that matches, whoever planned the file.
-        if filter == "x > 22" {
+        if filter.starts_with("x > 22") {
             continue;
         }
         let sql = format!("select id from db.t where {filter} order by id");
@@ -463,14 +469,15 @@ async fn sta10_pruned_by_any_column() -> Result<(), Box<dyn std::error::Error>> 
     for (sql, ids) in [
         ("delete from db.t where x > 30", vec![12i64, 31, 32, 33, 34]),
         ("delete from db.t where day = '1970-01-22'", vec![21]),
+        ("delete from db.t where id >= 10 and day < '1970-01-13'", vec![10, 11]),
     ] {
         context.sql(sql).await?.collect().await?;
         let left = rows(&context, "select id from db.t").await?;
         assert!(ids.iter().all(|id| !left.contains(id)), "{sql}: {left:?}");
     }
-    assert_eq!(rows(&context, "select id from db.t").await?.len(), 14);
+    assert_eq!(rows(&context, "select id from db.t").await?.len(), 12);
     context
-        .sql("update db.t set k = 77 where price = 22.00")
+        .sql("update db.t set k = 77 where id >= 10 and price = 22.00")
         .await?
         .collect()
         .await?;

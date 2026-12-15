@@ -1,4 +1,4 @@
-//! What of a query's filters Postgres can use: a range on one top-level column, any the files have bounds for (STA-10).
+//! What of a query's filters Postgres can use: a range on each top-level column they compare with a literal (STA-10).
 //! Every filter stays with DataFusion, which applies it again; this only leaves files out of the plan, so a filter it
 //! does not understand costs files and nothing else, and a range is given only if no row outside it can match.
 
@@ -14,37 +14,14 @@ struct Range<'a> {
     column: &'a str,
     lo: Option<Scalar<'a>>,
     hi: Option<Scalar<'a>>,
-    /// Whether an equality set it.
-    point: bool,
 }
 
-/// `scan`, with the range `filters` set on the column of `table` that prunes best, if they set one.
+/// `scan`, with the range `filters` set on each column of `table`.
 pub(crate) fn pruned(scan: Scan, table: &Table, filters: &[Expr]) -> Result<Scan> {
-    let ranges = ranges(filters, |column| {
-        let field = table.schema().field_with_name(column).ok()?;
-        Some(field.data_type().clone())
-    });
-    let key: Vec<&str> = table
-        .cluster_key()
-        .iter()
-        .filter_map(|id| table.fields().iter().find(|f| f.field_id == *id))
-        .filter(|f| f.parent_field_id.is_none())
-        .map(|f| f.name.as_str())
-        .collect();
-    match best(ranges, &key) {
-        Some(Range { column, lo, hi, .. }) => scan.filter(column, lo, hi),
-        None => Ok(scan),
-    }
-}
-
-/// The one range `plan` takes: on the cluster key, in its order, since the files are apart by it and its first column is
-/// indexed; else an equality, then a range closed at both ends, then the first.
-fn best<'a>(ranges: Vec<Range<'a>>, key: &[&str]) -> Option<Range<'a>> {
-    ranges.into_iter().min_by_key(|r| {
-        let at = key.iter().position(|k| *k == r.column).unwrap_or(usize::MAX);
-        let closed = r.lo.is_some() && r.hi.is_some();
-        (at, !r.point, !closed)
-    })
+    let column_type = |column: &str| Some(table.schema().field_with_name(column).ok()?.data_type().clone());
+    ranges(filters, column_type)
+        .into_iter()
+        .try_fold(scan, |scan, Range { column, lo, hi }| scan.filter(column, lo, hi))
 }
 
 /// The range `filters` set on each column, in the order they name them. `column_type` is the type of a top-level column.
@@ -61,13 +38,13 @@ fn ranges(filters: &[Expr], column_type: impl Fn(&str) -> Option<DataType>) -> V
             continue;
         };
         let at = ranges.iter().position(|(_, r)| r.column == column).unwrap_or_else(|| {
-            let (lo, hi, point) = (None, None, false);
-            ranges.push((ty, Range { column, lo, hi, point }));
+            let (lo, hi) = (None, None);
+            ranges.push((ty, Range { column, lo, hi }));
             ranges.len() - 1
         });
         let range = &mut ranges[at].1;
         if op == Operator::Eq {
-            (range.lo, range.hi, range.point) = (lo, hi, true);
+            (range.lo, range.hi) = (lo, hi);
         } else {
             (range.lo, range.hi) = (range.lo.or(lo), range.hi.or(hi));
         }
@@ -167,26 +144,26 @@ mod tests {
         })
     }
 
-    fn column(filters: &[Expr], key: &[&str]) -> Option<String> {
-        best(ranges(filters, types), key).map(|r| r.column.to_string())
-    }
-
     #[test]
-    fn best_range_key_then_equality_then_closed() {
-        let open = col("n").gt(lit(1i64));
-        let closed = [col("x").gt(lit(1.0)), col("x").lt(lit(2.0))];
-        let point = not(col("flag"));
-        let key = col("k").gt(lit(1i64));
-        let mut all = vec![open];
-        assert_eq!(column(&all, &["k"]).as_deref(), Some("n"));
-        all.extend(closed);
-        assert_eq!(column(&all, &["k"]).as_deref(), Some("x"));
-        all.push(point);
-        assert_eq!(column(&all, &["k"]).as_deref(), Some("flag"));
-        all.push(key);
-        assert_eq!(column(&all, &["k"]).as_deref(), Some("k"));
-        assert_eq!(column(&all, &["n", "k"]).as_deref(), Some("n"));
-        assert_eq!(column(&[col("other").eq(lit(1i64))], &[]), None);
+    fn a_range_for_each_column() {
+        let filters = [
+            col("k").gt(lit(1i64)),
+            not(col("flag")),
+            col("other").eq(lit(1i64)),
+            col("x").gt(lit(1.0)),
+            col("k").lt_eq(lit(9i64)),
+            col("n").eq(lit(5i64)),
+        ];
+        let range = |column, lo, hi| Range { column, lo, hi };
+        let (no, five) = (Some(Scalar::Boolean(false)), Some(Scalar::Long(5)));
+        assert_eq!(
+            ranges(&filters, types),
+            [
+                range("k", Some(Scalar::Long(1)), Some(Scalar::Long(9))),
+                range("flag", no, no),
+                range("n", five, five),
+            ]
+        );
     }
 
     #[test]

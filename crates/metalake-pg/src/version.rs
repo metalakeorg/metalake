@@ -11,7 +11,7 @@ pub const FORMAT_VERSION: &str = "0";
 /// The formats this SDK reads and writes: `1` is a catalog with a name mapping, whose files may be read by name
 /// (revision 0.5, ENG-3).
 pub const FORMAT_VERSIONS: &[&str] = &["0", "1"];
-/// The newest writer version this SDK writes (revision 0.9). A catalog with a newer one is read, never written.
+/// The newest writer version this SDK writes (revision 0.9 and 0.10). A catalog with a newer one is read, never written.
 pub const WRITER_VERSION: u32 = 5;
 /// The protocol these sources install. `1` collects only what a table owns (OWN-1): a catalog that installed `0`
 /// would delete files it only references. `2` refuses a ref's name with `@` (BR-4): a catalog that installed `1`

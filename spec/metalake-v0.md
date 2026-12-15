@@ -6,7 +6,9 @@ and changes complete) follows it: its rules are marked *0.2*. Revision 0.3 (foot
 service) follows it: its rules are marked *0.3*. Revision 0.4 (the Iceberg REST service vends credentials, and holds
 a commit's requirements) follows it: its rules are marked *0.4*. Revision 0.6 (a ref's name holds no `@`) follows
 revision 0.5: its rules are marked *0.6*. Revision 0.7 (a ref created or deleted is notified) follows it: its rules
-are marked *0.7*. Revision 0.8 (nothing is notified) follows it: its rules are marked *0.8*.
+are marked *0.7*. Revision 0.8 (nothing is notified) follows it: its rules are marked *0.8*. Revision 0.9
+(remote paths) follows it: its rules are marked *0.9*. Revision 0.10 (a plan takes several ranges) follows it: its rules
+are marked *0.10*.
 
 ## 1. Conventions
 
@@ -370,6 +372,7 @@ first). Pruning is then plain SQL over the catalog.
   `lower > hi`, comparing bounds as STA-7 reads them. A file with no bounds for the field is always a
   candidate, and so is every file for a `geometry`, `geography` or `variant` field, whose bounds are not
   ordered values. The reference function `prune(r, t, s, field_id, lo, hi)` returns exactly the candidates.
+  *0.10.* A file is a candidate for several such predicates, all of which a row must meet, when it is one for each.
 
 ## 9. Commits
 
@@ -1037,6 +1040,10 @@ shows conformance by running them with its own operations in place of the refere
   paths, and refuse those commits, are protocol 3.
   - **Migrating from 0.8** creates `remote_path`, empty, and sets `writer_version` to `5`. It changes no row: no
     remote path exists before it, so none is overlapped or owned.
+- *0.10.* Revision 0.10 is `writer_version` 5 and `protocol_version` 4. It says what the candidates for several
+  predicates are (STA-10), which changes no row, so it migrates none. The protocol's `plan` takes a list of ranges where
+  that of protocol 3 takes one, so a client of 0.10 refuses a catalog that installed protocol 3 and asks for
+  `metalake migrate`, which installs the functions of 0.10.
 
 ## 19. Not in v0
 
