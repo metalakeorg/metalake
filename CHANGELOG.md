@@ -3,6 +3,35 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.14.0
+
+Released on 2026-12-15.
+
+### Upgrading from 0.13.1
+
+- **Run `metalake migrate`.** Protocol 3 → 4. Clients of 0.13 refuse a migrated catalog; upgrade them together
+- **Run `metalake maintain footers`.** For tables registered before 0.14.0
+
+### Engines
+
+- **Skip files by any column.** Was the first cluster key only
+- **Skip files by several columns at once.** `WHERE day = '2026-12-01' AND country = 'ES'`
+- **Skip files by every type with bounds.** Adds boolean, date, time, timestamp, decimal, binary, UUID, `float` and `double`; the last two only by `=` or a range closed at both ends
+- **`DELETE` and `UPDATE` skip files the same way**
+
+### SQL
+
+- **`REGISTER TABLE` keeps Parquet footers in the catalog.** Up to 64 KB per file; filtered reads no longer open each file for its footer
+
+### Rust API
+
+- **`Scan::filter` adds a range.** Was: replaced the previous one
+- **`metalake_pg::Protocol::plan` takes `&[Prune]`.** Was `Option<&Prune>`
+
+### Fixes
+
+- **`metalake maintain footers` fills registered files.** Were skipped
+
 ## 0.13.1
 
 Released on 2026-12-14.
