@@ -9,8 +9,12 @@ mod common;
 
 use std::sync::Arc;
 
-use arrow_array::types::Int32Type;
-use arrow_array::{ArrayRef, Date32Array, Int32Array, Int64Array, ListArray, RecordBatch, StringArray, StructArray};
+use arrow_array::cast::AsArray;
+use arrow_array::types::{Int32Type, Int64Type};
+use arrow_array::{
+    ArrayRef, BinaryArray, BooleanArray, Date32Array, Decimal128Array, Float64Array, Int32Array, Int64Array, ListArray,
+    RecordBatch, StringArray, StructArray, TimestampMicrosecondArray,
+};
 use arrow_schema::{DataType, Field, Fields, Schema};
 use common::{Counting, fresh_schema, url};
 use datafusion::arrow::util::pretty::pretty_format_batches;
@@ -324,9 +328,9 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
     let context = MetaLake::new(catalog, storage).await?.context()?;
     let filtered = plan(&context, "select s from db.big where k >= 210 and k < 220").await?;
     assert!(filtered.contains("file_groups={1 group"), "{filtered}");
+    // As one on any other column does.
     let on_s = plan(&context, "select k from db.big where s = 's210'").await?;
-    // Every file, in as many groups as the machine has cores.
-    assert_eq!(on_s.matches(".parquet").count(), 6, "only the cluster key: {on_s}");
+    assert_eq!(on_s.matches(".parquet").count(), 1, "{on_s}");
     assert!(
         plan(&context, "select s from db.big where 210 = k")
             .await?
@@ -352,9 +356,141 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
+/// Four files apart by every column, in a table clustered by one no filter names: `at` is the file.
+fn typed(at: i64) -> RecordBatch {
+    let ids = at * 10..at * 10 + 5;
+    let micros = ids.clone().map(|i| i * 86_400_000_000);
+    // The second file has a NaN, which its bounds do not say, and the first both zeros.
+    let x = ids.clone().map(|i| match i {
+        0 => -0.0,
+        1 => 0.0,
+        12 => f64::NAN,
+        i => i as f64,
+    });
+    let columns: Vec<(&str, ArrayRef)> = vec![
+        ("k", Arc::new(Int64Array::from_iter_values(ids.clone().map(|i| i % 5)))),
+        ("id", Arc::new(Int64Array::from_iter_values(ids.clone()))),
+        (
+            "n",
+            Arc::new(Int32Array::from_iter_values(ids.clone().map(|i| i as i32))),
+        ),
+        (
+            "s",
+            Arc::new(StringArray::from_iter_values(ids.clone().map(|i| format!("s{i:03}")))),
+        ),
+        (
+            "flag",
+            Arc::new(BooleanArray::from_iter(ids.clone().map(|_| Some(at == 3)))),
+        ),
+        (
+            "day",
+            Arc::new(Date32Array::from_iter_values(ids.clone().map(|i| i as i32))),
+        ),
+        (
+            "ts",
+            Arc::new(TimestampMicrosecondArray::from_iter_values(micros.clone())),
+        ),
+        (
+            "tz",
+            Arc::new(TimestampMicrosecondArray::from_iter_values(micros).with_timezone("UTC")),
+        ),
+        ("x", Arc::new(Float64Array::from_iter_values(x))),
+        (
+            "price",
+            Arc::new(
+                Decimal128Array::from_iter_values(ids.clone().map(|i| i128::from(i) * 100))
+                    .with_precision_and_scale(10, 2)
+                    .unwrap(),
+            ),
+        ),
+        ("raw", Arc::new(BinaryArray::from_iter_values(ids.map(|i| [i as u8])))),
+    ];
+    RecordBatch::try_from_iter(columns).unwrap()
+}
+
+/// Postgres leaves files out by the bounds of any column, of every type (STA-10), and no row with them: the files each
+/// filter plans, and the rows the core reads unfiltered. Then a `delete` and an `update` by a column that is not the key.
+#[tokio::test]
+async fn sta10_pruned_by_any_column() -> Result<(), Box<dyn std::error::Error>> {
+    let (catalog, main, storage, _) = lake(Arc::default()).await?;
+    let shape = typed(0).schema();
+    let (tx, _) = main
+        .transaction()
+        .create_namespace(&["workspace"])
+        .create_namespace(&["workspace", "db"])
+        .create_table(new_table("t", &shape, vec![("inline.max-bytes", "0")]))?;
+    tx.commit().await?;
+    let t = main.table(&["workspace", "db"], "t").await?;
+    for at in 0..4 {
+        write(&catalog, &main, &storage, &t, typed(at), WriteOptions::default()).await?;
+    }
+    let t = main.table(&["workspace", "db"], "t").await?;
+    let context = MetaLake::new(catalog.clone(), storage.clone()).await?.context()?;
+    for (filter, files) in [
+        ("id = 21", 1),
+        ("n >= 20", 2),
+        ("s = 's021'", 1),
+        ("flag", 1),
+        ("not flag", 3),
+        ("day >= '1970-01-21'", 2),
+        ("day between '1970-01-11' and '1970-01-12'", 1),
+        ("ts >= '1970-01-21'", 2),
+        ("ts < timestamp '1970-01-10'", 1),
+        ("tz >= '1970-01-21T00:00:00Z'", 2),
+        ("price > 20.50", 2),
+        ("raw = X'15'", 1),
+        // A NaN is beyond every number: an open range may match it, a closed one does not.
+        ("x > 22", 4),
+        ("x < 5", 4),
+        ("x between 20 and 22", 1),
+        ("x = 0.0", 1),
+        ("x = -0.0", 1),
+        // One column of several: the key, though it rules out none; else the equality.
+        ("k >= 0 and id = 21", 4),
+        ("n >= 0 and id = 21", 1),
+        ("id = 99", 0),
+    ] {
+        let plan = plan(&context, &format!("select id from db.t where {filter}")).await?;
+        assert_eq!(plan.matches(".parquet").count(), files, "{filter}: {plan}");
+        // DataFusion's own pruning of a Parquet file loses the NaN that matches, whoever planned the file.
+        if filter == "x > 22" {
+            continue;
+        }
+        let sql = format!("select id from db.t where {filter} order by id");
+        same(&catalog, &t, &storage, &context, &sql).await?;
+    }
+
+    for (sql, ids) in [
+        ("delete from db.t where x > 30", vec![12i64, 31, 32, 33, 34]),
+        ("delete from db.t where day = '1970-01-22'", vec![21]),
+    ] {
+        context.sql(sql).await?.collect().await?;
+        let left = rows(&context, "select id from db.t").await?;
+        assert!(ids.iter().all(|id| !left.contains(id)), "{sql}: {left:?}");
+    }
+    assert_eq!(rows(&context, "select id from db.t").await?.len(), 14);
+    context
+        .sql("update db.t set k = 77 where price = 22.00")
+        .await?
+        .collect()
+        .await?;
+    assert_eq!(rows(&context, "select id from db.t where k = 77").await?, [22]);
+    Ok(())
+}
+
+/// The one column of integers `sql` answers.
+async fn rows(context: &SessionContext, sql: &str) -> Result<Vec<i64>, Box<dyn std::error::Error>> {
+    let batches = context.sql(sql).await?.collect().await?;
+    Ok(batches
+        .iter()
+        .flat_map(|b| b.column(0).as_primitive::<Int64Type>().values().to_vec())
+        .collect())
+}
+
 /// Files registered in place, with no field ids and a table with no cluster key: their footers are in the catalog as a
-/// writer's are (FTR-1), so a filter on any column leaves out the files it cannot match without opening them. A table
-/// registered before the footers were kept opens each, until `Maintenance::footers` keeps them.
+/// writer's are (FTR-1), so DataFusion leaves out the files a filter cannot match without opening them, even by one that
+/// is no range and Postgres plans every file for. A table registered before the footers were kept opens each, until
+/// `Maintenance::footers` keeps them.
 #[tokio::test]
 async fn ftr1_registered_files_pruned_unopened() -> Result<(), Box<dyn std::error::Error>> {
     const FILES: i64 = 6;
@@ -395,11 +531,11 @@ async fn ftr1_registered_files_pruned_unopened() -> Result<(), Box<dyn std::erro
     let requests = async || -> Result<usize, Box<dyn std::error::Error>> {
         store.take();
         let rows = context
-            .sql("select s from db.ventas where k >= 210 and k < 220")
+            .sql("select s from db.ventas where k = 210 or k = 215")
             .await?
             .collect()
             .await?;
-        assert_eq!(rows.iter().map(RecordBatch::num_rows).sum::<usize>(), 10);
+        assert_eq!(rows.iter().map(RecordBatch::num_rows).sum::<usize>(), 2);
         Ok(store.take())
     };
     let kept = requests().await?;
