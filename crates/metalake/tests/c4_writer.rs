@@ -150,7 +150,7 @@ async fn writer_inline_threshold() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let planned = p
-        .plan(&s, 1, table.id(), None, None)
+        .plan(&s, 1, table.id(), None, &[])
         .await?
         .try_collect::<Vec<_>>()
         .await?;

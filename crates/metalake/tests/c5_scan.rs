@@ -319,3 +319,46 @@ async fn scan_range_pruning() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+
+/// Ranges on two columns: a file is planned, and a row group read, only if it may hold a value of both. Each alone
+/// plans three of the four files.
+#[tokio::test]
+async fn scan_ranges_on_two_columns() -> Result<(), Box<dyn std::error::Error>> {
+    const AT: i64 = 1_700_000_000_000_000;
+    let (catalog, _, storage) = setup().await?;
+    let groups = WriteOptions {
+        row_group_rows: 5_000,
+        ..Default::default()
+    };
+    // Each file's keys, and the least of its `at`, which grows with them.
+    for (file, at) in [
+        (0..20_000, 0),
+        // Both ranges meet the file, and no row group of it.
+        (20_000..40_000, 0),
+        (50_000..51_000, 17_000),
+        (20_000..21_000, 1_000),
+    ] {
+        let rows = file.end - file.start;
+        let b = batch(file);
+        let mut columns = b.columns().to_vec();
+        let ats = (0..rows).map(|i| AT + at + i);
+        columns[3] = Arc::new(TimestampMicrosecondArray::from_iter_values(ats).with_timezone("UTC"));
+        let b = RecordBatch::try_new(b.schema(), columns)?;
+        write(&catalog, &storage, vec![b], groups.clone()).await?;
+    }
+    let t = table(&catalog).await?;
+    let on_k = |scan: Scan| scan.filter("k", Some(Scalar::Long(15_000)), Some(Scalar::Long(25_000)));
+    let on_at = |scan: Scan| scan.filter("at", Some(Scalar::Long(AT + 17_000)), None);
+    assert_eq!(tasks(&on_k(Scan::new(&catalog, &t))?).await?.len(), 3);
+    assert_eq!(tasks(&on_at(Scan::new(&catalog, &t))?).await?.len(), 3);
+    for scan in [
+        on_at(on_k(Scan::new(&catalog, &t))?)?,
+        on_k(on_at(Scan::new(&catalog, &t))?)?,
+    ] {
+        let planned = tasks(&scan).await?;
+        assert_eq!(planned.len(), 2);
+        let batches: Vec<RecordBatch> = scan.read(replay(&planned), &storage).try_collect().await?;
+        assert_eq!(keys(&batches, 0), (15_000..20_000).collect::<Vec<_>>());
+    }
+    Ok(())
+}

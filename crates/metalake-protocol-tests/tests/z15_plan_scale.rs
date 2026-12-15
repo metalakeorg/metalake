@@ -2,7 +2,7 @@
 //! lead with the predicate's field: plan finds the one file a range selects through data_file_bound, and the files led
 //! by another field through data_file_first_field, so it reads and discards next to none. A branch that asked whether
 //! each file's first field is distinct from the predicate's could use no index, and read every file of the catalog on
-//! every plan.
+//! every plan. A second range, on another field, is read of the files the first one selects.
 
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, commit_protocol};
 use metalake_protocol_tests::{Error, connect, fresh_schema, install_protocol, quote_ident};
@@ -27,7 +27,8 @@ async fn plan_reads_what_it_selects() -> Result<(), Error> {
             table_id: table(),
             definition: Some(json!({
                 "create": {"namespace": ["db"], "name": "t", "location": "gs://lake"},
-                "fields": [{"field_id": 1, "new": true, "position": 1, "name": "k", "type": "long", "required": true}],
+                "fields": [{"field_id": 1, "new": true, "position": 1, "name": "k", "type": "long", "required": true},
+                           {"field_id": 2, "new": true, "position": 2, "name": "v", "type": "long", "required": true}],
                 "cluster_key": [1],
             })),
             ..TableChange::default()
@@ -44,15 +45,17 @@ async fn plan_reads_what_it_selects() -> Result<(), Error> {
         "insert into {p}.data_file (table_id, file_id, ref_id, begin_seq, end_seq, path, spec_id, partition,
                                     record_count, file_size, footer_size, stat_field_ids, lower, upper, null_count, nan_count)
          select '{t}', g, 1, (select max(snapshot_id) from {p}.snapshot), 9223372036854775807,
-                'gs://lake/f-' || g || '.parquet', 0, '[]', 10, 1000, 100, array[1],
-                array[{p}.encode_long(10 * g)], array[{p}.encode_long(10 * g + 9)], array[0], array[0]
+                'gs://lake/f-' || g || '.parquet', 0, '[]', 10, 1000, 100, array[1, 2],
+                array[{p}.encode_long(10 * g), {p}.encode_long(0)],
+                array[{p}.encode_long(10 * g + 9), {p}.encode_long(0)], array[0, 0], array[0, 0]
            from generate_series(1, {HELD}) g;
          analyze {p}.data_file",
         t = table()
     ))
     .await?;
     let call = format!(
-        "select * from {p}.plan(1, '{t}', 9223372036854775806, 1, {p}.encode_long(500), {p}.encode_long(509))",
+        "select * from {p}.plan(1, '{t}', 9223372036854775806, array[1, 2], \
+                              array[{p}.encode_long(500), null], array[{p}.encode_long(509), {p}.encode_long(0)])",
         t = table()
     );
     let planned = on.query(&call, &[]).await?.len();

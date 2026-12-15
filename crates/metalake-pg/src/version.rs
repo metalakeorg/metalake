@@ -16,9 +16,9 @@ pub const WRITER_VERSION: u32 = 5;
 /// The protocol these sources install. `1` collects only what a table owns (OWN-1): a catalog that installed `0`
 /// would delete files it only references. `2` refuses a ref's name with `@` (BR-4): a catalog that installed `1`
 /// would create one through its own `create_ref`. `3` creates, drops and lists remote paths, and refuses a table or a
-/// prefix that would own a path under one (RP-4): a catalog that installed `2` would commit them. Each is refused until
-/// migrated.
-pub const PROTOCOL_VERSION: &str = "3";
+/// prefix that would own a path under one (RP-4): a catalog that installed `2` would commit them. `4` plans by a list of
+/// ranges (STA-10): the `plan` of `3` takes one. Each is refused until migrated.
+pub const PROTOCOL_VERSION: &str = "4";
 
 /// The three versions of a catalog, as `versions()` answers them.
 #[derive(Debug, Clone, PartialEq, Eq)]

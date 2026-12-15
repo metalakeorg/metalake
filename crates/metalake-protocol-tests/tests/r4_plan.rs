@@ -1,7 +1,7 @@
 //! R4: the protocol's `plan`, against the reference. The reference builds a random history (appends with bounds in
 //! several layouts, removals, vectors, branches, merges, a field promoted from date to timestamp), the protocol's
-//! catalog is cloned from it, and random reads (a ref, a sequence, a field and a range) must open the same files with
-//! the same vectors as the reference's `prune` and `visible_dvs`. A second test checks with `EXPLAIN` that `plan` is
+//! catalog is cloned from it, and random reads (a ref, a sequence and ranges of fields) must open the same files with the
+//! same vectors as the reference's `visible_dvs` and the files that its `prune` answers for every range. A second test checks with `EXPLAIN` that `plan` is
 //! inlined into a prepared statement and reaches the files through the index of their bound range.
 
 use metalake_protocol_tests::differential::{Commit, Outcome, TableChange, clone_catalog, commit_reference};
@@ -68,23 +68,27 @@ fn step() -> impl Strategy<Value = Step> {
 struct Read {
     r: u8,
     at: Option<u8>,
-    field: Option<i32>,
+    ranges: Vec<Range>,
+}
+
+/// A range on a field: `k`, `v`, whose bounds no file has, `d`, or one the table does not have.
+#[derive(Debug, Clone)]
+struct Range {
+    field: i32,
     lo: Option<u16>,
     hi: Option<u16>,
 }
 
 fn read() -> impl Strategy<Value = Read> {
-    let field =
-        prop_oneof![4 => Just(Some(1)), 3 => Just(Some(3)), 1 => Just(Some(2)), 1 => Just(Some(999)), 1 => Just(None)];
+    let field = prop_oneof![4 => Just(1), 3 => Just(3), 1 => Just(2), 1 => Just(999)];
     let end = prop::option::weighted(0.8, 0u16..1100);
+    let range = (field, end.clone(), end).prop_map(|(field, lo, hi)| Range { field, lo, hi });
     (
         any::<u8>(),
         prop::option::weighted(0.3, any::<u8>()),
-        field,
-        end.clone(),
-        end,
+        prop::collection::vec(range, 0..4),
     )
-        .prop_map(|(r, at, field, lo, hi)| Read { r, at, field, lo, hi })
+        .prop_map(|(r, at, ranges)| Read { r, at, ranges })
 }
 
 struct Scene {
@@ -338,11 +342,11 @@ impl Scene {
     }
 
     /// The encoded end of a range on field `f`, in its current type.
-    fn end(&self, f: Option<i32>, v: Option<u16>) -> Option<Vec<u8>> {
+    fn end(&self, f: i32, v: Option<u16>) -> Option<Vec<u8>> {
         let v = v?;
         Some(match f {
-            Some(3) if self.promoted => encode_long(i64::from(v % 140) * DAY + i64::from(v) * 1_000_000),
-            Some(3) => encode_int32(i32::from(v % 140)),
+            3 if self.promoted => encode_long(i64::from(v % 140) * DAY + i64::from(v) * 1_000_000),
+            3 => encode_int32(i32::from(v % 140)),
             _ => encode_long(i64::from(v)),
         })
     }
@@ -350,7 +354,9 @@ impl Scene {
     async fn compare(&self, q: &Read) -> Result<(), Error> {
         let r = self.pick_ref(q.r);
         let at = q.at.map_or(LATEST, |a| self.seqs[a as usize % self.seqs.len()]);
-        let (lo, hi) = (self.end(q.field, q.lo), self.end(q.field, q.hi));
+        let fields: Vec<i32> = q.ranges.iter().map(|x| x.field).collect();
+        let lower: Vec<_> = q.ranges.iter().map(|x| self.end(x.field, x.lo)).collect();
+        let upper: Vec<_> = q.ranges.iter().map(|x| self.end(x.field, x.hi)).collect();
         let by_reference: String = self
             .on_reference
             .query_one(
@@ -359,11 +365,14 @@ impl Scene {
                           f.first_row_id, i.content, ff.footer, d.begin_seq as vector_begin_seq, d.path as vector_path,
                           d.content_offset as vector_offset, d.content_size as vector_size,
                           d.cardinality as vector_cardinality, d.inline as vector_inline
-                     from prune($1, $2, $3, $4, $5, $6) f
+                     from visible_files($1, $2, $3) f
                      left join visible_dvs($1, $2, $3) d on d.file_id = f.file_id
                      left join inline_file i on i.table_id = $2 and i.file_id = f.file_id
-                     left join file_footer ff on ff.table_id = $2 and ff.file_id = f.file_id) x",
-                &[&r, &T, &at, &q.field, &lo, &hi],
+                     left join file_footer ff on ff.table_id = $2 and ff.file_id = f.file_id
+                    where not exists (
+                      select from unnest($4::int[], $5::bytea[], $6::bytea[]) x (field_id, lo, hi)
+                       where f.file_id not in (select p.file_id from prune($1, $2, $3, x.field_id, x.lo, x.hi) p))) x",
+                &[&r, &T, &at, &fields, &lower, &upper],
             )
             .await?
             .get(0);
@@ -376,7 +385,7 @@ impl Scene {
         );
         let by_protocol: String = self
             .on_protocol
-            .query_one(&sql, &[&r, &T, &at, &q.field, &lo, &hi])
+            .query_one(&sql, &[&r, &T, &at, &fields, &lower, &upper])
             .await?
             .get(0);
         if by_reference != by_protocol {
@@ -454,14 +463,14 @@ async fn plan_inlined_with_index_scan() -> Result<(), Error> {
         .on_protocol
         .batch_execute(&format!(
             "set enable_seqscan = off; set plan_cache_mode = force_generic_plan;
-             prepare planned (int, uuid, bigint, int, bytea, bytea) as select * from {p}.plan($1, $2, $3, $4, $5, $6)"
+             prepare planned (int, uuid, bigint, int[], bytea[], bytea[]) as select * from {p}.plan($1, $2, $3, $4, $5, $6)"
         ))
         .await?;
     let lines: Vec<String> = scene
         .on_protocol
         .query(
-            "explain execute planned(1, '00000000-0000-0000-0000-000000007000', 9223372036854775806, 1, \
-             '\\x8000000000000032', '\\x8000000000000037')",
+            "explain execute planned(1, '00000000-0000-0000-0000-000000007000', 9223372036854775806, \
+             array[1, 3], array['\\x8000000000000032', null]::bytea[], array['\\x8000000000000037', '\\x80000009']::bytea[])",
             &[],
         )
         .await?

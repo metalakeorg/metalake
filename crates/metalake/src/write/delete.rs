@@ -55,7 +55,7 @@ impl TableDeletes {
             let session = catalog.session().await?;
             catalog
                 .protocol()
-                .plan(&session, t.ref_id(), t.id(), at, None)
+                .plan(&session, t.ref_id(), t.id(), at, &[])
                 .await?
                 .try_filter(|f| std::future::ready(wanted.contains_key(&f.file_id)))
                 .map_ok(|f| (f.file_id, f))

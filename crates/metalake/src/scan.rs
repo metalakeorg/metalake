@@ -5,9 +5,9 @@
 //! A file opens with the footer the catalog serves (FTR-1): no request but those for its data. Without one, its
 //! size is the hint that fetches the footer in one request, and a size not known (STA-1) a tail that holds most
 //! footers; an inline file is read from its bytes, with none.
-//! Columns are found by field id, under the table's fields at the read (`evolve`), and a range on a field also
-//! skips the row groups its statistics rule out. What
-//! comes back may hold rows outside the range (the engine filters them exactly), never fewer than those inside.
+//! Columns are found by field id, under the table's fields at the read (`evolve`), and the ranges on
+//! fields also skip the row groups whose statistics any of them rules out. What comes back may hold rows outside the
+//! ranges (the engine filters them exactly), never fewer than those inside.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -60,7 +60,7 @@ fn footer_tail(footer_size: i32) -> usize {
     }
 }
 
-/// A read of one table at its read point: which columns, and a range on a field that prunes.
+/// A read of one table at its read point: which columns, and the ranges on fields that prune.
 #[derive(Debug, Clone)]
 pub struct Scan {
     catalog: Catalog,
@@ -70,7 +70,7 @@ pub struct Scan {
     /// What it answers: those columns, then each row's file and position when asked.
     schema: SchemaRef,
     evolve: Arc<Evolve>,
-    filter: Option<Filter>,
+    filters: Vec<Filter>,
     positions: bool,
     batch_size: usize,
     concurrency: usize,
@@ -81,7 +81,7 @@ struct Reading {
     columns: SchemaRef,
     schema: SchemaRef,
     evolve: Arc<Evolve>,
-    filter: Option<Filter>,
+    filters: Vec<Filter>,
     positions: bool,
     batch_size: usize,
     /// Only these rows of the file, whatever its vector says.
@@ -164,7 +164,7 @@ impl Scan {
             columns: table.schema().clone(),
             schema: table.schema().clone(),
             evolve: Arc::new(Evolve::new(table)),
-            filter: None,
+            filters: Vec::new(),
             positions: false,
             batch_size: BATCH_SIZE,
             concurrency: CONCURRENCY,
@@ -210,7 +210,8 @@ impl Scan {
     }
 
     /// Only rows whose `column` is in `[lo, hi]`, an end of none being open: the files and row groups that cannot
-    /// hold one are not read.
+    /// hold one are not read. Each call adds a range, and a file or a row group is read only if it may hold a value of
+    /// every one.
     pub fn filter(mut self, column: &str, lo: Option<Scalar<'_>>, hi: Option<Scalar<'_>>) -> Result<Self> {
         let field = self
             .table
@@ -231,7 +232,7 @@ impl Scan {
             }),
         };
         let (lo, hi) = (encode(lo)?, encode(hi)?);
-        self.filter = Some(Filter { field, lo, hi });
+        self.filters.push(Filter { field, lo, hi });
         Ok(self)
     }
 
@@ -254,16 +255,24 @@ impl Scan {
     /// The files the scan reads, as they stream from the protocol.
     pub async fn plan(&self) -> Result<BoxStream<'static, Result<ScanTask>>> {
         let session = self.catalog.session().await?;
-        let prune = self.filter.as_ref().map(|f| Prune {
-            field_id: f.field.field_id,
-            lo: f.lo.clone(),
-            hi: f.hi.clone(),
-        });
         let t = &self.table;
+        let mut prune: Vec<Prune> = self
+            .filters
+            .iter()
+            .map(|f| Prune {
+                field_id: f.field.field_id,
+                lo: f.lo.clone(),
+                hi: f.hi.clone(),
+            })
+            .collect();
+        // The first range is the one an index serves: the first field of the cluster key, which statistics lead with
+        // (STA-3).
+        let key = t.cluster_key().first();
+        prune.sort_by_key(|p| Some(&p.field_id) != key);
         let files = self
             .catalog
             .protocol()
-            .plan(&session, t.ref_id(), t.id(), Some(t.seq()), prune.as_ref())
+            .plan(&session, t.ref_id(), t.id(), Some(t.seq()), &prune)
             .await?;
         // The session goes with the stream, whose rows are its connection's.
         Ok(files
@@ -317,7 +326,7 @@ impl Scan {
             columns: self.columns.clone(),
             schema: self.schema.clone(),
             evolve: self.evolve.clone(),
-            filter: self.filter.clone(),
+            filters: self.filters.clone(),
             positions: self.positions,
             batch_size: self.batch_size,
             only,
@@ -341,7 +350,7 @@ pub(crate) fn open_whole(
         columns: table.schema().clone(),
         schema: table.schema().clone(),
         evolve: Arc::new(Evolve::new(table)),
-        filter: None,
+        filters: Vec::new(),
         positions: false,
         batch_size: BATCH_SIZE,
         only,
@@ -358,7 +367,7 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
         columns,
         schema,
         evolve,
-        filter,
+        filters,
         positions,
         batch_size,
         only,
@@ -412,9 +421,13 @@ async fn batches(task: ScanTask, storage: &Storage, r: Reading) -> Result<BoxStr
 
     // Each projected column's type with the ids the mapping gave, so that a struct's children are found by id too.
     let types: Vec<DataType> = present.iter().map(|i| in_file.field(*i).data_type().clone()).collect();
-    let groups = match &filter {
-        Some(f) => kept_groups(&metadata, f, &evolve.leaf_ids(metadata.file_metadata().schema_descr())),
-        None => (0..metadata.num_row_groups()).collect(),
+    let groups = match filters.is_empty() {
+        true => (0..metadata.num_row_groups()).collect(),
+        false => kept_groups(
+            &metadata,
+            &filters,
+            &evolve.leaf_ids(metadata.file_metadata().schema_descr()),
+        ),
     };
     let mask = ProjectionMask::roots(metadata.file_metadata().schema_descr(), present);
     let mut builder = ParquetRecordBatchStreamBuilder::new_with_metadata(source, reader)
@@ -524,18 +537,20 @@ fn retyped(array: &ArrayRef, ty: &DataType) -> Result<ArrayRef> {
     ))
 }
 
-/// The row groups whose statistics may hold a value of the filter's range: those without bounds too. `ids` are the
+/// The row groups whose statistics may hold a value of every filter's range: those without bounds too. `ids` are the
 /// file's leaf columns' field ids, their own or the name mapping's.
-fn kept_groups(metadata: &ParquetMetaData, filter: &Filter, ids: &[Option<i32>]) -> Vec<usize> {
-    let column = ids.iter().position(|id| *id == Some(filter.field.field_id));
-    (0..metadata.num_row_groups())
-        .filter(|g| {
-            let Some((lower, upper)) = column.and_then(|c| stats::row_group_bounds(&filter.field, metadata, *g, c))
-            else {
-                return true;
-            };
-            !(filter.lo.as_ref().is_some_and(|lo| upper < *lo) || filter.hi.as_ref().is_some_and(|hi| lower > *hi))
+fn kept_groups(metadata: &ParquetMetaData, filters: &[Filter], ids: &[Option<i32>]) -> Vec<usize> {
+    let columns: Vec<(&Filter, usize)> = filters
+        .iter()
+        .filter_map(|f| Some((f, ids.iter().position(|id| *id == Some(f.field.field_id))?)))
+        .collect();
+    let misses = |group: usize, (f, column): &(&Filter, usize)| {
+        stats::row_group_bounds(&f.field, metadata, group, *column).is_some_and(|(lower, upper)| {
+            f.lo.as_ref().is_some_and(|lo| upper < *lo) || f.hi.as_ref().is_some_and(|hi| lower > *hi)
         })
+    };
+    (0..metadata.num_row_groups())
+        .filter(|g| !columns.iter().any(|c| misses(*g, c)))
         .collect()
 }
 

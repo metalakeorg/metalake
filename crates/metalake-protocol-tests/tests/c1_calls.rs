@@ -414,25 +414,27 @@ async fn calls_match_functions() -> Result<(), Error> {
     assert!(p.next_file_id(&on).await? > drawn, "each file id once");
 
     // Reading: the plan streams the file, and prunes it on its field.
-    let files: Vec<_> = p.plan(&on, 1, t, None, None).await?.try_collect().await?;
+    let files: Vec<_> = p.plan(&on, 1, t, None, &[]).await?.try_collect().await?;
     assert_eq!(
         files.iter().map(|f| f.path.as_deref()).collect::<Vec<_>>(),
         [Some("gs://lake/a.parquet")]
     );
     assert!(files[0].vector.is_none());
-    let miss = Prune {
+    let range = |lo: i64, hi: i64| Prune {
         field_id: 1,
-        lo: Some(encode_long(20)),
-        hi: Some(encode_long(30)),
+        lo: Some(encode_long(lo)),
+        hi: Some(encode_long(hi)),
     };
-    assert_eq!(
-        p.plan(&on, 1, t, None, Some(&miss))
-            .await?
-            .try_collect::<Vec<_>>()
-            .await?
-            .len(),
-        0
-    );
+    let (hit, miss) = (range(0, 30), range(20, 30));
+    for (prune, want) in [
+        (vec![hit.clone()], 1),
+        (vec![miss.clone()], 0),
+        (vec![hit.clone(), hit.clone()], 1),
+        (vec![hit, miss], 0),
+    ] {
+        let planned: Vec<_> = p.plan(&on, 1, t, None, &prune).await?.try_collect().await?;
+        assert_eq!(planned.len(), want, "{prune:?}");
+    }
     assert_eq!(p.snapshot_at(&on, 1, t, None).await?, Some(first.commit_seq));
     let point = p.stable_point(&on).await?;
     assert!(point.seq >= first.commit_seq);
@@ -482,7 +484,7 @@ async fn calls_match_functions() -> Result<(), Error> {
     assert!(latest[1].seq > merged.commit_seq, "the start of the base, not below it");
     let planned = |r: i32, seq: i64| {
         let (p, on) = (&p, &on);
-        async move { p.plan(on, r, t, Some(seq), None).await?.try_collect::<Vec<_>>().await }
+        async move { p.plan(on, r, t, Some(seq), &[]).await?.try_collect::<Vec<_>>().await }
     };
     assert_eq!(planned(child, latest[1].seq).await?.len(), 2, "the files it inherited");
 

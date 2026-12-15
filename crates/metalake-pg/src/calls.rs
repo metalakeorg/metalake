@@ -99,7 +99,8 @@ impl CreateRef {
     }
 }
 
-/// What a read keeps out: files of `field_id` whose bounds miss `[lo, hi]`, in the encoding of STA-5.
+/// What a read keeps out: files whose bounds of `field_id` miss `[lo, hi]`, in the encoding of STA-5, an end of none being
+/// open.
 #[derive(Debug, Clone, Default)]
 pub struct Prune {
     pub field_id: i32,
@@ -254,25 +255,27 @@ impl Protocol {
 
     // Reading.
 
-    /// The files a read of `table_id` on `ref_id` at `at` opens, pruned on one field, as they stream from Postgres.
+    /// The files a read of `table_id` on `ref_id` at `at` opens, less those that any range of `prune` keeps out, as they
+    /// stream from Postgres. The first range is the one an index may serve: the cluster key's, if there is one.
     pub async fn plan<S: Session>(
         &self,
         s: &S,
         ref_id: i32,
         table_id: Uuid,
         at: Option<i64>,
-        prune: Option<&Prune>,
+        prune: &[Prune],
     ) -> Result<impl Stream<Item = Result<PlannedFile>> + Send + use<S>> {
         let statement = s
-            .statement(&self.sql("plan(ref_id => $1, table_id => $2, at => $3, field_id => $4, lo => $5, hi => $6)"))
+            .statement(
+                &self.sql("plan(ref_id => $1, table_id => $2, at => $3, field_ids => $4, lower => $5, upper => $6)"),
+            )
             .await
             .map_err(crate::entrada::postgres)?;
         let at = at.unwrap_or(LATEST);
-        let (field, lo, hi) = match prune {
-            Some(p) => (Some(p.field_id), p.lo.clone(), p.hi.clone()),
-            None => (None, None, None),
-        };
-        let params: [Param<'_>; 6] = [&ref_id, &table_id, &at, &field, &lo, &hi];
+        let fields: Vec<i32> = prune.iter().map(|p| p.field_id).collect();
+        let lower: Vec<Option<&[u8]>> = prune.iter().map(|p| p.lo.as_deref()).collect();
+        let upper: Vec<Option<&[u8]>> = prune.iter().map(|p| p.hi.as_deref()).collect();
+        let params: [Param<'_>; 6] = [&ref_id, &table_id, &at, &fields, &lower, &upper];
         let rows = s
             .client()
             .query_raw(&statement, params)
@@ -1083,7 +1086,11 @@ pub const INTERFACE: &[(&str, &[&str], bool)] = &[
     ("next_id", &["t", "kind"], true),
     ("next_file_id", &[], true),
     ("add_footers", &["table_id", "paths", "footers"], true),
-    ("plan", &["ref_id", "table_id", "at", "field_id", "lo", "hi"], false),
+    (
+        "plan",
+        &["ref_id", "table_id", "at", "field_ids", "lower", "upper"],
+        false,
+    ),
     ("listed_files", &["ref_id", "table_id", "at"], false),
     ("files_at_paths", &["ref_id", "table_id", "paths", "file_ids"], false),
     ("commit_of_key", &["ref_id", "app_id"], false),

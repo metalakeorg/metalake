@@ -198,7 +198,7 @@ async fn files(catalog: &Catalog, ref_id: i32, table: &Table, at: Option<i64>) -
     let session = catalog.session().await?;
     catalog
         .protocol()
-        .plan(&session, ref_id, table.id(), at, None)
+        .plan(&session, ref_id, table.id(), at, &[])
         .await?
         .map_ok(|f| (f.file_id, f))
         .try_collect()

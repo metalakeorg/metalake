@@ -305,12 +305,7 @@ async fn footer_statistics_match_reference() -> Result<(), Error> {
             hi: Some(metalake::bounds::long(hi)),
         };
         let (p, s) = (&p, &s);
-        async move {
-            p.plan(s, 1, id, None, Some(&prune))
-                .await?
-                .try_collect::<Vec<_>>()
-                .await
-        }
+        async move { p.plan(s, 1, id, None, &[prune]).await?.try_collect::<Vec<_>>().await }
     };
     assert_eq!(planned(5, 7).await?.len(), 1);
     assert_eq!(planned(14, 20).await?.len(), 1);

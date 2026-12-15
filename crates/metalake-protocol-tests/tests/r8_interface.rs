@@ -76,7 +76,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         .query_one(&format!("select * from {p}.versions()"), &[])
         .await
         .map(|r| (r.get(0), r.get(1), r.get(2)))?;
-    if versions != ("0".into(), "5".into(), "3".into()) {
+    if versions != ("0".into(), "5".into(), "4".into()) {
         return Err(format!("versions {versions:?}").into());
     }
 
@@ -90,6 +90,20 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
     migrate_protocol(&on, &schema).await?;
     on.query_one(&format!("select count(*) from {p}.remote_paths()"), &[])
         .await?;
+
+    // A catalog of protocol 3, whose plan takes one range: migrating replaces it, and leaves one plan.
+    on.batch_execute(&format!(
+        "drop function {p}.plan cascade; \
+         create function {p}.plan(ref_id int, table_id uuid, at bigint default 9223372036854775806, \
+                                  field_id int default null, lo bytea default null, hi bytea default null) \
+         returns setof {p}.planned_file language sql stable as 'select null::{p}.planned_file where false'; \
+         update {p}.meta set value = '3' where key = 'protocol_version'"
+    ))
+    .await?;
+    migrate_protocol(&on, &schema).await?;
+    if functions(&on, &schema).await? != before {
+        return Err("migrating from protocol 3 left other functions".into());
+    }
 
     // A catalog of revision 0.2 migrates to 0.9 with no row changed: writer_version, owned_prefix and remote_path empty
     // (§18).
@@ -105,7 +119,7 @@ async fn migrate_idempotent_and_unknown_version_refused() -> Result<(), Error> {
         on.batch_execute(&format!("update {p}.meta set value = '{value}' where key = '{key}'"))
             .await?;
         let refused = migrate_protocol(&on, &schema).await;
-        let back = if key == "protocol_version" { "3" } else { "0" };
+        let back = if key == "protocol_version" { "4" } else { "0" };
         on.batch_execute(&format!("update {p}.meta set value = '{back}' where key = '{key}'"))
             .await?;
         if !refused.as_ref().is_err_and(|e| {

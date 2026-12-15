@@ -171,7 +171,7 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
     let p = Protocol::new(&schema);
     let s = pool.get().await?;
     let planned = p
-        .plan(&s, 1, keys_table.id(), None, None)
+        .plan(&s, 1, keys_table.id(), None, &[])
         .await?
         .try_collect::<Vec<_>>()
         .await?;
@@ -181,7 +181,7 @@ async fn transaction_create_write_and_refusals() -> Result<(), Box<dyn std::erro
         .commit()
         .await?;
     assert!(
-        p.plan(&s, 1, keys_table.id(), None, None)
+        p.plan(&s, 1, keys_table.id(), None, &[])
             .await?
             .try_collect::<Vec<_>>()
             .await?
