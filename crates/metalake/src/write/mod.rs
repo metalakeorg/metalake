@@ -10,5 +10,5 @@ mod writer;
 pub use alter::{PartitionSource, PartitionTerm, TableChange};
 pub use merge::{Merge, MergeReport};
 pub use transaction::{NewTable, Outcome, Transaction};
-pub(crate) use writer::target_size;
+pub(crate) use writer::{FOOTER_MAX_BYTES, target_size};
 pub use writer::{RowLocation, TableWriter, WriteOptions};

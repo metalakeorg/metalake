@@ -41,7 +41,7 @@ use crate::table::Table;
 const INLINE_MAX_BYTES: usize = 65_536;
 /// The footer a file's commit carries at most, for the catalog to serve it to readers (FTR-1): a larger one is read
 /// from the file, its size the hint.
-const FOOTER_MAX_BYTES: usize = 65_536;
+pub(crate) const FOOTER_MAX_BYTES: usize = 65_536;
 /// The bytes a file's tail is kept to: its footer at most, then the footer's length and `PAR1`.
 const TAIL: usize = FOOTER_MAX_BYTES + 8;
 /// The size a file is closed at, unless the table's property `write.target-file-size-bytes` says otherwise.

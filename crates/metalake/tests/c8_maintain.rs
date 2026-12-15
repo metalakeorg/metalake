@@ -458,11 +458,11 @@ async fn ftr1_footers_filled_once() -> Result<(), Box<dyn std::error::Error>> {
 
     let t = main.table(&["db"], "t").await?;
     let maintenance = catalog.maintenance();
-    assert_eq!(maintenance.footers(&t, &storage).await?, 1, "a alone");
+    assert_eq!(maintenance.footers(&t, &storage).await?, 2, "a and b");
     assert_eq!(maintenance.footers(&t, &storage).await?, 0, "a repeat stores nothing");
     let tasks: Vec<_> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
     let with_footer: Vec<bool> = tasks.iter().map(|task| task.footer.is_some()).collect();
-    assert_eq!(with_footer.iter().filter(|f| **f).count(), 1);
+    assert_eq!(with_footer.iter().filter(|f| **f).count(), 2);
     assert!(
         tasks.iter().any(|task| task.footer.is_some() && task.footer_size == 0),
         "the file of an unknown size has its footer"

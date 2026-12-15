@@ -20,10 +20,10 @@ use crate::scan::{Scan, ScanTask};
 use crate::stats;
 use crate::storage::Storage;
 use crate::table::Table;
-use crate::write::{TableWriter, WriteOptions, target_size};
+use crate::write::{FOOTER_MAX_BYTES, TableWriter, WriteOptions, target_size};
 
 /// The bytes read from a file's end for its footer: the longest footer the catalog keeps, its length and `PAR1`.
-const FOOTER_TAIL: u64 = 64 * 1024 + 8;
+const FOOTER_TAIL: u64 = FOOTER_MAX_BYTES as u64 + 8;
 /// Files whose tails are read at once.
 const TAILS: usize = 16;
 
@@ -166,14 +166,14 @@ impl Maintenance {
         self.rewrite(table, storage, tasks).await.map(Some)
     }
 
-    /// Keeps in the catalog the footers of a table's files that came with no footer and no `footer_size`, as a file
-    /// another engine wrote does (STA-1, FTR-1), so that a read finds it there and plans its row groups: one request
-    /// per file, for its tail. A footer longer than the catalog keeps is left, and its readers fetch it as before.
+    /// Keeps in the catalog the footers of a table's files that came without theirs, as a file another engine wrote, or
+    /// one registered in place before 0.13.2 (STA-1, FTR-1), so that a read finds it there and plans its row groups: one
+    /// request per file, for its tail. A footer longer than the catalog keeps is left, and its readers fetch it as before.
     /// Answers how many it stored. Safe to repeat and to run beside commits: a file gone meanwhile, or given its footer,
     /// is left.
     pub async fn footers(&self, table: &Table, storage: &Storage) -> Result<u64> {
         let mut tasks = self.files(table).await?;
-        tasks.retain(|t| t.footer_size == 0 && t.footer.is_none());
+        tasks.retain(|t| t.footer.is_none() && t.footer_size as usize <= FOOTER_MAX_BYTES);
         let files = tasks
             .into_iter()
             .filter_map(|t| Some((t.path?, u64::try_from(t.file_size).ok()?)))

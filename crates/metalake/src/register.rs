@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use arrow_schema::{DataType, Field as ArrowField, Fields, Schema};
+use bytes::Bytes;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use metalake_errors::{
     Cause, ColumnNotFound, ColumnTypeMismatch, InternalErrorWrite, InvalidParquetFile, InvalidRegisterFieldId,
@@ -32,7 +33,7 @@ use crate::schema::{self, spec_fields_keeping_ids, spec_type};
 use crate::stats::{self, FileFacts};
 use crate::storage::{Listed, Storage};
 use crate::table::Table;
-use crate::write::{NewTable, Transaction};
+use crate::write::{FOOTER_MAX_BYTES, NewTable, Transaction};
 
 /// Footers read at once.
 const CONCURRENCY: usize = 32;
@@ -256,7 +257,8 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
     let read = stream::iter(listed.into_iter().map(|(object, relative)| {
         let storage = storage.clone();
         async move {
-            let footer = footer(&storage, &object).await?;
+            // Only what plans the run is held for every file: the footers' bytes are read again as each is added.
+            let footer = footer(&storage, &object).await?.map(|(metadata, _)| metadata);
             Ok::<_, Error>((object, relative, footer))
         }
     }))
@@ -278,7 +280,7 @@ pub async fn register(on: &Ref, storage: &Storage, r: &Register<'_>) -> Result<R
             }
         };
         let metadata = match footer {
-            Ok((metadata, _)) => metadata,
+            Ok(metadata) => metadata,
             Err(why) => {
                 report.refused.push(refuse("parquet", why));
                 continue;
@@ -547,9 +549,9 @@ fn said(mut tx: Transaction, table: &Table, source: &str, keep: &mut bool, adopt
     tx.message("register")
 }
 
-/// A file's footer, its length, read with its size: the tail, then the rest of the footer if the tail was short. A file
-/// that is not Parquet is a refusal, not an error.
-async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Result<(ParquetMetaData, i32), Error>> {
+/// A file's footer, decoded and as its bytes: its tail, then the rest of the footer if the tail was short. A file that
+/// is not Parquet is a refusal, not an error.
+async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Result<(ParquetMetaData, Bytes), Error>> {
     let invalid = || InvalidParquetFile::new(object.url.as_str()).size(object.size);
     if object.size < 12 {
         return Ok(Err(Error::new(invalid().too_small())));
@@ -566,21 +568,21 @@ async fn footer(storage: &Storage, object: &Listed) -> Result<std::result::Resul
         tail = storage.tail(&object.url, object.size, needed).await?;
     }
     let end = tail.len() - 8;
-    Ok(
-        ParquetMetaDataReader::decode_metadata(&tail[end - length as usize..end])
-            .map(|metadata| (metadata, length))
-            .map_err(|e| Error::new(invalid().cause(Cause::of(e)).malformed_footer())),
-    )
+    let footer = tail.slice(end - length as usize..end);
+    Ok(ParquetMetaDataReader::decode_metadata(&footer)
+        .map(|metadata| (metadata, footer))
+        .map_err(|e| Error::new(invalid().cause(Cause::of(e)).malformed_footer())))
 }
 
-/// The file's row, ready to commit: its statistics from its footer, read again, through the table's mapping (ENG-3).
+/// The file's row, ready to commit: its statistics from its footer, read again, through the table's mapping (ENG-3), and
+/// the footer itself, which the catalog serves to readers (FTR-1) unless it is longer than the catalog keeps.
 async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<metalake_pg::records::FileAdd> {
     let listed = Listed {
         url: c.url.clone(),
         size: c.size,
         age: 0,
     };
-    let (metadata, footer_size) = footer(storage, &listed)
+    let (metadata, footer) = footer(storage, &listed)
         .await?
         // The file's own condition (INVALID_PARQUET_FILE), whole, as the cause of a footer that read when registered.
         .map_err(|why| Error::with_cause(InternalErrorWrite::malformed_registered_footer_with(&c.url, |s| s), why))?;
@@ -591,8 +593,8 @@ async fn file_add(storage: &Storage, table: &Table, c: &Candidate) -> Result<met
             path: Some(c.url.clone()),
             content: None,
             file_size: c.size as i64,
-            footer_size,
-            footer: None,
+            footer_size: footer.len() as i32,
+            footer: (footer.len() <= FOOTER_MAX_BYTES).then(|| footer.to_vec()),
             spec_id: table.spec_id().unwrap_or(0),
             partition: c.partition.clone(),
             sort_order_id: None,

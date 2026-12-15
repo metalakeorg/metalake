@@ -15,9 +15,11 @@ use arrow_schema::{DataType, Field, Fields, Schema};
 use common::{Counting, fresh_schema, url};
 use datafusion::arrow::util::pretty::pretty_format_batches;
 use datafusion::datasource::MemTable;
+use datafusion::parquet::arrow::ArrowWriter;
 use datafusion::physical_plan::displayable;
 use datafusion::prelude::SessionContext;
 use futures_util::TryStreamExt;
+use metalake::register::{BATCH, Register, register};
 use metalake::vectors::Deletes;
 use metalake::{Catalog, CatalogConfig, Error, NewTable, Ref, Scan, Storage, Table, TableWriter, WriteOptions};
 use metalake_datafusion::{MetaLake, WrittenRow, measure};
@@ -347,6 +349,74 @@ async fn filter_pushdown_and_dynamic_join_filter() -> Result<(), Box<dyn std::er
     let without = store.take();
     println!("join: {with} requests with a dynamic filter, {without} without");
     assert!(with < without, "{with} requests with it, {without} without");
+    Ok(())
+}
+
+/// Files registered in place, with no field ids and a table with no cluster key: their footers are in the catalog as a
+/// writer's are (FTR-1), so a filter on any column leaves out the files it cannot match without opening them. A table
+/// registered before the footers were kept opens each, until `Maintenance::footers` keeps them.
+#[tokio::test]
+async fn ftr1_registered_files_pruned_unopened() -> Result<(), Box<dyn std::error::Error>> {
+    const FILES: i64 = 6;
+    let store = Arc::new(Counting::default());
+    let (catalog, main, storage, schema) = lake(store.clone()).await?;
+    let source = "memory:///wh/hive/ventas";
+    for at in 0..FILES {
+        let batch = simple(at * 100..at * 100 + 50);
+        let mut bytes = Vec::new();
+        let mut writer = ArrowWriter::try_new(&mut bytes, batch.schema(), None)?;
+        writer.write(&batch)?;
+        writer.close()?;
+        storage
+            .put(&format!("{source}/part-{at}.parquet"), bytes.into())
+            .await?;
+    }
+    let request = Register {
+        source: Some(source),
+        namespace: &["workspace", "db"],
+        name: "ventas",
+        partition: vec![],
+        adopt: false,
+        location: None,
+        check: false,
+        batch: BATCH,
+    };
+    let report = register(&main, &storage, &request).await?;
+    assert_eq!(report.registered, FILES as usize, "{report:?}");
+    let t = main.table(&["workspace", "db"], "ventas").await?;
+    let tasks: Vec<_> = Scan::new(&catalog, &t).plan().await?.try_collect().await?;
+    assert!(tasks.iter().all(|task| {
+        task.footer
+            .as_ref()
+            .is_some_and(|f| f.len() == task.footer_size as usize)
+    }));
+
+    let context = MetaLake::new(catalog.clone(), storage.clone()).await?.context()?;
+    let requests = async || -> Result<usize, Box<dyn std::error::Error>> {
+        store.take();
+        let rows = context
+            .sql("select s from db.ventas where k >= 210 and k < 220")
+            .await?
+            .collect()
+            .await?;
+        assert_eq!(rows.iter().map(RecordBatch::num_rows).sum::<usize>(), 10);
+        Ok(store.take())
+    };
+    let kept = requests().await?;
+
+    // As a table registered before: no footer of its files in the catalog.
+    let pool = Pool::new(&url(), 1)?;
+    pool.get()
+        .await?
+        .execute(&format!("delete from {schema}.file_footer"), &[])
+        .await?;
+    let without = requests().await?;
+    println!("registered: {kept} requests with the footers, {without} without");
+    assert!(without >= kept + FILES as usize, "{kept} with, {without} without");
+
+    let maintenance = catalog.maintenance();
+    assert_eq!(maintenance.footers(&t, &storage).await?, FILES as u64);
+    assert_eq!(requests().await?, kept);
     Ok(())
 }
 
