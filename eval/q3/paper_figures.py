@@ -40,7 +40,6 @@ def main(session: Path, out: Path) -> None:
     for ax, (curve, title, demand_key, headroom_key) in zip(axes, PANELS):
         demand, ceiling = result["demand"][demand_key], result["curves"][curve]["median"]
         ax.axvspan(demand, ceiling, color=BLUE, alpha=0.12, linewidth=0)
-        ax.axhline(result["slo_ms"], color=MUTED, linestyle="--", linewidth=0.5)
         ax.axvline(demand, color=MUTED, linewidth=0.7)
         ax.axvline(ceiling, color=BLUE, linewidth=0.7)
         for run in (v for (c, _), v in sorted(sweeps.items()) if c == curve):
@@ -61,11 +60,10 @@ def main(session: Path, out: Path) -> None:
     axes[0].set_ylabel("p99 latency")
     axes[1].set_xlabel("Offered load (operations/s)")
     handles = [plt.Line2D([], [], color=BLUE, linewidth=0.7, marker="o", markersize=1.8),
-               plt.Line2D([], [], color=MUTED, linewidth=0.7), plt.Line2D([], [], color=BLUE, linewidth=0.7),
-               plt.Line2D([], [], color=MUTED, linewidth=0.5, linestyle="--")]
-    labels = ["Run", "Fleet's peak demand", "Max. sustainable throughput", f"p99 limit, {result['slo_ms']} ms"]
-    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=5, handlelength=1.2,
-               columnspacing=0.8, handletextpad=0.3, bbox_to_anchor=(0.5, -0.02))
+               plt.Line2D([], [], color=MUTED, linewidth=0.7), plt.Line2D([], [], color=BLUE, linewidth=0.7)]
+    labels = ["Run", "Fleet's peak demand", "Max. sustainable throughput"]
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=5.5, handlelength=1.4,
+               columnspacing=1.2, handletextpad=0.4, bbox_to_anchor=(0.5, -0.02))
     fig.tight_layout(pad=0.2, w_pad=0.5, rect=(0, 0.085, 1, 1))
     fig.savefig(out / "q3-capacity.pdf")
 
