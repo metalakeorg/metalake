@@ -1,5 +1,6 @@
-"""Q5's figures as the paper prints them: half a column each, from a session's analysis (results/q5.json), nothing
-recomputed. The analyzer's own figures (analyze.py) are the session's record; these are their layout for print.
+"""Q5's figure as the paper prints it: the median commit latency of both systems at each number of tables, as grouped
+bars on a log scale, from a session's analysis (results/q5.json), nothing recomputed. The analyzer's own figures
+(analyze.py) are the session's record.
 
     python paper_figures.py results/<session>/results/q5.json <paper>/figures
 """
@@ -11,27 +12,18 @@ import sys
 from pathlib import Path
 
 import matplotlib
-import matplotlib.ticker
+import matplotlib.ticker as ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 
-SIZE = (1.62, 1.35)  # inches: half of PVLDB's 3.33-inch column, less the gap
+SIZE = (3.33, 1.6)  # inches: PVLDB's column
 plt.rcParams.update({
-    "font.size": 6, "axes.labelsize": 6, "xtick.labelsize": 5.5, "ytick.labelsize": 5.5, "legend.fontsize": 5,
-    "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "lines.linewidth": 0.8,
-    "lines.markersize": 2.5, "pdf.fonttype": 42,
+    "font.size": 6, "axes.labelsize": 6, "xtick.labelsize": 5.5, "ytick.labelsize": 5.5, "axes.linewidth": 0.5,
+    "ytick.major.width": 0.5, "pdf.fonttype": 42,
 })
-SYSTEMS = (("P", "Iceberg on Polaris", "^", "C0"), ("M", "MetaLake", "o", "C1"))
-
-
-def axes(ax, ylabel: str, ks: list[int]) -> None:
-    ax.set(xscale="log", yscale="log", xlabel="Tables per commit", ylabel=ylabel)
-    ax.set_xticks(ks, [f"{k:,}" for k in ks])
-    ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-    # Five decades in 1.35 inches pack the minor ticks into a solid band.
-    ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+# Each system: its key in the analysis, its name, its colour and the side of the group its bar takes.
+SYSTEMS = (("P", "Iceberg on Polaris", "C0", -1), ("M", "MetaLake", "C1", 1))
 
 
 def main(analysis: Path, out: Path) -> None:
@@ -40,41 +32,22 @@ def main(analysis: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     fig, ax = plt.subplots(figsize=SIZE)
-    for s, label, marker, color in SYSTEMS:
-        cells = [stats[f"{s}/{k}"] for k in ks]
-        ys = [c["median_ms"] for c in cells]
-        err = [[c["median_ms"] - c["median_ci"][0] for c in cells], [c["median_ci"][1] - c["median_ms"] for c in cells]]
-        ax.errorbar(ks, ys, yerr=err, marker=marker, color=color, capsize=1.5, elinewidth=0.5, label=label)
-        ax.plot(ks, [c["p99_ms"] for c in cells], "--", marker=marker, mfc="none", color=color, linewidth=0.6)
-    axes(ax, "Commit latency (ms)", ks)
-    ax.set_ylim(1, 1e6)
-    ax.legend(frameon=False, loc="upper left")
+    for system, label, color, side in SYSTEMS:
+        ax.bar([i + side * 0.17 for i in range(len(ks))], [stats[f"{system}/{k}"]["median_ms"] for k in ks], 0.3,
+               color=color, label=label, linewidth=0, zorder=2)
+    ax.set(yscale="log", ylim=(1, 2e5), xlabel="Number of tables per commit", ylabel="Commit latency (ms, log scale)")
+    ax.set_xticks(range(len(ks)), [f"{k:,}" for k in ks])
+    ax.tick_params(axis="x", length=0)
+    ax.set_yticks([1, 10, 100, 1e3, 1e4, 1e5])
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.yaxis.set_minor_locator(ticker.NullLocator())
+    ax.grid(axis="y", color="0.88", linewidth=0.4, zorder=0)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=5.5, handlelength=0.9,
+              handletextpad=0.4)
     fig.tight_layout(pad=0.2)
-    fig.savefig(out / "q5-latency.pdf")
-
-    # The analyzer's F2: each median split in two stacked parts, M beside P at each level.
-    fig, ax = plt.subplots(figsize=SIZE)
-    x = np.arange(len(ks))
-    systems = (
-        (-0.2, "M", "C1", (("MetaLake, PostgreSQL", lambda c: c["pg_exec_ms"]),
-                           ("MetaLake, client", lambda c: c["median_ms"] - c["pg_exec_ms"]))),
-        (0.2, "P", "C0", (("Polaris, client staging", lambda c: c["stage_ms"]),
-                          ("Polaris, request", lambda c: c["request_ms"]))),
-    )
-    for offset, s, color, parts in systems:
-        bottom = np.zeros(len(ks))
-        for i, (label, value) in enumerate(parts):
-            values = np.array([value(stats[f"{s}/{k}"]) for k in ks])
-            ax.bar(x + offset, values, 0.38, bottom=bottom, color=color, alpha=1.0 - 0.5 * i, linewidth=0,
-                   label=label)
-            bottom += values
-    ax.set(yscale="log", xlabel="Tables per commit", ylabel="Median latency (ms)")
-    ax.set_xticks(x, [f"{k:,}" for k in ks])
-    ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-    ax.set_ylim(1, 1e8)
-    ax.legend(frameon=False, loc="upper left", handlelength=1.2, handletextpad=0.4, labelspacing=0.3)
-    fig.tight_layout(pad=0.2)
-    fig.savefig(out / "q5-breakdown.pdf")
+    fig.savefig(out / "q5-commit-latency.pdf")
 
 
 if __name__ == "__main__":
