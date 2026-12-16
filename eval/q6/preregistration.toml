@@ -1,0 +1,199 @@
+# Pre-registration of experiment Q6. A draft: nothing here is frozen, and [open] lists what is left to settle.
+
+[meta]
+id = "q6"
+title = "Fault injection"
+question = "Under a realistic load, what does each fault of a client, a connection, the network, the catalog or the storage break, how far does it reach, and how long does the lake take to return to its steady state?"
+status = "draft"                      # draft | frozen
+registered = "2026-12-16"
+metalake = "open: see [open] client_recovery"
+harness_commit = ""
+frozen = ""
+
+# The method is chaos engineering's: a steady state, a hypothesis that it holds, an injected fault, a bounded blast
+# radius. The audit is TPC-H's durability test (clause 3.5): a ledger of acknowledged commits, kept outside the system.
+
+[[hypothesis]]
+id = "H1"
+name = "safety"
+claim = "No fault loses an acknowledged commit, applies a commit twice, or leaves one applied in part."
+measure = ["lost", "duplicated", "partial"]
+pass = "lost = duplicated = partial = 0 in every trial of every fault"
+refuted_by = "one such commit in any trial"
+rests_on = "CMT-3, a commit is one transaction; CMT-5, its idempotency key; for F4, the synchronous standby of RDS Multi-AZ"
+
+[[hypothesis]]
+id = "H2"
+name = "containment"
+claim = "A fault stays within its declared blast radius: every operation outside it keeps the steady state."
+measure = ["outside_served", "outside_p99_ms", "outside_errors"]
+pass = "for F1, F2, F3, F5, F6 and F7, in every trial, the operations outside the radius meet the steady-state rule over the fault's window"
+refuted_by = "a trial whose operations outside the radius break the rule"
+rests_on = "a commit is one statement, so a client that dies or is cut off holds no lock past it"
+
+[[hypothesis]]
+id = "H3"
+name = "resolution"
+claim = "Every commit in doubt is resolved by repeating it with its key, with no operator."
+measure = ["in_doubt", "unresolved", "resolution_s"]
+pass = "unresolved = 0 in every trial, and every resolution ends within 10 s of its client reaching the catalog again"
+refuted_by = "a commit still in doubt, or resolved later"
+
+[[hypothesis]]
+id = "H4"
+name = "failover"
+claim = "When the catalog fails over, plans and commits return to the steady state within 120 s, and the scans already planned finish."
+measure = ["recovery_s", "scans_failed"]
+pass = "in every trial of F4, recovery_s <= 120 and scans_failed = 0"
+refuted_by = "a later recovery, or a failed scan whose plan was answered before the injection"
+rests_on = "RDS documents 60 to 120 s for a Multi-AZ instance's failover; a planned scan reads only S3"
+
+[[hypothesis]]
+id = "H5"
+name = "cleanup"
+claim = "One collection after the intents expire deletes every object a dead writer left, and no object a commit took."
+measure = ["orphans_left", "live_deleted"]
+pass = "orphans_left = live_deleted = 0 in every trial of F5 and F7"
+refuted_by = "an orphan left, or a committed object missing"
+rests_on = "CMT-10 and RET-7, the intents; RET-9, a sweep repeated after a failure is harmless"
+
+[steady_state]
+rule = "over each 10 s window: served >= 99 % of offered, p99 <= 100 ms, no operation fails"   # Q3's ceiling rule
+baseline = "it holds for the 60 s before the injection; otherwise the trial is invalid"
+recovered = "the first window that meets it and is followed by 60 s that meet it"
+
+[design]
+seed = 20261216
+independent = "the fault"
+control = "trials with no fault, on the same timeline: what the rule reports when nothing is injected"
+
+[design.load]
+model = "open loop, Poisson arrivals, latency from the scheduled time, as Q3"
+plans = "274 per second, 8 processes: the pruned query of Q3 over one table of 10^6 files"
+commits = "133 per second, 32 writer processes: each commit appends one file to each of 2 of 1,000 tables, with a key of its own"
+uploads = "4 writer processes that write real Parquet files through MetaLake's writer, one commit per second each"
+scans = "1 process on a second host: DataFusion scans of 10 GB on S3, back to back"
+collection = "1 process: expire, sweep and orphans, once a minute"
+rates = "Redset's busiest minute, the whole fleet as one lake (eval/q3/demand.json): 0.28 of the plan ceiling, 0.14 of the commit ceiling Q3 measured"
+tables = "every writer draws from all 1,000 tables, so a lock left behind by one is met by the others"
+
+[[design.fault]]
+id = "F1"
+name = "writer killed"
+layer = "client"
+injection = "SIGKILL to one of the 32 writers at a random instant, every 2 s for 60 s; it restarts at once and repeats what its ledger holds in doubt"
+blast_radius = "the commits in flight of one writer at a time: 1/32 of the commit load"
+
+[[design.fault]]
+id = "F2"
+name = "connection terminated"
+layer = "connection"
+injection = "pg_terminate_backend on one backend running commit(), every second for 60 s"
+blast_radius = "one commit at a time"
+
+[[design.fault]]
+id = "F3"
+name = "answer lost"
+layer = "network"
+injection = "one writer's packets from PostgreSQL dropped for 60 s (nftables, in its own network namespace): commits are applied and their answers never arrive"
+blast_radius = "one writer, 1/32 of the commit load"
+
+[[design.fault]]
+id = "F4"
+name = "catalog failover"
+layer = "catalog"
+injection = "RDS reboot with forced failover: the primary is cut abruptly and the standby in the other zone takes over"
+blast_radius = "every plan and commit; no scan already planned"
+
+[[design.fault]]
+id = "F5"
+name = "writer killed before its commit"
+layer = "client, storage"
+injection = "SIGKILL to one of the 4 uploading writers after its upload ends and before its commit, every 5 s for 60 s"
+blast_radius = "the objects of one uncommitted write, never visible to a reader"
+
+[[design.fault]]
+id = "F6"
+name = "storage unreachable"
+layer = "storage"
+injection = "one uploading writer's packets to S3 dropped for 60 s"
+blast_radius = "that writer's uploads; no plan, no commit of another writer"
+
+[[design.fault]]
+id = "F7"
+name = "collector killed"
+layer = "maintenance"
+injection = "SIGKILL to the collector in the middle of a pass, then the next pass runs whole"
+blast_radius = "none for readers and writers; garbage waits one more pass"
+
+[procedure]
+trial = "a fresh catalog schema of 1,000 tables; 60 s to settle, 60 s of baseline, the injection, then 120 s; F4 waits for recovery, up to 15 min"
+trials = { control = 5, F1 = 10, F2 = 10, F3 = 10, F5 = 10, F6 = 10, F7 = 10, F4 = 6 }
+order = "control, F1 to F3 and F5 to F7 shuffled with the seed; F4 last, since each failover moves the primary to the other zone; an even count ends it where it began"
+audit = "the load stops, every commit in doubt is repeated with its key, and the ledger is compared with the catalog, key by key and table by table; then the schema is dropped"
+intent_ttl_s = 120                    # the writer's, shortened from its default so that a trial sees its orphans expire
+
+[containment]
+testbed = "its own VPC, instance and bucket prefix, destroyed at the end; nothing else lives there"
+watchdog = "every injection has an end time, and a process apart from the injector undoes it 5 s after"
+stop = [
+  "a violation of H1: the session stops and keeps the schema and the ledgers for inspection",
+  "the steady state not back 5 min after a fault's end (F4: 15 min): the trial ends, and the session goes on only if the next baseline holds",
+]
+
+[measures]
+lost = "commits acknowledged in the ledger and absent from the catalog"
+duplicated = "keys whose files are visible more than once"
+partial = "commits visible in one of their 2 tables only"
+in_doubt = "commits sent whose writer got no answer, or an error that does not say the outcome"
+unresolved = "commits in doubt that the repeat with the key did not settle"
+resolution_s = "from the client reaching the catalog again to the repeat's answer"
+outside = "served rate, p99 and errors of the operations outside the fault's radius, per window"
+inside = "the same, inside it: what the fault costs those it reaches"
+recovery_s = "from the injection to the start of the first recovered window"
+scans_failed = "scans planned before the injection that ended in error"
+orphans_left = "objects under the trial's prefix that no row refers to, by listing S3 after the collection"
+live_deleted = "objects a visible row refers to that S3 does not hold"
+
+[outputs]
+ledger = "one JSON line before each commit is sent and one after its answer: key, tables, process, scheduled, sent and answered times, outcome, sequence, SQLSTATE"
+operations = "per process and second: offered, served, failed by error, and an HDR histogram of latency"
+injections = "each injection: fault, target, planned and actual start and end, and how it was confirmed"
+catalog = "every second, outside the load's role: pg_stat_activity by state and wait, locks held and their age, pg_stat_database"
+instance = "RDS events, Enhanced Monitoring at 1 s, the PostgreSQL log"
+audit = "per trial: the counts of every measure and every offending key"
+environment = "versions, parameters, instance types, zones before and after each failover, image SHA-256"
+kept = "raw logs compressed in the results bucket; the audits, summaries and figures in git"
+
+[validity]
+invalid_trial = "the baseline breaks the steady-state rule; an injection is not confirmed; or the generator issues over 1 % of its arrivals 1 ms late. It is repeated once, then reported"
+harness_check = "before the session, a ledger altered by hand (a lost, a doubled and a partial commit) must fail the audit"
+exclusions = "none beyond invalid trials"
+
+[analysis]
+safety = "counts, with the number of commits acknowledged, of commits in doubt and of injections behind them: zero found is not zero possible"
+recovery = "each trial's value, the median and the range; six trials carry no interval"
+figures = [
+  "F1: served plans and commits per second against time around a failover, every trial drawn, the injection at 0",
+  "T1: one row per fault: layer, declared radius, injections, commits in doubt, lost, duplicated, partial, p99 outside the radius, recovery",
+]
+
+[environment]
+region = "us-east-1, zones a and b"
+load_host = "EC2 i3.2xlarge"
+scan_host = "EC2 i3.2xlarge, the testbed's service host"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Multi-AZ instance: one synchronous standby that serves no reads"
+testbed = "eval/infra/testbed, with a multi_az variable to add"
+
+[scope]
+out = [
+  "the loss of the catalog with its standby, and its restore from a backup: another experiment",
+  "a region's loss, and corruption of the database's storage",
+  "Byzantine clients that call the protocol with false files",
+  "serializability under contention, checked with Elle",
+  "other systems: the faults and their radius are MetaLake's own",
+]
+
+[open]
+client_recovery = "The SDK does not recover by itself today. Checked on 0.10.0, whose error and retry code 0.10.2 keeps: a backend terminated during a commit answers 57P01, which classify() reads as Postgres, not Unknown, so commit() does not repeat it even with a key, and the caller is not told that the outcome is in doubt. It also opens connections with no connect timeout, no TCP user timeout and keepalives at 2 h, so F3 may leave a commit waiting for long. Fix it and register the release, or measure it as it is with the retries in the harness."
+thresholds = "10 s for H3 and 120 s for H4 are to be confirmed by a short trial of each fault before the freeze"
