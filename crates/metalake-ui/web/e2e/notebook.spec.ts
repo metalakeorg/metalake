@@ -61,7 +61,9 @@ test("the notebook's ref: chosen in it, where its cells write, and applied again
   await frame.locator('[data-command="launcher:create"]').first().click({ timeout: 120_000 });
   await frame.locator('.jp-LauncherCard[data-category="Notebook"]:visible').click();
   // The one in front, by its toolbar: JupyterLab 4.7 keeps the panels behind in the layout, and hides what they hold.
-  const notebook = frame.locator(".jp-NotebookPanel").filter({ has: frame.locator(".jp-NotebookPanel-toolbar:visible") });
+  const notebook = frame
+    .locator(".jp-NotebookPanel")
+    .filter({ has: frame.locator(".jp-NotebookPanel-toolbar:visible") });
   const kernel = frame.locator('.jp-StatusBar-TextItem[title^="Change kernel"]');
   await expect(kernel).toHaveText("MetaLake | Idle", { timeout: 90_000 });
   /** Runs `code` in the notebook's last cell, and answers its output. */
