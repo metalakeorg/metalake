@@ -3,6 +3,31 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
+## 0.15.0
+
+Not released yet.
+
+### Catalog
+
+- **Retry the connection to PostgreSQL for up to 3 minutes.** Queries and commits sent during a restart or a failover wait for it. Was: `POSTGRES_CONNECT_FAILED` at once
+- **Rerun a catalog read whose connection drops.** Was: `POSTGRES_CONNECTION_LOST`
+- **Resend a commit with `idempotent=` whose connection drops, for up to 3 minutes.** It applies once. Was: 3 tries with no pause
+- **Close a connection to PostgreSQL that stops responding after 25 s.** Was 2 hours
+- **Time out a new connection to PostgreSQL.** 5 s for TCP, 30 s for login. Was: no limit
+
+### Iceberg
+
+- **The REST service retries the connection to PostgreSQL for up to 30 s.** Was: an error at once
+
+### Rust API
+
+- **`CatalogConfig::recovery` sets the wait.** 3 minutes by default; a struct literal needs the new field
+- **`metalake_pg::Pool::get_within` waits for a connection**
+
+### Fixes
+
+- **A commit sent and never answered stays `POSTGRES_CONNECTION_LOST`.** Could end as `POSTGRES_CONNECT_FAILED`, as if never sent
+
 ## 0.14.0
 
 Released on 2026-12-15.
