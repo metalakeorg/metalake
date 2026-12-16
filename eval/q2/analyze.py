@@ -6,6 +6,9 @@ writes `results/q2.json` (every statistic, every ratio and the three verdicts), 
 and the figures F1 and F2 as PDF and PNG. Only measured, valid runs count; when a cell was measured again by a resumed
 session, its last valid run counts. A cell with fewer valid runs than the pre-registration's is reported incomplete.
 The statistics are Q1's, cloned: Q1's analyzer stays as it analyzed Q1.
+
+`network_ratios` was added after the run and is in no hypothesis: the pre-registration's ratio, over a run's bytes on
+the network (S3's and PostgreSQL's, both directions) in place of its time.
 """
 
 from __future__ import annotations
@@ -100,7 +103,7 @@ def analyze(prereg: dict, header: dict, cells: dict) -> dict:
     incomplete = sorted(key(c, s, q) for c in CASES for s in sizes for q in queries
                         if len(cells.get((c, s, q), [])) < runs)
 
-    ratios = {}
+    ratios, network_ratios = {}, {}
     for query in queries:
         for size in sizes:
             d, m = cells.get(("D", size, query), []), cells.get(("M", size, query), [])
@@ -110,6 +113,12 @@ def analyze(prereg: dict, header: dict, cells: dict) -> dict:
                 low, high = bootstrap_ratio(m_ms, d_ms, seed)
                 ratios[f"{size}/{query}"] = {"ratio": float(np.median(d_ms) / np.median(m_ms)), "low": low,
                                              "high": high}
+                if all(r.get("s3_bytes") is not None and r.get("pg_bytes") is not None for r in d + m):
+                    d_net = [r["s3_bytes"] + r["pg_bytes"] for r in d]
+                    m_net = [r["s3_bytes"] + r["pg_bytes"] for r in m]
+                    low, high = bootstrap_ratio(m_net, d_net, seed)
+                    network_ratios[f"{size}/{query}"] = {"ratio": float(np.median(d_net) / np.median(m_net)),
+                                                         "low": low, "high": high}
 
     m_growth = growth(stats, "M", sizes, "pruned", "t_plan_ms")
     m_rows = sorted({r["pg_rows"] for s in sizes for r in cells.get(("M", s, "pruned"), [])})
@@ -134,7 +143,8 @@ def analyze(prereg: dict, header: dict, cells: dict) -> dict:
     return {"session": header["session"], "preregistration_sha256": header["preregistration_sha256"],
             "environment": header["environment"], "counted": header.get("counted"), "sizes": sizes,
             "queries": queries, "runs": runs, "incomplete": incomplete, "control": control,
-            "statistics": stats, "ratios": ratios, "verdicts": {"H1": h1, "H2": h2, "H3": h3}}
+            "statistics": stats, "ratios": ratios, "network_ratios": network_ratios,
+            "verdicts": {"H1": h1, "H2": h2, "H3": h3}}
 
 
 def fmt(cell: dict | None, digits: int = 1) -> str:
@@ -143,23 +153,27 @@ def fmt(cell: dict | None, digits: int = 1) -> str:
     return f"{cell['median']:,.{digits}f} [{cell['low']:,.{digits}f}, {cell['high']:,.{digits}f}]"
 
 
+def fmt_ratio(r: dict | None) -> str:
+    return f"{r['ratio']:,.2f} [{r['low']:,.2f}, {r['high']:,.2f}]" if r else ""
+
+
 def table(result: dict) -> str:
     lines = []
     for query in result["queries"]:
         lines += [f"### Query {query}", "",
                   "| Case | Files | t_plan ms (median [CI]) | t_open ms | S3 requests | S3 bytes | PG calls | PG rows "
-                  "| PG bytes | D/M (95 % CI) |",
-                  "|---|---|---|---|---|---|---|---|---|---|"]
+                  "| PG bytes | D/M (95 % CI) | Network D/M (95 % CI) |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|"]
         for case in CASES:
             for size in result["sizes"]:
                 s = result["statistics"].get(key(case, size, query))
                 if not s:
                     continue
-                r = result["ratios"].get(f"{size}/{query}") if case == "D" else None
-                ratio = f"{r['ratio']:.2f} [{r['low']:.2f}, {r['high']:.2f}]" if r else ""
+                ratio, network = (fmt_ratio(result[name].get(f"{size}/{query}")) if case == "D" else ""
+                                  for name in ("ratios", "network_ratios"))
                 lines.append(f"| {case} | {size:,} | {fmt(s['t_plan_ms'])} | {fmt(s['t_open_ms'])} | "
                              f"{fmt(s['store_requests'], 0)} | {fmt(s['store_bytes'], 0)} | {fmt(s['pg_calls'], 0)} | "
-                             f"{fmt(s['pg_rows'], 0)} | {fmt(s['pg_bytes'], 0)} | {ratio} |")
+                             f"{fmt(s['pg_rows'], 0)} | {fmt(s['pg_bytes'], 0)} | {ratio} | {network} |")
         lines.append("")
     for name, v in result["verdicts"].items():
         lines.append(f"- **{name}**: {'pass' if v['pass'] else 'fail'} — "

@@ -31,10 +31,11 @@ def log(tmp_path: Path, *, m_ms=lambda n: 100.0, d_ms=lambda n: 20 + n / 10_000,
                 rows.append(common | {"case": "D", "t_plan_ns": d_ms(size) * jitter * 1e6,
                                       "t_open_ns": d_ms(size) / 2 * 1e6, "store_requests": 13,
                                       "store_bytes": d_bytes(size), "pg_calls": 0, "pg_rows": 0, "pg_exec_ms": 0.0,
-                                      "pg_bytes": 0})
+                                      "pg_bytes": 0, "s3_bytes": d_bytes(size)})
                 rows.append(common | {"case": "M", "t_plan_ns": m_ms(size) * jitter * 1e6, "t_open_ns": 50e6,
                                       "store_requests": 0, "store_bytes": 0, "pg_calls": 11,
-                                      "pg_rows": m_rows(size), "pg_exec_ms": 2.0, "pg_bytes": 30_000})
+                                      "pg_rows": m_rows(size), "pg_exec_ms": 2.0, "pg_bytes": 30_000,
+                                      "s3_bytes": 0})
     # A warm-up and an invalid run, which never count.
     rows.append({"kind": "run", "warmup": True, "valid": True, "case": "M", "size": 1000, "query": "pruned", "rep": 0,
                  "t_plan_ns": 9e12})
@@ -85,6 +86,12 @@ def test_h2_fails_when_delta_grows_less_than_tenfold(tmp_path):
 def test_h3_fails_when_delta_plans_faster_at_the_largest_size(tmp_path):
     result = run(tmp_path, log(tmp_path, m_ms=lambda n: 2000.0))
     assert not result["verdicts"]["H3"]["pass"] and result["verdicts"]["H3"]["ratio"] < 1
+
+
+def test_network_ratio_is_delta_s_bytes_over_metalake_s(tmp_path):
+    result = run(tmp_path, log(tmp_path))
+    assert result["network_ratios"]["10000000/pruned"] == pytest.approx(
+        {"ratio": 250 * 10**7 / 30_000, "low": 250 * 10**7 / 30_000, "high": 250 * 10**7 / 30_000})
 
 
 def test_a_cell_short_of_runs_is_incomplete(tmp_path):
