@@ -15,6 +15,7 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
+use crate::recovery::repeat;
 use crate::{Catalog, Error, Result};
 
 /// The catalog's state, as far as telling that it changed needs: its latest commit's sequence, which a commit, a merge
@@ -40,7 +41,7 @@ pub struct Watch {
 impl Catalog {
     /// The catalog's mark now.
     pub async fn mark(&self) -> Result<Mark> {
-        let (seq, recent, deleted) = self.protocol().mark(&self.session().await?).await?;
+        let (seq, recent, deleted) = repeat!(self, session => self.protocol().mark(&session).await)?;
         Ok(Mark { seq, recent, deleted })
     }
 

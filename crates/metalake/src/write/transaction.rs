@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::catalog::Ref;
 use crate::error::{Error, Result};
 use crate::partition::Transform;
+use crate::recovery::{lost, repeat};
 use crate::scan::Scan;
 use crate::schema::{spec_fields, spec_fields_keeping_ids};
 use crate::storage::Storage;
@@ -20,7 +21,7 @@ use crate::vectors::Deletes;
 use crate::write::alter::{self, TableChange};
 use crate::write::delete::{self, TableDeletes};
 
-/// How many times a commit is tried when the attempt may be repeated.
+/// How many times a commit is tried that Postgres could not serialize, or whose vectors changed under it.
 pub(crate) const ATTEMPTS: usize = 3;
 
 /// What a commit did.
@@ -290,10 +291,7 @@ impl Transaction {
         let catalog = self.on.catalog().clone();
         let definition = alter::definition(table, changes, |kind| {
             let catalog = catalog.clone();
-            async move {
-                let session = catalog.session().await?;
-                catalog.protocol().next_id(&session, table.id(), kind).await
-            }
+            async move { repeat!(catalog, session => catalog.protocol().next_id(&session, table.id(), kind).await) }
         })
         .await?;
         let Value::Object(definition) = definition else {
@@ -376,9 +374,10 @@ impl Transaction {
     }
 
     /// Commits, in one call. A failure Postgres had in serializing it is repeated; so is a lost connection when the
-    /// transaction has an idempotency key, which makes the repeat answer what the first attempt did. Without a key,
-    /// a lost connection is an error whose kind says the outcome is unknown. A delete whose file's vector changed
-    /// under it is taken again over the new vector and retried (DV-4).
+    /// transaction has an idempotency key, which makes the repeat answer what the first attempt did, for as long as
+    /// [`CatalogConfig::recovery`](crate::CatalogConfig) says. Without a key, a lost connection is an error whose kind
+    /// says the outcome is unknown. A delete whose file's vector changed under it is taken again over the new vector
+    /// and retried (DV-4).
     pub async fn commit(self) -> Result<Outcome> {
         self.on.committable()?;
         let (app_id, app_version) = self.app.clone().unzip();
@@ -400,9 +399,9 @@ impl Transaction {
             summaries: (!self.summaries.is_empty()).then_some(Value::Object(self.summaries)),
         };
         let catalog = self.on.catalog();
-        let (mut attempt, mut rebase) = (0, false);
+        let (mut attempt, mut rebase, mut window) = (1, false, catalog.window());
+        let mut in_doubt = None;
         loop {
-            attempt += 1;
             if !self.deletes.is_empty() {
                 call.vectors.clear();
                 for d in &self.deletes {
@@ -410,11 +409,18 @@ impl Transaction {
                     call.vectors.extend(d.vectors(catalog, at, &call.files).await?);
                 }
             }
-            let result = async { catalog.protocol().commit(&catalog.pg_session().await?, &call).await }.await;
+            let session = match catalog.session_within(&window).await {
+                Ok(session) => session,
+                // Nothing of this try was sent, but an earlier one was, and may have taken effect.
+                Err(e) => return Err(in_doubt.unwrap_or(e)),
+            };
+            let result = catalog.protocol().commit(&session, &call).await;
+            drop(session);
             match result {
                 Ok(r) if r.applied => return Ok(Outcome::Committed(r.commit_seq)),
                 Ok(r) => return Ok(Outcome::AlreadyApplied(r.commit_seq)),
-                Err(e) if attempt < ATTEMPTS && repeatable(&e, call.app_id.is_some()) => continue,
+                Err(e) if attempt < ATTEMPTS && unserialized(&e) => attempt += 1,
+                Err(e) if call.app_id.is_some() && lost(&e) && window.again().await => in_doubt = Some(e),
                 // A delete commutes with another. An update does not: its new rows would stand for a row that the commit
                 // it lost to has deleted or changed, so that row would come back, or twice.
                 Err(e)
@@ -423,7 +429,7 @@ impl Transaction {
                         && call.files.is_empty()
                         && delete::rebases(&e) =>
                 {
-                    rebase = true
+                    (attempt, rebase) = (attempt + 1, true)
                 }
                 Err(e) => return Err(e),
             }
@@ -431,11 +437,10 @@ impl Transaction {
     }
 }
 
-/// Whether a commit that failed with `kind` may be tried again (ADR 0003 §3.6).
-pub(crate) fn repeatable(e: &Error, idempotent: bool) -> bool {
-    // Postgres's own serialization failure, not a refusal the protocol raised with its rule (CMT-7, DV-4): the same
-    // call may be repeated. A lost connection only for a write that is idempotent.
-    (e.is("POSTGRES_SERIALIZATION_FAILED") && e.rule().is_none()) || (idempotent && e.is("POSTGRES_CONNECTION_LOST"))
+/// Whether Postgres itself failed to serialize a commit, which may then be tried again (ADR 0003 §3.6): not a refusal
+/// the protocol raised with its rule (CMT-7, DV-4).
+pub(crate) fn unserialized(e: &Error) -> bool {
+    e.is("POSTGRES_SERIALIZATION_FAILED") && e.rule().is_none()
 }
 
 #[cfg(test)]
@@ -443,20 +448,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn repeatable_conditions() {
-        use metalake_errors::{Cause, PostgresConnectionLost, PostgresError, PostgresSerializationFailed};
+    fn unserialized_conditions() {
+        use metalake_errors::{Cause, PostgresConnectionLost, PostgresSerializationFailed};
         use metalake_errors_transport::generado::concept::Concept;
         use metalake_errors_transport::report::FrameKind;
         let serialization = Error::new(PostgresSerializationFailed::new("40001", Cause::foreign("x")));
-        assert!(repeatable(&serialization, false));
+        assert!(unserialized(&serialization) && !lost(&serialization));
         // A refusal of the protocol carries its rule as the wire says it, a RULE frame.
         let refused = Error::new(PostgresSerializationFailed::new("40001", Cause::foreign("x")))
             .attach(FrameKind::object(Concept::Rule, "DV-4"));
-        assert!(!repeatable(&refused, true));
-        let lost = Error::new(PostgresConnectionLost::new(Cause::foreign("x")));
-        assert!(repeatable(&lost, true));
-        assert!(!repeatable(&lost, false));
-        let other = Error::new(PostgresError::new("22023", Cause::foreign("x")));
-        assert!(!repeatable(&other, true));
+        assert!(!unserialized(&refused) && !lost(&refused));
+        let cut = Error::new(PostgresConnectionLost::new(Cause::foreign("x")));
+        assert!(lost(&cut) && !unserialized(&cut));
     }
 }

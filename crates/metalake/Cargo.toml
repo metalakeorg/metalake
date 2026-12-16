@@ -46,4 +46,4 @@ sha2 = { version = "0.11", optional = true }
 [dev-dependencies]
 async-trait = "0.1"
 postcard.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util", "net"] }

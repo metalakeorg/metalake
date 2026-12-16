@@ -32,6 +32,7 @@ use uuid::Uuid;
 use crate::catalog::Catalog;
 use crate::error::{Error, Result};
 use crate::partition::{Scalar, Transform};
+use crate::recovery::repeat;
 use crate::schema::{self, FIELD_ID};
 use crate::stats::{self, FileFacts};
 use crate::storage::Storage;
@@ -199,8 +200,8 @@ impl TableWriter {
                 let file_id = match open.file_id {
                     Some(id) => id,
                     None => {
-                        let session = self.catalog.session().await?;
-                        let id = self.catalog.protocol().next_file_id(&session).await?;
+                        let p = self.catalog.protocol();
+                        let id = repeat!(self.catalog, session => p.next_file_id(&session).await)?;
                         *open.file_id.insert(id)
                     }
                 };
@@ -457,19 +458,10 @@ impl AsyncFileWriter for Spill {
             }
             if matches!(self.state, State::Inline) {
                 let p = self.catalog.protocol();
-                let session = self
-                    .catalog
-                    .session()
-                    .await
-                    .map_err(metalake_errors_transport::codec::parquet::tunnel)?;
-                p.register_intents(
-                    &session,
-                    self.ref_id,
-                    self.table_id,
-                    std::slice::from_ref(&self.path),
-                    self.ttl,
-                )
-                .await
+                let paths = std::slice::from_ref(&self.path);
+                repeat!(self.catalog, session => {
+                    p.register_intents(&session, self.ref_id, self.table_id, paths, self.ttl).await
+                })
                 .map_err(metalake_errors_transport::codec::parquet::tunnel)?;
                 let location = self
                     .storage

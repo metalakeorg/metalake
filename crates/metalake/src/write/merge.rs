@@ -14,11 +14,12 @@ use uuid::Uuid;
 
 use crate::catalog::{Catalog, Ref};
 use crate::error::{Error, Result};
+use crate::recovery::repeat;
 use crate::scan::{self, TaskVector};
 use crate::storage::Storage;
 use crate::table::Table;
 use crate::write::delete;
-use crate::write::transaction::{ATTEMPTS, repeatable};
+use crate::write::transaction::{ATTEMPTS, unserialized};
 
 /// What a merge would do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,11 +98,11 @@ impl Merge {
         let catalog = self.branch.catalog();
         let p = catalog.protocol();
         let mut call = self.call();
-        let mut report = parse(p.merge_report(&catalog.session().await?, &call).await?);
+        let mut report = parse(repeat!(catalog, session => p.merge_report(&session, &call).await)?);
         if matches!(&report, MergeReport::Refused { rule: Some(r), .. } if r == "MRG-5") {
             call.vectors = self.unions(false).await?;
             if !call.vectors.is_empty() {
-                report = parse(p.merge_report(&catalog.session().await?, &call).await?);
+                report = parse(repeat!(catalog, session => p.merge_report(&session, &call).await)?);
             }
         }
         Ok(report)
@@ -115,10 +116,10 @@ impl Merge {
         let mut attempt = 0;
         loop {
             attempt += 1;
-            let result = async { catalog.protocol().merge(&catalog.pg_session().await?, &call).await }.await;
+            let result = async { catalog.protocol().merge(&catalog.session().await?, &call).await }.await;
             match result {
                 Ok(merged) => return Ok(merged.map(|r| r.commit_seq)),
-                Err(e) if attempt < ATTEMPTS && repeatable(&e, false) => continue,
+                Err(e) if attempt < ATTEMPTS && unserialized(&e) => continue,
                 Err(e) if attempt < ATTEMPTS && e.rule() == Some("MRG-5") => {
                     call.vectors = self.unions(true).await?;
                     if call.vectors.is_empty() {
@@ -137,7 +138,7 @@ impl Merge {
             return Ok(Vec::new());
         };
         let catalog = self.branch.catalog();
-        let rows = catalog.protocol().refs(&catalog.session().await?).await?;
+        let rows = catalog.describe_refs().await?;
         let row = rows.iter().find(|r| r.ref_id == self.branch.id());
         let (Some(parent), Some(fork)) = (row.and_then(|r| r.parent.clone()), row.and_then(|r| r.fork_seq)) else {
             return Ok(Vec::new());
@@ -195,14 +196,10 @@ async fn union_of(
 }
 
 async fn files(catalog: &Catalog, ref_id: i32, table: &Table, at: Option<i64>) -> Result<BTreeMap<i64, PlannedFile>> {
-    let session = catalog.session().await?;
-    catalog
-        .protocol()
-        .plan(&session, ref_id, table.id(), at, &[])
-        .await?
-        .map_ok(|f| (f.file_id, f))
-        .try_collect()
-        .await
+    repeat!(catalog, session => {
+        let files = catalog.protocol().plan(&session, ref_id, table.id(), at, &[]).await?;
+        files.map_ok(|f| (f.file_id, f)).try_collect().await
+    })
 }
 
 fn parse(report: Value) -> MergeReport {

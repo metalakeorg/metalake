@@ -25,6 +25,7 @@ mod maintain;
 pub mod mapping;
 pub mod partition;
 pub mod path;
+mod recovery;
 pub mod register;
 mod scan;
 pub mod schema;

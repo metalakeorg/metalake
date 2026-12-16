@@ -40,6 +40,9 @@ pub struct State {
     sessions: Arc<Mutex<HashMap<String, String>>>,
 }
 
+/// How long a request waits for a Postgres that went away: less than its client waits for the answer.
+const RECOVERY: Duration = Duration::from_secs(30);
+
 impl State {
     /// Reaches the catalog of `schema` in `postgres`, and refuses one whose versions it does not speak.
     pub async fn connect(postgres: &str, schema: &str) -> Result<Self> {
@@ -49,7 +52,8 @@ impl State {
     /// The same, signing in as `auth` says: with a cloud's token for the server's own identity, it reaches the catalog
     /// as the client that runs it does.
     pub async fn connect_with(postgres: &str, schema: &str, auth: Auth) -> Result<Self> {
-        let catalog = Catalog::connect(CatalogConfig::new(postgres, schema).auth(auth)).await?;
+        let config = CatalogConfig::new(postgres, schema).auth(auth).recovery(RECOVERY);
+        let catalog = Catalog::connect(config).await?;
         let main = catalog.branch("main").await?;
         let keeper = catalog.clone();
         let footers = Footers::start(QUEUE, move |job: Job| {

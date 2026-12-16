@@ -6,11 +6,15 @@
 //! a password when a connection opens and never again, so a connection outlives the password it opened with, and a
 //! new one is opened with a fresh one.
 
+use std::error::Error as _;
 use std::fmt;
+use std::io;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use deadpool_postgres::{ClientWrapper, Connect, Hook, HookError, Manager, ManagerConfig, RecyclingMethod, Runtime};
+use deadpool_postgres::{
+    ClientWrapper, Connect, Hook, HookError, Manager, ManagerConfig, PoolError, RecyclingMethod, Runtime, TimeoutType,
+};
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
 use metalake_errors::{
@@ -20,12 +24,26 @@ use tokio::sync::{Mutex, mpsc};
 use tokio_postgres::{AsyncMessage, Client};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-use crate::{Error, Result, tls};
+use crate::{Error, Result, Window, tls};
 
 /// How long a caller waits for a connection when all are taken.
 const WAIT: Duration = Duration::from_secs(60);
 /// How long before a password expires a new one is asked for, so that none expires while a connection opens with it.
 const MARGIN: Duration = Duration::from_secs(60);
+
+/// How long a connection may take to reach an address, and then to open: a server that resumes from a pause takes
+/// seconds to let a session in.
+const CONNECT: Duration = Duration::from_secs(5);
+const OPEN: Duration = Duration::from_secs(30);
+/// How long what was sent may go without the network acknowledging it, on Linux alone.
+const UNACKNOWLEDGED: Duration = Duration::from_secs(15);
+/// When a silent connection is probed, how often, and how many probes it may miss: it is lost 25 s after its server
+/// went without a word. A server that works for long answers the probes, so that no statement has a time limit.
+const PROBE_AFTER: Duration = Duration::from_secs(10);
+const PROBE_EVERY: Duration = Duration::from_secs(5);
+const PROBES: u32 = 3;
+/// When the driver probes a connection whose string does not say.
+const DRIVER_PROBE_AFTER: Duration = Duration::from_secs(2 * 60 * 60);
 
 /// What each connection runs once opened. The catalog's statements take milliseconds through indexes; Postgres judges
 /// them by costs its estimates of set-returning functions inflate, and would compile them to machine code, hundreds of
@@ -155,6 +173,51 @@ impl Target {
     }
 }
 
+/// `config`, noticing a server that went silent: what the connection string says of its timeouts stays.
+fn noticing_silence(mut config: tokio_postgres::Config) -> tokio_postgres::Config {
+    if config.get_connect_timeout().is_none() {
+        config.connect_timeout(CONNECT);
+    }
+    if config.get_tcp_user_timeout().is_none() {
+        config.tcp_user_timeout(UNACKNOWLEDGED);
+    }
+    if config.get_keepalives_idle() == DRIVER_PROBE_AFTER {
+        config.keepalives_idle(PROBE_AFTER);
+    }
+    if config.get_keepalives_interval().is_none() {
+        config.keepalives_interval(PROBE_EVERY);
+    }
+    if config.get_keepalives_retries().is_none() {
+        config.keepalives_retries(PROBES);
+    }
+    config
+}
+
+/// Whether a connection that did not open may open later, with nothing changed: its server is down, starting or full,
+/// or the network is. A password refused or a database that is not there will be so again.
+fn passes(e: &PoolError) -> bool {
+    let e = match e {
+        PoolError::Timeout(TimeoutType::Create) => return true,
+        PoolError::Backend(e) | PoolError::PostCreateHook(HookError::Backend(e)) => e,
+        _ => return false,
+    };
+    if let Some(code) = e.code() {
+        return code.code().starts_with("08") || matches!(code.code(), "57P01" | "57P02" | "57P03" | "53300");
+    }
+    if e.is_closed() {
+        return true;
+    }
+    let mut cause = e.source();
+    while let Some(e) = cause {
+        if let Some(e) = e.downcast_ref::<io::Error>() {
+            // What rustls says of a certificate it refuses.
+            return e.kind() != io::ErrorKind::InvalidData;
+        }
+        cause = e.source();
+    }
+    false
+}
+
 /// How a connection of one's own opens: as the pool's do.
 struct Opener {
     config: tokio_postgres::Config,
@@ -190,6 +253,8 @@ impl Pool {
             .driver_string(&rest)
             .parse()
             .map_err(|e: tokio_postgres::Error| Error::new(PostgresConnectionStringParseFailed::new(Cause::of(e))))?;
+        let config = noticing_silence(config);
+        let open = OPEN.max(config.get_connect_timeout().copied().unwrap_or_default());
         let settings = ManagerConfig {
             recycling_method: RecyclingMethod::Fast,
         };
@@ -220,6 +285,7 @@ impl Pool {
                 Box::pin(async move { client.batch_execute(NO_JIT).await.map_err(HookError::Backend) })
             }))
             .wait_timeout(Some(wait))
+            .create_timeout(Some(open))
             .build()
             .map_err(|e| Error::new(PostgresConnectFailed::new(Cause::of(e))))?;
         Ok(Self(pool, wait, fresh, opener))
@@ -271,16 +337,31 @@ impl Pool {
     /// With a credential, its password is made fresh first, for a connection this may open. When the credential fails,
     /// an open connection is still given, as it signed in already; only one that must open says why it cannot.
     pub async fn get(&self) -> Result<PooledSession> {
-        let unrefreshed = match &self.2 {
-            Some(fresh) => fresh.password().await.err(),
-            None => None,
-        };
-        self.0.get().await.map_err(|e| match (e, unrefreshed) {
-            (deadpool_postgres::PoolError::Backend(_), Some(credential)) => credential.attach(
-                metalake_errors_transport::report::FrameKind::operation("the catalog's credential"),
-            ),
-            (e, _) => self.failure(e),
-        })
+        self.get_within(Duration::ZERO).await
+    }
+
+    /// The same, opening it again for as long as `window` while its server is down, starting or full, as while a
+    /// managed Postgres fails over. Nothing is sent before a connection opens, so that any call may wait so.
+    pub async fn get_within(&self, window: Duration) -> Result<PooledSession> {
+        let mut window = Window::new(window);
+        loop {
+            let unrefreshed = match &self.2 {
+                Some(fresh) => fresh.password().await.err(),
+                None => None,
+            };
+            match (self.0.get().await, unrefreshed) {
+                (Ok(session), _) => return Ok(session),
+                (Err(PoolError::Backend(_)), Some(credential)) => {
+                    return Err(
+                        credential.attach(metalake_errors_transport::report::FrameKind::operation(
+                            "the catalog's credential",
+                        )),
+                    );
+                }
+                (Err(e), _) if passes(&e) && window.wait().await => {}
+                (Err(e), _) => return Err(self.failure(e)),
+            }
+        }
     }
 
     /// The Postgres the pool connects to, as an error names it: its user, first host and port, and database; never a
@@ -299,13 +380,13 @@ impl Pool {
         format!("postgres://{user}{host}:{port}/{database}")
     }
 
-    fn failure(&self, e: deadpool_postgres::PoolError) -> Error {
+    fn failure(&self, e: PoolError) -> Error {
         match e {
             // Postgres's own answer (a password refused) is its condition; any other failure here is the connection
             // not opening (TLS, the network), with all it says of why.
-            deadpool_postgres::PoolError::Backend(e) if e.as_db_error().is_some() => crate::entrada::postgres(e),
-            deadpool_postgres::PoolError::Backend(e) => Error::new(PostgresConnectFailed::new(Cause::of_chain(e))),
-            deadpool_postgres::PoolError::Timeout(_) => {
+            PoolError::Backend(e) if e.as_db_error().is_some() => crate::entrada::postgres(e),
+            PoolError::Backend(e) => Error::new(PostgresConnectFailed::new(Cause::of_chain(e))),
+            PoolError::Timeout(TimeoutType::Wait) => {
                 let size = self.0.status().max_size;
                 Error::new(PostgresPoolTimeout::new(
                     self.postgres(),
@@ -334,5 +415,28 @@ impl Listener {
     /// The next notification's payload; none once the connection is lost.
     pub async fn next(&mut self) -> Option<String> {
         self.receive.recv().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(string: &str) -> tokio_postgres::Config {
+        noticing_silence(string.parse().unwrap())
+    }
+
+    #[test]
+    fn a_silent_server_is_noticed_unless_the_string_says_otherwise() {
+        let ours = config("host=h user=u");
+        assert_eq!(ours.get_connect_timeout(), Some(&CONNECT));
+        assert_eq!(ours.get_tcp_user_timeout(), Some(&UNACKNOWLEDGED));
+        assert_eq!(ours.get_keepalives_idle(), PROBE_AFTER);
+        assert_eq!(ours.get_keepalives_interval(), Some(PROBE_EVERY));
+        assert_eq!(ours.get_keepalives_retries(), Some(PROBES));
+
+        let theirs = config("host=h user=u connect_timeout=40 keepalives_idle=60");
+        assert_eq!(theirs.get_connect_timeout(), Some(&Duration::from_secs(40)));
+        assert_eq!(theirs.get_keepalives_idle(), Duration::from_secs(60));
     }
 }

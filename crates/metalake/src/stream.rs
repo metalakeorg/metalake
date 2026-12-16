@@ -27,6 +27,7 @@ use serde_json::Value;
 
 use crate::catalog::{Catalog, Ref};
 use crate::error::{Error, Result};
+use crate::recovery::{lost, repeat};
 use crate::scan::{Scan, ScanTask, TaskVector, open_whole, vector};
 use crate::storage::Storage;
 use crate::table::Table;
@@ -304,17 +305,18 @@ async fn cursor_after(branch: &Ref, table: &Table, seq: i64) -> Result<StreamCur
             seq.to_string(),
         )));
     }
-    let session = catalog.session().await?;
-    let p = catalog.protocol();
-    let snapshot = p.snapshot_at(&session, branch.id(), table.id(), Some(seq)).await?;
-    let snapshot = snapshot.ok_or_else(|| {
-        Error::new(
-            TableSnapshotNotFound::new(table.name(), branch.name())
-                .seq(seq)
-                .before_creation(),
-        )
+    let at = repeat!(catalog, session => {
+        let p = catalog.protocol();
+        let snapshot = p.snapshot_at(&session, branch.id(), table.id(), Some(seq)).await?;
+        let snapshot = snapshot.ok_or_else(|| {
+            Error::new(
+                TableSnapshotNotFound::new(table.name(), branch.name())
+                    .seq(seq)
+                    .before_creation(),
+            )
+        })?;
+        p.commit_time(&session, snapshot).await
     })?;
-    let at = p.commit_time(&session, snapshot).await?;
     Ok(StreamCursor { at, seq: 0, floor: seq })
 }
 
@@ -398,7 +400,18 @@ impl TableStream {
     }
 
     /// The commits after the cursor, each one whole, as a step of its tasks.
-    async fn tail(&mut self, mut cursor: StreamCursor) -> Result<Option<StreamStep>> {
+    async fn tail(&mut self, cursor: StreamCursor) -> Result<Option<StreamStep>> {
+        let mut window = self.catalog.window();
+        loop {
+            match self.tail_once(cursor.clone()).await {
+                // A step that failed left the reader where it was.
+                Err(e) if lost(&e) && window.again().await => {}
+                step => return step,
+            }
+        }
+    }
+
+    async fn tail_once(&mut self, mut cursor: StreamCursor) -> Result<Option<StreamStep>> {
         let session = self.catalog.session().await?;
         let p = self.catalog.protocol();
         let (id, table_id) = (self.branch.id(), self.table.id());
@@ -466,17 +479,18 @@ impl TableStream {
 /// as TT-3 requires.
 async fn seq_as_of(branch: &Ref, table: &Table, time: SystemTime) -> Result<i64> {
     let catalog = branch.catalog();
-    let session = catalog.session().await?;
-    let p = catalog.protocol();
     let answered = time + Duration::from_secs(1);
-    loop {
-        let now = p.stream_point(&session).await?.at;
-        match answered.duration_since(now) {
-            Ok(wait) if !wait.is_zero() => tokio::time::sleep(wait + Duration::from_millis(10)).await,
-            _ => break,
+    let seq = repeat!(catalog, session => {
+        let p = catalog.protocol();
+        loop {
+            let now = p.stream_point(&session).await?.at;
+            match answered.duration_since(now) {
+                Ok(wait) if !wait.is_zero() => tokio::time::sleep(wait + Duration::from_millis(10)).await,
+                _ => break,
+            }
         }
-    }
-    let seq = p.as_of_time(&session, branch.id(), table.id(), time).await?;
+        p.as_of_time(&session, branch.id(), table.id(), time).await
+    })?;
     seq.ok_or_else(|| {
         Error::new(
             TableSnapshotNotFound::new(table.name(), branch.name())

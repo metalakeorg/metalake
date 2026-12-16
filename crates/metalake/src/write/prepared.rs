@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use crate::catalog::Ref;
 use crate::error::{Error, Result};
+use crate::recovery::repeat;
 use crate::storage::Storage;
 
 /// Objects asked for at once.
@@ -37,9 +38,7 @@ impl Ref {
     ) -> Result<()> {
         self.committable()?;
         let catalog = self.catalog();
-        let session = catalog.session().await?;
-        let p = catalog.protocol();
-        if p.key_version(&session, self.id(), app_id).await? >= Some(version) {
+        if self.key_version(app_id).await? >= Some(version) {
             return Ok(());
         }
         let mut by_table: BTreeMap<Uuid, Vec<String>> = BTreeMap::new();
@@ -48,9 +47,13 @@ impl Ref {
                 by_table.entry(file.table_id).or_default().push(path.clone());
             }
         }
-        for (table_id, paths) in &by_table {
-            p.register_intents(&session, self.id(), *table_id, paths, ttl).await?;
-        }
+        let p = catalog.protocol();
+        repeat!(catalog, session => {
+            for (table_id, paths) in &by_table {
+                p.register_intents(&session, self.id(), *table_id, paths, ttl).await?;
+            }
+            Ok(())
+        })?;
         // owned paths: a closure from a borrowed one to a future can't be shown Send, which an engine's operator needs
         stream::iter(by_table.into_values().flatten())
             .map(|path| check(storage, path))

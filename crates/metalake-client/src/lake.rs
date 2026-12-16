@@ -6,6 +6,7 @@ use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use metalake::environment::{self, has_password, storage_options, without_password};
 use metalake::{Auth, Catalog, CatalogConfig, RemotePaths, Storage};
@@ -116,6 +117,10 @@ impl Location {
             _ => return Err(Error::new(InvalidLakeFile::new(FILE).ambiguous_postgres())),
         };
         let mut config = CatalogConfig::new(connection, self.schema()).auth(auth);
+        // A lake's own Postgres does not fail over: one that went away was stopped, and is brought up by connecting.
+        if self.local.is_some() {
+            config.recovery = Duration::ZERO;
+        }
         if let Some(connections) = connections {
             config.connections = connections;
         }

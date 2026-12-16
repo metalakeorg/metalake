@@ -9,6 +9,7 @@ use metalake_pg::{Pool, PooledSession, Protocol};
 
 use crate::catalog::Catalog;
 use crate::error::Result;
+use crate::recovery::repeat;
 
 /// How long taking the lead waits for its connection, which is its own.
 const CONNECT: Duration = Duration::from_secs(10);
@@ -45,10 +46,9 @@ impl Catalog {
     /// The commits after `cursor`, of every table and ref, `at_most` of them, in the feed's order (CHG-1). A cursor past
     /// the last of them takes the rest. Those collected by retention are not delivered (RET-3).
     pub async fn feed(&self, cursor: &FeedCursor, at_most: usize) -> Result<Vec<FeedCommit>> {
-        let session = self.session().await?;
         let after = Some((cursor.at, cursor.seq));
         let lim = i32::try_from(at_most).unwrap_or(i32::MAX);
-        let mut commits = self.protocol().changes(&session, after, Some(lim), None).await?;
+        let mut commits = repeat!(self, session => self.protocol().changes(&session, after, Some(lim), None).await)?;
         commits.retain(|c| c.commit_seq > cursor.floor);
         Ok(commits)
     }

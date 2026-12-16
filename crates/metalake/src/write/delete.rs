@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::catalog::Catalog;
 use crate::error::{Error, Result};
+use crate::recovery::repeat;
 use crate::scan::{self, TaskVector};
 use crate::storage::Storage;
 use crate::table::Table;
@@ -52,15 +53,14 @@ impl TableDeletes {
         let planned: BTreeMap<i64, PlannedFile> = if wanted.is_empty() {
             BTreeMap::new()
         } else {
-            let session = catalog.session().await?;
-            catalog
-                .protocol()
-                .plan(&session, t.ref_id(), t.id(), at, &[])
-                .await?
-                .try_filter(|f| std::future::ready(wanted.contains_key(&f.file_id)))
-                .map_ok(|f| (f.file_id, f))
-                .try_collect()
-                .await?
+            repeat!(catalog, session => {
+                let files = catalog.protocol().plan(&session, t.ref_id(), t.id(), at, &[]).await?;
+                files
+                    .try_filter(|f| std::future::ready(wanted.contains_key(&f.file_id)))
+                    .map_ok(|f| (f.file_id, f))
+                    .try_collect()
+                    .await
+            })?
         };
         let mut changed = Vec::new();
         let mut paths: BTreeMap<i64, String> = BTreeMap::new();
@@ -191,11 +191,8 @@ async fn puffin(
     bytes.extend_from_slice(&[0; 4]);
     bytes.extend_from_slice(b"PFA1");
 
-    let session = catalog.session().await?;
-    catalog
-        .protocol()
-        .register_intents(&session, t.ref_id(), t.id(), std::slice::from_ref(&path), INTENT_TTL)
-        .await?;
+    let (p, uploaded) = (catalog.protocol(), std::slice::from_ref(&path));
+    repeat!(catalog, session => p.register_intents(&session, t.ref_id(), t.id(), uploaded, INTENT_TTL).await)?;
     storage.put(&path, Bytes::from(bytes)).await?;
     Ok(sets)
 }

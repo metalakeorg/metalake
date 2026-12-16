@@ -17,7 +17,7 @@ use arrow_schema::{DataType, Field as ArrowField, Schema, SchemaRef};
 use bytes::Bytes;
 use futures_util::future::BoxFuture;
 use futures_util::stream::{self, BoxStream};
-use futures_util::{FutureExt, StreamExt, TryStreamExt};
+use futures_util::{FutureExt, Stream, StreamExt, TryStreamExt};
 use metalake_errors::{ArrowReadFailed, Cause, ColumnNotFound, FilterValueTypeMismatch, InternalErrorRead};
 use metalake_pg::Prune;
 use metalake_pg::records::ListedFile;
@@ -37,6 +37,7 @@ use crate::catalog::Catalog;
 use crate::error::{Error, Result};
 use crate::evolve::Evolve;
 use crate::partition::Scalar;
+use crate::recovery::repeat;
 use crate::schema::FIELD_ID;
 use crate::stats;
 use crate::storage::Storage;
@@ -254,7 +255,6 @@ impl Scan {
 
     /// The files the scan reads, as they stream from the protocol.
     pub async fn plan(&self) -> Result<BoxStream<'static, Result<ScanTask>>> {
-        let session = self.catalog.session().await?;
         let t = &self.table;
         let mut prune: Vec<Prune> = self
             .filters
@@ -269,33 +269,35 @@ impl Scan {
         // (STA-3).
         let key = t.cluster_key().first();
         prune.sort_by_key(|p| Some(&p.field_id) != key);
-        let files = self
-            .catalog
-            .protocol()
-            .plan(&session, t.ref_id(), t.id(), Some(t.seq()), &prune)
-            .await?;
-        // The session goes with the stream, whose rows are its connection's.
-        Ok(files
-            .map(move |file| {
-                let _ = &session;
-                Ok(ScanTask::from(file?))
-            })
-            .boxed())
+        repeat!(self.catalog, session => {
+            let p = self.catalog.protocol();
+            let files = p.plan(&session, t.ref_id(), t.id(), Some(t.seq()), &prune).await?;
+            let files = begun(files).await?;
+            // The session goes with the stream, whose rows are its connection's.
+            Ok(files
+                .map(move |file| {
+                    let _ = &session;
+                    Ok(ScanTask::from(file?))
+                })
+                .boxed())
+        })
     }
 
     /// The files the scan reads, each with its statistics, as they stream from the protocol.
     pub async fn list(&self) -> Result<BoxStream<'static, Result<ListedFile>>> {
-        let session = self.catalog.session().await?;
         let t = &self.table;
         let p = self.catalog.protocol();
-        let files = p.listed_files(&session, t.ref_id(), t.id(), Some(t.seq())).await?;
-        // The session goes with the stream, whose rows are its connection's.
-        Ok(files
-            .map(move |file| {
-                let _ = &session;
-                file
-            })
-            .boxed())
+        repeat!(self.catalog, session => {
+            let files = p.listed_files(&session, t.ref_id(), t.id(), Some(t.seq())).await?;
+            let files = begun(files).await?;
+            // The session goes with the stream, whose rows are its connection's.
+            Ok(files
+                .map(move |file| {
+                    let _ = &session;
+                    file
+                })
+                .boxed())
+        })
     }
 
     /// Every task's batches, `concurrency` files at a time, as they come.
@@ -492,6 +494,16 @@ pub async fn listed_vector(file: &ListedFile, storage: &Storage) -> Result<Optio
         inline: v.inline.clone(),
     });
     vector(file.file_id, at.as_ref(), storage).await
+}
+
+/// `rows` once the first has come, or their end: a connection lost before it lost none of them, so that the read may be
+/// repeated.
+async fn begun<T: Send + 'static>(
+    rows: impl Stream<Item = Result<T>> + Send + 'static,
+) -> Result<BoxStream<'static, Result<T>>> {
+    let mut rows = rows.boxed().fuse();
+    let first = rows.try_next().await?;
+    Ok(stream::iter(first.map(Ok)).chain(rows).boxed())
 }
 
 /// A file's deletion vector, from the catalog's bytes or a range of its Puffin file, checked against the count the

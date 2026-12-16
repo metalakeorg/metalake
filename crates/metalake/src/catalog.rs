@@ -10,12 +10,13 @@ use metalake_errors::{
     TableNotFound,
 };
 use metalake_pg::records::{CommitEntry, ListedFile, NamespaceRow, RefRow, SnapshotEntry, TableName, TableSnapshot};
-use metalake_pg::{CreateRef, Credential, Pool, PooledSession, Protocol, Retention, Roles, Session, Versions};
+use metalake_pg::{CreateRef, Credential, Pool, PooledSession, Protocol, Retention, Roles, Session, Versions, Window};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::credential::Auth;
 use crate::error::{Error, Result};
+use crate::recovery::repeat;
 use crate::table::Table;
 
 /// How to reach a catalog: the Postgres database, the catalog's schema in it, and how many connections to hold.
@@ -29,7 +30,13 @@ pub struct CatalogConfig {
     pub warehouse: Option<String>,
     /// How the client signs in: the string's password, or a cloud's token for its identity.
     pub auth: Auth,
+    /// How long a call goes on after the Postgres stops answering, as while a managed one fails over. The first
+    /// connection waits for nothing, so that one reached wrongly is told at once.
+    pub recovery: Duration,
 }
+
+/// Past the two minutes a managed Postgres's failover may take.
+const RECOVERY: Duration = Duration::from_secs(180);
 
 impl CatalogConfig {
     pub fn new(postgres: impl Into<String>, schema: impl Into<String>) -> Self {
@@ -39,6 +46,7 @@ impl CatalogConfig {
             connections: 8,
             warehouse: None,
             auth: Auth::Password,
+            recovery: RECOVERY,
         }
     }
 
@@ -49,6 +57,11 @@ impl CatalogConfig {
 
     pub fn auth(mut self, auth: Auth) -> Self {
         self.auth = auth;
+        self
+    }
+
+    pub fn recovery(mut self, recovery: Duration) -> Self {
+        self.recovery = recovery;
         self
     }
 
@@ -107,6 +120,8 @@ struct Inner {
     pool: Pool,
     /// Where the pool connects, for a connection of one's own (`Catalog::lead`).
     reach: Reach,
+    /// How long a call goes on after the Postgres stops answering.
+    recovery: Duration,
     protocol: Protocol,
     /// The schema's name, as the protocol's notifications say it (CMT-10).
     schema: String,
@@ -139,6 +154,7 @@ impl Catalog {
             inner: Arc::new(Inner {
                 pool,
                 reach,
+                recovery: config.recovery,
                 protocol: Protocol::new(&config.schema),
                 schema: config.schema.clone(),
                 versions,
@@ -189,8 +205,7 @@ impl Catalog {
 
     /// How long a queued object waits before a sweep deletes it (RET-9), which reads should end within.
     pub async fn collect_grace(&self) -> Result<Duration> {
-        let session = self.session().await?;
-        self.inner.protocol.collect_grace(&session).await
+        repeat!(self, session => self.inner.protocol.collect_grace(&session).await)
     }
 
     /// How long a queued object waits before a sweep deletes it (RET-9), which reads should end within.
@@ -202,7 +217,7 @@ impl Catalog {
     /// Where to read each table of `refs` now, seen at once: whatever several reads take from this agree, as one point
     /// would, since a commit of several tables is in the sequence of each or of none.
     pub async fn latest(&self, refs: &[i32]) -> Result<LatestPoints> {
-        let tables = self.inner.protocol.tables_latest(&self.session().await?, refs).await?;
+        let tables = repeat!(self, session => self.inner.protocol.tables_latest(&session, refs).await)?;
         Ok(LatestPoints(
             tables.into_iter().map(|t| ((t.ref_id, t.table_id), t.seq)).collect(),
         ))
@@ -210,10 +225,7 @@ impl Catalog {
 
     /// Every snapshot of a table, of any ref, the earliest first.
     pub async fn table_snapshots(&self, table: &Table) -> Result<Vec<TableSnapshot>> {
-        self.inner
-            .protocol
-            .table_snapshots(&self.session().await?, table.id())
-            .await
+        repeat!(self, session => self.inner.protocol.table_snapshots(&session, table.id()).await)
     }
 
     /// The snapshots of a table reached from `heads`, back through the last `keep` of each and those committed within
@@ -225,12 +237,10 @@ impl Catalog {
         keep: i32,
         max_age_ms: Option<i64>,
     ) -> Result<Vec<TableSnapshot>> {
-        let session = self.session().await?;
-        let found = self
-            .inner
-            .protocol
-            .ancestors(&session, table.id(), heads, keep, max_age_ms);
-        found.await
+        repeat!(self, session => {
+            let protocol = &self.inner.protocol;
+            protocol.ancestors(&session, table.id(), heads, keep, max_age_ms).await
+        })
     }
 
     /// A branch, by name.
@@ -245,22 +255,18 @@ impl Catalog {
 
     /// Every ref of the catalog that is not deleted.
     pub async fn refs(&self) -> Result<Vec<Ref>> {
-        let rows = self.inner.protocol.refs(&self.session().await?).await?;
+        let rows = self.describe_refs().await?;
         Ok(rows.into_iter().map(|row| self.handle(row)).collect())
     }
 
     /// The namespaces of every ref that is not deleted, at its latest, by the ref's name: one call for all.
     pub async fn namespaces_of_refs(&self) -> Result<Vec<(String, NamespaceRow)>> {
-        self.inner.protocol.namespaces_of_refs(&self.session().await?).await
+        repeat!(self, session => self.inner.protocol.namespaces_of_refs(&session).await)
     }
 
     /// The tables each ref of `ref_ids` sees at its latest, by the ref's id: one call for all.
     pub async fn tables_of_refs(&self, ref_ids: &[i32]) -> Result<Vec<(i32, TableName)>> {
-        let rows = self
-            .inner
-            .protocol
-            .tables_latest(&self.session().await?, ref_ids)
-            .await?;
+        let rows = repeat!(self, session => self.inner.protocol.tables_latest(&session, ref_ids).await)?;
         Ok(rows
             .into_iter()
             .map(|t| {
@@ -276,24 +282,22 @@ impl Catalog {
 
     /// The tables each commit of `seqs` made a snapshot of, in one call: its sequence, its ref's id and the table's.
     pub async fn commit_tables(&self, seqs: &[i64]) -> Result<Vec<(i64, i32, uuid::Uuid)>> {
-        let session = self.session().await?;
-        self.inner.protocol.commit_tables(&session, seqs).await
+        repeat!(self, session => self.inner.protocol.commit_tables(&session, seqs).await)
     }
 
     /// Each ref and table it sees whose property `key` is `value` at its latest (TBL-2): a ref's id and a table's.
     pub async fn tables_with_property(&self, key: &str, value: &str) -> Result<Vec<(i32, uuid::Uuid)>> {
-        let session = self.session().await?;
-        self.inner.protocol.tables_with_property(&session, key, value).await
+        repeat!(self, session => self.inner.protocol.tables_with_property(&session, key, value).await)
     }
 
     /// Every ref of the catalog that is not deleted, as the protocol describes it: its parent and where it began.
     pub async fn describe_refs(&self) -> Result<Vec<RefRow>> {
-        self.inner.protocol.refs(&self.session().await?).await
+        repeat!(self, session => self.inner.protocol.refs(&session).await)
     }
 
     /// The catalog's remote paths, by name (§13.5).
     pub async fn remote_paths(&self) -> Result<Vec<crate::RemotePath>> {
-        let rows = self.inner.protocol.remote_paths(&self.session().await?).await?;
+        let rows = repeat!(self, session => self.inner.protocol.remote_paths(&session).await)?;
         Ok(rows
             .into_iter()
             .map(|r| crate::RemotePath {
@@ -352,13 +356,19 @@ impl Catalog {
         }
     }
 
+    /// A session, waiting for the Postgres while it is away.
     pub(crate) async fn session(&self) -> Result<PooledSession> {
-        self.inner.pool.get().await
+        self.session_within(&self.window()).await
     }
 
-    /// A session, with the SDK's error, for a call whose error decides whether it is repeated.
-    pub(crate) async fn pg_session(&self) -> metalake_pg::Result<PooledSession> {
-        self.inner.pool.get().await
+    /// The same, for what is left of `window`.
+    pub(crate) async fn session_within(&self, window: &Window) -> Result<PooledSession> {
+        self.inner.pool.get_within(window.left()).await
+    }
+
+    /// The time one call has to go on after the Postgres stops answering.
+    pub(crate) fn window(&self) -> Window {
+        Window::new(self.inner.recovery)
     }
 
     /// Gives `main` the catalog and the schema a name without them is in, those of them it has not (I7): what a new
@@ -392,15 +402,16 @@ impl Catalog {
     /// A point of the catalog to follow it from, once its sequence is stable (VIS-11): no commit at or below it is in
     /// flight, and every one after it takes a later time.
     pub(crate) async fn stable_point(&self) -> Result<(SystemTime, i64)> {
-        let session = self.session().await?;
-        let p = self.protocol();
-        let point = p.stream_point(&session).await?;
-        let mut pause = Duration::from_millis(1);
-        while !p.is_stable(&session, point.horizon).await? {
-            tokio::time::sleep(pause).await;
-            pause = (pause * 2).min(Duration::from_millis(50));
-        }
-        Ok((point.at, point.seq))
+        repeat!(self, session => {
+            let p = self.protocol();
+            let point = p.stream_point(&session).await?;
+            let mut pause = Duration::from_millis(1);
+            while !p.is_stable(&session, point.horizon).await? {
+                tokio::time::sleep(pause).await;
+                pause = (pause * 2).min(Duration::from_millis(50));
+            }
+            Ok((point.at, point.seq))
+        })
     }
 
     /// Where a table goes that names no location: under the warehouse, by namespace and name.
@@ -458,27 +469,27 @@ impl Ref {
     /// A table's definition on this ref, at `at` or now, in the protocol's shape (`describe`).
     pub async fn definition(&self, table: &Table, at: Option<i64>) -> Result<serde_json::Value> {
         let p = self.catalog.protocol();
-        let found = p
-            .describe(&self.catalog.session().await?, self.id, table.id(), at)
-            .await?;
+        let found = repeat!(self.catalog, session => p.describe(&session, self.id, table.id(), at).await)?;
         found.ok_or_else(|| Error::new(TableNotFound::new(table.name()).r#ref(&self.name)))
     }
 
     /// The files commit `at` added to `table` on this ref, with no vectors. Its cost is what it returns, not the table.
     pub async fn added_files(&self, table: &Table, at: i64) -> Result<Vec<ListedFile>> {
         let p = self.catalog.protocol();
-        let session = self.catalog.session().await?;
-        let files = p.added_files(&session, self.id(), table.id(), at).await?;
-        files.try_collect().await
+        repeat!(self.catalog, session => {
+            let files = p.added_files(&session, self.id(), table.id(), at).await?;
+            files.try_collect().await
+        })
     }
 
     /// The files each commit of `ats` added to `table` on this ref, with no vectors, in one call: by commit, as each
     /// file's `begin_seq` names it, and then by file. Its cost is what it returns, not the table.
     pub async fn added_files_of(&self, table: &Table, ats: &[i64]) -> Result<Vec<ListedFile>> {
         let p = self.catalog.protocol();
-        let session = self.catalog.session().await?;
-        let files = p.added_files_of(&session, self.id(), table.id(), ats).await?;
-        files.try_collect().await
+        repeat!(self.catalog, session => {
+            let files = p.added_files_of(&session, self.id(), table.id(), ats).await?;
+            files.try_collect().await
+        })
     }
 
     /// The files of `table` this ref sees among `paths` and `file_ids`, as a path, if there is one, and an id.
@@ -489,46 +500,43 @@ impl Ref {
         file_ids: &[i64],
     ) -> Result<Vec<(Option<String>, i64)>> {
         let p = self.catalog.protocol();
-        let session = self.catalog.session().await?;
-        p.files_at_paths(&session, self.id(), table.id(), paths, file_ids).await
+        repeat!(self.catalog, session => p.files_at_paths(&session, self.id(), table.id(), paths, file_ids).await)
     }
 
     /// The commit an idempotency key applied on this ref, if any (CMT-5).
     pub async fn commit_of_key(&self, app_id: &str) -> Result<Option<i64>> {
         let p = self.catalog.protocol();
-        p.commit_of_key(&self.catalog.session().await?, self.id(), app_id).await
+        repeat!(self.catalog, session => p.commit_of_key(&session, self.id(), app_id).await)
     }
 
     /// The version an idempotency key reached on this ref, if any (CMT-5): where a writer that keeps its key goes on
     /// from.
     pub async fn key_version(&self, app_id: &str) -> Result<Option<i64>> {
         let p = self.catalog.protocol();
-        p.key_version(&self.catalog.session().await?, self.id(), app_id).await
+        repeat!(self.catalog, session => p.key_version(&session, self.id(), app_id).await)
     }
 
     /// The namespaces this ref sees at its read point, in order: at a sequence those visible there (NS-1), as of a time
     /// each as TT-3 reads it.
     pub async fn namespaces(&self) -> Result<Vec<NamespaceRow>> {
         let p = self.catalog.protocol();
-        let session = self.catalog.session().await?;
-        Ok(match self.at {
-            Point::Latest => p.namespaces(&session, &self.name).await?,
-            Point::Seq(seq) => p.namespaces_at(&session, self.id, seq).await?,
-            Point::Time(time) => p.namespaces_as_of(&session, self.id, time).await?,
+        repeat!(self.catalog, session => match self.at {
+            Point::Latest => p.namespaces(&session, &self.name).await,
+            Point::Seq(seq) => p.namespaces_at(&session, self.id, seq).await,
+            Point::Time(time) => p.namespaces_as_of(&session, self.id, time).await,
         })
     }
 
     /// This ref's own commits, the latest first: what it inherited is its parent's, up to its `fork_seq`.
     pub async fn history(&self, limit: i64) -> Result<Vec<CommitEntry>> {
         let p = self.catalog.protocol();
-        p.history(&self.catalog.session().await?, &self.name, limit).await
+        repeat!(self.catalog, session => p.history(&session, &self.name, limit).await)
     }
 
     /// The snapshots of `table` on this ref, the latest first.
     pub async fn snapshots(&self, table: &Table, limit: i64) -> Result<Vec<SnapshotEntry>> {
         let p = self.catalog.protocol();
-        let session = self.catalog.session().await?;
-        p.snapshots(&session, &self.name, table.id(), limit).await
+        repeat!(self.catalog, session => p.snapshots(&session, &self.name, table.id(), limit).await)
     }
 
     /// What this ref keeps (RET-1); expiring takes the rest.
@@ -577,22 +585,22 @@ impl Ref {
     /// when it was taken have ended. There is no limit to the wait, since past one the sequence could still change;
     /// a caller cancels it by dropping the future.
     async fn stable(&self) -> Result<i64> {
-        let session = self.catalog.session().await?;
-        let p = self.catalog.protocol();
-        let point = p.stable_point(&session).await?;
-        let mut pause = Duration::from_millis(1);
-        while !p.is_stable(&session, point.horizon).await? {
-            tokio::time::sleep(pause).await;
-            pause = (pause * 2).min(Duration::from_millis(50));
-        }
-        Ok(point.seq)
+        repeat!(self.catalog, session => {
+            let p = self.catalog.protocol();
+            let point = p.stable_point(&session).await?;
+            let mut pause = Duration::from_millis(1);
+            while !p.is_stable(&session, point.horizon).await? {
+                tokio::time::sleep(pause).await;
+                pause = (pause * 2).min(Duration::from_millis(50));
+            }
+            Ok(point.seq)
+        })
     }
 
     /// The tables this ref sees at its read point, each with the sequence a read of it is at.
     async fn tables_seen(&self) -> Result<Vec<(TableName, i64)>> {
-        let session = self.catalog.session().await?;
         let p = self.catalog.protocol();
-        Ok(match self.at {
+        repeat!(self.catalog, session => Ok(match self.at {
             Point::Time(time) => p
                 .tables_as_of(&session, self.id, time)
                 .await?
@@ -623,7 +631,7 @@ impl Ref {
                     (name, t.seq)
                 })
                 .collect(),
-        })
+        }))
     }
 
     /// The tables this ref sees at its read point.
@@ -638,34 +646,35 @@ impl Ref {
         let p = self.catalog.protocol();
         // One session at a time: a read that held one while it asked for another would wait on the pool, and as many
         // reads at once as the pool has connections would each hold one and wait for ever.
-        let (session, table_id, seq) = match self.at {
+        let seen = match self.at {
             Point::Time(_) => {
                 let seen = self.tables_seen().await?;
                 let found = seen
                     .into_iter()
                     .find(|(t, _)| t.namespace == namespace && t.name == name);
-                let (table_id, seq) = found.map(|(t, seq)| (t.table_id, seq)).ok_or_else(missing)?;
-                (self.catalog.session().await?, table_id, seq)
+                Some(found.map(|(t, seq)| (t.table_id, seq)).ok_or_else(missing)?)
             }
-            Point::Latest | Point::Seq(_) => {
-                let at = match self.at {
-                    Point::Seq(seq) => Some(seq),
-                    _ => None,
-                };
-                let levels: Vec<String> = namespace.iter().map(|level| level.to_string()).collect();
-                let session = self.catalog.session().await?;
-                let (table_id, seq) = p
+            Point::Latest | Point::Seq(_) => None,
+        };
+        let at = match self.at {
+            Point::Seq(seq) => Some(seq),
+            _ => None,
+        };
+        let levels: Vec<String> = namespace.iter().map(|level| level.to_string()).collect();
+        repeat!(self.catalog, session => {
+            let (table_id, seq) = match seen {
+                Some(seen) => seen,
+                None => p
                     .table_named(&session, self.id, &levels, name, at)
                     .await?
-                    .ok_or_else(missing)?;
-                (session, table_id, seq)
-            }
-        };
-        let definition = p
-            .describe(&session, self.id, table_id, Some(seq))
-            .await?
-            .ok_or_else(|| Error::new(InternalErrorLake::table_definition_not_found()))?;
-        Table::from_definition(self.id, seq, &definition)
+                    .ok_or_else(missing)?,
+            };
+            let definition = p
+                .describe(&session, self.id, table_id, Some(seq))
+                .await?
+                .ok_or_else(|| Error::new(InternalErrorLake::table_definition_not_found()))?;
+            Table::from_definition(self.id, seq, &definition)
+        })
     }
 
     /// The table `id` as this ref sees it now, which a follower of the feed knows by its id alone: its name here, and
@@ -674,10 +683,8 @@ impl Ref {
     pub async fn table_with_id(&self, id: Uuid) -> Result<Table> {
         let missing = || Error::new(TableNotFound::new(id.to_string()).r#ref(&self.name));
         let p = self.catalog.protocol();
-        let definition = p
-            .describe(&self.catalog.session().await?, self.id, id, None)
-            .await?
-            .ok_or_else(missing)?;
+        let definition =
+            repeat!(self.catalog, session => p.describe(&session, self.id, id, None).await)?.ok_or_else(missing)?;
         let namespace: Vec<&str> = definition["namespace"]
             .as_array()
             .ok_or_else(missing)?
@@ -695,9 +702,7 @@ impl Ref {
     /// `table` of this ref, read at `seq`.
     pub async fn table_at(&self, table: &Table, seq: i64) -> Result<Table> {
         let p = self.catalog.protocol();
-        let definition = p
-            .describe(&self.catalog.session().await?, self.id, table.id(), Some(seq))
-            .await?
+        let definition = repeat!(self.catalog, session => p.describe(&session, self.id, table.id(), Some(seq)).await)?
             .ok_or_else(|| {
                 Error::new(
                     TableNotFound::new(table.name())
