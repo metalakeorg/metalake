@@ -1,199 +1,200 @@
 # Pre-registration of experiment Q6. A draft: nothing here is frozen, and [open] lists what is left to settle.
+# It replaces the fault-injection draft of 2026-12-16 (23aeb9b), whose faults tested PostgreSQL and RDS more than
+# MetaLake: a commit's atomicity is PostgreSQL's, and a failover's length is RDS's.
 
 [meta]
 id = "q6"
-title = "Fault injection"
-question = "Under a realistic load, what does each fault of a client, a connection, the network, the catalog or the storage break, how far does it reach, and how long does the lake take to return to its steady state?"
-status = "draft"                      # draft | frozen
-registered = "2026-12-16"
-metalake = "open: see [open] client_recovery"
+title = "Orphan file cleanup against table size"
+question = "What does it cost to find and delete 1,000 orphan files as a table grows from 10^3 to 10^6 files, in MetaLake, Delta Lake and Iceberg?"
+status = "draft"                     # draft | frozen
+registered = "2026-12-17"
+metalake = "0.15.0"                  # not published yet: see [open]
+delta = "4.5.0"                      # delta-spark, built for Spark 4.1 among others
+iceberg = "1.12.0"                   # iceberg-spark-runtime-4.1, the version of Q5
+spark = "4.1"                        # the one line both runtimes are built for; its patch is fixed with the image
 harness_commit = ""
 frozen = ""
 
-# The method is chaos engineering's: a steady state, a hypothesis that it holds, an injected fault, a bounded blast
-# radius. The audit is TPC-H's durability test (clause 3.5): a ledger of acknowledged commits, kept outside the system.
+# An orphan is an object a writer uploaded and no commit took: it fills storage, and no reader sees it.
 
 [[hypothesis]]
 id = "H1"
-name = "safety"
-claim = "No fault loses an acknowledged commit, applies a commit twice, or leaves one applied in part."
-measure = ["lost", "duplicated", "partial"]
-pass = "lost = duplicated = partial = 0 in every trial of every fault"
-refuted_by = "one such commit in any trial"
-rests_on = "CMT-3, a commit is one transaction; CMT-5, its idempotency key; for F4, the synchronous standby of RDS Multi-AZ"
+name = "metalake does not read the table"
+claim = "MetaLake finds its orphans without a request to S3, and cleaning them takes about as long at every table size."
+measure = ["find_requests", "t_clean_ms"]
+pass = "find_requests = 0 in every run, and median t_clean_ms at 10^6 files is at most 1.5 times that at 10^3"
+refuted_by = "a request to S3 before the first delete, or a larger growth"
+rests_on = "CMT-10, a writer registers each file before its upload; RET-7, the orphans are the expired intents that no row refers to"
+note = "t_find_ms itself is expected to grow: each path is looked up in an index of the table's files. In a trial on a laptop, over a simplified copy of the four tables, the query took 13 ms at 10^3 files and 28 ms at 10^6"
 
 [[hypothesis]]
 id = "H2"
-name = "containment"
-claim = "A fault stays within its declared blast radius: every operation outside it keeps the steady state."
-measure = ["outside_served", "outside_p99_ms", "outside_errors"]
-pass = "for F1, F2, F3, F5, F6 and F7, in every trial, the operations outside the radius meet the steady-state rule over the fault's window"
-refuted_by = "a trial whose operations outside the radius break the rule"
-rests_on = "a commit is one statement, so a client that dies or is cut off holds no lock past it"
+name = "delta and iceberg grow"
+claim = "Delta Lake and Iceberg list the table's directory and read the table's metadata to find the orphans, so their cost grows with the table."
+measure = ["list_requests", "t_find_ms"]
+pass = "in each of the two, list_requests >= files / 1,000 at every size, and median t_find_ms at 10^6 files is at least 10 times that at 10^3"
+refuted_by = "a smaller growth in either, or a run that lists less"
+rests_on = "S3 answers at most 1,000 objects per LIST request"
 
 [[hypothesis]]
 id = "H3"
-name = "resolution"
-claim = "Every commit in doubt is resolved by repeating it with its key, with no operator."
-measure = ["in_doubt", "unresolved", "resolution_s"]
-pass = "unresolved = 0 in every trial, and every resolution ends within 10 s of its client reaching the catalog again"
-refuted_by = "a commit still in doubt, or resolved later"
+name = "metalake cleans faster"
+claim = "At 10^6 files, MetaLake cleans the same 1,000 orphans faster than Delta Lake and than Iceberg."
+measure = ["t_clean_ms"]
+pass = "median(D) / median(M) > 1 and median(I) / median(M) > 1 at 10^6 files, in both layouts, with the lower end of each 95 % bootstrap CI > 1"
+refuted_by = "a ratio at or below 1, or a CI that holds 1"
+note = "Nothing is predicted at smaller sizes; every ratio is reported."
 
 [[hypothesis]]
 id = "H4"
-name = "failover"
-claim = "When the catalog fails over, plans and commits return to the steady state within 120 s, and the scans already planned finish."
-measure = ["recovery_s", "scans_failed"]
-pass = "in every trial of F4, recovery_s <= 120 and scans_failed = 0"
-refuted_by = "a later recovery, or a failed scan whose plan was answered before the injection"
-rests_on = "RDS documents 60 to 120 s for a Multi-AZ instance's failover; a planned scan reads only S3"
-
-[[hypothesis]]
-id = "H5"
-name = "cleanup"
-claim = "One collection after the intents expire deletes every object a dead writer left, and no object a commit took."
+name = "correct in all three"
+claim = "Every cleanup deletes the 1,000 orphans and no live file."
 measure = ["orphans_left", "live_deleted"]
-pass = "orphans_left = live_deleted = 0 in every trial of F5 and F7"
-refuted_by = "an orphan left, or a committed object missing"
-rests_on = "CMT-10 and RET-7, the intents; RET-9, a sweep repeated after a failure is harmless"
-
-[steady_state]
-rule = "over each 10 s window: served >= 99 % of offered, p99 <= 100 ms, no operation fails"   # Q3's ceiling rule
-baseline = "it holds for the 60 s before the injection; otherwise the trial is invalid"
-recovered = "the first window that meets it and is followed by 60 s that meet it"
+pass = "orphans_left = live_deleted = 0 in every run of the three systems"
+refuted_by = "an orphan left, or a live object missing, in any run"
 
 [design]
-seed = 20261216
-independent = "the fault"
-control = "trials with no fault, on the same timeline: what the rule reports when nothing is injected"
+independent = "live data files in the table"
+sizes = [1000, 10000, 100000, 1000000]
+orphans = 1000                       # in every run, at every size
+seed = 20261217
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8" }
+file = { rows = 1000000, bytes = 100000000 }   # what the metadata says of each file, as in Q2
+statistics = "the same in the three formats: row count, null counts (0) and the minimum and maximum of every column, as Q2's"
+data_objects = "they exist, unlike in Q2, since Delta Lake and Iceberg list them: 1 KB each. No cleanup opens a data file, and a LIST costs the same whatever the objects' size"
+commit_batch = 100000                # files per commit; a table of fewer files is one commit
+names = "random, of the same form for live files and orphans, so that the orphans lie anywhere in a listing"
+where_recorded = { metalake = "a row of data_file per live file, a row of intent per orphan", delta = "an entry of the log per live file, nothing per orphan", iceberg = "an entry of a manifest per live file, nothing per orphan" }
 
-[design.load]
-model = "open loop, Poisson arrivals, latency from the scheduled time, as Q3"
-plans = "274 per second, 8 processes: the pruned query of Q3 over one table of 10^6 files"
-commits = "133 per second, 32 writer processes: each commit appends one file to each of 2 of 1,000 tables, with a key of its own"
-uploads = "4 writer processes that write real Parquet files through MetaLake's writer, one commit per second each"
-scans = "1 process on a second host: DataFusion scans of 10 GB on S3, back to back"
-collection = "1 process: expire, sweep and orphans, once a minute"
-rates = "Redset's busiest minute, the whole fleet as one lake (eval/q3/demand.json): 0.28 of the plan ceiling, 0.14 of the commit ceiling Q3 measured"
-tables = "every writer draws from all 1,000 tables, so a lock left behind by one is met by the others"
+[[design.layout]]
+id = "flat"
+sizes = [1000, 10000, 100000, 1000000]
+directories = "the table's data in one directory, as Q2's: an unpartitioned table"
 
-[[design.fault]]
-id = "F1"
-name = "writer killed"
-layer = "client"
-injection = "SIGKILL to one of the 32 writers at a random instant, every 2 s for 60 s; it restarts at once and repeats what its ledger holds in doubt"
-blast_radius = "the commits in flight of one writer at a time: 1/32 of the commit load"
+[[design.layout]]
+id = "partitioned"
+sizes = [1000000]
+directories = "100 partitions of 10,000 files each, the orphans spread evenly: Delta Lake and Iceberg list directories in parallel, which is their best case. It enters H3 and H4; its growth is not measured"
 
-[[design.fault]]
-id = "F2"
-name = "connection terminated"
-layer = "connection"
-injection = "pg_terminate_backend on one backend running commit(), every second for 60 s"
-blast_radius = "one commit at a time"
+[[design.case]]
+id = "M"
+name = "metalake"
+client = "MetaLake's Rust client at tag v0.15.0"
+command = "catalog.maintenance().orphans(storage), what `metalake maintain orphans` runs"
+work = "orphans() reads the expired intents that no row refers to; DeleteObjects takes 1,000 paths per request; forget_intents() deletes their rows"
+lake = "a lake for each size and layout, with that table alone: orphans() looks over a whole lake"
 
-[[design.fault]]
-id = "F3"
-name = "answer lost"
-layer = "network"
-injection = "one writer's packets from PostgreSQL dropped for 60 s (nftables, in its own network namespace): commits are applied and their answers never arrive"
-blast_radius = "one writer, 1/32 of the commit load"
+[[design.case]]
+id = "D"
+name = "delta"
+client = "Delta Lake 4.5.0 on Spark 4.1, local mode with every core of the host"
+command = "VACUUM <table> RETAIN 0 HOURS, in its full mode"
+work = "lists the table's directory, reads the files its log refers to, and deletes the objects that are in one and not in the other"
+best_case = [
+  "the log checkpointed at its last version",
+  "spark.databricks.delta.vacuum.parallelDelete.enabled = true; its default, false, deletes one file after another on the driver",
+]
+not_lite = "VACUUM LITE does not list, but takes its candidates from the log, where a file that no commit took never was: it leaves every orphan"
 
-[[design.fault]]
-id = "F4"
-name = "catalog failover"
-layer = "catalog"
-injection = "RDS reboot with forced failover: the primary is cut abruptly and the standby in the other zone takes over"
-blast_radius = "every plan and commit; no scan already planned"
+[[design.case]]
+id = "I"
+name = "iceberg"
+client = "Iceberg 1.12.0 on Spark 4.1, local mode with every core of the host; S3FileIO; JdbcCatalog in the catalog's PostgreSQL"
+command = "SparkActions.deleteOrphanFiles(table).olderThan(<the run's start>): the action behind remove_orphan_files, whose procedure refuses less than 24 hours"
+work = "lists the table's location, reads all its manifests, and deletes the objects that are in one and not in the other"
+best_case = [
+  "s3.delete.batch-size = 1000, S3's limit; its default is 250",
+  "of its two ways to list, Hadoop's recursive listing and usePrefixListing, the faster at 10^6 files in the pilot, for each layout",
+]
 
-[[design.fault]]
-id = "F5"
-name = "writer killed before its commit"
-layer = "client, storage"
-injection = "SIGKILL to one of the 4 uploading writers after its upload ends and before its commit, every 5 s for 60 s"
-blast_radius = "the objects of one uncommitted write, never visible to a reader"
-
-[[design.fault]]
-id = "F6"
-name = "storage unreachable"
-layer = "storage"
-injection = "one uploading writer's packets to S3 dropped for 60 s"
-blast_radius = "that writer's uploads; no plan, no commit of another writer"
-
-[[design.fault]]
-id = "F7"
-name = "collector killed"
-layer = "maintenance"
-injection = "SIGKILL to the collector in the middle of a pass, then the next pass runs whole"
-blast_radius = "none for readers and writers; garbage waits one more pass"
+[design.timing]
+boundary = "t_clean_ms from calling the command to its return, the last orphan deleted; M's includes deleting the intent rows"
+split = "t_find_ms, from the call to the first delete request sent to S3; t_delete_ms, the rest. The same rule for the three, read from the request log"
+before_clock = "process started, sessions and pools open; the start of Spark does not count"
+process = "one process per block, kept for its runs"
 
 [procedure]
-trial = "a fresh catalog schema of 1,000 tables; 60 s to settle, 60 s of baseline, the injection, then 120 s; F4 waits for recovery, up to 15 min"
-trials = { control = 5, F1 = 10, F2 = 10, F3 = 10, F5 = 10, F6 = 10, F7 = 10, F4 = 6 }
-order = "control, F1 to F3 and F5 to F7 shuffled with the seed; F4 last, since each failover moves the primary to the other zone; an even count ends it where it began"
-audit = "the load stops, every commit in doubt is repeated with its key, and the ledger is compared with the catalog, key by key and table by table; then the schema is dropped"
-intent_ttl_s = 120                    # the writer's, shortened from its default so that a trial sees its orphans expire
-
-[containment]
-testbed = "its own VPC, instance and bucket prefix, destroyed at the end; nothing else lives there"
-watchdog = "every injection has an end time, and a process apart from the injector undoes it 5 s after"
-stop = [
-  "a violation of H1: the session stops and keeps the schema and the ledgers for inspection",
-  "the steady state not back 5 min after a fault's end (F4: 15 min): the trial ends, and the session goes on only if the next baseline holds",
+seeding = [
+  "for each system, size and layout, the live objects uploaded under a prefix of its own: no system lists another's files",
+  "the same files registered in the table in commits of commit_batch",
 ]
+seeding_check = "the table holds n files, its prefix holds n data objects, and their names are the same set; otherwise abort"
+orphans_each_run = [
+  "1,000 objects uploaded under the table's prefix, their names drawn from the seed and the run",
+  "M: their intents registered first with register_intents(), as its writer does, and left to expire",
+  "a wait of 60 s before the clock starts, so that every orphan is older than the cut-off, whatever the clocks' skew",
+]
+warmup_runs = 2                      # per block, discarded
+runs = 10                            # per block, measured
+order = "blocks of (system, size, layout) shuffled with the design seed; within a block, runs one after another"
+run_timeout_minutes = 30
+
+[retention]
+# Each system waits before it takes a file for an orphan; Q6 measures the cleanup, not the wait.
+defaults = { metalake = "24 hours", delta = "7 days", iceberg = "3 days" }
+in_the_experiment = "none in the three: nothing else writes to the tables"
+settings = { metalake = "intent_ttl of 1 s", delta = "RETAIN 0 HOURS, spark.databricks.delta.retentionDurationCheck.enabled = false", iceberg = "olderThan(<the run's start>)" }
 
 [measures]
-lost = "commits acknowledged in the ledger and absent from the catalog"
-duplicated = "keys whose files are visible more than once"
-partial = "commits visible in one of their 2 tables only"
-in_doubt = "commits sent whose writer got no answer, or an error that does not say the outcome"
-unresolved = "commits in doubt that the repeat with the key did not settle"
-resolution_s = "from the client reaching the catalog again to the repeat's answer"
-outside = "served rate, p99 and errors of the operations outside the fault's radius, per window"
-inside = "the same, inside it: what the fault costs those it reaches"
-recovery_s = "from the injection to the start of the first recovered window"
-scans_failed = "scans planned before the injection that ended in error"
-orphans_left = "objects under the trial's prefix that no row refers to, by listing S3 after the collection"
-live_deleted = "objects a visible row refers to that S3 does not hold"
+t_clean_ms = "per run, by the boundary"
+t_find_ms = "the part before the first delete request"
+t_delete_ms = "the part from it on"
+list_requests = "LIST requests to S3 per run"
+find_requests = "every request to S3 before the first delete: LIST, GET and HEAD"
+read_bytes = "bytes those requests returned"
+delete_requests = "DELETE and DeleteObjects requests per run"
+pg_exec_ms = "M: execution time inside PostgreSQL per run (pg_stat_statements, its role alone)"
+orphans_left = "orphans of the run still in the prefix, by a listing after the run"
+live_deleted = "live objects missing from the prefix, by the same listing against the seeded names"
 
-[outputs]
-ledger = "one JSON line before each commit is sent and one after its answer: key, tables, process, scheduled, sent and answered times, outcome, sequence, SQLSTATE"
-operations = "per process and second: offered, served, failed by error, and an HDR histogram of latency"
-injections = "each injection: fault, target, planned and actual start and end, and how it was confirmed"
-catalog = "every second, outside the load's role: pg_stat_activity by state and wait, locks held and their age, pg_stat_database"
-instance = "RDS events, Enhanced Monitoring at 1 s, the PostgreSQL log"
-audit = "per trial: the counts of every measure and every offending key"
-environment = "versions, parameters, instance types, zones before and after each failover, image SHA-256"
-kept = "raw logs compressed in the results bucket; the audits, summaries and figures in git"
+[register_cost]
+# What MetaLake pays in advance to find its orphans without listing. Reported, with no hypothesis.
+t_register_ms = "register_intents() of one path, 1,000 calls one after another, in the lake of 10^6 files"
+t_commit_ms = "commit() of one file with its intent registered, and of one without, 200 each, alternated, in the same lake"
 
 [validity]
-invalid_trial = "the baseline breaks the steady-state rule; an injection is not confirmed; or the generator issues over 1 % of its arrivals 1 ms late. It is repeated once, then reported"
-harness_check = "before the session, a ledger altered by hand (a lost, a doubled and a partial commit) must fail the audit"
-exclusions = "none beyond invalid trials"
+invalid_run = "the run fails, times out, or finds other than 1,000 orphans in place before it starts"
+retry = "an invalid run is repeated once; a block left with fewer than 10 valid runs is reported incomplete"
+violation = "a live object deleted stops the session, which keeps the prefix and the logs"
+exclusions = "none beyond invalid runs; no outlier removal"
+deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"
 
 [analysis]
-safety = "counts, with the number of commits acknowledged, of commits in doubt and of injections behind them: zero found is not zero possible"
-recovery = "each trial's value, the median and the range; six trials carry no interval"
+statistic = "median per block"
+interval = "CI of the median from order statistics: with 10 runs, the 2nd and 9th values, at 97.9 %"
+ratio_interval = "95 % bootstrap CI of median(D) / median(M) and median(I) / median(M) at every size and layout: 10,000 resamples, design seed"
+verdict = "each hypothesis passes or fails by its rule; the four are reported"
 figures = [
-  "F1: served plans and commits per second against time around a failover, every trial drawn, the injection at 0",
-  "T1: one row per fault: layer, declared radius, injections, commits in doubt, lost, duplicated, partial, p99 outside the radius, recovery",
+  "F1: time to clean 1,000 orphans against the files in the table, M, D and I, log-log; flat layout",
+  "T1: at 10^6 files, both layouts: LIST requests, bytes read, t_find_ms, t_delete_ms, t_clean_ms",
 ]
 
-[environment]
-region = "us-east-1, zones a and b"
-load_host = "EC2 i3.2xlarge"
-scan_host = "EC2 i3.2xlarge, the testbed's service host"
-catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Multi-AZ instance: one synchronous standby that serves no reads"
-testbed = "eval/infra/testbed, with a multi_az variable to add"
-
 [scope]
+limits = [
+  "Iceberg clients that write through MetaLake's REST service register no intent: their orphans need a listing in MetaLake too (RET-7b, `maintain strays`)",
+  "a writer killed in the middle of a multipart upload leaves parts, which are no object: none of the three deletes them, an S3 lifecycle rule does",
+]
 out = [
-  "the loss of the catalog with its standby, and its restore from a backup: another experiment",
-  "a region's loss, and corruption of the database's storage",
-  "Byzantine clients that call the protocol with false files",
-  "serializability under contention, checked with Elle",
-  "other systems: the faults and their radius are MetaLake's own",
+  "files that expired from a table's history: each system finds them in its own metadata",
+  "listings replaced by an inventory, which Iceberg takes as file_list_view: another system keeps it, and it is as old as its last report",
+  "the number of orphans as a variable, several tables cleaned at once, and writers at work meanwhile",
+  "clusters of several Spark workers",
 ]
 
 [open]
-client_recovery = "The SDK does not recover by itself today. Checked on 0.10.0, whose error and retry code 0.10.2 keeps: a backend terminated during a commit answers 57P01, which classify() reads as Postgres, not Unknown, so commit() does not repeat it even with a key, and the caller is not told that the outcome is in doubt. It also opens connections with no connect timeout, no TCP user timeout and keepalives at 2 h, so F3 may leave a commit waiting for long. Fix it and register the release, or measure it as it is with the retries in the harness."
-thresholds = "10 s for H3 and 120 s for H4 are to be confirmed by a short trial of each fault before the freeze"
+# Settled before the file is frozen; each answer is written here.
+items = [
+  "metalake 0.15.0 published on PyPI and tagged: it is on main, and its macOS x86 wheel has not been built yet",
+  "how the requests of D and I are counted: an interceptor in the AWS SDK of each client (S3A, S3FileIO), or S3's server access logs; whichever it is, checked against a run with a known number of requests",
+  "Iceberg's way to list, for each layout, and Delta Lake's parallelism of deletes: the faster in the pilot",
+  "run_timeout_minutes and the session's length: from one run of D and of I at 10^6 files in the pilot",
+]
+
+[environment]
+region = "us-east-1, one availability zone"
+engine_host = "EC2 i3.2xlarge, Amazon Linux 2023: the three clients, one at a time"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ: MetaLake's lakes and Iceberg's JdbcCatalog, a database each"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, through a gateway endpoint; the data bucket, a prefix per system, size and layout under q6/"
+testbed = "eval/infra/testbed as it is, with no service host"
+software = "metalake 0.15.0; Delta Lake 4.5.0 and Iceberg 1.12.0 on Spark 4.1; the harness image pinned by its archive's SHA-256, recorded with every block"
