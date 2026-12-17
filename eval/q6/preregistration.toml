@@ -1,4 +1,4 @@
-# Pre-registration of experiment Q6. A draft: nothing here is frozen, and [open] lists what is left to settle.
+# Pre-registration of experiment Q6. Frozen in git before the measured run; a deviation is reported with the results.
 # It replaces the fault-injection draft of 2026-12-16 (23aeb9b), whose faults tested PostgreSQL and RDS more than
 # MetaLake: a commit's atomicity is PostgreSQL's, and a failover's length is RDS's.
 
@@ -6,14 +6,14 @@
 id = "q6"
 title = "Orphan file cleanup against table size"
 question = "What does it cost to find and delete 1,000 orphan files as a table grows from 10^3 to 10^6 files, in MetaLake, Delta Lake and Iceberg?"
-status = "draft"                     # draft | frozen
+status = "frozen"                    # draft | frozen
 registered = "2026-12-17"
 metalake = "0.14.0"                  # PyPI's latest
 delta = "4.5.0"                      # delta-spark, built for Spark 4.1 among others
 iceberg = "1.12.0"                   # iceberg-spark-runtime-4.1, the version of Q5
 spark = "4.1.4"                      # of the one line both runtimes are built for
-harness_commit = ""
-frozen = ""
+harness_commit = "4ecb071606c23469473c84164bf46dd4d0913251"  # the harness frozen with this file
+frozen = "2026-12-17"
 
 # An orphan is an object a writer uploaded and no commit took: it fills storage, and no reader sees it.
 
