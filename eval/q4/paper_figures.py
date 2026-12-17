@@ -41,8 +41,9 @@ def bars(out: Path, groups: list[str], series: list[tuple[str, list[float]]], de
     ax.grid(axis="y", color="0.88", linewidth=0.4, zorder=0)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=5.5, handlelength=0.9,
-              handletextpad=0.4, columnspacing=1.0, borderaxespad=0.2)
+    # One name per line: side by side, "DataFusion, MetaLake" does not fit half a column.
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=5.5, handlelength=0.9,
+              handletextpad=0.4, labelspacing=0.2, borderaxespad=0.2)
     fig.tight_layout(pad=0.2)
     fig.savefig(out)
 
@@ -58,8 +59,8 @@ def main(analysis: Path, out: Path) -> None:
 
     bars(out / "q4-bytes.pdf", groups, [("S3", medians("B", "s3_bytes", 1e6)), ("PostgreSQL", medians("B", "pg_bytes", 1e6))],
          (0, 6), 2e6, "Data scanned (GB)", "Network traffic per\nquery (MB, log scale)")
-    # Both series read through DataFusion, as the text says: the names alone fit half a column.
-    bars(out / "q4-time.pdf", groups, [("Parquet", medians("A", "t_total_ms", 1e3)), ("MetaLake", medians("B", "t_total_ms", 1e3))],
+    bars(out / "q4-time.pdf", groups, [("DataFusion, Parquet", medians("A", "t_total_ms", 1e3)),
+                                         ("DataFusion, MetaLake", medians("B", "t_total_ms", 1e3))],
          (0, 4), 2e4, "Data scanned (GB)", "Query time (s, log scale)")
 
 
