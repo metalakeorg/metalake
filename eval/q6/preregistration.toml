@@ -201,7 +201,7 @@ items = [
 settled = [
   "Spark's settings: 8 tasks for VACUUM's listing and 8 shuffle partitions, the host's cores. At 10^5 files they take VACUUM from 37.2 s to 18.1 s, and Iceberg from 11.0 s to 9.6 s",
   "Iceberg lists through Hadoop, its default: by prefix it takes 9.5 s against 9.6 s at 10^5 files",
-  "H2's factor of 10 stays: from 10^3 to 10^5 files t_find_ms grew by 4.1 times in Delta Lake and 8.5 in Iceberg, about 80 us a file, which gives some 30 and 80 times at 10^6",
+  "H2's factor of 10 stays: from 10^3 to 10^5 files t_find_ms grew by 4.1 times in Delta Lake and 8.1 in Iceberg, about 80 us a file, which gives some 30 and 70 times at 10^6",
   "run_timeout_minutes stays at 30: the same rate gives about 1.5 minutes a run at 10^6 files",
   "the session takes about 3 hours, seeding included; the host's limit is 12",
 ]
