@@ -1,0 +1,432 @@
+{
+  "missing": [],
+  "stats": {
+    "M/flat/1000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 907.9759245,
+      "clean_ci": [
+        887.845652,
+        943.341632
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 5.336360000000001,
+      "delete_ms": 902.6365115000001,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 99229.5,
+      "pg_exec_ms": 9.405979499977548
+    },
+    "D/flat/1000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 9600.355308499999,
+      "clean_ci": [
+        9067.965862,
+        9906.602153
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 2399.212486,
+      "delete_ms": 7205.458500500001,
+      "list_requests": 6.0,
+      "list_requests_min": 6,
+      "find_requests": 15.0,
+      "find_requests_max": 15,
+      "delete_requests": 1000.0,
+      "read_bytes": 3539726.0,
+      "pg_exec_ms": null
+    },
+    "I/flat/1000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 1746.302878,
+      "clean_ci": [
+        1663.044863,
+        1893.465595
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 868.5639475,
+      "delete_ms": 869.8185645,
+      "list_requests": 4.0,
+      "list_requests_min": 4,
+      "find_requests": 12.0,
+      "find_requests_max": 12,
+      "delete_requests": 1.0,
+      "read_bytes": 865218.0,
+      "pg_exec_ms": null
+    },
+    "M/flat/10000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 899.2216825,
+      "clean_ci": [
+        861.939974,
+        944.6519920000001
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 7.0235175000000005,
+      "delete_ms": 892.1916385,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 100016.0,
+      "pg_exec_ms": 12.834014499996556
+    },
+    "D/flat/10000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 10029.594771,
+      "clean_ci": [
+        9559.962511,
+        11811.073901
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 3145.9359845,
+      "delete_ms": 6900.4096265,
+      "list_requests": 15.0,
+      "list_requests_min": 15,
+      "find_requests": 24.0,
+      "find_requests_max": 26,
+      "delete_requests": 1000.0,
+      "read_bytes": 6642630.5,
+      "pg_exec_ms": null
+    },
+    "I/flat/10000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 2425.3748295,
+      "clean_ci": [
+        2339.452725,
+        2549.748799
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 1477.9458015,
+      "delete_ms": 883.137135,
+      "list_requests": 13.0,
+      "list_requests_min": 13,
+      "find_requests": 21.0,
+      "find_requests_max": 21,
+      "delete_requests": 1.0,
+      "read_bytes": 4306059.0,
+      "pg_exec_ms": null
+    },
+    "M/flat/100000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 945.1176385,
+      "clean_ci": [
+        917.337668,
+        1003.5274949999999
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 20.276461,
+      "delete_ms": 925.003155,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 100609.0,
+      "pg_exec_ms": 38.80911449997802
+    },
+    "D/flat/100000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 16827.669979,
+      "clean_ci": [
+        16272.692655,
+        17510.40241
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 10220.036827,
+      "delete_ms": 6542.43666,
+      "list_requests": 105.0,
+      "list_requests_min": 105,
+      "find_requests": 114.0,
+      "find_requests_max": 114,
+      "delete_requests": 1000.0,
+      "read_bytes": 37764196.5,
+      "pg_exec_ms": null
+    },
+    "I/flat/100000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 8825.116151,
+      "clean_ci": [
+        8564.401056,
+        10160.779355
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 8006.291208000001,
+      "delete_ms": 821.9600969999997,
+      "list_requests": 103.0,
+      "list_requests_min": 103,
+      "find_requests": 118.0,
+      "find_requests_max": 118,
+      "delete_requests": 1.0,
+      "read_bytes": 38947161.0,
+      "pg_exec_ms": null
+    },
+    "M/flat/1000000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 1008.919316,
+      "clean_ci": [
+        975.119697,
+        1056.63125
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 24.564999999999998,
+      "delete_ms": 984.3849699999998,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 102275.5,
+      "pg_exec_ms": 51.80626099999063
+    },
+    "D/flat/1000000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 89453.4219665,
+      "clean_ci": [
+        84017.516938,
+        93673.232391
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 82235.4100645,
+      "delete_ms": 7263.3433090000035,
+      "list_requests": 1005.0,
+      "list_requests_min": 1005,
+      "find_requests": 1014.0,
+      "find_requests_max": 1014,
+      "delete_requests": 1000.0,
+      "read_bytes": 349043710.5,
+      "pg_exec_ms": null
+    },
+    "I/flat/1000000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 86744.87651599999,
+      "clean_ci": [
+        80026.495792,
+        90795.028147
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 85753.72010199999,
+      "delete_ms": 945.3554815000025,
+      "list_requests": 1003.0,
+      "list_requests_min": 1003,
+      "find_requests": 1131.0,
+      "find_requests_max": 1131,
+      "delete_requests": 1.0,
+      "read_bytes": 434617553.5,
+      "pg_exec_ms": null
+    },
+    "M/partitioned/1000000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 955.420417,
+      "clean_ci": [
+        915.2221000000001,
+        978.8588040000001
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 27.259269500000002,
+      "delete_ms": 928.0587365000001,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 113774.0,
+      "pg_exec_ms": 57.16005650002626
+    },
+    "D/partitioned/1000000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 37841.0346845,
+      "clean_ci": [
+        35992.59109,
+        38985.551762
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 30566.7375995,
+      "delete_ms": 7119.361444999999,
+      "list_requests": 1104.0,
+      "list_requests_min": 1104,
+      "find_requests": 1113.0,
+      "find_requests_max": 1113,
+      "delete_requests": 1000.0,
+      "read_bytes": 361542954.5,
+      "pg_exec_ms": null
+    },
+    "I/partitioned/1000000": {
+      "runs": 10,
+      "failed": 0,
+      "clean_ms": 17377.6665945,
+      "clean_ci": [
+        16599.792146,
+        17705.895263
+      ],
+      "ci_coverage": 0.978515625,
+      "find_ms": 16409.3684165,
+      "delete_ms": 964.2709370000002,
+      "list_requests": 1103.0,
+      "list_requests_min": 1103,
+      "find_requests": 1238.0,
+      "find_requests_max": 1238,
+      "delete_requests": 1.0,
+      "read_bytes": 429825603.0,
+      "pg_exec_ms": null
+    }
+  },
+  "ratios": {
+    "D/flat/1000": {
+      "ratio": 10.573358884803778,
+      "ci": [
+        10.092477710780615,
+        10.89685708498173
+      ]
+    },
+    "I/flat/1000": {
+      "ratio": 1.9232920509006293,
+      "ci": [
+        1.8332016950596002,
+        2.068963965134298
+      ]
+    },
+    "D/flat/10000": {
+      "ratio": 11.15363982673983,
+      "ci": [
+        10.725361716054776,
+        12.403562982922624
+      ]
+    },
+    "I/flat/10000": {
+      "ratio": 2.6971934470674865,
+      "ci": [
+        2.5751567387530057,
+        2.841568278369244
+      ]
+    },
+    "D/flat/100000": {
+      "ratio": 17.804841739814805,
+      "ci": [
+        17.097918628901585,
+        18.404750472838852
+      ]
+    },
+    "I/flat/100000": {
+      "ratio": 9.337584858755125,
+      "ci": [
+        9.021561824071995,
+        10.164972537097324
+      ]
+    },
+    "D/flat/1000000": {
+      "ratio": 88.66261211169041,
+      "ci": [
+        83.0417918464312,
+        93.2883946798606
+      ]
+    },
+    "I/flat/1000000": {
+      "ratio": 85.97801146271243,
+      "ci": [
+        81.69183577281117,
+        90.30339455361099
+      ]
+    },
+    "D/partitioned/1000000": {
+      "ratio": 39.60668414782264,
+      "ci": [
+        38.30366311526914,
+        40.94356164201371
+      ]
+    },
+    "I/partitioned/1000000": {
+      "ratio": 18.188502449074203,
+      "ci": [
+        17.488760586254344,
+        18.708842649236566
+      ]
+    }
+  },
+  "register_cost": {
+    "register_ms": {
+      "median_ms": 0.6431625,
+      "p99_ms": 0.9230808699999999,
+      "n": 1000
+    },
+    "commit_with_intent_ms": {
+      "median_ms": 2.997922,
+      "p99_ms": 6.4214419,
+      "n": 200
+    },
+    "commit_without_ms": {
+      "median_ms": 2.9722994999999997,
+      "p99_ms": 6.6802802799999945,
+      "n": 200
+    }
+  },
+  "verdicts": {
+    "H1": {
+      "find_requests_max": 0,
+      "clean_growth": 1.1111740837793547,
+      "pass": true
+    },
+    "H2": {
+      "find_growth": {
+        "D": 34.276001206380855,
+        "I": 98.73046233248127
+      },
+      "list_requests_short": [],
+      "pass": true
+    },
+    "H3": {
+      "ratios": {
+        "D/flat/1000000": {
+          "ratio": 88.66261211169041,
+          "ci": [
+            83.0417918464312,
+            93.2883946798606
+          ]
+        },
+        "I/flat/1000000": {
+          "ratio": 85.97801146271243,
+          "ci": [
+            81.69183577281117,
+            90.30339455361099
+          ]
+        },
+        "D/partitioned/1000000": {
+          "ratio": 39.60668414782264,
+          "ci": [
+            38.30366311526914,
+            40.94356164201371
+          ]
+        },
+        "I/partitioned/1000000": {
+          "ratio": 18.188502449074203,
+          "ci": [
+            17.488760586254344,
+            18.708842649236566
+          ]
+        }
+      },
+      "pass": true
+    },
+    "H4": {
+      "runs": 195,
+      "wrong": [],
+      "pass": true
+    }
+  }
+}

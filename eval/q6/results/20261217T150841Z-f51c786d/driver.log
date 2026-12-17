@@ -1,0 +1,150 @@
+[15:08:41] session 20261217T150841Z-f51c786d at f51c786d0ae4d7abc77d544fe81aaddd90f39af4, pilot options: none, as designed
+[15:08:41] harness image: build, save, upload
+[15:12:21] image archive sha256 5a2e0162585c28fa3bd8221dc2570caf800dd00c84588ebf68b194fe4f4f8b1c, 1.2G, in s3://metalake-eval-<account>-results/q6/20261217T150841Z-f51c786d/image/
+[15:12:21] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-034e75ae915b4fea6"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[15:44:30] engine host i-034e75ae915b4fea6: waiting for SSM
+[15:44:33] launching the session
+[15:44:36] SSM command 2988705d-1d7f-4901-9692-3ffcb550e2a3; outputs in s3://metalake-eval-<account>-results/q6/20261217T150841Z-f51c786d/
+[15:44:42] status InProgress | 
+[15:45:48] status InProgress | seed Cell(system='M', layout='flat', files=1000): ok
+[15:46:53] status InProgress | seed Cell(system='I', layout='flat', files=10000): ok
+[15:47:59] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:49:05] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:50:10] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:51:16] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:52:22] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:53:28] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:54:34] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:55:39] status InProgress | seed Cell(system='I', layout='flat', files=100000): ok
+[15:56:45] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[15:57:51] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[15:58:56] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[16:00:02] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[16:01:07] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[16:02:13] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[16:03:18] status InProgress | seed Cell(system='M', layout='flat', files=1000000): ok
+[16:04:24] status InProgress | seed Cell(system='D', layout='flat', files=1000000): ok
+[16:05:30] status InProgress | seed Cell(system='D', layout='flat', files=1000000): ok
+[16:06:35] status InProgress | seed Cell(system='D', layout='flat', files=1000000): ok
+[16:07:41] status InProgress | seed Cell(system='D', layout='flat', files=1000000): ok
+[16:08:47] status InProgress | seed Cell(system='D', layout='flat', files=1000000): ok
+[16:09:52] status InProgress | seed Cell(system='D', layout='flat', files=1000000): ok
+[16:10:58] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:12:03] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:13:09] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:14:14] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:15:21] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:16:26] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:17:31] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:18:37] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:19:43] status InProgress | seed Cell(system='I', layout='flat', files=1000000): ok
+[16:20:49] status InProgress | seed Cell(system='M', layout='partitioned', files=1000000): ok
+[16:21:54] status InProgress | seed Cell(system='M', layout='partitioned', files=1000000): ok
+[16:23:00] status InProgress | seed Cell(system='M', layout='partitioned', files=1000000): ok
+[16:24:06] status InProgress | seed Cell(system='M', layout='partitioned', files=1000000): ok
+[16:25:11] status InProgress | seed Cell(system='M', layout='partitioned', files=1000000): ok
+[16:26:17] status InProgress | seed Cell(system='M', layout='partitioned', files=1000000): ok
+[16:27:23] status InProgress | seed Cell(system='D', layout='partitioned', files=1000000): ok
+[16:28:28] status InProgress | seed Cell(system='D', layout='partitioned', files=1000000): ok
+[16:29:34] status InProgress | seed Cell(system='D', layout='partitioned', files=1000000): ok
+[16:30:40] status InProgress | seed Cell(system='D', layout='partitioned', files=1000000): ok
+[16:31:45] status InProgress | seed Cell(system='D', layout='partitioned', files=1000000): ok
+[16:32:51] status InProgress | seed Cell(system='D', layout='partitioned', files=1000000): ok
+[16:33:56] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:35:02] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:36:08] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:37:14] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:38:19] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:39:25] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:40:30] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:41:36] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:42:42] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:43:48] status InProgress | seed Cell(system='I', layout='partitioned', files=1000000): ok
+[16:44:53] status InProgress | block Cell(system='D', layout='partitioned', files=1000000): complete
+[16:45:58] status InProgress | block Cell(system='D', layout='partitioned', files=1000000): complete
+[16:47:04] status InProgress | block Cell(system='D', layout='partitioned', files=1000000): complete
+[16:48:10] status InProgress | block Cell(system='D', layout='partitioned', files=1000000): complete
+[16:49:16] status InProgress | block Cell(system='D', layout='partitioned', files=1000000): complete
+[16:50:21] status InProgress | block Cell(system='D', layout='partitioned', files=1000000): complete
+[16:51:27] status InProgress | block Cell(system='I', layout='partitioned', files=1000000): complete
+[16:52:33] status InProgress | block Cell(system='M', layout='flat', files=10000): complete
+[16:53:38] status InProgress | block Cell(system='M', layout='flat', files=10000): complete
+[16:54:44] status InProgress | block Cell(system='M', layout='flat', files=10000): complete
+[16:55:50] status InProgress | block Cell(system='M', layout='flat', files=10000): complete
+[16:56:56] status InProgress | block Cell(system='I', layout='flat', files=100000): complete
+[16:58:01] status InProgress | block Cell(system='I', layout='flat', files=100000): complete
+[16:59:07] status InProgress | block Cell(system='I', layout='flat', files=100000): complete
+[17:00:13] status InProgress | block Cell(system='I', layout='flat', files=100000): complete
+[17:01:18] status InProgress | block Cell(system='I', layout='flat', files=100000): complete
+[17:02:24] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:03:30] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:04:35] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:05:41] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:06:47] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:07:52] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:08:58] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:10:04] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:11:10] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:12:15] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:13:21] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:14:26] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:15:32] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:16:37] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:17:42] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:18:48] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:19:54] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:21:00] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:22:05] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:23:11] status InProgress | block Cell(system='D', layout='flat', files=100000): complete
+[17:24:17] status InProgress | block Cell(system='D', layout='flat', files=1000000): complete
+[17:25:23] status InProgress | block Cell(system='D', layout='flat', files=1000000): complete
+[17:26:28] status InProgress | block Cell(system='D', layout='flat', files=1000000): complete
+[17:27:33] status InProgress | block Cell(system='M', layout='partitioned', files=1000000): complete
+[17:28:38] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:29:44] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:30:50] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:31:56] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:33:02] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:34:07] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:35:13] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:36:19] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:37:24] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:38:30] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:39:36] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:40:42] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:41:48] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:42:54] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:43:59] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:45:05] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:46:11] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:47:16] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:48:22] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:49:28] status InProgress | block Cell(system='I', layout='flat', files=1000): complete
+[17:50:34] status InProgress | block Cell(system='I', layout='flat', files=1000000): complete
+[17:51:40] status InProgress | block Cell(system='I', layout='flat', files=1000000): complete
+[17:52:46] status InProgress | block Cell(system='I', layout='flat', files=1000000): complete
+[17:53:52] status InProgress | block Cell(system='D', layout='flat', files=10000): complete
+[17:54:58] status InProgress | block Cell(system='M', layout='flat', files=1000): complete
+[17:56:04] status InProgress | block Cell(system='M', layout='flat', files=1000): complete
+[17:57:09] status InProgress | block Cell(system='M', layout='flat', files=100000): complete
+[17:58:15] status InProgress | block Cell(system='M', layout='flat', files=100000): complete
+[17:59:21] status InProgress | block Cell(system='I', layout='flat', files=10000): complete
+[18:00:27] status InProgress | block Cell(system='I', layout='flat', files=10000): complete
+[18:01:32] status InProgress | block Cell(system='I', layout='flat', files=10000): complete
+[18:02:38] status InProgress | block Cell(system='M', layout='flat', files=1000000): complete
+[18:03:44] status InProgress | block Cell(system='M', layout='flat', files=1000000): complete
+[18:04:50] status InProgress | [18:04:46] session exits with status 0
+[18:05:56] status Success | [18:04:46] session exits with status 0
+[18:05:56] fetching s3://metalake-eval-<account>-results/q6/20261217T150841Z-f51c786d/
+[18:06:00] every output fetched and present
+[18:06:00] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[18:11:03] testbed instances left: 0; databases left: 0
+upload failed: results\20261217T150841Z-f51c786d\driver.log to s3://metalake-eval-<account>-results/q6/20261217T150841Z-f51c786d/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.
