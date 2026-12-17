@@ -234,8 +234,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--image", default="q6-harness")
     parser.add_argument("--network", help="the Docker network the clients' containers join")
     parser.add_argument("--prefix-listing", default="", help="the layouts Iceberg lists by prefix, comma-separated")
-    parser.add_argument("--shuffle-partitions", type=int, help="Spark's, for Delta Lake and Iceberg")
-    parser.add_argument("--listing-tasks", type=int, help="Spark's parallelPartitionDiscovery.parallelism, VACUUM's listing")
+    parser.add_argument("--shuffle-partitions", type=int, help="a pilot's: Spark's, instead of the design's")
+    parser.add_argument("--listing-tasks", type=int, help="a pilot's: instead of the design's")
     parser.add_argument("--seed-timeout", type=float, default=7200)
     parser.add_argument("--only-seed", action="store_true")
     parser.add_argument("--seeded", action="store_true", help="a pilot's: the tables are there, seeded by a run before this one")
@@ -246,16 +246,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--runs", type=int, help="a pilot's: fewer measured runs")
     args = parser.parse_args(argv)
     args.prefix_listing = set(filter(None, args.prefix_listing.split(",")))
-    if args.shuffle_partitions:
-        os.environ["Q6_SHUFFLE_PARTITIONS"] = str(args.shuffle_partitions)
-    if args.listing_tasks:
-        os.environ["Q6_LISTING_TASKS"] = str(args.listing_tasks)
     args.stderr = args.log.parent / "stderr"
     args.stderr.mkdir(parents=True, exist_ok=True)
 
     prereg = tomllib.loads(args.prereg.read_text(encoding="utf-8"))
     design, procedure = prereg["design"], prereg["procedure"]
     args.wait = procedure["wait_seconds"]
+    args.shuffle_partitions = args.shuffle_partitions or design["spark"]["shuffle_partitions"]
+    args.listing_tasks = args.listing_tasks or design["spark"]["listing_tasks"]
+    os.environ["Q6_SHUFFLE_PARTITIONS"], os.environ["Q6_LISTING_TASKS"] = str(args.shuffle_partitions), str(args.listing_tasks)
     warmup = procedure["warmup_runs"] if args.warmup is None else args.warmup
     measured = procedure["runs"] if args.runs is None else args.runs
     timeout = procedure["run_timeout_minutes"] * 60
