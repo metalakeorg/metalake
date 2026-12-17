@@ -1,0 +1,4 @@
+# Q6's harness in Python (runner, analyzer) and its tests, pinned (preregistration.toml [environment]).
+numpy==2.5.5
+matplotlib==3.11.2
+pytest==9.2.0

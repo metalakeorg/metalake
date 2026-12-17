@@ -11,8 +11,8 @@ registered = "2026-12-17"
 metalake = "0.15.0"                  # not published yet: see [open]
 delta = "4.5.0"                      # delta-spark, built for Spark 4.1 among others
 iceberg = "1.12.0"                   # iceberg-spark-runtime-4.1, the version of Q5
-spark = "4.1"                        # the one line both runtimes are built for; its patch is fixed with the image
-harness_commit = ""
+spark = "4.1.4"                      # of the one line both runtimes are built for
+harness_commit = ""                  # until the freeze, q6-tool builds on main at 1675418
 frozen = ""
 
 # An orphan is an object a writer uploaded and no commit took: it fills storage, and no reader sees it.
@@ -87,19 +87,20 @@ lake = "a lake for each size and layout, with that table alone: orphans() looks 
 [[design.case]]
 id = "D"
 name = "delta"
-client = "Delta Lake 4.5.0 on Spark 4.1, local mode with every core of the host"
+client = "Delta Lake 4.5.0 on Spark 4.1.4, local mode with every core of the host"
 command = "VACUUM <table> RETAIN 0 HOURS, in its full mode"
 work = "lists the table's directory, reads the files its log refers to, and deletes the objects that are in one and not in the other"
 best_case = [
   "the log checkpointed at its last version",
   "spark.databricks.delta.vacuum.parallelDelete.enabled = true; its default, false, deletes one file after another on the driver",
+  "the table's state in memory from one run to the next, as a process that stays up keeps it",
 ]
 not_lite = "VACUUM LITE does not list, but takes its candidates from the log, where a file that no commit took never was: it leaves every orphan"
 
 [[design.case]]
 id = "I"
 name = "iceberg"
-client = "Iceberg 1.12.0 on Spark 4.1, local mode with every core of the host; S3FileIO; JdbcCatalog in the catalog's PostgreSQL"
+client = "Iceberg 1.12.0 on Spark 4.1.4, local mode with every core of the host; S3FileIO; JdbcCatalog in the catalog's PostgreSQL"
 command = "SparkActions.deleteOrphanFiles(table).olderThan(<the run's start>): the action behind remove_orphan_files, whose procedure refuses less than 24 hours"
 work = "lists the table's location, reads all its manifests, and deletes the objects that are in one and not in the other"
 best_case = [
@@ -121,10 +122,11 @@ seeding = [
 seeding_check = "the table holds n files, its prefix holds n data objects, and their names are the same set; otherwise abort"
 orphans_each_run = [
   "1,000 objects uploaded under the table's prefix, their names drawn from the seed and the run",
-  "M: their intents registered first with register_intents(), as its writer does, and left to expire",
-  "a wait of 60 s before the clock starts, so that every orphan is older than the cut-off, whatever the clocks' skew",
+  "M: their intents registered first with register_intents(), as its writer does, with a ttl of 1 s, so that they have expired",
+  "a wait of wait_seconds before the clock starts, so that every orphan is older than the cut-off: S3 dates objects to the second",
 ]
-warmup_runs = 2                      # per block, discarded
+wait_seconds = 5
+warmup_runs = 3                      # per block, discarded
 runs = 10                            # per block, measured
 order = "blocks of (system, size, layout) shuffled with the design seed; within a block, runs one after another"
 run_timeout_minutes = 30
@@ -139,9 +141,9 @@ settings = { metalake = "intent_ttl of 1 s", delta = "RETAIN 0 HOURS, spark.data
 t_clean_ms = "per run, by the boundary"
 t_find_ms = "the part before the first delete request"
 t_delete_ms = "the part from it on"
-list_requests = "LIST requests to S3 per run"
-find_requests = "every request to S3 before the first delete: LIST, GET and HEAD"
-read_bytes = "bytes those requests returned"
+list_requests = "LIST requests to S3 before the first delete, since S3A sends others as it deletes: counted by an interceptor in the AWS SDK that S3A and S3FileIO share (D, I), by a layer around the client's object store (M)"
+find_requests = "every request to S3 before the first delete"
+read_bytes = "bytes the client received from S3 per run: TCP bytes on port 443 in its network namespace (nftables)"
 delete_requests = "DELETE and DeleteObjects requests per run"
 pg_exec_ms = "M: execution time inside PostgreSQL per run (pg_stat_statements, its role alone)"
 orphans_left = "orphans of the run still in the prefix, by a listing after the run"
@@ -149,8 +151,10 @@ live_deleted = "live objects missing from the prefix, by the same listing agains
 
 [register_cost]
 # What MetaLake pays in advance to find its orphans without listing. Reported, with no hypothesis.
-t_register_ms = "register_intents() of one path, 1,000 calls one after another, in the lake of 10^6 files"
-t_commit_ms = "commit() of one file with its intent registered, and of one without, 200 each, alternated, in the same lake"
+registers = 1000
+commits = 200                        # with an intent, and as many without
+t_register_ms = "register_intents() of one path, `registers` calls one after another, in the lake of 10^6 files"
+t_commit_ms = "commit() of one file with its intent registered, and of one without, `commits` each, alternated, in the same lake"
 
 [validity]
 invalid_run = "the run fails, times out, or finds other than 1,000 orphans in place before it starts"
@@ -185,8 +189,8 @@ out = [
 # Settled before the file is frozen; each answer is written here.
 items = [
   "metalake 0.15.0 published on PyPI and tagged: it is on main, and its macOS x86 wheel has not been built yet",
-  "how the requests of D and I are counted: an interceptor in the AWS SDK of each client (S3A, S3FileIO), or S3's server access logs; whichever it is, checked against a run with a known number of requests",
-  "Iceberg's way to list, for each layout, and Delta Lake's parallelism of deletes: the faster in the pilot",
+  "Iceberg's way to list, for each layout, and Spark's settings for both: the faster in the pilot. VACUUM lists with spark.sql.sources.parallelPartitionDiscovery.parallelism tasks, 10,000 by default whatever the table's size, which took about 20 s at 10^3 files on a laptop; and shuffle partitions, 200 by default, which made no difference there",
+  "H2's factor of 10: the pilot runs 10^3 files too, and says whether Spark's own start-up of a query hides the growth; the factor is fixed before the freeze and not touched after",
   "run_timeout_minutes and the session's length: from one run of D and of I at 10^6 files in the pilot",
 ]
 
@@ -197,4 +201,4 @@ catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ: MetaLake's 
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint; the data bucket, a prefix per system, size and layout under q6/"
 testbed = "eval/infra/testbed as it is, with no service host"
-software = "metalake 0.15.0; Delta Lake 4.5.0 and Iceberg 1.12.0 on Spark 4.1; the harness image pinned by its archive's SHA-256, recorded with every block"
+software = "metalake 0.15.0; Delta Lake 4.5.0 and Iceberg 1.12.0 on Spark 4.1.4, with Hadoop 3.4.2; the harness image pinned by its archive's SHA-256, recorded with every block"

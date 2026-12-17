@@ -1,0 +1,25 @@
+[package]
+name = "q6-tool"
+version = "0.1.0"
+description = "Q6: every system's objects, orphans and audit, the metadata of MetaLake's and Delta Lake's tables, and MetaLake's cleanup"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+# A workspace of its own: the lake's workspace holds crates/* only.
+[workspace]
+
+# MetaLake's client at the commit of main that becomes 0.15.0; the tag takes its place before the freeze.
+[dependencies]
+metalake = { git = "https://github.com/metalakeorg/metalake", rev = "1675418ee992524e66a4d6ed2fac41d3b0f95b7d", features = ["s3", "gcs"] }   # s3 alone does not compile at this commit: its credentials need reqwest
+metalake-pg = { git = "https://github.com/metalakeorg/metalake", rev = "1675418ee992524e66a4d6ed2fac41d3b0f95b7d" }
+arrow-schema = ">=58.4, <60"   # the one metalake resolves: NewTable takes its Schema
+async-trait = "0.1"
+bytes = "1"
+futures = "0.3"
+md-5 = "0.10"
+object_store = { version = "=0.13.2", features = ["aws"] }   # the one metalake resolves
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
