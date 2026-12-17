@@ -33,13 +33,13 @@ def main(analysis: Path, out: Path) -> None:
 
     fig, ax = plt.subplots(figsize=SIZE)
     for system, label, color, place in SYSTEMS:
-        ax.bar([i + place * 0.25 for i in range(len(FILES))], [stats[f"{system}/flat/{n}"]["clean_ms"] for n in FILES],
+        ax.bar([i + place * 0.25 for i in range(len(FILES))], [stats[f"{system}/flat/{n}"]["clean_ms"] / 1e3 for n in FILES],
                0.22, color=color, label=label, linewidth=0, zorder=2)
-    ax.set(yscale="log", ylim=(1, 2e5), xlabel="Number of files in the table", ylabel="Cleanup latency (ms, log scale)")
+    ax.set(yscale="log", ylim=(0.1, 200), xlabel="Number of files in the table", ylabel="Cleanup latency (s, log scale)")
     ax.set_xticks(range(len(FILES)), [f"{n:,}" for n in FILES])
     ax.tick_params(axis="x", length=0)
-    ax.set_yticks([1, 10, 100, 1e3, 1e4, 1e5])
-    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_yticks([0.1, 1, 10, 100])
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
     ax.yaxis.set_minor_locator(ticker.NullLocator())
     ax.grid(axis="y", color="0.88", linewidth=0.4, zorder=0)
     for side in ("top", "right"):
