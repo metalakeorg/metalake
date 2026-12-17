@@ -8,7 +8,7 @@
 #   aws-run.sh down <session>   fetch and check its outputs, then destroy the testbed
 #
 # [pilot] is the runner's options for a pilot, in one argument ("--sizes 1000000 --runs 1 --warmup 1"): it needs no frozen
-# pre-registration, and the session's log says what ran. The session runs at HEAD, which must be pushed: the engine host
+# pre-registration, and the session's log says what ran. Options after the word `then` run again over the same tables. The session runs at HEAD, which must be pushed: the engine host
 # clones it. Everything it writes is in s3://<results bucket>/q6/<session>/ as it is written; this machine keeps a copy in
 # eval/q6/results/<session>/, with this script's own log (driver.log). Cloned from Q2's driver, which stays as it ran.
 set -euo pipefail

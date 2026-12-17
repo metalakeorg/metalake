@@ -97,15 +97,29 @@ psql -c "create database iceberg"
 
 # 3. The session: the tables seeded and checked, then the blocks. Live objects already in the data bucket are kept when
 # they are the design's; an orphan of an earlier session is deleted before the table is used.
-log "runner"
-status=0
-harness python runner.py --prereg preregistration.toml --log "/work/sessions/${session}/q6.jsonl" --out "$out" \
-  --catalog "$catalog" --role metalake \
-  --probe "postgresql://q6probe@${catalog_host}:5432/lake?sslmode=require" "${pilot[@]}" || status=$?
-log "analysis"
-harness python analyze.py --prereg preregistration.toml --log "/work/sessions/${session}/q6.jsonl" \
-  --results "/work/sessions/${session}/results"
-((status == 0)) || { log "the runner ended with status ${status}"; exit "$status"; }
+#
+# A pilot may try several configurations over the same tables: its options, then `then` and the next ones. The first seeds;
+# configuration n writes q6-<n>.jsonl and results-<n>/.
+run() {
+  local suffix=$1 status=0; shift
+  log "runner${suffix}: ${*:-as designed}"
+  harness python runner.py --prereg preregistration.toml --log "/work/sessions/${session}/q6${suffix}.jsonl" --out "$out" \
+    --catalog "$catalog" --role metalake \
+    --probe "postgresql://q6probe@${catalog_host}:5432/lake?sslmode=require" "$@" || status=$?
+  log "analysis${suffix}"
+  harness python analyze.py --prereg preregistration.toml --log "/work/sessions/${session}/q6${suffix}.jsonl" \
+    --results "/work/sessions/${session}/results${suffix}"
+  ((status == 0)) || { log "the runner ended with status ${status}"; exit "$status"; }
+}
+options=() n=1 suffix=""
+for word in "${pilot[@]}" then; do
+  if [[ "$word" == then ]]; then
+    run "$suffix" "${options[@]}"
+    n=$((n + 1)) suffix="-$n" options=(--seeded)
+  else
+    options+=("$word")
+  fi
+done
 
 echo "{\"session\": \"${session}\", \"commit\": \"${commit}\", \"pilot\": \"${pilot[*]}\", \"ended\": \"$(date -u +%FT%TZ)\"}" \
   > "$here/ended.json"

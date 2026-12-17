@@ -238,6 +238,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--listing-tasks", type=int, help="Spark's parallelPartitionDiscovery.parallelism, VACUUM's listing")
     parser.add_argument("--seed-timeout", type=float, default=7200)
     parser.add_argument("--only-seed", action="store_true")
+    parser.add_argument("--seeded", action="store_true", help="a pilot's: the tables are there, seeded by a run before this one")
     parser.add_argument("--sizes", help="a pilot's: sizes of the design's, comma-separated")
     parser.add_argument("--layouts", help="a pilot's: flat, partitioned")
     parser.add_argument("--systems", help="a pilot's: M, D, I")
@@ -267,7 +268,7 @@ def main(argv: list[str] | None = None) -> None:
               prefix_listing=sorted(args.prefix_listing), shuffle_partitions=args.shuffle_partitions,
               listing_tasks=args.listing_tasks, commit=os.environ.get("Q6_HARNESS_COMMIT"))
     for cell in chosen:
-        if cell not in log.seeded:
+        if cell not in log.seeded and not args.seeded:
             ok = seed_table(args, log, cell, design)
             print(f"seed {cell}: {'ok' if ok else 'FAILED'}", flush=True)
             if not ok:
