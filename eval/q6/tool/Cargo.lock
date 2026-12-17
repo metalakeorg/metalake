@@ -1055,7 +1055,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "metalake"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?rev=1675418ee992524e66a4d6ed2fac41d3b0f95b7d#1675418ee992524e66a4d6ed2fac41d3b0f95b7d"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -1085,7 +1085,7 @@ dependencies = [
 [[package]]
 name = "metalake-errors"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?rev=1675418ee992524e66a4d6ed2fac41d3b0f95b7d#1675418ee992524e66a4d6ed2fac41d3b0f95b7d"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
 dependencies = [
  "metalake-errors-gen",
  "serde_json",
@@ -1094,7 +1094,7 @@ dependencies = [
 [[package]]
 name = "metalake-errors-gen"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?rev=1675418ee992524e66a4d6ed2fac41d3b0f95b7d#1675418ee992524e66a4d6ed2fac41d3b0f95b7d"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
 dependencies = [
  "regex",
  "toml_edit",
@@ -1103,7 +1103,7 @@ dependencies = [
 [[package]]
 name = "metalake-errors-transport"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?rev=1675418ee992524e66a4d6ed2fac41d3b0f95b7d#1675418ee992524e66a4d6ed2fac41d3b0f95b7d"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
 dependencies = [
  "metalake-errors",
  "metalake-errors-gen",
@@ -1115,7 +1115,7 @@ dependencies = [
 [[package]]
 name = "metalake-pg"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?rev=1675418ee992524e66a4d6ed2fac41d3b0f95b7d#1675418ee992524e66a4d6ed2fac41d3b0f95b7d"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
 dependencies = [
  "deadpool-postgres",
  "futures-util",

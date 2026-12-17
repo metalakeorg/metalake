@@ -8,11 +8,11 @@ title = "Orphan file cleanup against table size"
 question = "What does it cost to find and delete 1,000 orphan files as a table grows from 10^3 to 10^6 files, in MetaLake, Delta Lake and Iceberg?"
 status = "draft"                     # draft | frozen
 registered = "2026-12-17"
-metalake = "0.15.0"                  # not published yet: see [open]
+metalake = "0.14.0"                  # PyPI's latest
 delta = "4.5.0"                      # delta-spark, built for Spark 4.1 among others
 iceberg = "1.12.0"                   # iceberg-spark-runtime-4.1, the version of Q5
 spark = "4.1.4"                      # of the one line both runtimes are built for
-harness_commit = ""                  # until the freeze, q6-tool builds on main at 1675418
+harness_commit = ""
 frozen = ""
 
 # An orphan is an object a writer uploaded and no commit took: it fills storage, and no reader sees it.
@@ -79,7 +79,7 @@ directories = "100 partitions of 10,000 files each, the orphans spread evenly: D
 [[design.case]]
 id = "M"
 name = "metalake"
-client = "MetaLake's Rust client at tag v0.15.0"
+client = "MetaLake's Rust client at tag v0.14.0"
 command = "catalog.maintenance().orphans(storage), what `metalake maintain orphans` runs"
 work = "orphans() reads the expired intents that no row refers to; DeleteObjects takes 1,000 paths per request; forget_intents() deletes their rows"
 lake = "a lake for each size and layout, with that table alone: orphans() looks over a whole lake"
@@ -139,7 +139,7 @@ run_timeout_minutes = 30
 
 [retention]
 # Each system waits before it takes a file for an orphan; Q6 measures the cleanup, not the wait.
-defaults = { metalake = "24 hours", delta = "7 days", iceberg = "3 days" }
+defaults = { metalake = "1 hour", delta = "7 days", iceberg = "3 days" }
 in_the_experiment = "none in the three: nothing else writes to the tables"
 settings = { metalake = "intent_ttl of 1 s", delta = "RETAIN 0 HOURS, spark.databricks.delta.retentionDurationCheck.enabled = false", iceberg = "olderThan(<the run's start>)" }
 
@@ -181,6 +181,7 @@ figures = [
 
 [scope]
 limits = [
+  "MetaLake's search runs in the catalog's PostgreSQL, a second host of 8 vCPU; Iceberg asks its catalog there for the table's location alone, and Delta Lake uses the engine host alone. M's pg_exec_ms is reported",
   "Iceberg clients that write through MetaLake's REST service register no intent: their orphans need a listing in MetaLake too (RET-7b, `maintain strays`)",
   "a writer killed in the middle of a multipart upload leaves parts, which are no object: none of the three deletes them, an S3 lifecycle rule does",
 ]
@@ -193,13 +194,12 @@ out = [
 
 [open]
 # Settled before the file is frozen; each answer is written here.
-items = [
-  "metalake 0.15.0 published on PyPI and tagged: it is on main, and its macOS x86 wheel has not been built yet",
-]
+items = []
 # The pilot: session 20261217T123938Z-394f292f, 10^3 and 10^5 files in the flat layout, 3 runs after 2 warm-ups, in three
 # configurations. Its runs are not the experiment's.
 settled = [
-  "Spark's settings: 8 tasks for VACUUM's listing and 8 shuffle partitions, the host's cores. At 10^5 files they take VACUUM from 37.2 s to 18.1 s, and Iceberg from 11.0 s to 9.6 s",
+  "metalake 0.14.0: main changes nothing that the cleanup runs (maintain.rs, orphans(), forget_intents()); it keeps the files of an unfinished write for 24 hours, not 1, and Q6 waits for neither",
+  "Spark's settings: 8 tasks for VACUUM's listing and 8 shuffle partitions, one for each vCPU of the host. At 10^5 files they take VACUUM from 37.2 s to 18.1 s, and Iceberg from 11.0 s to 9.6 s",
   "Iceberg lists through Hadoop, its default: by prefix it takes 9.5 s against 9.6 s at 10^5 files",
   "H2's factor of 10 stays: from 10^3 to 10^5 files t_find_ms grew by 4.1 times in Delta Lake and 8.1 in Iceberg, about 80 us a file, which gives some 30 and 70 times at 10^6",
   "run_timeout_minutes stays at 30: the same rate gives about 1.5 minutes a run at 10^6 files",
@@ -208,9 +208,9 @@ settled = [
 
 [environment]
 region = "us-east-1, one availability zone"
-engine_host = "EC2 i3.2xlarge, Amazon Linux 2023: the three clients, one at a time"
-catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge, Single-AZ: MetaLake's lakes and Iceberg's JdbcCatalog, a database each"
+engine_host = "EC2 i3.2xlarge (8 vCPU on 4 cores, 61 GiB), Amazon Linux 2023: the three clients, one at a time"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge (8 vCPU, 64 GiB), Single-AZ: MetaLake's lakes and Iceberg's JdbcCatalog, a database each"
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint; the data bucket, a prefix per system, size and layout under q6/"
 testbed = "eval/infra/testbed as it is, with no service host"
-software = "metalake 0.15.0; Delta Lake 4.5.0 and Iceberg 1.12.0 on Spark 4.1.4, with Hadoop 3.4.2; the harness image pinned by its archive's SHA-256, recorded with every block"
+software = "metalake 0.14.0 (tag v0.14.0); Delta Lake 4.5.0 and Iceberg 1.12.0 on Spark 4.1.4, with Hadoop 3.4.2; the harness image pinned by its archive's SHA-256, recorded with every block"

@@ -172,7 +172,11 @@ def seed_table(args, log: Log, cell: Cell, design: dict) -> bool:
     catalog = ["--catalog", args.catalog] if cell.system == "M" else []
     batch = ["--batch", str(design["commit_batch"])]
     started = time.monotonic()
-    objects = ask("q6-tool", "objects", *where, timeout=args.seed_timeout)
+    # It uploads what is missing: after a failure, a repeat goes on from there.
+    for _ in range(3):
+        objects = ask("q6-tool", "objects", *where, timeout=args.seed_timeout)
+        if objects.get("ok"):
+            break
     table = {}
     if objects.get("ok") and cell.system in "MD":
         table = ask("q6-tool", "table", *where, *catalog, *batch, timeout=args.seed_timeout)

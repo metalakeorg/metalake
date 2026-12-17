@@ -10,10 +10,10 @@ publish = false
 # A workspace of its own: the lake's workspace holds crates/* only.
 [workspace]
 
-# MetaLake's client at the commit of main that becomes 0.15.0; the tag takes its place before the freeze.
+# MetaLake's client at the tag PyPI's 0.14.0 is built from.
 [dependencies]
-metalake = { git = "https://github.com/metalakeorg/metalake", rev = "1675418ee992524e66a4d6ed2fac41d3b0f95b7d", features = ["s3", "gcs"] }   # s3 alone does not compile at this commit: its credentials need reqwest
-metalake-pg = { git = "https://github.com/metalakeorg/metalake", rev = "1675418ee992524e66a4d6ed2fac41d3b0f95b7d" }
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.0", features = ["s3", "gcs"] }   # s3 alone does not compile at this tag: its credentials need reqwest
+metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.0" }
 arrow-schema = ">=58.4, <60"   # the one metalake resolves: NewTable takes its Schema
 async-trait = "0.1"
 bytes = "1"
