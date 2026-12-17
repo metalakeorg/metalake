@@ -1,0 +1,97 @@
+{
+  "missing": [
+    "M/flat/1000",
+    "D/flat/1000",
+    "I/flat/1000",
+    "M/flat/10000",
+    "D/flat/10000",
+    "I/flat/10000",
+    "M/flat/100000",
+    "D/flat/100000",
+    "I/flat/100000",
+    "M/flat/1000000",
+    "D/flat/1000000",
+    "I/flat/1000000",
+    "M/partitioned/1000000",
+    "D/partitioned/1000000",
+    "I/partitioned/1000000"
+  ],
+  "stats": {
+    "I/flat/1000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 1812.048643,
+      "clean_ci": [
+        1810.504278,
+        2119.328182
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 928.873349,
+      "delete_ms": 894.0191300000001,
+      "list_requests": 3.0,
+      "list_requests_min": 3,
+      "find_requests": 11.0,
+      "find_requests_max": 11,
+      "delete_requests": 1.0,
+      "read_bytes": 861947.0,
+      "pg_exec_ms": null
+    },
+    "I/flat/100000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 9496.352931,
+      "clean_ci": [
+        9335.521255,
+        9729.717143
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 8541.53861,
+      "delete_ms": 879.8857609999995,
+      "list_requests": 102.0,
+      "list_requests_min": 102,
+      "find_requests": 117.0,
+      "find_requests_max": 117,
+      "delete_requests": 1.0,
+      "read_bytes": 38908696.0,
+      "pg_exec_ms": null
+    }
+  },
+  "ratios": {},
+  "register_cost": null,
+  "verdicts": {
+    "H1": {
+      "find_requests_max": null,
+      "clean_growth": null,
+      "pass": false
+    },
+    "H2": {
+      "find_growth": {
+        "D": null,
+        "I": null
+      },
+      "list_requests_short": [
+        "D/flat/1000",
+        "D/flat/10000",
+        "D/flat/100000",
+        "D/flat/1000000",
+        "I/flat/10000",
+        "I/flat/1000000"
+      ],
+      "pass": false
+    },
+    "H3": {
+      "ratios": {
+        "D/flat/1000000": null,
+        "I/flat/1000000": null,
+        "D/partitioned/1000000": null,
+        "I/partitioned/1000000": null
+      },
+      "pass": false
+    },
+    "H4": {
+      "runs": 10,
+      "wrong": [],
+      "pass": false
+    }
+  }
+}

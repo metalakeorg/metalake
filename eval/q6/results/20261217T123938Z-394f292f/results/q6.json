@@ -1,0 +1,216 @@
+{
+  "missing": [
+    "M/flat/1000",
+    "D/flat/1000",
+    "I/flat/1000",
+    "M/flat/10000",
+    "D/flat/10000",
+    "I/flat/10000",
+    "M/flat/100000",
+    "D/flat/100000",
+    "I/flat/100000",
+    "M/flat/1000000",
+    "D/flat/1000000",
+    "I/flat/1000000",
+    "M/partitioned/1000000",
+    "D/partitioned/1000000",
+    "I/partitioned/1000000"
+  ],
+  "stats": {
+    "M/flat/1000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 904.5163229999999,
+      "clean_ci": [
+        900.7516290000001,
+        1024.0749469999998
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 5.062758,
+      "delete_ms": 899.4535649999999,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 98939.0,
+      "pg_exec_ms": 9.428194000000076
+    },
+    "D/flat/1000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 18276.214711,
+      "clean_ci": [
+        17877.389992,
+        18583.152892
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 10193.708264,
+      "delete_ms": 7936.848062999998,
+      "list_requests": 6.0,
+      "list_requests_min": 6,
+      "find_requests": 15.0,
+      "find_requests_max": 15,
+      "delete_requests": 1000.0,
+      "read_bytes": 3388825.0,
+      "pg_exec_ms": null
+    },
+    "I/flat/1000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 2355.027915,
+      "clean_ci": [
+        2124.828148,
+        2378.242139
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 1275.00329,
+      "delete_ms": 970.8518799999999,
+      "list_requests": 4.0,
+      "list_requests_min": 4,
+      "find_requests": 12.0,
+      "find_requests_max": 12,
+      "delete_requests": 1.0,
+      "read_bytes": 866311.0,
+      "pg_exec_ms": null
+    },
+    "M/flat/100000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 971.4398699999999,
+      "clean_ci": [
+        963.7385429999999,
+        973.063802
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 20.260578000000002,
+      "delete_ms": 951.2190499999999,
+      "list_requests": 0.0,
+      "list_requests_min": 0,
+      "find_requests": 0.0,
+      "find_requests_max": 0,
+      "delete_requests": 1.0,
+      "read_bytes": 101320.0,
+      "pg_exec_ms": 38.54417399999875
+    },
+    "D/flat/100000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 37193.163821,
+      "clean_ci": [
+        35216.816302,
+        37911.273336
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 29039.967273,
+      "delete_ms": 8153.1965480000035,
+      "list_requests": 105.0,
+      "list_requests_min": 105,
+      "find_requests": 114.0,
+      "find_requests_max": 114,
+      "delete_requests": 1000.0,
+      "read_bytes": 37525570.0,
+      "pg_exec_ms": null
+    },
+    "I/flat/100000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 10985.138297,
+      "clean_ci": [
+        10945.203361,
+        11422.636656
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 10088.273505,
+      "delete_ms": 1052.870417,
+      "list_requests": 103.0,
+      "list_requests_min": 103,
+      "find_requests": 118.0,
+      "find_requests_max": 118,
+      "delete_requests": 1.0,
+      "read_bytes": 38993830.0,
+      "pg_exec_ms": null
+    }
+  },
+  "ratios": {
+    "D/flat/1000": {
+      "ratio": 20.205511217733992,
+      "ci": [
+        17.457110970609463,
+        20.63071805113549
+      ]
+    },
+    "I/flat/1000": {
+      "ratio": 2.603632300619079,
+      "ci": [
+        2.0748756272425446,
+        2.640286248097365
+      ]
+    },
+    "D/flat/100000": {
+      "ratio": 38.28663509662209,
+      "ci": [
+        36.19168263131013,
+        39.33771624198702
+      ]
+    },
+    "I/flat/100000": {
+      "ratio": 11.308099076682945,
+      "ci": [
+        11.2481867463404,
+        11.852422774794015
+      ]
+    }
+  },
+  "register_cost": {
+    "register_ms": {
+      "median_ms": 0.6519834999999999,
+      "p99_ms": 0.88323065,
+      "n": 1000
+    },
+    "commit_with_intent_ms": {
+      "median_ms": 3.057028,
+      "p99_ms": 6.429740259999999,
+      "n": 200
+    },
+    "commit_without_ms": {
+      "median_ms": 3.031293,
+      "p99_ms": 6.656475459999998,
+      "n": 200
+    }
+  },
+  "verdicts": {
+    "H1": {
+      "find_requests_max": 0,
+      "clean_growth": null,
+      "pass": false
+    },
+    "H2": {
+      "find_growth": {
+        "D": null,
+        "I": null
+      },
+      "list_requests_short": [
+        "D/flat/10000",
+        "D/flat/1000000",
+        "I/flat/10000",
+        "I/flat/1000000"
+      ],
+      "pass": false
+    },
+    "H3": {
+      "ratios": {
+        "D/flat/1000000": null,
+        "I/flat/1000000": null,
+        "D/partitioned/1000000": null,
+        "I/partitioned/1000000": null
+      },
+      "pass": false
+    },
+    "H4": {
+      "runs": 30,
+      "wrong": [],
+      "pass": false
+    }
+  }
+}
