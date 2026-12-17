@@ -5,7 +5,6 @@
 //! registered before it is uploaded (CMT-10).
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::TryStreamExt;
@@ -21,11 +20,10 @@ use crate::scan::{self, TaskVector};
 use crate::storage::Storage;
 use crate::table::Table;
 use crate::vectors::{Deletes, DeletionVector};
+use crate::write::INTENT_TTL;
 
 /// The size of an inline vector at most, unless the table's property `inline.max-bytes` says otherwise.
 const INLINE_MAX_BYTES: usize = 65_536;
-/// How long the intent of a Puffin file lives before an uncommitted one is an orphan (RET-7).
-const INTENT_TTL: Duration = Duration::from_secs(3600);
 /// The field id Iceberg gives a row's position, which a deletion vector's blob names (Puffin).
 const ROW_POSITION_FIELD: i32 = 2_147_483_545;
 

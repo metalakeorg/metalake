@@ -2,8 +2,8 @@
 //! its upload (CMT-10), and the files a commit adds, with their statistics, when it finishes. A file that ends no
 //! larger than the table's inline limit is never uploaded: its bytes travel in the commit (INL-1).
 
-use std::collections::HashMap;
-use std::time::Duration;
+use std::collections::{BTreeMap, HashMap};
+use std::time::{Duration, SystemTime};
 
 use arrow_array::cast::AsArray;
 use arrow_array::types::{
@@ -17,7 +17,7 @@ use bytes::Bytes;
 use futures_util::future::BoxFuture;
 use metalake_errors::{
     ArrowWriteFailed, Cause, ColumnTypeMismatch, InternalErrorLake, InternalErrorWrite, NotNullViolation,
-    WriteColumnsMismatch,
+    StaleCommitFile, WriteColumnsMismatch,
 };
 use metalake_pg::records::FileAdd;
 use object_store::{ObjectStoreExt, WriteMultipart};
@@ -37,6 +37,7 @@ use crate::schema::{self, FIELD_ID};
 use crate::stats::{self, FileFacts};
 use crate::storage::Storage;
 use crate::table::Table;
+use crate::write::{INTENT_TTL, prepared};
 
 /// The size of an inline file at most, unless the table's property `inline.max-bytes` says otherwise (INL-1).
 const INLINE_MAX_BYTES: usize = 65_536;
@@ -64,7 +65,7 @@ pub struct WriteOptions {
 impl Default for WriteOptions {
     fn default() -> Self {
         Self {
-            intent_ttl: Duration::from_secs(3600),
+            intent_ttl: INTENT_TTL,
             row_group_rows: 1024 * 1024,
             target_file_size: None,
             stored: false,
@@ -94,6 +95,8 @@ pub struct TableWriter {
     partitioning: Vec<PartitionField>,
     open: HashMap<String, OpenFile>,
     done: Vec<FileAdd>,
+    /// When its first file was opened, on the system's clock, which a suspended machine's time counts in.
+    began: Option<SystemTime>,
 }
 
 /// A field of the default spec: the source field's id and type, and the transform.
@@ -170,6 +173,7 @@ impl TableWriter {
             partitioning,
             open: HashMap::new(),
             done: Vec::new(),
+            began: None,
         })
     }
 
@@ -192,6 +196,7 @@ impl TableWriter {
         for (partition, indices, rows) in self.split(&batch)? {
             let key = partition.to_string();
             if !self.open.contains_key(&key) {
+                self.began.get_or_insert_with(SystemTime::now);
                 let file = self.open_file(partition)?;
                 self.open.insert(key.clone(), file);
             }
@@ -222,14 +227,31 @@ impl TableWriter {
         Ok(())
     }
 
-    /// Closes the open files, and answers every file written, for one commit.
+    /// Closes the open files, and answers every file written, for one commit. A write that took half its intents' life or
+    /// more renews them first, and is refused if a collector deleted one of its files meanwhile (RET-7).
     pub async fn finish(mut self) -> Result<Vec<FileAdd>> {
         let mut keys: Vec<String> = self.open.keys().cloned().collect();
         keys.sort();
         for key in keys {
             self.close_file(&key).await?;
         }
+        self.renew_intents().await?;
         Ok(self.done)
+    }
+
+    async fn renew_intents(&mut self) -> Result<()> {
+        let ttl = self.options.intent_ttl;
+        // A clock set back says nothing of the age: renewed.
+        let old = |began: SystemTime| began.elapsed().map_or(true, |age| age >= ttl / 2);
+        let stored: Vec<String> = self.done.iter().filter_map(|f| f.path.clone()).collect();
+        if stored.is_empty() || !self.began.is_some_and(old) {
+            return Ok(());
+        }
+        let by_table = BTreeMap::from([(self.table.id(), stored)]);
+        match prepared::renew(&self.catalog, self.table.ref_id(), by_table, &self.storage, ttl).await? {
+            Some(path) => Err(Error::new(StaleCommitFile::new().path(path).intent_expired())),
+            None => Ok(()),
+        }
     }
 
     /// The batch's rows by partition value, in the order the values first appear, each with the indices of its rows

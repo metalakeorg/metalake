@@ -12,7 +12,7 @@ use metalake_pg::records::FileAdd;
 use object_store::ObjectStoreExt;
 use uuid::Uuid;
 
-use crate::catalog::Ref;
+use crate::catalog::{Catalog, Ref};
 use crate::error::{Error, Result};
 use crate::recovery::repeat;
 use crate::storage::Storage;
@@ -47,27 +47,42 @@ impl Ref {
                 by_table.entry(file.table_id).or_default().push(path.clone());
             }
         }
-        let p = catalog.protocol();
-        repeat!(catalog, session => {
-            for (table_id, paths) in &by_table {
-                p.register_intents(&session, self.id(), *table_id, paths, ttl).await?;
-            }
-            Ok(())
-        })?;
-        // owned paths: a closure from a borrowed one to a future can't be shown Send, which an engine's operator needs
-        stream::iter(by_table.into_values().flatten())
-            .map(|path| check(storage, path))
-            .buffer_unordered(CONCURRENCY)
-            .try_collect::<Vec<()>>()
-            .await?;
-        Ok(())
+        match renew(catalog, self.id(), by_table, storage, ttl).await? {
+            Some(path) => Err(Error::new(EpochFileNotFound::new(path))),
+            None => Ok(()),
+        }
     }
 }
 
-async fn check(storage: &Storage, path: String) -> Result<()> {
+/// Renews the intents of `by_table`'s paths for `ttl`, then looks for their objects: answers one that is gone, if any is.
+pub(super) async fn renew(
+    catalog: &Catalog,
+    ref_id: i32,
+    by_table: BTreeMap<Uuid, Vec<String>>,
+    storage: &Storage,
+    ttl: Duration,
+) -> Result<Option<String>> {
+    let p = catalog.protocol();
+    repeat!(catalog, session => {
+        for (table_id, paths) in &by_table {
+            p.register_intents(&session, ref_id, *table_id, paths, ttl).await?;
+        }
+        Ok(())
+    })?;
+    // owned paths: a closure from a borrowed one to a future can't be shown Send, which an engine's operator needs
+    let looked: Vec<Option<String>> = stream::iter(by_table.into_values().flatten())
+        .map(|path| gone(storage, path))
+        .buffer_unordered(CONCURRENCY)
+        .try_collect()
+        .await?;
+    Ok(looked.into_iter().flatten().next())
+}
+
+/// `path`, if its object is not there.
+async fn gone(storage: &Storage, path: String) -> Result<Option<String>> {
     match storage.store().head(&storage.path(&path)?).await {
-        Ok(_) => Ok(()),
-        Err(object_store::Error::NotFound { .. }) => Err(Error::new(EpochFileNotFound::new(path))),
+        Ok(_) => Ok(None),
+        Err(object_store::Error::NotFound { .. }) => Ok(Some(path)),
         Err(e) => Err(crate::storage::read_failed(e)),
     }
 }

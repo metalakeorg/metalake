@@ -243,7 +243,7 @@ async fn orphan_upload_removed() -> Result<(), Box<dyn std::error::Error>> {
     catalog.maintenance().expire().await?;
     let pool = Pool::new(&url(), 1)?;
     let session = pool.get().await?;
-    let later = SystemTime::now() + Duration::from_secs(7200);
+    let later = SystemTime::now() + Duration::from_secs(48 * 3600);
     assert!(p.orphans(&session, Some(later)).await?.is_empty());
     catalog.set_collect_grace(Duration::ZERO).await?;
     tokio::time::sleep(Duration::from_millis(10)).await;

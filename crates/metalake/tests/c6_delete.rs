@@ -246,7 +246,7 @@ async fn large_vector_stored_in_puffin() -> Result<(), Box<dyn std::error::Error
 
     // The commit took the Puffin file's intent: it is no orphan.
     let pool = Pool::new(&url(), 1)?;
-    let later = SystemTime::now() + Duration::from_secs(7200);
+    let later = SystemTime::now() + Duration::from_secs(48 * 3600);
     assert!(
         Protocol::new(&schema)
             .orphans(&pool.get().await?, Some(later))

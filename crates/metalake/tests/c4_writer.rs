@@ -97,7 +97,7 @@ async fn writer_inline_threshold() -> Result<(), Box<dyn std::error::Error>> {
     let pool = Pool::new(&url(), 1)?;
     let s = pool.get().await?;
     let p = Protocol::new(&schema);
-    let later = SystemTime::now() + Duration::from_secs(7200);
+    let later = SystemTime::now() + Duration::from_secs(48 * 3600);
 
     // Ten rows: one inline file, no object and no intent.
     let mut writer = TableWriter::new(&catalog, &table, storage.clone(), WriteOptions::default())?;
@@ -180,6 +180,45 @@ async fn writer_inline_threshold() -> Result<(), Box<dyn std::error::Error>> {
     let mut abandoned = abandoned;
     abandoned.sort();
     assert_eq!(orphans, abandoned);
+    Ok(())
+}
+
+/// Options of a writer that rolls small files, whose intents live for `ttl`.
+fn rolling(ttl: Duration) -> WriteOptions {
+    WriteOptions {
+        intent_ttl: ttl,
+        target_file_size: Some(256 * 1024),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn ret7_long_write_renews_intents() -> Result<(), Box<dyn std::error::Error>> {
+    let (_schema, catalog, table, storage) = setup().await?;
+    let ttl = Duration::from_secs(3);
+    let mut writer = TableWriter::new(&catalog, &table, storage, rolling(ttl))?;
+    writer.write(&batch(0, 50_000)).await?;
+    tokio::time::sleep(ttl + Duration::from_millis(100)).await;
+    let files = writer.finish().await?;
+    assert!(files.iter().any(|f| f.path.is_some()));
+    let main = catalog.branch("main").await?;
+    main.transaction().append(files).commit().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn ret7_collected_write_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let (_schema, catalog, table, storage) = setup().await?;
+    let mut writer = TableWriter::new(&catalog, &table, storage.clone(), rolling(Duration::from_millis(100)))?;
+    writer.write(&batch(0, 50_000)).await?;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(catalog.maintenance().orphans(&storage).await? > 0);
+    let refused = writer.finish().await.unwrap_err();
+    assert_eq!(
+        condition(&refused).as_deref(),
+        Some("STALE_COMMIT_FILE.INTENT_EXPIRED"),
+        "{refused}"
+    );
     Ok(())
 }
 

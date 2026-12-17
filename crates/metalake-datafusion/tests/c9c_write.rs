@@ -373,7 +373,7 @@ async fn refused_commit_rolls_back() -> Result<(), Box<dyn std::error::Error>> {
     assert!(refused.is_err(), "{refused:?}");
 
     // Its file is there, and an orphan once its intent expires.
-    let later = SystemTime::now() + Duration::from_secs(7200);
+    let later = SystemTime::now() + Duration::from_secs(48 * 3600);
     assert_eq!(p.orphans(&session, Some(later)).await?.len(), 1);
     assert_not_found(&lake.table("t").await, "t");
     Ok(())

@@ -14,6 +14,7 @@ Not released yet.
 - **Resend a commit with `idempotent=` whose connection drops, for up to 3 minutes.** It applies once. Was: 3 tries with no pause
 - **Close a connection to PostgreSQL that stops responding after 25 s.** Was 2 hours
 - **Time out a new connection to PostgreSQL.** 5 s for TCP, 30 s for login. Was: no limit
+- **Keep the files of an unfinished write for 24 hours.** `maintain orphans` deletes them after that. Was 1 hour
 
 ### Iceberg
 
@@ -27,6 +28,7 @@ Not released yet.
 ### Fixes
 
 - **A commit sent and never answered stays `POSTGRES_CONNECTION_LOST`.** Could end as `POSTGRES_CONNECT_FAILED`, as if never sent
+- **A long write is refused if `maintain orphans` deleted one of its files.** Was: committed, and reads of the table failed
 
 ## 0.14.0
 
