@@ -29,9 +29,11 @@ partitioning = "none. Split by day, the fact tables would be some 10,000 files o
 same_files = "both cases read the same objects; MetaLake registers them in place and copies none"
 
 [design.data]
-generator = "DuckDB 2.0.1, its tpcds extension: CALL dsdgen(sf = 100)"
-format = "Parquet, snappy"
+generator = "DuckDB 1.5.0, its tpcds extension: CALL dsdgen(sf = 100)"
+format = "parquet"
+compression = "snappy"
 file_bytes = 128000000               # target; a smaller table is one file
+row_group_rows = 1048576             # DataFusion's own size. With DuckDB's, 122,880, a file's footer nears 64 KB, the longest MetaLake keeps
 layout = "a prefix of S3 per table, with its Parquet files and nothing else"
 
 [design.workload]
@@ -57,7 +59,7 @@ not_q4 = "Q4's baseline was given the list of files and no statistics, which a s
 [[design.case]]
 id = "B"
 name = "DataFusion, MetaLake"
-tables = "the same files, registered in place, their footers then kept in the catalog"
+tables = "the same files, registered in place, with their footers in the catalog"
 files = "plan() in PostgreSQL, for each table each time a query reads it"
 statistics = "from the footers plan() returns"
 settings = "MetaLake's own session, as its client opens it"
@@ -78,8 +80,7 @@ before_clock = "the process started and the session ready: A's external tables c
 [procedure]
 load = [
   "generate the 24 tables, write them as Parquet and upload them to S3",
-  "register each prefix in place as a table of one lake (lake.register)",
-  "keep their footers in the catalog (lake.maintain('footers')): registering in place keeps none, and without them DataFusion gets a file's rows and no bounds of its columns",
+  "register each prefix in place as a table of one lake (lake.register), which keeps the footers in the catalog too",
 ]
 load_check = "in every table, the files and rows of A and B are the same, the rows are those DuckDB counted, and every file has its footer in the catalog; otherwise abort"
 process = "a new process per pass, with one case"

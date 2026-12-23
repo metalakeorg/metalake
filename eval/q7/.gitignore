@@ -1,0 +1,2 @@
+# The images are in the results bucket.
+results/*/image/*.tar.gz
