@@ -16,7 +16,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked && cp target/release/q7-pass /usr/local/bin/q7-pass && strip /usr/local/bin/q7-pass
 
 FROM python:3.12-slim-bookworm
+# nftables counts each pass's bytes; docker's CLI lets the director start the passes.
 RUN apt-get update && apt-get install -y --no-install-recommends nftables && rm -rf /var/lib/apt/lists/*
+COPY --from=docker:28.5.1-cli /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /q7
 COPY requirements.txt .
 RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
@@ -27,4 +29,4 @@ ADD https://github.com/apache/datafusion.git#500744d5c25499055e3b2ca46b022bc4259
 COPY --from=pass /usr/local/bin/q7-pass /usr/local/bin/q7-pass
 COPY pass-entry.sh /usr/local/bin/pass
 RUN chmod +x /usr/local/bin/pass
-COPY preregistration.toml seed.py compare.py test_seed.py test_compare.py ./
+COPY preregistration.toml seed.py compare.py director.py test_seed.py test_compare.py test_director.py ./

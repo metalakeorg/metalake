@@ -5,7 +5,10 @@
 #   aws-session.sh <session> <commit> <image sha256> <data bucket> <results bucket> <catalog host>
 #                  <catalog secret ARN> <step>
 #
-# <step> is `seed`: TPC-DS's tables generated, or checked if the data bucket has them, then loaded in MetaLake.
+# <step> is one of:
+#   seed    TPC-DS's tables generated, or checked if the data bucket has them, then loaded in MetaLake
+#   trial   the same, then the director's trial, which settles the draft's [open] items
+#   run     the same, then the measured session, as the pre-registration sets it
 #
 # Nothing is lost: every output of the session lands in s3://<results bucket>/q7/<session>/ as it is written. A
 # loop copies the session's directory there every minute, and a trap copies it once more however the session ends
@@ -14,13 +17,15 @@
 #   session.log            this script's whole output, the tools' included
 #   image/                 the harness image (docker save), its archive's SHA-256 as checked here, and postgres:17's
 #   seeding/               the generation's report and the load's, and the data's manifest
+#   q7.jsonl               the director's log: a line per pass, flushed as each ends
+#   runs/                  each pass's results, its plans and its own log
 #   host/                  cloud-init's output and the host's facts
 #   ended.json             written last, only when every step succeeded
 set -euo pipefail
 
 session=$1 commit=$2 digest=$3 data=$4 results=$5 catalog_host=$6 secret_arn=$7
 step=$8
-[[ "$step" == seed ]] || { echo "no step ${step}"; exit 2; }
+case "$step" in seed|trial|run) ;; *) echo "no step ${step}"; exit 2 ;; esac
 region=${AWS_REGION:-us-east-1}
 work=/mnt/nvme/q7
 here="$work/sessions/$session"
@@ -69,6 +74,8 @@ sync_up
 PGPASSWORD=$(aws secretsmanager get-secret-value --region "$region" --secret-id "$secret_arn" \
   --query SecretString --output text | python3 -c 'import json, sys; print(json.load(sys.stdin)["password"])')
 export PGPASSWORD
+Q7_PROBE_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
+export Q7_PROBE_PASSWORD
 catalog="postgresql://metalake@${catalog_host}:5432/lake?sslmode=require"
 
 harness() {
@@ -84,6 +91,7 @@ log "catalog"
 psql -c "select version()" -c "show track_commit_timestamp" -c "show pg_stat_statements.track" -c "show jit" \
   | tee "$here/host/postgres.txt"
 psql -c "create extension if not exists pg_stat_statements"
+psql -c "drop role if exists q7probe" -c "create role q7probe login password '${Q7_PROBE_PASSWORD}' in role pg_read_all_stats"
 mkdir -p "$work/lake-$session"
 harness sh -c "cd /work/lake-${session} && python -c \"import metalake; metalake.init('${catalog}', '${out}/warehouse').close()\""
 
@@ -94,6 +102,18 @@ harness python seed.py generate --prereg preregistration.toml --out "$out" --wor
 aws s3 cp --region "$region" --only-show-errors "$out/manifest.json" "$here/seeding/manifest.json"
 log "seed: load"
 harness python seed.py load --prereg preregistration.toml --out "$out" --catalog "$catalog" | tee "$here/seeding/load.json"
+
+# 4. The passes. The director runs on the host's network with Docker's socket, and starts each pass beside itself.
+if [[ "$step" != seed ]]; then
+  log "director: ${step}"
+  options=()
+  [[ "$step" == trial ]] && options=(--trial)
+  docker run --rm --network host -e PGPASSWORD -e Q7_PROBE_PASSWORD -e AWS_REGION="$region" -e Q7_HARNESS_COMMIT="$commit" \
+    -e Q7_IMAGE_SHA256="$digest" -v "$work:/work" -v /var/run/docker.sock:/var/run/docker.sock -w /q7 q7-harness \
+    python director.py --prereg preregistration.toml --log "/work/sessions/${session}/q7.jsonl" \
+      --runs "/work/sessions/${session}/runs" --work /work --volume "$work:/work" --out "$out" --catalog "$catalog" \
+      --probe "postgresql://q7probe@${catalog_host}:5432/lake?sslmode=require" "${options[@]}"
+fi
 
 echo "{\"session\": \"${session}\", \"commit\": \"${commit}\", \"step\": \"${step}\", \"ended\": \"$(date -u +%FT%TZ)\"}" \
   > "$here/ended.json"

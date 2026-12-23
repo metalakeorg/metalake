@@ -111,9 +111,9 @@ reported = "the number of queries whose plans differ, and which; they stay in th
 [validity]
 invalid_pass = "a query fails or times out, or its result differs from the reference"
 reference = "the result of case A in its warm-up. Rows are compared without their order, floats to a relative 1e-9"
-ties = "a query whose LIMIT cuts through rows that tie may answer other rows each time: it is one whose result differs between two passes of A, it is compared by its number of rows, and it is reported"
+ties = "a query whose LIMIT cuts through rows that tie may answer other rows each time: it is one that differs from the reference and answers the same rows in both cases with its LIMIT taken away. It is compared by its number of rows, and it is reported"
 retry = "an invalid pass is repeated once"
-out_of_memory = "a query that fails in either case leaves the total of both, is reported by name, and is tried once in each case in a process of its own"
+failed_query = "a query that fails or times out twice in the warm-up of either case leaves the total of both, is reported by name, and is tried once in each case in a process of its own"
 total_with_exclusions = "with any query left out, t_total_ms is the time of a pass over the rest, which run without it"
 exclusions = "none beyond these; no outlier removal"
 deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"

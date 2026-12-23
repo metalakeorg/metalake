@@ -7,7 +7,7 @@
 #   aws-run.sh watch <session>  follow the session until it ends
 #   aws-run.sh down <session>   fetch and check its outputs, then destroy the testbed
 #
-# <step> is `seed` (aws-session.sh). The session runs at HEAD, which must be pushed: the engine host clones it. Everything
+# <step> is `seed`, `trial` or `run` (aws-session.sh); `run` takes a frozen pre-registration. The session runs at HEAD, which must be pushed: the engine host clones it. Everything
 # it writes is in s3://<results bucket>/q7/<session>/ as it is written; this machine keeps a copy in
 # eval/q7/results/<session>/, with this script's own log (driver.log).
 set -euo pipefail
@@ -39,7 +39,11 @@ prepare() {
   if [[ -n "$(git -C "$repo" status --porcelain -- eval ':!eval/*/results')" ]]; then
     echo "eval/ has changes not committed: the session would not run what is here." >&2; exit 1
   fi
-  [[ "$step" == seed ]] || { echo "no step '${step}'" >&2; exit 2; }
+  case "$step" in
+    seed|trial) ;;
+    run) grep -q '^status = "frozen"' "$here/preregistration.toml" || { echo "the pre-registration is not frozen" >&2; exit 1; } ;;
+    *) echo "no step '${step}'" >&2; exit 2 ;;
+  esac
   echo "$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:8}"
 }
 
@@ -122,13 +126,14 @@ watch_() {
 }
 
 down() {
-  local session=$1 results local_dir missing=()
+  local session=$1 results local_dir missing=() expected=(session.log seeding/generate.json seeding/manifest.json seeding/load.json ended.json)
+  [[ "$(field "$session" step 2>/dev/null || true)" == seed ]] || expected+=(q7.jsonl)
   # From the session's state when it got that far; from Terraform's outputs when the apply stopped before it.
   results=$(field "$session" results_bucket 2>/dev/null || output results_bucket 2>/dev/null || true)
   local_dir="$here/results/$session"
   log "fetching s3://${results}/q7/${session}/"
   aws_ s3 sync --only-show-errors "s3://${results}/q7/${session}" "$local_dir" --exclude "image/*" || true
-  for f in session.log seeding/generate.json seeding/manifest.json seeding/load.json ended.json; do
+  for f in "${expected[@]}"; do
     [[ -s "$local_dir/$f" ]] || missing+=("$f")
   done
   if ((${#missing[@]})); then log "MISSING locally: ${missing[*]}"; else log "every output fetched and present"; fi
