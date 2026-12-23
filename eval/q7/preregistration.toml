@@ -1,0 +1,162 @@
+# Pre-registration of experiment Q7: a draft. It is frozen in git before the measured run, once [open] is empty.
+# The workload derives from TPC-DS and is no TPC-DS result: it takes the power test alone, at a scale factor of 100,
+# below the smallest the specification accepts (3.1.2).
+
+[meta]
+id = "q7"
+title = "TPC-DS query performance"
+question = "Does MetaLake add a cost to analytical queries, against the same engine reading the same Parquet files without a catalog?"
+status = "draft"                     # draft | frozen
+registered = "2026-12-23"
+metalake = "0.14.0"                  # PyPI's latest, as in Q6
+datafusion = "55.2.0"                # the version of metalake 0.14.0, in both cases
+specification = "TPC-DS v4.0.0"
+harness_commit = ""                  # the harness frozen with this file
+frozen = ""
+
+[[hypothesis]]
+id = "H1"
+name = "overhead"
+claim = "MetaLake runs the 99 queries within 5 % of the time the baseline takes."
+measure = ["t_total_ms"]
+pass = "median(B) / median(A) <= 1.05"
+refuted_by = "a ratio of medians above 1.05"
+note = "The margin is Q4's. The ratio's 95 % interval is reported beside it. Nothing is predicted of single queries; the ratio of each is reported."
+
+[design]
+independent = "how DataFusion learns the files of a table: from S3, or from MetaLake"
+scale_factor = 100                   # about 100 GB before compression
+tables = 24
+queries = 99
+seed = 20261223
+partitioning = "none. Split by day, the fact tables would be some 10,000 files of a few MB, whose footers the baseline reads one by one: a layout that favours MetaLake"
+same_files = "both cases read the same objects; MetaLake registers them in place and copies none"
+
+[design.data]
+generator = "DuckDB 2.0.1, its tpcds extension: CALL dsdgen(sf = 100)"
+format = "Parquet, snappy"
+file_bytes = 128000000               # target; a smaller table is one file
+layout = "a prefix of S3 per table, with its Parquet files and nothing else"
+
+[design.workload]
+text = "datafusion/core/tests/tpc-ds/<n>.sql of apache/datafusion at tag 55.2.0, unchanged, the same in both cases"
+parts = "queries 14, 23, 24 and 39 are two statements each: 103 statements. A query's time is that of its statements together"
+order_rule = "that of stream 0 (Appendix D of the specification), which the power test runs (7.4.4.3)"
+order = [
+  96, 7, 75, 44, 39, 80, 32, 19, 25, 78, 86, 1, 91, 21, 43, 27, 94, 45, 58, 64, 36, 33, 46, 62, 16,
+  10, 63, 69, 60, 59, 37, 98, 85, 70, 67, 28, 81, 97, 66, 90, 17, 47, 95, 92, 3, 51, 35, 49, 9, 31,
+  11, 93, 29, 38, 22, 89, 15, 6, 52, 50, 42, 41, 8, 12, 20, 88, 82, 23, 14, 57, 65, 71, 34, 48, 30,
+  74, 87, 77, 73, 84, 54, 55, 56, 2, 26, 40, 72, 53, 79, 18, 13, 24, 4, 99, 68, 83, 61, 5, 76,
+]
+
+[[design.case]]
+id = "A"
+name = "DataFusion, Parquet"
+tables = "an external table per prefix (CREATE EXTERNAL TABLE ... STORED AS PARQUET LOCATION ...)"
+files = "DataFusion lists the prefix in S3"
+statistics = "DataFusion reads them from the footer of each file (collect_statistics, on by default)"
+settings = "DataFusion's defaults. It keeps the listing, the footers and the statistics for the session, so it pays for them once"
+not_q4 = "Q4's baseline was given the list of files and no statistics, which a scan of one table does not miss; here DataFusion orders the joins by them"
+
+[[design.case]]
+id = "B"
+name = "DataFusion, MetaLake"
+tables = "the same files, registered in place, their footers then kept in the catalog"
+files = "plan() in PostgreSQL, for each table each time a query reads it"
+statistics = "from the footers plan() returns"
+settings = "MetaLake's own session, as its client opens it"
+
+[design.engine]
+# The same in both cases, set in SQL.
+memory_limit = "48G"                 # datafusion.runtime.memory_limit, of the host's 61 GiB
+spill = "the host's NVMe disk (datafusion.runtime.temp_directory)"
+target_partitions = 8                # one per vCPU, the default on this host
+
+[design.timing]
+pass = "the 99 queries one after another, in one session, only one active at a time (7.4.4.5)"
+total = "from just before the first query's text is submitted to just after the last row of the last is received (7.4.5.1)"
+query = "from submitting its text to receiving its last row"
+split = "t_plan_ms, until the physical plan is built, and t_exec_ms, the rest"
+before_clock = "the process started and the session ready: A's external tables created, B's connection open. Reported as t_open_ms, since A lists S3 there"
+
+[procedure]
+load = [
+  "generate the 24 tables, write them as Parquet and upload them to S3",
+  "register each prefix in place as a table of one lake (lake.register)",
+  "keep their footers in the catalog (lake.maintain('footers')): registering in place keeps none, and without them DataFusion gets a file's rows and no bounds of its columns",
+]
+load_check = "in every table, the files and rows of A and B are the same, the rows are those DuckDB counted, and every file has its footer in the catalog; otherwise abort"
+process = "a new process per pass, with one case"
+warmup_passes = 1                    # per case, discarded
+passes = 6                           # per case, measured
+order = "six pairs of one pass of A and one of B; which goes first alternates, and the seed draws the first"
+query_timeout_minutes = 30
+cache_state = "every pass starts with empty caches in the engine; within a pass each case keeps what it keeps by default"
+
+[measures]
+t_total_ms = "per pass, by the boundary"
+t_query_ms = "per query and pass"
+t_plan_ms = "per query and pass"
+t_exec_ms = "per query and pass"
+t_open_ms = "per pass, before the clock"
+s3_bytes = "TCP bytes on port 443 in both directions in the pass's network namespace (kernel counters), read between queries"
+pg_bytes = "TCP bytes on port 5432, the same way"
+pg_exec_ms = "B: execution time inside PostgreSQL per pass (pg_stat_statements, its role alone)"
+spill_bytes = "bytes the engine spilled to disk, per query"
+plan = "the physical plan of each query, once per case, outside the measured passes"
+result = "the rows of each query: their number and a hash"
+
+[plans]
+# A query's two times differ by the catalog alone only if DataFusion joins its tables in the same order.
+compared = "the order of the joins and the side each builds from, A against B, for the 99 queries"
+reported = "the number of queries whose plans differ, and which; they stay in the total"
+
+[validity]
+invalid_pass = "a query fails or times out, or its result differs from the reference"
+reference = "the result of case A in its warm-up. Rows are compared without their order, floats to a relative 1e-9"
+ties = "a query whose LIMIT cuts through rows that tie may answer other rows each time: it is one whose result differs between two passes of A, it is compared by its number of rows, and it is reported"
+retry = "an invalid pass is repeated once"
+out_of_memory = "a query that fails in either case leaves the total of both, is reported by name, and is tried once in each case in a process of its own"
+total_with_exclusions = "with any query left out, t_total_ms is the time of a pass over the rest, which run without it"
+exclusions = "none beyond these; no outlier removal"
+deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"
+
+[analysis]
+statistic = "median per case, over the six passes: of the total, and of each query"
+interval = "CI of the median from order statistics: with 6 passes, [min, max] at 96.9 %"
+ratio_interval = "95 % bootstrap CI of median(B) / median(A), for the total and for each query: 10,000 resamples, design seed"
+verdict = "H1 passes or fails by its rule, and is reported either way"
+figures = [
+  "F1: total time of the 99 queries, two bars, A and B",
+  "F2: time of each query, grouped bars, A and B, log scale, across both columns",
+]
+
+[scope]
+limits = [
+  "MetaLake reads strings as Utf8, and DataFusion's own reader as Utf8View: the time of B includes that difference, which is the adapter's and not the catalog's",
+  "one stream: neither the throughput test nor data maintenance is run, and no QphDS is given",
+  "PostgreSQL runs on a second host of 8 vCPU, which A does not use",
+  "nothing writes to the tables meanwhile",
+]
+out = [
+  "Delta Lake and Iceberg: Q7 asks what MetaLake adds, not which table format is faster; Q2 compares planning with Delta Lake",
+  "a scale factor of 1,000, and tables partitioned by date",
+]
+
+[open]
+# Settled before the file is frozen, by a trial of one pass per case; each answer is written here.
+items = [
+  "whether the 99 queries finish in both cases within memory_limit, and which do not",
+  "how long a pass takes, and so the length and the price of the session",
+  "how many of the 99 plans differ between A and B, and why",
+  "how much of B's time is its reading of strings as Utf8: a pass of A with the same setting, in the trial alone",
+]
+
+[environment]
+region = "us-east-1, one availability zone"
+engine_host = "EC2 i3.2xlarge (8 vCPU on 4 cores, 61 GiB, NVMe disk), Amazon Linux 2023"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge (8 vCPU, 64 GiB), Single-AZ"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, through a gateway endpoint; the data bucket, under q7/"
+testbed = "eval/infra/testbed as it is, with no service host"
+software = "metalake 0.14.0 (tag v0.14.0) and DataFusion 55.2.0, parquet 59.3.2 and object_store 0.13.2, those of its Cargo.lock, in both cases; the harness image pinned by its archive's SHA-256, recorded with every pass"
