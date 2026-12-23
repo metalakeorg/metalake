@@ -99,9 +99,9 @@ t_open_ms = "per pass, before the clock"
 s3_bytes = "TCP bytes on port 443 in both directions in the pass's network namespace (kernel counters), read between queries"
 pg_bytes = "TCP bytes on port 5432, the same way"
 pg_exec_ms = "B: execution time inside PostgreSQL per pass (pg_stat_statements, its role alone)"
-spill_bytes = "bytes the engine spilled to disk, per query"
+spill_bytes = "bytes the process had written to disk, per query (/proc/self/io): the pass writes nothing else"
 plan = "the physical plan of each query, once per case, outside the measured passes"
-result = "the rows of each query: their number and a hash"
+result = "the rows of each query, written once the clock has stopped"
 
 [plans]
 # A query's two times differ by the catalog alone only if DataFusion joins its tables in the same order.

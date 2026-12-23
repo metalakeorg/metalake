@@ -1,0 +1,24 @@
+[package]
+name = "q7-pass"
+version = "0.1.0"
+description = "Q7: one pass of TPC-DS's 99 queries, by DataFusion on Parquet files (A) or on MetaLake's tables (B)"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+# A workspace of its own: the lake's workspace holds crates/* only.
+[workspace]
+
+# MetaLake at the tag PyPI's 0.14.0 is built from; DataFusion and object_store as its Cargo.lock has them, for both cases.
+[dependencies]
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.0", features = ["s3", "gcs"] }   # s3 alone does not compile at this tag
+metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.0" }
+datafusion = "=55.2.0"
+object_store = "=0.13.2"
+futures = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[profile.release]
+debug = false
