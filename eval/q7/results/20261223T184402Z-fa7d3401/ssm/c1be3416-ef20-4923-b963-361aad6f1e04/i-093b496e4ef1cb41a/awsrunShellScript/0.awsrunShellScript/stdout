@@ -1,0 +1,87 @@
+[18:53:29] session 20261223T184402Z-fa7d3401, commit fa7d3401e41d6c7c72daac5842fb8673b79d635c, step seed
+[18:53:29] harness image, archive sha256 7060127e1d0017f1011873a6ccff9a9740daa430fc925d45a9b7784a6667431e
+[18:53:43] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+off
+[18:53:52] seed: generate
+[18:53:53] dsdgen at scale factor 100, DuckDB 1.5.0
+[18:54:53] generating: 1.8 GB in the database
+[18:55:53] generating: 3.6 GB in the database
+[18:56:53] generating: 5.5 GB in the database
+[18:57:53] generating: 7.3 GB in the database
+[18:58:53] generating: 9.2 GB in the database
+[18:59:53] generating: 10.2 GB in the database
+[19:00:53] generating: 10.5 GB in the database
+[19:01:53] generating: 11.1 GB in the database
+[19:02:53] generating: 12.4 GB in the database
+[19:03:53] generating: 13.6 GB in the database
+[19:04:53] generating: 14.9 GB in the database
+[19:05:53] generating: 16.1 GB in the database
+[19:06:53] generating: 17.4 GB in the database
+[19:07:53] generating: 18.6 GB in the database
+[19:08:53] generating: 19.9 GB in the database
+[19:09:53] generating: 21.1 GB in the database
+[19:10:53] generating: 22.4 GB in the database
+[19:11:53] generating: 23.6 GB in the database
+[19:12:53] generating: 24.8 GB in the database
+[19:13:53] generating: 25.9 GB in the database
+[19:14:53] generating: 27.0 GB in the database
+[19:15:53] generating: 28.1 GB in the database
+[19:16:53] generating: 29.3 GB in the database
+[19:17:06] generated in 1393.2 s
+[19:17:06] call_center: 30 rows in 1 files
+[19:17:06] catalog_page: 20400 rows in 1 files
+[19:17:13] catalog_returns: 14399221 rows in 8 files
+[19:18:23] catalog_sales: 143997065 rows in 69 files
+[19:18:25] customer: 2000000 rows in 2 files
+[19:18:25] customer_address: 1000000 rows in 1 files
+[19:18:26] customer_demographics: 1920800 rows in 1 files
+[19:18:26] date_dim: 73049 rows in 1 files
+[19:18:26] household_demographics: 7200 rows in 1 files
+[19:18:26] income_band: 20 rows in 1 files
+[19:18:37] inventory: 399330000 rows in 11 files
+[19:18:38] item: 204000 rows in 1 files
+[19:18:38] promotion: 1000 rows in 1 files
+[19:18:38] reason: 55 rows in 1 files
+[19:18:38] ship_mode: 20 rows in 1 files
+[19:18:38] store: 402 rows in 1 files
+[19:18:49] store_returns: 28792282 rows in 13 files
+[19:20:24] store_sales: 287997024 rows in 137 files
+[19:20:24] time_dim: 86400 rows in 1 files
+[19:20:24] warehouse: 15 rows in 1 files
+[19:20:24] web_page: 2040 rows in 1 files
+[19:20:28] web_returns: 7199229 rows in 4 files
+[19:20:59] web_sales: 72001237 rows in 35 files
+[19:20:59] web_site: 24 rows in 1 files
+[19:21:00] uploading
+{"scale_factor": 100, "tables": 24, "files": 295, "rows": 959031513, "bytes": 33029933056, "longest_footer": 16811, "generated": true, "dsdgen_s": 1393.2, "problems": [], "ok": true}
+[19:21:50] seed: load
+[19:21:51] call_center: 1 files registered, 0 already
+[19:21:52] catalog_page: 1 files registered, 0 already
+[19:21:52] catalog_returns: 8 files registered, 0 already
+[19:21:52] catalog_sales: 69 files registered, 0 already
+[19:21:53] customer: 2 files registered, 0 already
+[19:21:53] customer_address: 1 files registered, 0 already
+[19:21:53] customer_demographics: 1 files registered, 0 already
+[19:21:53] date_dim: 1 files registered, 0 already
+[19:21:53] household_demographics: 1 files registered, 0 already
+[19:21:54] income_band: 1 files registered, 0 already
+[19:21:54] inventory: 11 files registered, 0 already
+[19:21:54] item: 1 files registered, 0 already
+[19:21:54] promotion: 1 files registered, 0 already
+[19:21:54] reason: 1 files registered, 0 already
+[19:21:54] ship_mode: 1 files registered, 0 already
+[19:21:55] store: 1 files registered, 0 already
+[19:21:55] store_returns: 13 files registered, 0 already
+[19:21:56] store_sales: 137 files registered, 0 already
+[19:21:56] time_dim: 1 files registered, 0 already
+[19:21:56] warehouse: 1 files registered, 0 already
+[19:21:56] web_page: 1 files registered, 0 already
+[19:21:56] web_returns: 4 files registered, 0 already
+[19:21:57] web_sales: 35 files registered, 0 already
+[19:21:57] web_site: 1 files registered, 0 already
+{"scale_factor": 100, "tables": 24, "files": 295, "rows": 959031513, "bytes": 33029933056, "longest_footer": 16811, "problems": [], "ok": true}
+[19:21:58] ended: s3://metalake-eval-<account>-results/q7/20261223T184402Z-fa7d3401
+[19:21:58] session exits with status 0

@@ -1,0 +1,48 @@
+[18:44:02] session 20261223T184402Z-fa7d3401 at fa7d3401e41d6c7c72daac5842fb8673b79d635c, step seed
+[18:44:02] harness image: build, save, upload
+[18:44:52] image archive sha256 7060127e1d0017f1011873a6ccff9a9740daa430fc925d45a9b7784a6667431e, 228M, in s3://metalake-eval-<account>-results/q7/20261223T184402Z-fa7d3401/image/
+[18:44:52] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-093b496e4ef1cb41a"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[18:53:20] engine host i-093b496e4ef1cb41a: waiting for SSM
+[18:53:24] launching the session
+[18:53:27] SSM command c1be3416-ef20-4923-b963-361aad6f1e04; outputs in s3://metalake-eval-<account>-results/q7/20261223T184402Z-fa7d3401/
+[18:53:32] status InProgress | 
+[18:54:37] status InProgress | [18:53:53] dsdgen at scale factor 100, DuckDB 1.5.0
+[18:55:43] status InProgress | [18:54:53] generating: 1.8 GB in the database
+[18:56:48] status InProgress | [18:55:53] generating: 3.6 GB in the database
+[18:57:54] status InProgress | [18:56:53] generating: 5.5 GB in the database
+[18:58:59] status InProgress | [18:57:53] generating: 7.3 GB in the database
+[19:00:06] status InProgress | [18:58:53] generating: 9.2 GB in the database
+[19:01:12] status InProgress | [18:59:53] generating: 10.2 GB in the database
+[19:02:17] status InProgress | [19:00:53] generating: 10.5 GB in the database
+[19:03:23] status InProgress | [19:01:53] generating: 11.1 GB in the database
+[19:04:29] status InProgress | [19:02:53] generating: 12.4 GB in the database
+[19:05:34] status InProgress | [19:03:53] generating: 13.6 GB in the database
+[19:06:40] status InProgress | [19:05:53] generating: 16.1 GB in the database
+[19:07:46] status InProgress | [19:06:53] generating: 17.4 GB in the database
+[19:08:51] status InProgress | [19:07:53] generating: 18.6 GB in the database
+[19:09:57] status InProgress | [19:08:53] generating: 19.9 GB in the database
+[19:11:03] status InProgress | [19:09:53] generating: 21.1 GB in the database
+[19:12:08] status InProgress | [19:10:53] generating: 22.4 GB in the database
+[19:13:14] status InProgress | [19:11:53] generating: 23.6 GB in the database
+[19:14:21] status InProgress | [19:12:53] generating: 24.8 GB in the database
+[19:15:26] status InProgress | [19:13:53] generating: 25.9 GB in the database
+[19:16:32] status InProgress | [19:14:53] generating: 27.0 GB in the database
+[19:17:38] status InProgress | [19:15:53] generating: 28.1 GB in the database
+[19:18:44] status InProgress | 
+[19:19:50] status InProgress | [19:18:49] store_returns: 28792282 rows in 13 files
+[19:20:55] status InProgress | [19:20:28] web_returns: 7199229 rows in 4 files
+[19:22:01] status InProgress | [19:21:58] session exits with status 0
+[19:23:07] status Success | [19:21:58] session exits with status 0
+[19:23:07] fetching s3://metalake-eval-<account>-results/q7/20261223T184402Z-fa7d3401/
+[19:23:11] every output fetched and present
+[19:23:11] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[19:26:09] testbed instances left: 0; databases left: 0
+upload failed: eval\q7\results\20261223T184402Z-fa7d3401\driver.log to s3://metalake-eval-<account>-results/q7/20261223T184402Z-fa7d3401/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.
