@@ -10,8 +10,8 @@ use datafusion::arrow::datatypes::SchemaRef;
 use datafusion::dataframe::DataFrame;
 use datafusion::datasource::MemTable;
 use datafusion::datasource::memory::MemorySourceConfig;
-use datafusion::error::DataFusionError;
-use datafusion::execution::{SendableRecordBatchStream, TaskContext};
+use datafusion::error::{DataFusionError, Result as DataFusionResult};
+use datafusion::execution::{SendableRecordBatchStream, SessionState, TaskContext};
 use datafusion::logical_expr::{LogicalPlan, WriteOp};
 use datafusion::physical_expr::LexOrdering;
 use datafusion::physical_plan::stream::RecordBatchStreamAdapter;
@@ -153,6 +153,25 @@ async fn distributed(_: &MetaLake, url: &str) -> Result<SessionContext> {
     ))
 }
 
+/// A query already analyzed, which is what gives its tables their one point: analyzed again, it would read a later one.
+struct Query {
+    state: SessionState,
+    plan: LogicalPlan,
+}
+
+impl Query {
+    fn new(frame: DataFrame) -> DataFusionResult<Self> {
+        let (state, plan) = frame.into_parts();
+        let plan = state.optimize(&plan)?;
+        Ok(Self { state, plan })
+    }
+
+    async fn plan(&self) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
+        let planner = self.state.query_planner();
+        planner.create_physical_plan(&self.plan, &self.state).await
+    }
+}
+
 /// A statement ready to read: a read at the point it was prepared, or what a statement that already ran answered.
 pub struct Prepared {
     plan: Arc<dyn ExecutionPlan>,
@@ -160,7 +179,7 @@ pub struct Prepared {
     /// A read, whose rows are the answer, or a statement that already ran, whose rows say what it did.
     read: bool,
     /// The query, to plan it again for a second read. None when the plan holds its rows.
-    query: Option<DataFrame>,
+    query: Option<Arc<Query>>,
     /// Whether the plan already ran.
     ran: AtomicBool,
 }
@@ -215,7 +234,7 @@ impl Prepared {
                 .map_err(metalake_errors_transport::codec::datafusion::report);
         };
         let (query, task) = (query.clone(), self.task.clone());
-        let rows = stream::once(async move { execute_stream(query.create_physical_plan().await?, task) }).try_flatten();
+        let rows = stream::once(async move { execute_stream(query.plan().await?, task) }).try_flatten();
         Ok(Box::pin(RecordBatchStreamAdapter::new(self.schema(), rows)))
     }
 }
@@ -317,8 +336,9 @@ impl Session {
             .map_err(metalake_errors_transport::codec::datafusion::report)?;
         let task = Arc::new(frame.task_ctx());
         let read = is_read(frame.logical_plan());
-        let plan = frame
-            .create_physical_plan()
+        let query = Query::new(frame).map_err(metalake_errors_transport::codec::datafusion::report)?;
+        let plan = query
+            .plan()
             .await
             .map_err(metalake_errors_transport::codec::datafusion::report)?;
         if read {
@@ -326,7 +346,7 @@ impl Session {
                 plan,
                 task,
                 read,
-                query: Some(frame),
+                query: Some(Arc::new(query)),
                 ran: AtomicBool::new(false),
             });
         }
