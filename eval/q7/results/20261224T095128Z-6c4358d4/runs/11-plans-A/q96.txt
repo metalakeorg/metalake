@@ -1,0 +1,20 @@
+ProjectionExec: expr=[count(Int64(1))@0 as count(*)]
+  GlobalLimitExec: skip=0, fetch=100
+    AggregateExec: mode=Final, gby=[], aggr=[count(Int64(1))]
+      CoalescePartitionsExec
+        AggregateExec: mode=Partial, gby=[], aggr=[count(Int64(1))]
+          HashJoinExec: mode=CollectLeft, join_type=Inner, on=[(s_store_sk@0, ss_store_sk@0)], projection=[]
+            CoalescePartitionsExec
+              FilterExec: s_store_name@1 = ese, projection=[s_store_sk@0]
+                RepartitionExec: partitioning=RoundRobinBatch(8), input_partitions=1
+                  DataSourceExec: file_groups={1 group: [[q7/data/store/data_0.parquet]]}, projection=[s_store_sk, s_store_name], file_type=parquet, predicate=s_store_name@5 = ese, pruning_predicate=s_store_name_null_count@2 != row_count@3 AND s_store_name_min@0 <= ese AND ese <= s_store_name_max@1, required_guarantees=[s_store_name in (ese)]
+            HashJoinExec: mode=CollectLeft, join_type=Inner, on=[(t_time_sk@0, ss_sold_time_sk@0)], projection=[ss_store_sk@2]
+              CoalescePartitionsExec
+                FilterExec: t_hour@1 = 8 AND t_minute@2 >= 30, projection=[t_time_sk@0]
+                  DataSourceExec: file_groups={8 groups: [[q7/data/time_dim/data_0.parquet:0..141196], [q7/data/time_dim/data_0.parquet:141196..282392], [q7/data/time_dim/data_0.parquet:282392..423588], [q7/data/time_dim/data_0.parquet:423588..564784], [q7/data/time_dim/data_0.parquet:564784..705980], ...]}, projection=[t_time_sk, t_hour, t_minute], file_type=parquet, predicate=t_hour@3 = 8 AND t_minute@4 >= 30, pruning_predicate=t_hour_null_count@2 != row_count@3 AND t_hour_min@0 <= 8 AND 8 <= t_hour_max@1 AND t_minute_null_count@5 != row_count@3 AND t_minute_max@4 >= 30, required_guarantees=[t_hour in (8)]
+              HashJoinExec: mode=CollectLeft, join_type=Inner, on=[(hd_demo_sk@0, ss_hdemo_sk@1)], projection=[ss_sold_time_sk@1, ss_store_sk@3]
+                CoalescePartitionsExec
+                  FilterExec: hd_dep_count@1 = 5, projection=[hd_demo_sk@0]
+                    RepartitionExec: partitioning=RoundRobinBatch(8), input_partitions=1
+                      DataSourceExec: file_groups={1 group: [[q7/data/household_demographics/data_0.parquet]]}, projection=[hd_demo_sk, hd_dep_count], file_type=parquet, predicate=hd_dep_count@3 = 5, pruning_predicate=hd_dep_count_null_count@2 != row_count@3 AND hd_dep_count_min@0 <= 5 AND 5 <= hd_dep_count_max@1, required_guarantees=[hd_dep_count in (5)]
+                DataSourceExec: file_groups={8 groups: [[q7/data/store_sales/data_0.parquet:0..95343284, q7/data/store_sales/data_1.parquet:0..190982579, q7/data/store_sales/data_10.parquet:0..95500142, q7/data/store_sales/data_100.parquet:0..95359976, q7/data/store_sales/data_101.parquet:0..95501576, ...], [q7/data/store_sales/data_112.parquet:15874418..95354715, q7/data/store_sales/data_113.parquet:0..95338195, q7/data/store_sales/data_114.parquet:0..95348439, q7/data/store_sales/data_115.parquet:0..95517800, q7/data/store_sales/data_116.parquet:0..95499494, ...], [q7/data/store_sales/data_128.parquet:31832083..95479864, q7/data/store_sales/data_129.parquet:0..95335201, q7/data/store_sales/data_13.parquet:0..95495269, q7/data/store_sales/data_130.parquet:0..95496948, q7/data/store_sales/data_131.parquet:0..95496828, ...], [q7/data/store_sales/data_21.parquet:14689437..95505316, q7/data/store_sales/data_22.parquet:0..95497430, q7/data/store_sales/data_23.parquet:0..95371842, q7/data/store_sales/data_24.parquet:0..95352824, q7/data/store_sales/data_25.parquet:0..95354673, ...], [q7/data/store_sales/data_37.parquet:30603541..95336829, q7/data/store_sales/data_38.parquet:0..95338349, q7/data/store_sales/data_39.parquet:0..95354066, q7/data/store_sales/data_4.parquet:0..95317564, q7/data/store_sales/data_40.parquet:0..95352956, ...], ...]}, projection=[ss_sold_time_sk, ss_hdemo_sk, ss_store_sk], file_type=parquet, predicate=DynamicFilter [ empty ] AND DynamicFilter [ empty ] AND DynamicFilter [ empty ], dynamic_rg_pruning=eligible

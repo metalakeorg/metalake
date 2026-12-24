@@ -1,2 +1,4 @@
 # The images are in the results bucket.
 results/*/image/*.tar.gz
+# The rows each query answered, for compare.py: hundreds of MB a session, kept in the results bucket.
+results/*/runs/**/*.arrow
