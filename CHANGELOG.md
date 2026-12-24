@@ -3,33 +3,33 @@
 What each version published on PyPI as `metalake` brings to whoever installs it. The work behind each line is in its
 pull request; the decisions, in the ADRs.
 
-## 0.15.0
+## 0.14.1
 
-Not released yet.
+Released on 2026-12-25.
 
 ### Catalog
 
-- **Retry the connection to PostgreSQL for up to 3 minutes.** Queries and commits sent during a restart or a failover wait for it. Was: `POSTGRES_CONNECT_FAILED` at once
-- **Rerun a catalog read whose connection drops.** Was: `POSTGRES_CONNECTION_LOST`
-- **Resend a commit with `idempotent=` whose connection drops, for up to 3 minutes.** It applies once. Was: 3 tries with no pause
-- **Close a connection to PostgreSQL that stops responding after 25 s.** Was 2 hours
-- **Time out a new connection to PostgreSQL.** 5 s for TCP, 30 s for login. Was: no limit
-- **Keep the files of an unfinished write for 24 hours.** `maintain orphans` deletes them after that. Was 1 hour
+- Retry PostgreSQL connections with exponential backoff, up to 3 minutes (remote catalogs)
+- Retry catalog reads on connection loss
+- Retry idempotent commits on connection loss, up to 3 minutes
+- Enable TCP keepalive: dead connections detected in 25 s
+- Add connection timeouts: 5 s TCP connect, 30 s session setup
+- Increase retention of uncommitted files from 1 to 24 hours
 
 ### Iceberg
 
-- **The REST service retries the connection to PostgreSQL for up to 30 s.** Was: an error at once
+- Retry PostgreSQL connections in the REST catalog, up to 30 s
 
 ### Rust API
 
-- **`CatalogConfig::recovery` sets the wait.** 3 minutes by default; a struct literal needs the new field
-- **`metalake_pg::Pool::get_within` waits for a connection**
+- Add `CatalogConfig::recovery`: retry window, 3 minutes by default (breaking for struct literals)
+- Add `metalake_pg::Pool::get_within`
 
 ### Fixes
 
-- **A commit sent and never answered stays `POSTGRES_CONNECTION_LOST`.** Could end as `POSTGRES_CONNECT_FAILED`, as if never sent
-- **A long write is refused if `maintain orphans` deleted one of its files.** Was: committed, and reads of the table failed
-- **`lake.sql` skips the files and row groups a join rules out.** Was: read them all
+- Fix dynamic filter pushdown from joins to Parquet scans in `lake.sql`
+- Fix error code of commits with unknown outcome: `POSTGRES_CONNECTION_LOST`
+- Reject writes whose files were removed by `maintain orphans`
 
 ## 0.14.0
 

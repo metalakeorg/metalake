@@ -3364,7 +3364,7 @@ dependencies = [
 
 [[package]]
 name = "metalake-cli"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "clap",
  "datafusion",
@@ -3381,7 +3381,7 @@ dependencies = [
 
 [[package]]
 name = "metalake-client"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "arrow-schema",
  "axum",
@@ -3560,7 +3560,7 @@ dependencies = [
 
 [[package]]
 name = "metalake-py"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "datafusion",
  "futures-util",
