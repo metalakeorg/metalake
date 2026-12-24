@@ -3,6 +3,7 @@
 //! answer is looked at.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use datafusion::arrow::array::RecordBatch;
 use datafusion::arrow::datatypes::SchemaRef;
@@ -13,13 +14,12 @@ use datafusion::error::DataFusionError;
 use datafusion::execution::{SendableRecordBatchStream, TaskContext};
 use datafusion::logical_expr::{LogicalPlan, WriteOp};
 use datafusion::physical_expr::LexOrdering;
-use datafusion::physical_plan::execution_plan::reset_plan_states;
 use datafusion::physical_plan::stream::RecordBatchStreamAdapter;
 use datafusion::physical_plan::streaming::{PartitionStream, StreamingTableExec};
 use datafusion::physical_plan::{ExecutionPlan, collect, execute_stream};
 use datafusion::prelude::SessionContext;
 use datafusion::sql::parser::{DFParser, Statement};
-use futures_util::{StreamExt, TryStreamExt};
+use futures_util::{StreamExt, TryStreamExt, stream};
 use metalake_datafusion::{MetaLake, MetaLakeOptions, Source, WrittenRow};
 #[cfg(not(feature = "distributed"))]
 use metalake_errors::BuildFeatureNotEnabled;
@@ -159,6 +159,10 @@ pub struct Prepared {
     task: Arc<TaskContext>,
     /// A read, whose rows are the answer, or a statement that already ran, whose rows say what it did.
     read: bool,
+    /// The query, to plan it again for a second read. None when the plan holds its rows.
+    query: Option<DataFrame>,
+    /// Whether the plan already ran.
+    ran: AtomicBool,
 }
 
 impl Prepared {
@@ -174,6 +178,8 @@ impl Prepared {
             plan: Arc::new(plan),
             task: Arc::new(TaskContext::default()),
             read: true,
+            query: None,
+            ran: AtomicBool::new(false),
         })
     }
 
@@ -185,6 +191,8 @@ impl Prepared {
             plan,
             task: Arc::new(TaskContext::default()),
             read: true,
+            query: None,
+            ran: AtomicBool::new(false),
         })
     }
 
@@ -198,12 +206,17 @@ impl Prepared {
         self.read
     }
 
-    /// Its rows, from the same files each time. A plan keeps the state of a run, so each read has a clean one. It must
-    /// be called on a runtime.
+    /// Its rows, from the same files each time. It must be called on a runtime.
     pub fn read(&self) -> Result<SendableRecordBatchStream> {
-        let plan =
-            reset_plan_states(self.plan.clone()).map_err(metalake_errors_transport::codec::datafusion::report)?;
-        execute_stream(plan, self.task.clone()).map_err(metalake_errors_transport::codec::datafusion::report)
+        // Planned again for a second read: `reset_plan_states` cuts the joins off from the scans they prune.
+        let ran = self.ran.swap(true, Ordering::Relaxed);
+        let Some(query) = self.query.as_ref().filter(|_| ran) else {
+            return execute_stream(self.plan.clone(), self.task.clone())
+                .map_err(metalake_errors_transport::codec::datafusion::report);
+        };
+        let (query, task) = (query.clone(), self.task.clone());
+        let rows = stream::once(async move { execute_stream(query.create_physical_plan().await?, task) }).try_flatten();
+        Ok(Box::pin(RecordBatchStreamAdapter::new(self.schema(), rows)))
     }
 }
 
@@ -309,7 +322,13 @@ impl Session {
             .await
             .map_err(metalake_errors_transport::codec::datafusion::report)?;
         if read {
-            return Ok(Prepared { plan, task, read });
+            return Ok(Prepared {
+                plan,
+                task,
+                read,
+                query: Some(frame),
+                ran: AtomicBool::new(false),
+            });
         }
         let schema = plan.schema();
         let answer = collect(plan, task.clone())
@@ -317,7 +336,13 @@ impl Session {
             .map_err(metalake_errors_transport::codec::datafusion::report)?;
         let plan = MemorySourceConfig::try_new_exec(&[answer], schema, None)
             .map_err(metalake_errors_transport::codec::datafusion::report)?;
-        Ok(Prepared { plan, task, read })
+        Ok(Prepared {
+            plan,
+            task,
+            read,
+            query: None,
+            ran: AtomicBool::new(false),
+        })
     }
 
     /// Deletes the rows of a table that a filter matches, in one commit, on the table's ref. The filter is SQL, so what it

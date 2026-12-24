@@ -29,6 +29,7 @@ Not released yet.
 
 - **A commit sent and never answered stays `POSTGRES_CONNECTION_LOST`.** Could end as `POSTGRES_CONNECT_FAILED`, as if never sent
 - **A long write is refused if `maintain orphans` deleted one of its files.** Was: committed, and reads of the table failed
+- **`lake.sql` skips the files and row groups a join rules out.** Was: read them all
 
 ## 0.14.0
 
