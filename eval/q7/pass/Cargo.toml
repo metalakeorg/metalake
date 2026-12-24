@@ -10,10 +10,10 @@ publish = false
 # A workspace of its own: the lake's workspace holds crates/* only.
 [workspace]
 
-# MetaLake at the tag PyPI's 0.14.0 is built from; DataFusion and object_store as its Cargo.lock has them, for both cases.
+# MetaLake at a commit of main, for the trial: the first where a join prunes the scan again; DataFusion and object_store as its Cargo.lock has them, for both cases.
 [dependencies]
-metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.0", features = ["s3", "gcs"] }   # s3 alone does not compile at this tag
-metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.0" }
+metalake = { git = "https://github.com/metalakeorg/metalake", rev = "f1682d695a3bd10ef0ace3ddfdbec262a356815f", features = ["s3", "gcs"] }   # s3 alone did not compile at v0.14.0
+metalake-client = { git = "https://github.com/metalakeorg/metalake", rev = "f1682d695a3bd10ef0ace3ddfdbec262a356815f" }
 datafusion = "=55.2.0"
 object_store = "=0.13.2"
 futures = "0.3"

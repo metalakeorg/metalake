@@ -2691,7 +2691,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "metalake"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -2722,7 +2722,7 @@ dependencies = [
 [[package]]
 name = "metalake-client"
 version = "0.14.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "base64 0.22.1",
  "datafusion",
@@ -2753,7 +2753,7 @@ dependencies = [
 [[package]]
 name = "metalake-datafusion"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "async-trait",
  "datafusion",
@@ -2773,7 +2773,7 @@ dependencies = [
 [[package]]
 name = "metalake-errors"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "metalake-errors-gen",
  "serde_json",
@@ -2782,7 +2782,7 @@ dependencies = [
 [[package]]
 name = "metalake-errors-gen"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "regex",
  "toml_edit",
@@ -2791,7 +2791,7 @@ dependencies = [
 [[package]]
 name = "metalake-errors-transport"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "arrow-schema",
  "datafusion-common",
@@ -2805,7 +2805,7 @@ dependencies = [
 [[package]]
 name = "metalake-local"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "metalake-errors",
  "metalake-errors-transport",
@@ -2817,7 +2817,7 @@ dependencies = [
 [[package]]
 name = "metalake-pg"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.14.0#b16e1cf63485719f7d1300a2cd8a1bfb9c3e74c8"
+source = "git+https://github.com/metalakeorg/metalake?rev=f1682d695a3bd10ef0ace3ddfdbec262a356815f#f1682d695a3bd10ef0ace3ddfdbec262a356815f"
 dependencies = [
  "deadpool-postgres",
  "futures-util",
