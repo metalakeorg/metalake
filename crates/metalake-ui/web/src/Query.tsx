@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Assets } from "./Assets";
 import { runSteps, type Step } from "./client";
 import { Editor, type Insert } from "./Editor";
+import { useKept } from "./kept";
 import { usePicked } from "./picked";
 import { Results, type Run } from "./Results";
 
@@ -12,11 +13,11 @@ const RUN_KEYS = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "") ? 
  * The Query page, where the UI opens: the assets of a ref beside it, read from the lake and kept as it is; an SQL
  * editor above, and the rows of what it ran below. A statement runs on the ref picked, as `metalake sql` runs one: a
  * read at the point it is run, a write committed, which the assets then show. A tag is the lake as it was when tagged:
- * read only, its writes refused by the lake.
+ * read only, its writes refused by the lake. The ref and the editor's text are kept when another page is opened.
  */
 export function QueryPage() {
-  const [text, setText] = useState("");
-  const picked = usePicked();
+  const [text, setText] = useKept("query.text", "");
+  const picked = usePicked("query");
   const { ref: branch, tagged } = picked;
 
   // A run that ends on another ref, by `USE BRANCH` or `USE TAG`, moves the picker there, and the next run starts there.
