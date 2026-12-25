@@ -1,0 +1,56 @@
+[10:59:21] session 20261225T104929Z-39b51b5e, commit 39b51b5e304e126ed7b75b034ff0b83af6dfb298, step run
+[10:59:21] harness image, archive sha256 80d4fa961ba4d596d22dba93ef466eb6f51d63fa27a17c61c1e38a8021dee692
+[10:59:37] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+off
+NOTICE:  role "q7probe" does not exist, skipping
+[10:59:46] seed: generate
+{"scale_factor": 100, "tables": 24, "files": 295, "rows": 959031513, "bytes": 33029933056, "longest_footer": 16811, "generated": false, "problems": [], "ok": true}
+[10:59:47] seed: load
+[10:59:48] call_center: 1 files registered, 0 already
+[10:59:48] catalog_page: 1 files registered, 0 already
+[10:59:49] catalog_returns: 8 files registered, 0 already
+[10:59:49] catalog_sales: 69 files registered, 0 already
+[10:59:49] customer: 2 files registered, 0 already
+[10:59:50] customer_address: 1 files registered, 0 already
+[10:59:50] customer_demographics: 1 files registered, 0 already
+[10:59:50] date_dim: 1 files registered, 0 already
+[10:59:50] household_demographics: 1 files registered, 0 already
+[10:59:50] income_band: 1 files registered, 0 already
+[10:59:51] inventory: 11 files registered, 0 already
+[10:59:51] item: 1 files registered, 0 already
+[10:59:51] promotion: 1 files registered, 0 already
+[10:59:51] reason: 1 files registered, 0 already
+[10:59:51] ship_mode: 1 files registered, 0 already
+[10:59:52] store: 1 files registered, 0 already
+[10:59:52] store_returns: 13 files registered, 0 already
+[10:59:53] store_sales: 137 files registered, 0 already
+[10:59:53] time_dim: 1 files registered, 0 already
+[10:59:53] warehouse: 1 files registered, 0 already
+[10:59:53] web_page: 1 files registered, 0 already
+[10:59:53] web_returns: 4 files registered, 0 already
+[10:59:54] web_sales: 35 files registered, 0 already
+[10:59:54] web_site: 1 files registered, 0 already
+{"scale_factor": 100, "tables": 24, "files": 295, "rows": 959031513, "bytes": 33029933056, "longest_footer": 16811, "problems": [], "ok": true}
+[10:59:54] director: run
+pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+pass 03-unlimited-A: 1 of 1 queries, 13.2 s, valid
+pass 04-unlimited-B: 1 of 1 queries, 14.1 s, valid
+pass 02-warmup-B: 97 of 97 queries, 1266.0 s, valid
+plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+pass 18-measured-A-6: 97 of 97 queries, 1144.7 s, valid
+[15:44:01] ended: s3://metalake-eval-<account>-results/q7/20261225T104929Z-39b51b5e
+[15:44:01] session exits with status 0

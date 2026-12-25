@@ -1,0 +1,282 @@
+[10:49:29] session 20261225T104929Z-39b51b5e at 39b51b5e304e126ed7b75b034ff0b83af6dfb298, step run
+[10:49:29] harness image: build, save, upload
+[10:50:40] image archive sha256 80d4fa961ba4d596d22dba93ef466eb6f51d63fa27a17c61c1e38a8021dee692, 298M, in s3://metalake-eval-<account>-results/q7/20261225T104929Z-39b51b5e/image/
+[10:50:41] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-04a2506aa5da77c85"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[10:59:11] engine host i-04a2506aa5da77c85: waiting for SSM
+[10:59:15] launching the session
+[10:59:18] SSM command 67ab3a45-b2e0-4a66-aa46-7581b6523ed1; outputs in s3://metalake-eval-<account>-results/q7/20261225T104929Z-39b51b5e/
+[10:59:24] status InProgress | 
+[11:00:30] status InProgress | [10:59:54] director: run
+[11:01:36] status InProgress | [10:59:54] director: run
+[11:02:42] status InProgress | [10:59:54] director: run
+[11:03:47] status InProgress | [10:59:54] director: run
+[11:04:53] status InProgress | [10:59:54] director: run
+[11:05:59] status InProgress | [10:59:54] director: run
+[11:07:05] status InProgress | [10:59:54] director: run
+[11:08:10] status InProgress | [10:59:54] director: run
+[11:09:17] status InProgress | [10:59:54] director: run
+[11:10:23] status InProgress | [10:59:54] director: run
+[11:11:28] status InProgress | [10:59:54] director: run
+[11:12:34] status InProgress | [10:59:54] director: run
+[11:13:40] status InProgress | [10:59:54] director: run
+[11:14:46] status InProgress | [10:59:54] director: run
+[11:15:52] status InProgress | [10:59:54] director: run
+[11:16:57] status InProgress | [10:59:54] director: run
+[11:18:03] status InProgress | [10:59:54] director: run
+[11:19:09] status InProgress | [10:59:54] director: run
+[11:20:15] status InProgress | [10:59:54] director: run
+[11:21:21] status InProgress | [10:59:54] director: run
+[11:22:27] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:23:33] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:24:38] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:25:44] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:26:50] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:27:54] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:29:00] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:30:06] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:31:12] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:32:18] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:33:24] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:34:29] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:35:35] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:36:41] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:37:47] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:38:53] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:39:59] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:41:05] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:42:11] status InProgress | pass 01-warmup-A: 97 of 97 queries, 1251.5 s, valid
+[11:43:17] status InProgress | pass 04-unlimited-B: 1 of 1 queries, 14.1 s, valid
+[11:44:22] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:45:28] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:46:34] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:47:40] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:48:45] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:49:51] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:50:57] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:52:05] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:53:13] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:54:18] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:55:24] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:56:30] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:57:36] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:58:41] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[11:59:47] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[12:00:51] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[12:01:57] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[12:03:03] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[12:04:10] status InProgress | plans 05-plans-A and 06-plans-B: 1 of 101 differ: ['q61']
+[12:05:16] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:06:22] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:07:27] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:08:32] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:09:38] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:10:43] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:11:48] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:12:54] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:14:00] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:15:06] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:16:12] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:17:18] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:18:23] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:19:29] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:20:34] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:21:40] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:22:46] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:23:52] status InProgress | pass 07-measured-A-1: 97 of 97 queries, 1194.1 s, valid
+[12:24:58] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:26:04] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:27:10] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:28:16] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:29:22] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:30:28] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:31:34] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:32:39] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:33:44] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:34:50] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:35:56] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:37:02] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:38:08] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:39:13] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:40:19] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:41:25] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:42:31] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:43:36] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:44:42] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:45:48] status InProgress | pass 08-measured-B-1: 97 of 97 queries, 1273.9 s, valid
+[12:46:53] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:48:00] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:49:06] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:50:12] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:51:20] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:52:25] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:53:30] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:54:36] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:55:41] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:56:47] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:57:52] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[12:58:59] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[13:00:05] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[13:01:11] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[13:02:16] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[13:03:21] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[13:04:26] status InProgress | pass 09-measured-B-2: 97 of 97 queries, 1248.8 s, valid
+[13:05:33] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:06:38] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:07:43] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:08:49] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:09:56] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:11:01] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:12:07] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:13:13] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:14:19] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:15:25] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:16:31] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:17:36] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:18:42] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:19:48] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:20:54] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:22:00] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:23:06] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:24:12] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:25:18] status InProgress | pass 10-measured-A-2: 97 of 97 queries, 1171.5 s, valid
+[13:26:24] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:27:30] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:28:35] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:29:41] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:30:47] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:31:53] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:32:59] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:34:05] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:35:11] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:36:17] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:37:22] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:38:28] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:39:34] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:40:40] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:41:45] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:42:52] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:43:58] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:45:03] status InProgress | pass 11-measured-A-3: 97 of 97 queries, 1183.8 s, valid
+[13:46:09] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:47:15] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:48:21] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:49:26] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:50:32] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:51:38] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:52:44] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:53:50] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:54:56] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:56:02] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:57:08] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:58:13] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[13:59:19] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[14:00:25] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[14:01:31] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[14:02:36] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[14:03:42] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[14:04:49] status InProgress | pass 12-measured-B-3: 97 of 97 queries, 1210.8 s, valid
+[14:05:54] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:07:00] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:08:06] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:09:12] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:10:18] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:11:24] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:12:29] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:13:34] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:14:39] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:15:45] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:16:51] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:17:56] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:19:02] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:20:08] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:21:13] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:22:19] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:23:25] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:24:31] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:25:36] status InProgress | pass 13-measured-B-4: 97 of 97 queries, 1210.8 s, valid
+[14:26:42] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:27:47] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:28:52] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:29:58] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:31:04] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:32:10] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:33:16] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:34:21] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:35:27] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:36:33] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:37:39] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:38:44] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:39:49] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:40:56] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:42:01] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:43:07] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:44:12] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:45:18] status InProgress | pass 14-measured-A-4: 97 of 97 queries, 1173.3 s, valid
+[14:46:23] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:47:29] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:48:35] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:49:41] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:50:46] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:51:52] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:52:58] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:54:04] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:55:10] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:56:15] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:57:21] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:58:27] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[14:59:33] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[15:00:39] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[15:01:44] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[15:02:50] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[15:03:56] status InProgress | pass 15-measured-A-5: 97 of 97 queries, 1157.1 s, valid
+[15:05:01] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:06:07] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:07:13] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:08:19] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:09:24] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:10:30] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:11:36] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:12:42] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:13:47] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:14:52] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:15:57] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:17:03] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:18:09] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:19:15] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:20:21] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:21:27] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:22:33] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:23:38] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:24:44] status InProgress | pass 16-measured-B-5: 97 of 97 queries, 1201.5 s, valid
+[15:25:49] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:26:55] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:28:01] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:29:07] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:30:12] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:31:18] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:32:24] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:33:30] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:34:35] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:35:40] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:36:45] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:37:50] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:38:56] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:40:02] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:41:08] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:42:14] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:43:20] status InProgress | pass 17-measured-B-6: 97 of 97 queries, 1218.4 s, valid
+[15:44:26] status InProgress | [15:44:01] session exits with status 0
+[15:45:32] status Success | [15:44:01] session exits with status 0
+[15:45:32] fetching s3://metalake-eval-<account>-results/q7/20261225T104929Z-39b51b5e/
+[15:51:15] every output fetched and present
+[15:51:15] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[15:54:16] testbed instances left: 0; databases left: 0
+upload failed: eval\q7\results\20261225T104929Z-39b51b5e\driver.log to s3://metalake-eval-<account>-results/q7/20261225T104929Z-39b51b5e/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.
