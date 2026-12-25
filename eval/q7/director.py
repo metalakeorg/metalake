@@ -40,7 +40,7 @@ import seed as seeding
 
 CASES = ("A", "B")
 PASSED = ("PGPASSWORD", "Q7_S3_PORT", "AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_ENDPOINT", "AWS_ALLOW_HTTP")
-# MetaLake 0.14.0's own settings for strings (its session, and its reader's options).
+# MetaLake 0.14.1's own settings for strings (its session, and its reader's options).
 UTF8 = {"datafusion.execution.parquet.schema_force_view_types": "false",
         "datafusion.sql_parser.map_string_types_to_utf8view": "false"}
 LIMIT = re.compile(r"\blimit\s+\d+\s*(?=;|\Z)", re.IGNORECASE)

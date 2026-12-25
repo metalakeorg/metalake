@@ -1,6 +1,6 @@
 # Q7's harness in Python and its tests, pinned (preregistration.toml [environment]).
 duckdb==1.5.0
-metalake==0.14.0
+metalake==0.14.1
 pyarrow==26.0.1
 psycopg[binary]==3.3.9
 pytest==9.2.0

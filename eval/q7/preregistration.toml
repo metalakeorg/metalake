@@ -4,8 +4,8 @@ title = "TPC-DS query performance"
 question = "Does MetaLake add a cost to analytical queries, against the same engine reading the same Parquet files without a catalog?"
 status = "draft"                     # draft | frozen
 registered = "2026-12-23"
-metalake = "0.14.0"                  # PyPI's latest, as in Q6
-datafusion = "55.2.0"                # the version of metalake 0.14.0, in both cases
+metalake = "0.14.1"                  # PyPI's latest; Q6 ran on 0.14.0, whose joins did not prune the scan
+datafusion = "55.2.0"                # the version of metalake 0.14.1, in both cases
 specification = "TPC-DS v4.0.0"
 harness_commit = ""                  # the harness frozen with this file
 frozen = ""
@@ -156,4 +156,4 @@ catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge (8 vCPU, 64 GiB), Singl
 catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
 storage = "S3 Standard in the same region, through a gateway endpoint; the data bucket, under q7/"
 testbed = "eval/infra/testbed as it is, with no service host"
-software = "metalake 0.14.0 (tag v0.14.0) and DataFusion 55.2.0, parquet 59.3.2 and object_store 0.13.2, those of its Cargo.lock, in both cases; the harness image pinned by its archive's SHA-256, recorded with every pass"
+software = "metalake 0.14.1 (tag v0.14.1) and DataFusion 55.2.0, parquet 59.3.2 and object_store 0.13.2, those of its Cargo.lock, in both cases; the harness image pinned by its archive's SHA-256, recorded with every pass"
