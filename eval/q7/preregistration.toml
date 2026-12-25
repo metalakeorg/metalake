@@ -2,13 +2,13 @@
 id = "q7"
 title = "TPC-DS query performance"
 question = "Does MetaLake add a cost to analytical queries, against the same engine reading the same Parquet files without a catalog?"
-status = "draft"                     # draft | frozen
+status = "frozen"                    # draft | frozen
 registered = "2026-12-23"
 metalake = "0.14.1"                  # PyPI's latest; Q6 ran on 0.14.0, whose joins did not prune the scan
 datafusion = "55.2.0"                # the version of metalake 0.14.1, in both cases
 specification = "TPC-DS v4.0.0"
-harness_commit = ""                  # the harness frozen with this file
-frozen = ""
+harness_commit = "04c4b370d803375478fecc8ad18aac9932eb2075"                  # the harness frozen with this file
+frozen = "2026-12-25"
 
 [[hypothesis]]
 id = "H1"
