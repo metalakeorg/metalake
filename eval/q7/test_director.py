@@ -61,7 +61,7 @@ meta = { status = "draft" }
 procedure = { passes = 2, query_timeout_minutes = 1 }
 [design]
 seed = 1
-workload = { order = [3, 1, 2] }
+workload = { order = [3, 1, 4, 2], left_out = { queries = [4] } }
 engine = { memory_limit = "1G", target_partitions = 1 }
 """)
     monkeypatch.setattr(director, "remove", lambda _: None)
@@ -97,6 +97,7 @@ def test_a_session_is_a_warm_up_and_pairs_that_alternate(session):
     assert stopped is None and log[-1]["ok"]
     order = passes(log)
     assert order[:2] == ["warmup-A", "warmup-B"]
+    assert all(r["asked"] == [3, 1, 2] for r in log if r["kind"] == "pass"), "4 is left out by the design"
     first, second = order[2:4], order[4:6]
     assert sorted(first) == ["measured-A-1", "measured-B-1"] and len(order) == 6
     assert [p[9] for p in second] == [p[9] for p in reversed(first)]

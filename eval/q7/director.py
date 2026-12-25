@@ -4,7 +4,7 @@
         --volume /mnt/nvme/q7:/work --out s3://bucket/q7 --catalog postgresql://metalake@host/lake \
         --probe postgresql://q7probe@host/lake [--trial]
 
-1. The warm-up: a pass of the 99 queries in each case. A pass with a failed query is repeated; a query that fails twice
+1. The warm-up: a pass of the queries in each case, without those the design leaves out. A pass with a failed query is repeated; a query that fails twice
    leaves both cases, and is tried once in each in a process of its own. A's results are the reference.
 2. The plans of each case, compared.
 3. The measured passes, in pairs, the case that goes first alternating. A pass is invalid if a query fails, times out or
@@ -129,7 +129,8 @@ class Director:
     def __init__(self, args, prereg: dict, log: Log):
         design = prereg["design"]
         self.args, self.log = args, log
-        self.order: list[int] = [q for q in design["workload"]["order"] if not args.only or q in args.only]
+        left_out = design["workload"].get("left_out", {}).get("queries", [])
+        self.order: list[int] = [q for q in design["workload"]["order"] if q not in left_out and (not args.only or q in args.only)]
         self.excluded: list[int] = []
         self.ties: dict[int, bool] = {}
         self.timeout = args.query_timeout or prereg["procedure"]["query_timeout_minutes"] * 60

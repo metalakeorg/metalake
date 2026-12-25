@@ -13,7 +13,7 @@ frozen = ""
 [[hypothesis]]
 id = "H1"
 name = "overhead"
-claim = "MetaLake runs the 99 queries within 5 % of the time the baseline takes."
+claim = "MetaLake runs the 97 queries within 5 % of the time the baseline takes."
 measure = ["t_total_ms"]
 pass = "median(B) / median(A) <= 1.05"
 refuted_by = "a ratio of medians above 1.05"
@@ -23,7 +23,7 @@ note = "The margin is Q4's. The ratio's 95 % interval is reported beside it. Not
 independent = "how DataFusion learns the files of a table: from S3, or from MetaLake"
 scale_factor = 100                   # about 100 GB before compression
 tables = 24
-queries = 99
+queries = 97                         # of TPC-DS's 99 (design.workload.left_out)
 seed = 20261223
 partitioning = "none. Split by day, the fact tables would be some 10,000 files of a few MB, whose footers the baseline reads one by one: a layout that favours MetaLake"
 same_files = "both cases read the same objects; MetaLake registers them in place and copies none"
@@ -38,7 +38,7 @@ layout = "a prefix of S3 per table, with its Parquet files and nothing else"
 
 [design.workload]
 text = "datafusion/core/tests/tpc-ds/<n>.sql of apache/datafusion at tag 55.2.0, unchanged, the same in both cases"
-parts = "queries 14, 23, 24 and 39 are two statements each: 103 statements. A query's time is that of its statements together"
+parts = "queries 14, 23, 24 and 39 are two statements each: 101 statements. A query's time is that of its statements together"
 order_rule = "that of stream 0 (Appendix D of the specification), which the power test runs (7.4.4.3)"
 order = [
   96, 7, 75, 44, 39, 80, 32, 19, 25, 78, 86, 1, 91, 21, 43, 27, 94, 45, 58, 64, 36, 33, 46, 62, 16,
@@ -46,6 +46,13 @@ order = [
   11, 93, 29, 38, 22, 89, 15, 6, 52, 50, 42, 41, 8, 12, 20, 88, 82, 23, 14, 57, 65, 71, 34, 48, 30,
   74, 87, 77, 73, 84, 54, 55, 56, 2, 26, 40, 72, 53, 79, 18, 13, 24, 4, 99, 68, 83, 61, 5, 76,
 ]
+
+[design.workload.left_out]
+# In both cases, from the start: both trials found the same.
+queries = [67, 72]
+q67 = "A runs out of the 48 GB of memory; B finishes it in 46 s"
+q72 = "takes over 30 minutes in both cases"
+reported = "by name, with why, wherever the total is"
 
 [[design.case]]
 id = "A"
@@ -71,7 +78,7 @@ spill = "the host's NVMe disk (datafusion.runtime.temp_directory)"
 target_partitions = 8                # one per vCPU, the default on this host
 
 [design.timing]
-pass = "the 99 queries one after another, in one session, only one active at a time (7.4.4.5)"
+pass = "the 97 queries one after another, in one session, only one active at a time (7.4.4.5)"
 total = "from just before the first query's text is submitted to just after the last row of the last is received (7.4.5.1)"
 query = "from submitting its text to receiving its last row"
 split = "t_plan_ms, until the physical plan is built, and t_exec_ms, the rest"
@@ -105,7 +112,7 @@ result = "the rows of each query, written once the clock has stopped"
 
 [plans]
 # A query's two times differ by the catalog alone only if DataFusion joins its tables in the same order.
-compared = "the order of the joins and the side each builds from, A against B, for the 99 queries"
+compared = "the order of the joins and the side each builds from, A against B, for the 97 queries"
 reported = "the number of queries whose plans differ, and which; they stay in the total"
 
 [validity]
@@ -113,9 +120,9 @@ invalid_pass = "a query fails or times out, or its result differs from the refer
 reference = "the result of case A in its warm-up. Rows are compared without their order, floats to a relative 1e-9"
 ties = "a query whose LIMIT cuts through rows that tie may answer other rows each time: it is one that differs from the reference and answers the same rows in both cases with its LIMIT taken away. It is compared by its number of rows, and it is reported"
 retry = "an invalid pass is repeated once"
-failed_query = "a query that fails or times out twice in the warm-up of either case leaves the total of both, is reported by name, and is tried once in each case in a process of its own"
+failed_query = "a query, of the 97, that fails or times out twice in the warm-up of either case leaves the total of both, is reported by name, and is tried once in each case in a process of its own"
 total_with_exclusions = "with any query left out, t_total_ms is the time of a pass over the rest, which run without it"
-exclusions = "none beyond these; no outlier removal"
+exclusions = "none beyond these and design.workload.left_out; no outlier removal"
 deviations = "every deviation from this file is declared in [[deviation]] before the measured run and reported with the results"
 
 [analysis]
@@ -124,7 +131,7 @@ interval = "CI of the median from order statistics: with 6 passes, [min, max] at
 ratio_interval = "95 % bootstrap CI of median(B) / median(A), for the total and for each query: 10,000 resamples, design seed"
 verdict = "H1 passes or fails by its rule, and is reported either way"
 figures = [
-  "F1: total time of the 99 queries, two bars, A and B",
+  "F1: total time of the 97 queries, two bars, A and B",
   "F2: time of each query, grouped bars, A and B, log scale, across both columns",
 ]
 
@@ -140,14 +147,15 @@ out = [
   "a scale factor of 1,000, and tables partitioned by date",
 ]
 
-[open]
-# Settled before the file is frozen, by a trial of one pass per case; each answer is written here.
-items = [
-  "whether the 99 queries finish in both cases within memory_limit, and which do not",
-  "how long a pass takes, and so the length and the price of the session",
-  "how many of the 99 plans differ between A and B, and why",
-  "how much of B's time is its reading of strings as Utf8: a pass of A with the same setting, in the trial alone",
-]
+[trials]
+# Two, of one pass per case, before this file was frozen. Their times are no part of the result.
+sessions = ["20261224T095128Z-6c4358d4, on MetaLake 0.14.0", "20261224T191349Z-6495135a, on the commit f1682d6, whose code 0.14.1 has"]
+seen = "the total of B over that of A: 1.124 in the first, 1.019 in the second. H1 and its margin are those of the draft, older than both"
+changed = "MetaLake: in 0.14.0 its joins did not prune the scan, and B read 314.5 GB where A read 267.8; in the second trial, 267.6. The first trial found it and 0.14.1 has it fixed"
+finish = "97 of the 99 queries, in both cases and both trials"
+length = "a pass takes 21 minutes: the session, some five and a half hours"
+plans = "one of the 103 statements differs, query 61, in the order of its joins"
+strings = "a pass of A that reads strings as B does took 1.050 of A's time in the first trial and 0.999 in the second"
 
 [environment]
 region = "us-east-1, one availability zone"
