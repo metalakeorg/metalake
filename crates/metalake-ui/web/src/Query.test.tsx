@@ -1,13 +1,18 @@
 import { EditorView } from "@codemirror/view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { columnFromArray, int64, tableFromColumns, tableToIPC } from "@uwdata/flechette";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Keep } from "./kept";
 import { QueryPage } from "./Query";
+import { router } from "./router";
 import { problem } from "./test/problem";
 
 /** A lake of two branches: `main` with `workspace.sales.orders`, `dev` with `workspace.default.t` too (I7). */
 const LAKE: Record<string, unknown> = {
+  "/api/v1/version": { api: 1 },
   "/api/v1/refs": [
     { name: "main", kind: "branch", parent: null, fork_seq: null, created_seq: 1, protected: true },
     { name: "dev", kind: "branch", parent: "main", fork_seq: 3, created_seq: 4, protected: false },
@@ -48,6 +53,12 @@ let asked: { sql: string; branch: string; limit: number }[] = [];
 
 /** The branches a run made, with `create branch x`, which `/api/v1/refs` then lists. */
 let made: string[] = [];
+
+/** The refs deleted, which `/api/v1/refs` no longer lists. */
+let gone: string[] = [];
+
+/** What `/api/v1/refs` waits for before it answers. */
+let held: Promise<void> = Promise.resolve();
 
 /**
  * A run's lines, a statement each, split at `;`: a read of `k` 1 and 2, and more it left. A statement that says `fail`
@@ -92,9 +103,13 @@ async function runs(request: Request): Promise<Response> {
 beforeEach(() => {
   asked = [];
   made = [];
-  vi.stubGlobal("fetch", async (request: Request) => {
+  gone = [];
+  held = Promise.resolve();
+  vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
+    const request = typeof input === "string" ? new Request(new URL(input, location.href), init) : input;
     if (request.method === "POST") return runs(request);
     const path = new URL(request.url).pathname;
+    if (path === "/api/v1/refs") await held;
     const branches = made.map((name) => ({
       name,
       kind: "branch",
@@ -103,7 +118,8 @@ beforeEach(() => {
       created_seq: 10,
       protected: false,
     }));
-    const body = path === "/api/v1/refs" ? [...(LAKE[path] as unknown[]), ...branches] : LAKE[path];
+    const refs = [...(LAKE["/api/v1/refs"] as { name: string }[]), ...branches].filter((r) => !gone.includes(r.name));
+    const body = path === "/api/v1/refs" ? refs : LAKE[path];
     return new Response(JSON.stringify(body ?? problem("UI_ROUTE_NOT_FOUND", "failed", "no such path")), {
       status: body ? 200 : 404,
       headers: { "content-type": "application/json" },
@@ -115,13 +131,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The page, and the way to leave it for another and come back, as the sidebar does. */
 function page() {
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const showing = (shown: ReactNode) => (
     <QueryClientProvider client={queries}>
-      <QueryPage />
-    </QueryClientProvider>,
+      <Keep>{shown}</Keep>
+    </QueryClientProvider>
   );
+  const { rerender } = render(showing(<QueryPage />));
+  return {
+    queries,
+    open: (other: ReactNode) => rerender(showing(other)),
+    leave: () => rerender(showing(null)),
+    back: () => rerender(showing(<QueryPage />)),
+  };
 }
 
 /** Writes `text` in the editor, as typing would. */
@@ -139,6 +163,20 @@ function write(text: string) {
 /** What the editor holds. */
 function text(): string {
   return EditorView.findFromDOM(screen.getByRole("textbox", { name: "SQL" }))?.state.doc.toString() ?? "";
+}
+
+/** The selector of the page's branch, or of its tag. */
+function selector(name: "Branch" | "Tag"): HTMLElement {
+  return screen.getByRole("combobox", { name });
+}
+
+/** Holds the refs' answer until the function returned is called. */
+function hold(): () => void {
+  let release = () => {};
+  held = new Promise((resolve) => {
+    release = resolve;
+  });
+  return release;
 }
 
 describe("QueryPage", () => {
@@ -300,5 +338,106 @@ describe("QueryPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "metalake (conflict): [TABLE_SNAPSHOT_CONFLICT] a write conflicts with another",
     );
+  });
+
+  it("keeps the branch and the editor's text while another page is open, and runs there", async () => {
+    const { leave, back } = page();
+    await screen.findByRole("option", { name: "dev" });
+    fireEvent.change(selector("Branch"), { target: { value: "dev" } });
+    write("insert into default.t values (1)");
+    leave();
+    expect(screen.queryByRole("textbox", { name: "SQL" })).toBeNull();
+    back();
+    expect(selector("Branch")).toHaveValue("dev");
+    expect(text()).toBe("insert into default.t values (1)");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await screen.findByRole("table", { name: "Rows" });
+    expect(asked).toEqual([{ sql: "insert into default.t values (1)", branch: "dev", limit: 10_000 }]);
+  });
+
+  it("keeps the branch a run made and moved to, and the text, by the sidebar to each page and back", async () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("option", { name: "dev" });
+    write("create branch fresh; use branch fresh");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await vi.waitFor(() => expect(selector("Branch")).toHaveValue("fresh"));
+    for (const other of ["Catalog", "Notebook"]) {
+      fireEvent.click(screen.getByRole("link", { name: other }));
+      await screen.findByRole("region", { name: other });
+      expect(screen.queryByRole("region", { name: "Query" })).toBeNull();
+      fireEvent.click(screen.getByRole("link", { name: "Query" }));
+      await screen.findByRole("region", { name: "Query" });
+      expect(selector("Branch")).toHaveValue("fresh");
+      expect(text()).toBe("create branch fresh; use branch fresh");
+    }
+  });
+
+  it("keeps the tag while another page is open", async () => {
+    const { leave, back } = page();
+    await screen.findByRole("option", { name: "v1" });
+    fireEvent.change(selector("Tag"), { target: { value: "v1" } });
+    leave();
+    back();
+    expect(selector("Tag")).toHaveValue("v1");
+    expect(screen.getByRole("region", { name: "Query" })).toHaveTextContent("tag · read only");
+  });
+
+  it("keeps the ref a run ended on when the page is left before the refs are read again", async () => {
+    const { leave, back } = page();
+    await screen.findByRole("option", { name: "dev" });
+    const release = hold();
+    write("create branch fresh; use branch fresh");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await screen.findByText(/Result 2 of 2/);
+    expect(selector("Branch")).toHaveValue("main");
+    leave();
+    release();
+    back();
+    await vi.waitFor(() => expect(selector("Branch")).toHaveValue("fresh"));
+  });
+
+  it("shows the branch and the tag kept while the refs are read anew", async () => {
+    const { queries, leave, back } = page();
+    await screen.findByRole("option", { name: "dev" });
+    fireEvent.change(selector("Branch"), { target: { value: "dev" } });
+    leave();
+    // The answer kept is dropped, as it is some minutes after no page shows it.
+    queries.clear();
+    let release = hold();
+    back();
+    expect(selector("Branch")).toHaveValue("dev");
+    release();
+    await screen.findByRole("option", { name: "main" });
+    expect(selector("Branch")).toHaveValue("dev");
+
+    fireEvent.change(selector("Branch"), { target: { value: "main" } });
+    fireEvent.change(selector("Tag"), { target: { value: "v1" } });
+    leave();
+    queries.clear();
+    release = hold();
+    back();
+    expect(selector("Tag")).toHaveValue("v1");
+    release();
+    await screen.findByRole("option", { name: "dev" });
+    expect(selector("Tag")).toHaveValue("v1");
+  });
+
+  it("goes back to main when the branch was deleted while another page was open, and keeps the text", async () => {
+    const { leave, back } = page();
+    await screen.findByRole("option", { name: "dev" });
+    fireEvent.change(selector("Branch"), { target: { value: "dev" } });
+    write("select 1");
+    leave();
+    gone = ["dev"];
+    back();
+    expect(selector("Branch")).toHaveValue("dev");
+    await vi.waitFor(() => expect(selector("Branch")).toHaveValue("main"));
+    expect(screen.queryByRole("option", { name: "dev" })).toBeNull();
+    expect(text()).toBe("select 1");
   });
 });

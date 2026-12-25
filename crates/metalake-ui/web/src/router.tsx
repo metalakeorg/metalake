@@ -4,6 +4,7 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
 import { CatalogPage } from "./Catalog";
 import { Frame, Notice } from "./Frame";
+import { Keep } from "./kept";
 import { useLive } from "./live";
 import { NotebookPage } from "./Notebook";
 import { PAGES } from "./pages";
@@ -16,9 +17,11 @@ function Shell() {
   // The catalog shown is kept as the lake is, once the server is known to answer this page.
   useLive(server.state === "ready");
   return (
-    <Frame server={server} nav={<Nav />}>
-      <Outlet />
-    </Frame>
+    <Keep>
+      <Frame server={server} nav={<Nav />}>
+        <Outlet />
+      </Frame>
+    </Keep>
   );
 }
 

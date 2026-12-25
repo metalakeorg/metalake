@@ -1,9 +1,10 @@
 // The ref a page shows, a branch or a tag, and what the lake says of its refs and of the tables on it, kept as it is
-// (ADR 0007): the Query and Catalog pages pick one each, `main` at first, and no tag.
+// (ADR 0007): the Query and Catalog pages pick one each, `main` at first, and no tag, and keep it while the UI is open.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { refDetails, refs, type Table, tables } from "./client";
+import { useKept } from "./kept";
 import { CATALOG } from "./live";
 
 /** The branch every lake has, which a page opens on. */
@@ -37,17 +38,21 @@ export interface Picked {
   failure: Error | null;
 }
 
-export function usePicked(): Picked {
-  const [branch, setBranch] = useState(MAIN);
-  const [tag, setTag] = useState<string | null>(null);
-  // A ref to follow, and when it was asked for: picked once the refs read since say what it is.
-  const [pending, setPending] = useState<{ ref: string; since: number } | null>(null);
+/** The ref picked on `page`, apart from any other page's. */
+export function usePicked(page: "query" | "catalog"): Picked {
+  const [branch, setBranch] = useKept(`${page}.branch`, MAIN);
+  const [tag, setTag] = useKept<string | null>(`${page}.tag`, null);
+  // A ref to follow, and when it was asked for: picked once the refs read since say what it is. Kept too, or leaving
+  // the page before they are read would lose the move.
+  const [pending, setPending] = useKept<{ ref: string; since: number } | null>(`${page}.pending`, null);
   const ref = tag ?? branch;
   const client = useQueryClient();
   const known = useQuery({ queryKey: [...CATALOG, "refs"], queryFn: () => refs() });
-  const branches = known.data?.filter((r) => r.kind === "branch").map((r) => r.name) ?? [MAIN];
-  const allTags = known.data?.filter((r) => r.kind === "tag") ?? [];
-  const tags = allTags.filter((r) => r.parent === branch).map((r) => r.name);
+  // Until the refs are read, the ones picked: a selector without its value shows its first option, another ref.
+  const branches = known.data?.filter((r) => r.kind === "branch").map((r) => r.name) ?? [branch];
+  const tags =
+    known.data?.filter((r) => r.kind === "tag" && r.parent === branch).map((r) => r.name) ??
+    (tag === null ? [] : [tag]);
   const listed = useQuery({ queryKey: [...CATALOG, "tables", ref], queryFn: () => tables(ref) });
   // The ref's details, which the Catalog's view of it reads by the same key: they name every schema, an empty one too.
   const details = useQuery({ queryKey: [...CATALOG, "ref", ref], queryFn: () => refDetails(ref) });
@@ -56,10 +61,10 @@ export function usePicked(): Picked {
   const tagGone = known.data !== undefined && tag !== null && !tags.includes(tag);
   useEffect(() => {
     if (branchGone) setBranch(MAIN);
-  }, [branchGone]);
+  }, [branchGone, setBranch]);
   useEffect(() => {
     if (tagGone) setTag(null);
-  }, [tagGone]);
+  }, [tagGone, setTag]);
   useEffect(() => {
     if (pending === null || known.data === undefined) return;
     const found = known.data.find((r) => r.name === pending.ref);
@@ -74,7 +79,7 @@ export function usePicked(): Picked {
       return;
     }
     setPending(null);
-  }, [pending, known.data, known.dataUpdatedAt]);
+  }, [pending, known.data, known.dataUpdatedAt, setBranch, setTag, setPending]);
   return {
     ref,
     branch,

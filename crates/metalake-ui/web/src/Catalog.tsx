@@ -7,7 +7,7 @@ import { usePicked } from "./picked";
 import { RefView, SchemaView, TableView } from "./views";
 
 export function CatalogPage() {
-  const picked = usePicked();
+  const picked = usePicked("catalog");
   // What the view shows, of the ref picked: a ref picked anew shows its catalog.
   const [shown, setShown] = useState<{ on: string; asset: Asset }>({ on: picked.ref, asset: { kind: "ref" } });
   const asset: Asset = shown.on === picked.ref ? shown.asset : { kind: "ref" };
