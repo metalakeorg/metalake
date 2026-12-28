@@ -1,0 +1,133 @@
+[schema]
+version = 1
+vocabulary = "glossary.toml"
+
+[table.root]
+path = ""
+fields = { version = "integer" }
+required = ["version"]
+
+[table.standard]
+path = "standard.*"
+primary_key = ["standard"]
+fields = { name = "text", version = "text", media = "text" }
+required = ["name", "version"]
+
+[table.slot]
+path = "standard.*.slot.*"
+primary_key = ["standard", "slot"]
+fields = { shape = "category:shape", cardinality = "category:cardinality", budget = "integer" }
+required = ["shape", "cardinality"]
+foreign_keys = [{ fields = ["standard"], reference = "standard" }]
+
+[table.part]
+path = "part.*"
+primary_key = ["part"]
+fields = { shape = "category:shape" }
+required = ["shape"]
+
+[table.boundary]
+path = "boundary.*"
+primary_key = ["boundary"]
+fields = { system = "text", medium = "category:medium", direction = "category:direction", control = "category:control", fidelity = "category:fidelity", standard = "ref:standard", loss = "list<ref:part>", discriminator = "list<ref:slot>", condition = "list<ref:condition>" }
+required = ["system", "medium", "direction", "control", "fidelity", "standard"]
+foreign_keys = [
+  { fields = ["standard"], reference = "standard" },
+  { fields = ["loss"], reference = "part" },
+  { fields = ["discriminator"], reference = "slot", scope = "standard" },
+  { fields = ["condition"], reference = "condition" },
+]
+
+[table.codec]
+path = "boundary.*.{verb}"
+primary_key = ["boundary", "verb"]
+fields = { part = "map<ref:part, ref:slot | list<ref:slot>>" }
+foreign_keys = [
+  { fields = ["boundary"], reference = "boundary" },
+  { fields = ["part.key"], reference = "part" },
+  { fields = ["part.value"], reference = "slot", scope = "standard" },
+]
+
+[table.match]
+path = "boundary.*.match[]"
+primary_key = ["boundary", "#"]
+fields = { slot = "ref:slot", is = "list<text|integer>", mark = "text", present = "boolean", otherwise = "boolean", on = "ref:slot", pattern = "text", params = "list<text>", example = "text", condition = "ref:condition", gap = "ref:gap" }
+one_of = [["is", "mark", "present", "otherwise"], ["condition", "gap"]]
+foreign_keys = [
+  { fields = ["slot"], reference = "slot", scope = "discriminator" },
+  { fields = ["condition"], reference = "condition" },
+  { fields = ["gap"], reference = "gap" },
+]
+
+[table.project]
+path = "boundary.*.project[]"
+primary_key = ["boundary", "#"]
+fields = { part = "ref:part", is = "list<text|integer>", otherwise = "boolean", "<slot>" = "text|integer" }
+one_of = [["is", "otherwise"]]
+foreign_keys = [
+  { fields = ["part"], reference = "part", scope = "encode" },
+  { fields = ["<slot>"], reference = "slot", scope = "encode" },
+]
+
+[table.mark]
+path = "boundary.*.mark"
+primary_key = ["boundary"]
+fields = { mark = "map<ref:slot, text>" }
+foreign_keys = [{ fields = ["mark.key"], reference = "slot", scope = "standard" }]
+
+[table.boundary_gap]
+path = "boundary.*.gap"
+primary_key = ["boundary"]
+fields = { gap = "map<ref:slot, ref:gap>" }
+foreign_keys = [{ fields = ["gap.key"], reference = "slot", scope = "standard" }, { fields = ["gap.value"], reference = "gap" }]
+
+[table.gap]
+path = "gap.*"
+primary_key = ["gap"]
+fields = { message = "text" }
+required = ["message"]
+
+[table.vector]
+path = "vector.*"
+primary_key = ["vector"]
+fields = { boundary = "ref:boundary", condition = "ref:condition", codec = "list<category:verb>", params = "map<text, text>", slot = "map<ref:slot, text>" }
+required = ["boundary", "condition", "codec", "slot"]
+foreign_keys = [
+  { fields = ["boundary"], reference = "boundary" },
+  { fields = ["condition"], reference = "condition" },
+  { fields = ["slot.key"], reference = "slot", scope = "standard" },
+]
+
+[table.condition]
+path = "../metalake-errors/conditions.toml#conditions.*"
+primary_key = ["condition"]
+external = true
+
+[category]
+shape = ["text", "identifier", "integer", "json", "list", "exception"]
+cardinality = ["one", "many"]
+medium = ["wire", "process", "language", "terminal", "tunnel", "library"]
+direction = ["inbound", "outbound", "round_trip"]
+control = ["both_ours", "ours_only", "foreign_spec", "foreign_container", "foreign_type"]
+fidelity = ["lossless", "projection", "none", "not_applicable"]
+verb = ["encode", "decode"]
+
+[admits]
+text = ["text", "identifier", "integer", "json", "list"]
+json = ["text", "identifier", "integer", "json", "list", "exception"]
+list = ["text", "identifier", "integer", "json", "list"]
+identifier = ["identifier"]
+integer = ["integer", "identifier"]
+exception = ["identifier"]
+
+[rules]
+K2 = "en una frontera de salida, cada parte está en exactamente uno de: su códec encode, o su loss; si su fidelity es lossless, su loss está vacío"
+K3 = "toda frontera con un códec decode o encode declara su discriminator, y cada ranura del discriminator está enlazada en uno de sus códecs o la prueba uno de sus match"
+K4 = "una parte solo va a una ranura cuya shape la admite; una ranura de cardinality one recibe como mucho una parte por códec, salvo que su valor lo den filas project, que combinan sus partes en uno solo"
+K7 = "toda fila definida se cita: cada standard lo usa una frontera; cada slot, un códec, un discriminator, un match o un vector; cada gap, un match o el gap de una frontera; cada part, un códec o un loss"
+K11 = "los match de una frontera son predicados, no prosa: cada uno tiene exactamente un predicado (is, mark, present u otherwise) y un destino (condition o gap); prueba una ranura de su discriminator; los valores de is tienen el shape de la ranura; mark solo en una ranura de texto; otherwise es el último y no hay dos match iguales"
+K13 = "una proyección de salida es total y cerrada: cada fila da exactamente una ranura de su estándar que su códec encode escribe; prueba una parte que el códec lleva, de las cinco que tienen valores cerrados (condition.name, condition.kind, condition.retry, condition.class, condition.http), con valores de esa parte; el valor tiene el shape de la ranura; por cada ranura, otherwise es la última fila, o los is de una parte cerrada cubren todos sus valores; no hay dos filas iguales"
+K14 = "en un códec, una parte va a una ranura o, si la ranura es json (un contenedor), a un miembro suyo: «ranura.miembro»; el orden de las filas de un códec es el orden del cable (G4)"
+K16 = "un match con pattern lee la plantilla de un error ajeno entera (^…$), tal como la da el inventario de su versión fijada: en la ranura de texto on de su discriminator; compila y encaja con su example; tiene un grupo por cada nombre de params, cada uno un parámetro que su condición declara, y da los obligatorios; ninguna fila anterior se cumple con su example"
+K15 = "budget es un número positivo de bytes, solo en una ranura de texto, json o lista que escribe algún códec encode (G2)"
+K12 = "cada clave del fichero es una palabra del glosario, el id de una ranura de un estándar, el id de una frontera o de un hueco o el nombre de una condición"

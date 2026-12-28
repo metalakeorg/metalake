@@ -1,0 +1,117 @@
+use std::ops::ControlFlow;
+use std::sync::Arc;
+
+use datafusion::catalog::TableProvider;
+use datafusion::datasource::listing::{ListingOptions, ListingTable, ListingTableConfig, ListingTableUrl};
+use datafusion::error::DataFusionError;
+use datafusion::execution::SessionState;
+use datafusion::sql::sqlparser::ast::{
+    Expr, FunctionArg, FunctionArgExpr, Statement, TableFactor, Value, Visit, Visitor,
+};
+use datafusion_orc::OrcFormat;
+use metalake::Storage;
+use metalake_errors::{InvalidOrcArguments, RegisterFilesNotFound, UnsupportedOrcLayout};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
+
+use crate::changes::is_call;
+
+pub(crate) const FUNCTION: &str = "read_orc";
+
+pub(crate) fn calls(statement: &Statement) -> Result<Vec<String>, DataFusionError> {
+    struct Found(Vec<String>);
+    impl Visitor for Found {
+        type Break = DataFusionError;
+        fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<Self::Break> {
+            let TableFactor::Table {
+                name, args: Some(args), ..
+            } = factor
+            else {
+                return ControlFlow::Continue(());
+            };
+            if !is_call(name, FUNCTION) {
+                return ControlFlow::Continue(());
+            }
+            match args.args.as_slice() {
+                [FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::Value(value)))] => match &value.value {
+                    Value::SingleQuotedString(path) => self.0.push(path.clone()),
+                    _ => return ControlFlow::Break(tunnel(Report::new(InvalidOrcArguments::new(factor.to_string())))),
+                },
+                _ => return ControlFlow::Break(tunnel(Report::new(InvalidOrcArguments::new(factor.to_string())))),
+            }
+            ControlFlow::Continue(())
+        }
+    }
+    let mut found = Found(Vec::new());
+    match statement.visit(&mut found) {
+        ControlFlow::Break(e) => Err(e),
+        ControlFlow::Continue(()) => Ok(found.0),
+    }
+}
+
+pub(crate) async fn provider(
+    state: &SessionState,
+    storage: &Storage,
+    path: &str,
+) -> Result<Arc<dyn TableProvider>, DataFusionError> {
+    let url = storage
+        .url_of(path)
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    let listed = storage
+        .listed(&url)
+        .await
+        .map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    let mut files = Vec::new();
+    for object in listed {
+        let relative = object.url[url.len()..].trim_start_matches('/');
+        let parts: Vec<&str> = relative.split('/').collect();
+        if parts
+            .iter()
+            .any(|p| p.starts_with("delta_") || p.starts_with("delete_delta_") || p.starts_with("base_"))
+        {
+            return Err(tunnel(Report::new(UnsupportedOrcLayout::new(path).hive_acid())));
+        }
+        if parts.iter().any(|p| p.starts_with('_') || p.starts_with('.')) {
+            continue;
+        }
+        if parts.len() > 1 {
+            return Err(tunnel(Report::new(UnsupportedOrcLayout::new(path).subdirectories())));
+        }
+        files.push(ListingTableUrl::parse(&object.url)?);
+    }
+    if files.is_empty() {
+        return Err(tunnel(Report::new(RegisterFilesNotFound::new(path))));
+    }
+    files.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+    let options = ListingOptions::new(Arc::new(OrcFormat)).with_file_extension("");
+    let config = ListingTableConfig::new_with_multi_paths(files)
+        .with_listing_options(options)
+        .infer_schema(state)
+        .await?;
+    Ok(Arc::new(ListingTable::try_new(config)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use datafusion::sql::parser::{DFParser, Statement as DFStatement};
+
+    use super::*;
+
+    fn statement(sql: &str) -> Statement {
+        match DFParser::parse_sql(sql).unwrap().pop_front().unwrap() {
+            DFStatement::Statement(statement) => *statement,
+            other => panic!("{other}"),
+        }
+    }
+
+    #[test]
+    fn read_orc_calls_found() {
+        let found = calls(&statement(
+            "create table t as select * from read_orc('/a') join READ_ORC('hdfs://nn/b') on true",
+        ))
+        .unwrap();
+        assert_eq!(found, ["/a", "hdfs://nn/b"]);
+        assert!(calls(&statement("select * from t")).unwrap().is_empty());
+        assert!(calls(&statement("select * from read_orc(1)")).is_err());
+        assert!(calls(&statement("select * from read_orc('/a', '/b')")).is_err());
+    }
+}

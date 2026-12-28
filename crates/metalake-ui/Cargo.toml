@@ -1,0 +1,40 @@
+[package]
+name = "metalake-ui"
+version = "0.0.0"
+description = "MetaLake's UI: an axum router that serves the frontend embedded in it (ADR 0007)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+include = ["src/**", "web/dist/**", "build.rs", "Cargo.toml"]
+
+[lib]
+name = "metalake_ui"
+path = "src/lib.rs"
+
+[features]
+default = ["lake"]
+lake = ["dep:metalake-client", "dep:datafusion"]
+
+[dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true }
+metalake-client = { path = "../metalake-client", optional = true }
+datafusion = { version = "55.2", default-features = false, optional = true }
+axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
+futures-util.workspace = true
+base64 = "0.22"
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+serde.workspace = true
+serde_json.workspace = true
+utoipa = "6"
+rust-embed = { version = "8.9", features = ["debug-embed", "mime-guess", "include-exclude"] }
+tokio = { workspace = true, features = ["net", "process", "sync", "time"] }
+getrandom = "0.3"
+webbrowser = "1.2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "time"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }

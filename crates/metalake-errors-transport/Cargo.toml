@@ -1,0 +1,40 @@
+[package]
+name = "metalake-errors-transport"
+version = "0.0.0"
+description = "MetaLake's condition transport: the capsule (Report) and each boundary's codec, over the tables metalake-errors-gen writes from transport.toml"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["datafusion"]
+datafusion = ["dep:datafusion-common", "dep:arrow-schema"]
+parquet = ["dep:parquet"]
+python = ["dep:pyo3"]
+python-embed = ["python", "pyo3/auto-initialize"]
+
+[dependencies]
+metalake-errors = { path = "../metalake-errors" }
+regex = "1"
+serde_json.workspace = true
+datafusion-common = { version = "55.2", default-features = false, optional = true }
+arrow-schema = { workspace = true, optional = true }
+pyo3 = { version = "0.30", optional = true }
+parquet = { version = ">=58.4, <60", default-features = false, optional = true }
+
+[build-dependencies]
+metalake-errors-gen = { path = "../metalake-errors-gen" }
+
+[dev-dependencies]
+toml_edit = "0.25"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"

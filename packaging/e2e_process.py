@@ -1,0 +1,24 @@
+"""Tests `metalake stop`, `metalake status` and the interrupt of a query, on the lake of the current directory. `e2e.sh`
+creates the lake and runs the script."""
+
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+LONG = "select count(*) from generate_series(1, 400000) a, generate_series(1, 400000) b"
+COMMAND = shutil.which("metalake")
+
+subprocess.run([COMMAND, "stop"], check=True, capture_output=True, timeout=60)
+done = subprocess.run([COMMAND, "status"], check=True, capture_output=True, text=True, timeout=120)
+assert "warehouse" in done.stdout, done.stdout
+
+if sys.platform != "win32":
+    running = subprocess.Popen([COMMAND, "sql", LONG], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    assert running.poll() is None, "the statement is meant to outlast the wait"
+    running.send_signal(signal.SIGINT)
+    running.wait(timeout=20)
+
+print("process checks ok")

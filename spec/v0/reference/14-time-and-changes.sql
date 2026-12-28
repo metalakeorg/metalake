@@ -1,0 +1,100 @@
+create function fill_committed_at(lim int default null) returns bigint language plpgsql as $$
+declare n bigint;
+begin
+  update commit c set committed_at = committed_time(c.commit_seq)
+   where c.commit_seq in (select x.commit_seq from commit x where x.committed_at is null
+                           order by x.commit_seq limit lim);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create function as_of_time(r int, t uuid, at timestamptz) returns bigint language plpgsql stable as $$
+declare
+  base ref_base;
+  own bigint;
+begin
+  if at > now() - interval '1 second' then
+    perform invalid(format('%s is less than one second ago', at));
+  end if;
+  select * into base from ref_base b
+   where b.ref_id = r and committed_time(b.begin_seq) <= at
+     and (b.end_seq = 9223372036854775807 or committed_time(b.end_seq) > at);
+  own := (select max(s.snapshot_id) from snapshot s
+           where s.table_id = t and s.ref_id = r and s.snapshot_id >= coalesce(base.begin_seq, 0)
+             and committed_time(s.snapshot_id) <= at);
+  if coalesce(own, base.begin_seq) < retention_floor(r) then
+    perform invalid(format('TT-3: %s is older than what ref %s keeps', at, r));
+  end if;
+  return coalesce(own, base.begin_seq);
+end $$;
+
+create function changes(after_at timestamptz, after_seq bigint, lim int default 1000, tab uuid default null)
+returns table (commit_seq bigint, ref_id int, committed_at timestamptz, operation text) language sql stable as $$
+  select c.commit_seq, c.ref_id, x.at, c.operation
+    from commit c cross join lateral (select committed_time(c.commit_seq) as at) x
+   where (x.at, c.commit_seq) > (after_at, after_seq) and x.at < now() - interval '1 second'
+     and (tab is null or exists (select 1 from snapshot s where s.table_id = tab and s.snapshot_id = c.commit_seq))
+   order by x.at, c.commit_seq
+   limit lim;
+$$;
+
+create function table_changes(r int, t uuid, a bigint, b bigint)
+returns table (change text, file_id bigint, path text, vector_before jsonb, vector_after jsonb)
+language plpgsql stable as $$
+declare
+  f bigint := retention_floor(r);
+begin
+  if not exists (select 1 from ref x where x.ref_id = r and not x.deleted) or a >= b or a < f or b < f then
+    perform invalid(format('CHG-2: (%s, %s) and (%s, %s) are not two retained reads in order', r, a, r, b));
+  end if;
+  return query
+    with va as (select * from visible_files(r, t, a)), vb as (select * from visible_files(r, t, b)),
+    dv as (select v.file_id,
+                  (select to_jsonb(d) - 'ref_id' - 'begin_seq' - 'end_seq' from file_dv(r, t, a, v.file_id) d
+                    where d.file_id is not null) as before,
+                  (select to_jsonb(d) - 'ref_id' - 'begin_seq' - 'end_seq' from file_dv(r, t, b, v.file_id) d
+                    where d.file_id is not null) as after
+             from vb v where v.file_id in (select y.file_id from va y))
+    select 'added', v.file_id, v.path, null::jsonb, null::jsonb from vb v
+     where v.file_id not in (select y.file_id from va y)
+    union all
+    select 'removed', v.file_id, v.path, null, null from va v
+     where v.file_id not in (select y.file_id from vb y)
+    union all
+    select 'vector', d.file_id, (select v.path from vb v where v.file_id = d.file_id), d.before, d.after from dv d
+     where d.before is distinct from d.after;
+end $$;
+
+create function commit_changes(r int, t uuid, s bigint)
+returns table (change text, file_id bigint, path text, spec_id int, partition jsonb, record_count bigint,
+               file_size bigint, footer_size int, first_row_id bigint, content bytea, footer bytea,
+               vector_before jsonb, vector_after jsonb)
+language plpgsql stable as $$
+begin
+  if not exists (select 1 from ref x where x.ref_id = r and not x.deleted) or s - 1 < retention_floor(r) then
+    perform invalid(format('CHG-3: (%s, %s) and (%s, %s) are not two retained reads', r, s - 1, r, s));
+  end if;
+  return query
+    with va as (select * from visible_files(r, t, s - 1)), vb as (select * from visible_files(r, t, s)),
+    every as (
+      select coalesce(b.file_id, a.file_id) as id, a.file_id is null as added, b.file_id is null as removed,
+             coalesce(b.path, a.path) as path, coalesce(b.spec_id, a.spec_id) as spec_id,
+             coalesce(b.partition, a.partition) as partition, coalesce(b.record_count, a.record_count) as record_count,
+             coalesce(b.file_size, a.file_size) as file_size, coalesce(b.footer_size, a.footer_size) as footer_size,
+             coalesce(b.first_row_id, a.first_row_id) as first_row_id
+        from va a full join vb b on a.file_id = b.file_id),
+    vectors as (
+      select e.*,
+             (select to_jsonb(d) - 'ref_id' - 'begin_seq' - 'end_seq' from file_dv(r, t, s - 1, e.id) d
+               where d.file_id is not null) as before,
+             (select to_jsonb(d) - 'ref_id' - 'begin_seq' - 'end_seq' from file_dv(r, t, s, e.id) d
+               where d.file_id is not null) as after
+        from every e)
+    select case when v.added then 'added' when v.removed then 'removed' else 'vector' end, v.id, v.path,
+           v.spec_id, v.partition, v.record_count, v.file_size, v.footer_size, v.first_row_id,
+           (select i.content from inline_file i where i.table_id = t and i.file_id = v.id),
+           (select x.footer from file_footer x where x.table_id = t and x.file_id = v.id),
+           v.before, v.after
+      from vectors v
+     where v.added or v.removed or v.before is distinct from v.after;
+end $$;

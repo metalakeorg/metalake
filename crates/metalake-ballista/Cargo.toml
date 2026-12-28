@@ -1,0 +1,33 @@
+[package]
+name = "metalake-ballista"
+version = "0.0.0"
+description = "MetaLake on Ballista: MetaLake's DataFusion adapter wired into a Ballista client, scheduler and executor"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
+async-trait = "0.1"
+log = "0.4"
+metalake = { workspace = true, features = ["s3", "gcs", "azure", "hdfs"] }
+metalake-datafusion = { path = "../metalake-datafusion", features = ["proto"] }
+ballista = { version = "55.0.0", default-features = false }
+ballista-core = { version = "55.0.0", default-features = false }
+ballista-executor = { version = "55.0.0", default-features = false, features = ["arrow-ipc-optimizations"] }
+ballista-scheduler = { version = "55.0.0", default-features = false }
+datafusion = { version = "55.2", default-features = false, features = ["parquet", "sql"] }
+datafusion-proto = { version = "55.2", default-features = false, features = ["parquet"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
+env_logger = "0.11"
+
+[dev-dependencies]
+arrow-array.workspace = true
+arrow-schema.workspace = true
+futures-util.workspace = true
+metalake-pg.workspace = true
+object_store.workspace = true
+serde_json.workspace = true

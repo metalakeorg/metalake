@@ -1,0 +1,368 @@
+use std::ops::ControlFlow;
+use std::sync::Arc;
+
+use std::fmt;
+
+use async_trait::async_trait;
+use datafusion::arrow::datatypes::SchemaRef;
+use datafusion::catalog::{Session, TableProvider};
+use datafusion::common::tree_node::TreeNodeRecursion;
+use datafusion::datasource::TableType;
+use datafusion::error::DataFusionError;
+use datafusion::execution::{SendableRecordBatchStream, TaskContext};
+use datafusion::physical_expr::{EquivalenceProperties, Partitioning, PhysicalExpr};
+use datafusion::physical_plan::execution_plan::{Boundedness, EmissionType};
+use datafusion::physical_plan::stream::RecordBatchStreamAdapter;
+use datafusion::physical_plan::{DisplayAs, DisplayFormatType, ExecutionPlan, PlanProperties};
+use datafusion::sql::sqlparser::ast::{
+    Expr, FunctionArg, FunctionArgExpr, ObjectName, Query, SetExpr, Statement, TableAlias, TableFactor, TableWithJoins,
+    Value, Visit, VisitMut, Visitor, VisitorMut,
+};
+use datafusion::sql::sqlparser::dialect::GenericDialect;
+use datafusion::sql::sqlparser::parser::Parser;
+use futures_util::StreamExt;
+use metalake::{Storage, TableChanges, TablePath};
+use metalake_errors::{Cause, InternalErrorPlan, InvalidChangeFeedArguments, InvalidChangeFeedRange};
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
+
+pub(crate) const FUNCTION: &str = "table_changes";
+
+#[derive(Debug)]
+pub(crate) struct ChangesTable {
+    pub changes: TableChanges,
+    pub storage: Storage,
+}
+
+#[async_trait]
+impl TableProvider for ChangesTable {
+    fn schema(&self) -> SchemaRef {
+        self.changes.schema().clone()
+    }
+
+    fn table_type(&self) -> TableType {
+        TableType::Base
+    }
+
+    async fn scan(
+        &self,
+        _: &dyn Session,
+        projection: Option<&Vec<usize>>,
+        _: &[datafusion::prelude::Expr],
+        _: Option<usize>,
+    ) -> Result<Arc<dyn ExecutionPlan>, DataFusionError> {
+        let exec = ChangesExec::new(self.changes.clone(), self.storage.clone(), projection.cloned())?;
+        Ok(Arc::new(exec))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct ChangesExec {
+    pub changes: TableChanges,
+    pub storage: Storage,
+    pub projection: Option<Vec<usize>>,
+    properties: Arc<PlanProperties>,
+}
+
+impl ChangesExec {
+    pub(crate) fn new(
+        changes: TableChanges,
+        storage: Storage,
+        projection: Option<Vec<usize>>,
+    ) -> Result<Self, DataFusionError> {
+        let schema = match &projection {
+            Some(columns) => Arc::new(changes.schema().project(columns)?),
+            None => changes.schema().clone(),
+        };
+        let properties = PlanProperties::new(
+            EquivalenceProperties::new(schema),
+            Partitioning::UnknownPartitioning(1),
+            EmissionType::Incremental,
+            Boundedness::Bounded,
+        );
+        Ok(Self {
+            changes,
+            storage,
+            projection,
+            properties: Arc::new(properties),
+        })
+    }
+}
+
+impl DisplayAs for ChangesExec {
+    fn fmt_as(&self, _: DisplayFormatType, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (name, files) = (self.changes.table().name(), self.changes.tasks().len());
+        write!(f, "ChangesExec: {name}, {files} files")
+    }
+}
+
+impl ExecutionPlan for ChangesExec {
+    fn name(&self) -> &'static str {
+        "ChangesExec"
+    }
+
+    fn properties(&self) -> &Arc<PlanProperties> {
+        &self.properties
+    }
+
+    fn children(&self) -> Vec<&Arc<dyn ExecutionPlan>> {
+        Vec::new()
+    }
+
+    fn with_new_children(
+        self: Arc<Self>,
+        _: Vec<Arc<dyn ExecutionPlan>>,
+    ) -> Result<Arc<dyn ExecutionPlan>, DataFusionError> {
+        Ok(self)
+    }
+
+    fn apply_expressions(
+        &self,
+        _: &mut dyn FnMut(&Arc<dyn PhysicalExpr>) -> Result<TreeNodeRecursion, DataFusionError>,
+    ) -> Result<TreeNodeRecursion, DataFusionError> {
+        Ok(TreeNodeRecursion::Continue)
+    }
+
+    fn execute(&self, _: usize, _: Arc<TaskContext>) -> Result<SendableRecordBatchStream, DataFusionError> {
+        let projection = self.projection.clone();
+        let rows = self.changes.read(&self.storage).map(move |batch| {
+            let batch = batch.map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+            match &projection {
+                Some(columns) => Ok(batch.project(columns)?),
+                None => Ok(batch),
+            }
+        });
+        Ok(Box::pin(RecordBatchStreamAdapter::new(self.schema(), rows)))
+    }
+}
+
+pub(crate) fn provider(changes: TableChanges, storage: Storage) -> Result<Arc<dyn TableProvider>, DataFusionError> {
+    Ok(Arc::new(ChangesTable { changes, storage }))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Call {
+    pub path: TablePath,
+    pub after: i64,
+    pub until: Option<i64>,
+}
+
+pub(crate) fn calls(statement: &Statement, on: &str) -> Result<Vec<Call>, DataFusionError> {
+    struct Found<'a>(Vec<Call>, &'a str);
+    impl Visitor for Found<'_> {
+        type Break = DataFusionError;
+        fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<Self::Break> {
+            match call_of(factor, self.1) {
+                Ok(Some(call)) => self.0.push(call),
+                Ok(None) => {}
+                Err(e) => return ControlFlow::Break(e),
+            }
+            ControlFlow::Continue(())
+        }
+    }
+    let mut found = Found(Vec::new(), on);
+    match statement.visit(&mut found) {
+        ControlFlow::Break(e) => Err(e),
+        ControlFlow::Continue(()) => Ok(found.0),
+    }
+}
+
+pub(crate) fn replace(
+    statement: &mut Statement,
+    function: &'static str,
+    names: &[String],
+) -> Result<(), DataFusionError> {
+    let names = names
+        .iter()
+        .map(|name| {
+            Parser::new(&GenericDialect {})
+                .try_with_sql(name)
+                .and_then(|mut p| p.parse_object_name(false))
+                .map_err(|e| tunnel(Report::new(InternalErrorPlan::malformed_generated_name(Cause::of(e)))))
+        })
+        .collect::<Result<Vec<ObjectName>, _>>()?;
+    struct Scopes(&'static str);
+    impl VisitorMut for Scopes {
+        type Break = ();
+        fn pre_visit_query(&mut self, query: &mut Query) -> ControlFlow<Self::Break> {
+            alias_lone_calls(&mut query.body, self.0);
+            ControlFlow::Continue(())
+        }
+    }
+    let _ = statement.visit(&mut Scopes(function));
+    struct Replace(std::vec::IntoIter<ObjectName>, &'static str);
+    impl VisitorMut for Replace {
+        type Break = ();
+        fn pre_visit_table_factor(&mut self, factor: &mut TableFactor) -> ControlFlow<Self::Break> {
+            if let TableFactor::Table { name, args, .. } = factor
+                && is_call(name, self.1)
+                && args.is_some()
+                && let Some(replaced) = self.0.next()
+            {
+                *name = replaced;
+                *args = None;
+            }
+            ControlFlow::Continue(())
+        }
+    }
+    let _ = statement.visit(&mut Replace(names.into_iter(), function));
+    Ok(())
+}
+
+fn alias_lone_calls(body: &mut SetExpr, function: &str) {
+    match body {
+        SetExpr::Select(select) => {
+            let mut calls = Vec::new();
+            for from in select.from.iter_mut() {
+                unaliased_calls(from, &mut calls, function);
+            }
+            if let [call] = calls.as_mut_slice()
+                && let TableFactor::Table { name, alias, .. } = &mut **call
+                && let Some(called) = name.0.first().and_then(|part| part.as_ident()).cloned()
+            {
+                *alias = Some(TableAlias {
+                    explicit: true,
+                    name: called,
+                    columns: Vec::new(),
+                    at: None,
+                });
+            }
+        }
+        SetExpr::SetOperation { left, right, .. } => {
+            alias_lone_calls(left, function);
+            alias_lone_calls(right, function);
+        }
+        _ => {}
+    }
+}
+
+fn unaliased_calls<'a>(from: &'a mut TableWithJoins, calls: &mut Vec<&'a mut TableFactor>, function: &str) {
+    let TableWithJoins { relation, joins } = from;
+    for factor in std::iter::once(relation).chain(joins.iter_mut().map(|join| &mut join.relation)) {
+        let lone =
+            matches!(&*factor, TableFactor::Table { name, args: Some(_), alias: None, .. } if is_call(name, function));
+        if lone {
+            calls.push(factor);
+        } else if let TableFactor::NestedJoin { table_with_joins, .. } = factor {
+            unaliased_calls(table_with_joins, calls, function);
+        }
+    }
+}
+
+pub(crate) fn is_call(name: &ObjectName, function: &str) -> bool {
+    match name.0.as_slice() {
+        [part] => part.as_ident().is_some_and(|ident| match ident.quote_style {
+            None => ident.value.eq_ignore_ascii_case(function),
+            Some(_) => ident.value == function,
+        }),
+        _ => false,
+    }
+}
+
+fn call_of(factor: &TableFactor, on: &str) -> Result<Option<Call>, DataFusionError> {
+    let TableFactor::Table {
+        name, args: Some(args), ..
+    } = factor
+    else {
+        return Ok(None);
+    };
+    if !is_call(name, FUNCTION) {
+        return Ok(None);
+    }
+    let feed = || InvalidChangeFeedArguments::new(factor.to_string()).function(FUNCTION);
+    let usage = |condition: InvalidChangeFeedArguments| tunnel(Report::new(condition));
+    let values: Vec<&Value> = args
+        .args
+        .iter()
+        .map(|arg| match arg {
+            FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::Value(v))) => Ok(&v.value),
+            _ => Err(usage(feed().not_literals())),
+        })
+        .collect::<Result<_, _>>()?;
+    let sequence = |value: &Value, what: &str| match value {
+        Value::Number(n, _) => n
+            .parse::<i64>()
+            .map_err(|_| usage(feed().argument(what).value(n.as_str()).not_a_sequence())),
+        other => Err(usage(feed().argument(what).value(other.to_string()).not_a_sequence())),
+    };
+    let (table, after, until) = match values.as_slice() {
+        [table, after] => (*table, sequence(after, "after")?, None),
+        [table, after, until] => (*table, sequence(after, "after")?, Some(sequence(until, "until")?)),
+        _ => {
+            return Err(usage(
+                feed()
+                    .count(i64::try_from(values.len()).unwrap_or(i64::MAX))
+                    .argument_count(),
+            ));
+        }
+    };
+    let Value::SingleQuotedString(table) = table else {
+        return Err(usage(feed().table_not_string()));
+    };
+    let path = TablePath::parse_on(table, on).map_err(metalake_errors_transport::codec::datafusion::tunnel)?;
+    if let Some(until) = until.filter(|until| *until < after) {
+        return Err(tunnel(Report::new(InvalidChangeFeedRange::new(
+            table.as_str(),
+            after,
+            until,
+        ))));
+    }
+    Ok(Some(Call { path, after, until }))
+}
+
+#[cfg(test)]
+mod tests {
+    use datafusion::sql::parser::{DFParser, Statement as DFStatement};
+
+    use super::*;
+
+    fn statement(sql: &str) -> Statement {
+        match DFParser::parse_sql(sql).unwrap().pop_front().unwrap() {
+            DFStatement::Statement(statement) => *statement,
+            other => panic!("{other}"),
+        }
+    }
+
+    #[test]
+    fn calls_by_sql_rule() {
+        for sql in [
+            "select * from table_changes('db.t', 1)",
+            "select * from TABLE_CHANGES('db.t', 1)",
+            r#"select * from "table_changes"('db.t', 1)"#,
+        ] {
+            assert_eq!(calls(&statement(sql), "main").unwrap().len(), 1, "{sql}");
+        }
+        for sql in [
+            r#"select * from "TABLE_CHANGES"('db.t', 1)"#,
+            "select * from main.table_changes",
+            "select * from db.table_changes('db.t', 1)",
+        ] {
+            assert!(calls(&statement(sql), "main").unwrap().is_empty(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn i7_calls_on_session_ref() {
+        let sql = "select * from table_changes('t', 1) a, table_changes('c.n.t', 1) b";
+        let found = calls(&statement(sql), "dev").unwrap();
+        let on: Vec<_> = found.iter().map(|c| c.path.on.as_str()).collect();
+        assert_eq!(on, ["dev", "dev"]);
+        assert_eq!(found[1].path.namespace, ["c", "n"]);
+    }
+
+    #[test]
+    fn replaced_call_keeps_qualifier() {
+        let mut unaliased = statement("select table_changes.k from table_changes('db.t', 1)");
+        replace(&mut unaliased, FUNCTION, &[r#"".source"."default"."7""#.to_string()]).unwrap();
+        assert_eq!(
+            unaliased.to_string(),
+            r#"SELECT table_changes.k FROM ".source"."default"."7" AS table_changes"#
+        );
+        let mut aliased = statement("select c.k from table_changes('db.t', 1) c");
+        replace(&mut aliased, FUNCTION, &[r#"".source"."default"."7""#.to_string()]).unwrap();
+        assert_eq!(
+            aliased.to_string(),
+            r#"SELECT c.k FROM ".source"."default"."7" c"#,
+            "an alias given stays as given"
+        );
+    }
+}

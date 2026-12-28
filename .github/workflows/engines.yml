@@ -1,0 +1,244 @@
+name: engines
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/metalake-iceberg/**
+      - crates/metalake-cli/**
+      - crates/metalake-client/**
+      - crates/metalake-py/**
+      - crates/metalake/**
+      - crates/metalake-pg/**
+      - sql/**
+      - .github/workflows/engines.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - crates/metalake-iceberg/**
+      - crates/metalake-cli/**
+      - crates/metalake-client/**
+      - crates/metalake-py/**
+      - crates/metalake/**
+      - crates/metalake-pg/**
+      - sql/**
+      - .github/workflows/engines.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engines-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ICEBERG: "1.11.0"
+  HADOOP: "3.4.1"
+
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      METALAKE_TEST_PYTHON: python
+      METALAKE_TEST_ENGINES: trino,flink,spark_connect,flink_gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Clients
+        run: python -m pip install --quiet trino==0.340.0 apache-flink==1.20.3
+      - name: Trino
+        run: docker pull --quiet trinodb/trino:484
+      - name: Spark
+        run: docker pull --quiet spark:3.5.9-scala2.12-java17-ubuntu
+      - name: Flink
+        run: docker pull --quiet flink:1.20.3-scala_2.12-java17
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ivy2
+          key: ivy-spark-connect-3.5.9-iceberg-${{ env.ICEBERG }}
+      - name: Iceberg's runtime for Flink
+        run: |
+          cd "$(python -c 'import os, pyflink; print(os.path.dirname(pyflink.__file__))')/lib"
+          maven=https://repo1.maven.org/maven2/org/apache
+          curl -fsSLO "$maven/iceberg/iceberg-flink-runtime-1.20/$ICEBERG/iceberg-flink-runtime-1.20-$ICEBERG.jar"
+          curl -fsSLO "$maven/hadoop/hadoop-client-api/$HADOOP/hadoop-client-api-$HADOOP.jar"
+          curl -fsSLO "$maven/hadoop/hadoop-client-runtime/$HADOOP/hadoop-client-runtime-$HADOOP.jar"
+      - name: The engines
+        run: CRATE=metalake-iceberg bash sql/test.sh --test c12_engines
+      - name: Refs through the server
+        run: CRATE=metalake-iceberg bash sql/test.sh --test c21_refs
+      - name: Ref verbs in SQL
+        run: |
+          cargo test -p metalake-client --lib -- words:: refs_sql:: engine::using:: pipeline::sql::
+          CRATE=metalake-client bash sql/test.sh --test sql_refs
+          CRATE=metalake-cli bash sql/test.sh --test c10b_refs
+      - name: A Trino, a Spark and a Flink the lake names
+        run: |
+          export METALAKE_TEST_FLINK_LIB="$(python -c 'import os, pyflink; print(os.path.dirname(pyflink.__file__))')/lib"
+          CRATE=metalake-cli bash sql/test.sh --test c20_engines
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: python-extension
+          cache-on-failure: true
+      - name: Prepare Postgres
+        run: python packaging/postgres.py x86_64-unknown-linux-gnu
+      - name: The wheel
+        run: |
+          python -m pip install --quiet maturin
+          maturin build --profile dev --out dist -m crates/metalake-py/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: dist/*.whl
+
+  python-engines:
+    name: python ${{ matrix.engine }}
+    needs: extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONFAULTHANDLER: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [spark, flink, duckdb]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension
+          path: dist
+      - name: The extension, and the engine
+        run: python -m pip install --quiet pytest "$(ls dist/*.whl)[${{ matrix.engine }}]"
+      - name: The engine connected from Python
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_engines.py" -k ${{ matrix.engine }} -q --tb=short -p no:cacheprovider -rs
+      - name: USING the engine from SQL
+        if: matrix.engine == 'duckdb'
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_using.py" -q --tb=short -p no:cacheprovider -rs
+      - name: Engines on the session's ref
+        if: matrix.engine == 'duckdb'
+        run: |
+          python -m pip install --quiet "pyiceberg[pyarrow]==0.12.0"
+          cd "$RUNNER_TEMP"
+          python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_iceberg_refs.py" "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_sql_refs.py" "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_on_point.py" -q --tb=short -p no:cacheprovider -rs
+
+  vended-s3:
+    needs: extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_ACCESS_KEY_ID: metalake
+      AWS_SECRET_ACCESS_KEY: metalake-secret
+      AWS_ENDPOINT: http://127.0.0.1:9000
+      AWS_ALLOW_HTTP: "true"
+      AWS_REGION: us-east-1
+      METALAKE_TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      METALAKE_TEST_S3_BUCKET: metalake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: MinIO, a bucket and a user that is not root, and Trino's image
+        run: |
+          docker pull --quiet trinodb/trino:484 &
+          docker network create s3
+          docker run -d --name minio --network s3 -u 0 -p 9000:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin cgr.dev/chainguard/minio:latest server /data
+          until curl -fs http://127.0.0.1:9000/minio/health/live; do sleep 1; done
+          mc() { docker run --rm -u 0 --network s3 -v mc:/tmp/mc -e MC_CONFIG_DIR=/tmp/mc cgr.dev/chainguard/minio-client:latest "$@"; }
+          mc alias set m http://minio:9000 minioadmin minioadmin
+          mc mb m/metalake
+          mc admin user add m metalake metalake-secret
+          mc admin policy attach m readwrite --user metalake
+          wait
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension
+          path: dist
+      - name: The extension, PyIceberg, PySpark and Trino's client
+        run: python -m pip install --quiet pytest trino==0.340.0 "$(ls dist/*.whl)[pyiceberg,spark]"
+      - name: Credentials vended on S3
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pytest "$GITHUB_WORKSPACE/crates/metalake-py/tests/test_vended.py" -q --tb=short -p no:cacheprovider -rs
+
+  vended-azure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      METALAKE_TEST_AZURE_BLOB_ENDPOINT: http://127.0.0.1:4577/devstoreaccount1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Floci-az
+        run: |
+          docker run -d --name floci-az -p 4577:4577 floci/floci-az:latest
+          until curl -fs http://127.0.0.1:4577/_floci/info >/dev/null; do sleep 1; done
+      - name: Credentials vended on Azure, signed with the account's key
+        env:
+          AZURE_STORAGE_USE_EMULATOR: "true"
+        run: cargo test -p metalake-iceberg --test c19_azure_sas rest11_azure_sas_narrowed -- --nocapture
+      - name: Credentials vended on Azure, signed with a key delegated to an Entra identity
+        env:
+          AZURE_STORAGE_ACCOUNT_NAME: devstoreaccount1
+          AZURE_STORAGE_ENDPOINT: http://127.0.0.1:4577/devstoreaccount1
+          AZURE_STORAGE_TOKEN: unchecked
+        run: cargo test -p metalake-iceberg --test c19_azure_sas rest11_azure_user_delegation_sas_narrowed -- --nocapture
+
+  vended-gcs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STORAGE_EMULATOR_HOST: http://127.0.0.1:4588
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Floci-gcp, and a service account whose tokens it gives
+        run: |
+          docker run -d --name floci-gcp -p 4588:4588 floci/floci-gcp:latest
+          until curl -s -o /dev/null http://127.0.0.1:4588/storage/v1/b?project=floci-local; do sleep 1; done
+          key=$(jq -n --rawfile pem crates/metalake-iceberg/src/vend/gcs_test_key.pem             '{type: "service_account", client_email: "lake@floci-local.iam.gserviceaccount.com",
+              private_key_id: "test", private_key: $pem, token_uri: "http://127.0.0.1:4588/token"}')
+          echo "GOOGLE_SERVICE_ACCOUNT_KEY<<EOF" >> "$GITHUB_ENV"; echo "$key" >> "$GITHUB_ENV"; echo "EOF" >> "$GITHUB_ENV"
+      - name: Credentials vended on GCS
+        run: cargo test -p metalake-iceberg --test c20_gcs_token -- --nocapture

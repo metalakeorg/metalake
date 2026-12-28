@@ -1,0 +1,245 @@
+use std::collections::BTreeMap;
+
+use arrow_array::RecordBatch;
+use arrow_array::cast::AsArray;
+use arrow_array::types::Int64Type;
+use metalake_errors::{DeletionVectorCorrupted, MissingRowPositionColumns, RowPositionOutOfRange};
+use parquet::arrow::arrow_reader::{RowSelection, RowSelector};
+use roaring::RoaringTreemap;
+
+use crate::error::{Error, Result};
+
+const MAGIC: [u8; 4] = [0xD1, 0xD3, 0x39, 0x64];
+
+pub const FILE_ID: &str = "_file_id";
+pub const POSITION: &str = "_pos";
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DeletionVector {
+    positions: RoaringTreemap,
+}
+
+impl DeletionVector {
+    pub fn from_positions(positions: impl IntoIterator<Item = u64>) -> Self {
+        Self {
+            positions: positions.into_iter().collect(),
+        }
+    }
+
+    pub fn from_blob(blob: &[u8]) -> Result<Self> {
+        let corrupt = |_: &str| Error::new(DeletionVectorCorrupted::malformed_content());
+        if blob.len() < 20 {
+            return Err(corrupt("is too short"));
+        }
+        let length = u32::from_be_bytes(blob[..4].try_into().expect("four bytes")) as usize;
+        if length != blob.len() - 8 {
+            return Err(corrupt("has a length that does not match"));
+        }
+        let body = &blob[4..4 + length];
+        if body[..4] != MAGIC {
+            return Err(corrupt("lacks its magic"));
+        }
+        let checksum = u32::from_be_bytes(blob[4 + length..].try_into().expect("four bytes"));
+        if crc32fast::hash(body) != checksum {
+            return Err(corrupt("has a checksum that does not match"));
+        }
+        let mut bitmap = &body[4..];
+        let positions =
+            RoaringTreemap::deserialize_from(&mut bitmap).map_err(|_e| {
+                metalake_errors_transport::report::Report::new(
+                    metalake_errors::DeletionVectorCorrupted::malformed_content(),
+                )
+            })?;
+        if !bitmap.is_empty() {
+            return Err(corrupt("has bytes after its bitmap"));
+        }
+        if positions.max().is_some_and(|p| p >= 1 << 63) {
+            return Err(corrupt("holds a position of 2^63 or more"));
+        }
+        Ok(Self { positions })
+    }
+
+    pub fn to_blob(&self) -> Vec<u8> {
+        let mut body = MAGIC.to_vec();
+        self.positions.serialize_into(&mut body).expect("writing to memory");
+        let mut blob = Vec::with_capacity(body.len() + 8);
+        blob.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        blob.extend_from_slice(&body);
+        blob.extend_from_slice(&crc32fast::hash(&body).to_be_bytes());
+        blob
+    }
+
+    pub fn insert(&mut self, position: u64) {
+        self.positions.insert(position);
+    }
+
+    pub fn union(&self, other: &Self) -> Self {
+        Self {
+            positions: &self.positions | &other.positions,
+        }
+    }
+
+    pub fn max(&self) -> Option<u64> {
+        self.positions.max()
+    }
+
+    pub fn cardinality(&self) -> u64 {
+        self.positions.len()
+    }
+
+    pub fn contains(&self, position: u64) -> bool {
+        self.positions.contains(position)
+    }
+
+    pub fn positions(&self) -> impl Iterator<Item = u64> + '_ {
+        self.positions.iter()
+    }
+
+    pub fn row_selection(&self, groups: &[(u64, u64)]) -> RowSelection {
+        self.selection(groups, RowSelector::select, RowSelector::skip)
+    }
+
+    pub fn only_these(&self, groups: &[(u64, u64)]) -> RowSelection {
+        self.selection(groups, RowSelector::skip, RowSelector::select)
+    }
+
+    fn selection(
+        &self,
+        groups: &[(u64, u64)],
+        rest: fn(usize) -> RowSelector,
+        listed: fn(usize) -> RowSelector,
+    ) -> RowSelection {
+        let mut selectors: Vec<RowSelector> = Vec::new();
+        let mut push = |s: RowSelector| match selectors.last_mut() {
+            Some(last) if last.skip == s.skip => last.row_count += s.row_count,
+            _ => selectors.push(s),
+        };
+        let mut deleted = self.positions.iter().peekable();
+        for &(start, rows) in groups {
+            let end = start + rows;
+            let mut at = start;
+            while let Some(&p) = deleted.peek() {
+                if p >= end {
+                    break;
+                }
+                deleted.next();
+                if p < start {
+                    continue;
+                }
+                if p > at {
+                    push(rest((p - at) as usize));
+                }
+                push(listed(1));
+                at = p + 1;
+            }
+            if end > at {
+                push(rest((end - at) as usize));
+            }
+        }
+        selectors.into()
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Deletes {
+    files: BTreeMap<i64, DeletionVector>,
+}
+
+impl Deletes {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, file_id: i64, position: u64) {
+        self.files.entry(file_id).or_default().insert(position);
+    }
+
+    pub fn add(&mut self, batch: &RecordBatch) -> Result<()> {
+        let column = |name: &str| {
+            batch
+                .column_by_name(name)
+                .and_then(|c| c.as_primitive_opt::<Int64Type>())
+                .ok_or_else(|| Error::new(MissingRowPositionColumns::new(name)))
+        };
+        let (files, positions) = (column(FILE_ID)?, column(POSITION)?);
+        for (file, position) in files.values().iter().zip(positions.values()) {
+            let position = u64::try_from(*position)
+                .map_err(|_| Error::new(RowPositionOutOfRange::new(i64::MAX, *position).negative()))?;
+            self.insert(*file, position);
+        }
+        Ok(())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty()
+    }
+
+    pub fn files(&self) -> &BTreeMap<i64, DeletionVector> {
+        &self.files
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blob_round_trip_and_corruption() {
+        for positions in [vec![], vec![0], vec![5, 70_000, (1 << 32) + 3, 1 << 40]] {
+            let v = DeletionVector::from_positions(positions.clone());
+            let back = DeletionVector::from_blob(&v.to_blob()).unwrap();
+            assert_eq!(back.positions().collect::<Vec<_>>(), positions);
+        }
+        let blob = DeletionVector::from_positions([1, 2, 3]).to_blob();
+        let damaged = |at: usize| {
+            let mut b = blob.clone();
+            b[at] ^= 1;
+            DeletionVector::from_blob(&b)
+        };
+        let corrupted = |refused: Result<DeletionVector>, what: &str| {
+            let refused = refused.expect_err(what);
+            assert_eq!(
+                Some(&refused).map(|r| r.condition().name()),
+                Some("DELETION_VECTOR_CORRUPTED.MALFORMED_CONTENT".into()),
+                "{what}"
+            );
+        };
+        for at in [0, 5, blob.len() - 1, 16] {
+            corrupted(damaged(at), &format!("byte {at}"));
+        }
+        corrupted(DeletionVector::from_blob(&blob[..19]), "short");
+        let mut longer = blob.clone();
+        longer.insert(10, 0);
+        corrupted(DeletionVector::from_blob(&longer), "longer");
+        let framed = |body: &[u8]| {
+            let mut b = (body.len() as u32).to_be_bytes().to_vec();
+            b.extend_from_slice(body);
+            b.extend_from_slice(&crc32fast::hash(body).to_be_bytes());
+            b
+        };
+        let mut body = blob[4..blob.len() - 4].to_vec();
+        body[0] = 0;
+        corrupted(DeletionVector::from_blob(&framed(&body)), "magic");
+        let mut body = blob[4..blob.len() - 4].to_vec();
+        body.push(0);
+        corrupted(DeletionVector::from_blob(&framed(&body)), "after");
+        let far = DeletionVector::from_positions([1 << 63]).to_blob();
+        corrupted(DeletionVector::from_blob(&far), "2^63");
+    }
+
+    #[test]
+    fn row_selection_skips_deleted_rows() {
+        let v = DeletionVector::from_positions([0, 1, 4, 12, 13, 25, 29]);
+        let runs = |groups: &[(u64, u64)]| -> Vec<(bool, usize)> {
+            let s: Vec<RowSelector> = v.row_selection(groups).into();
+            s.into_iter().map(|r| (r.skip, r.row_count)).collect()
+        };
+        assert_eq!(runs(&[(0, 10)]), [(true, 2), (false, 2), (true, 1), (false, 5)]);
+        assert_eq!(
+            runs(&[(10, 10), (20, 10)]),
+            [(false, 2), (true, 2), (false, 11), (true, 1), (false, 3), (true, 1)]
+        );
+        assert_eq!(runs(&[(30, 5)]), [(false, 5)]);
+        assert_eq!(DeletionVector::default().row_selection(&[(0, 3)]).row_count(), 3);
+    }
+}
