@@ -1,0 +1,245 @@
+Cloud-init v. 22.2.2 running 'init' at Thu, 10 Dec 2026 09:52:28 +0000. Up 4.33 seconds.
+ci-info: ++++++++++++++++++++++++++++++++++++++Net device info++++++++++++++++++++++++++++++++++++++
+ci-info: +--------+------+----------------------------+---------------+--------+-------------------+
+ci-info: | Device |  Up  |          Address           |      Mask     | Scope  |     Hw-Address    |
+ci-info: +--------+------+----------------------------+---------------+--------+-------------------+
+ci-info: |  ens3  | True |        10.42.0.247         | 255.255.255.0 | global | 02:ff:e1:f9:ac:45 |
+ci-info: |  ens3  | True | fe80::ff:e1ff:fef9:ac45/64 |       .       |  link  | 02:ff:e1:f9:ac:45 |
+ci-info: |   lo   | True |         127.0.0.1          |   255.0.0.0   |  host  |         .         |
+ci-info: |   lo   | True |          ::1/128           |       .       |  host  |         .         |
+ci-info: +--------+------+----------------------------+---------------+--------+-------------------+
+ci-info: +++++++++++++++++++++++++++++Route IPv4 info+++++++++++++++++++++++++++++
+ci-info: +-------+-------------+-----------+-----------------+-----------+-------+
+ci-info: | Route | Destination |  Gateway  |     Genmask     | Interface | Flags |
+ci-info: +-------+-------------+-----------+-----------------+-----------+-------+
+ci-info: |   0   |   0.0.0.0   | 10.42.0.1 |     0.0.0.0     |    ens3   |   UG  |
+ci-info: |   1   |  10.42.0.0  |  0.0.0.0  |  255.255.255.0  |    ens3   |   U   |
+ci-info: |   2   |  10.42.0.1  |  0.0.0.0  | 255.255.255.255 |    ens3   |   UH  |
+ci-info: |   3   |  10.42.0.2  |  0.0.0.0  | 255.255.255.255 |    ens3   |   UH  |
+ci-info: +-------+-------------+-----------+-----------------+-----------+-------+
+ci-info: +++++++++++++++++++Route IPv6 info+++++++++++++++++++
+ci-info: +-------+-------------+---------+-----------+-------+
+ci-info: | Route | Destination | Gateway | Interface | Flags |
+ci-info: +-------+-------------+---------+-----------+-------+
+ci-info: |   0   |  fe80::/64  |    ::   |    ens3   |   U   |
+ci-info: |   2   |    local    |    ::   |    ens3   |   U   |
+ci-info: |   3   |  multicast  |    ::   |    ens3   |   U   |
+ci-info: +-------+-------------+---------+-----------+-------+
+Generating public/private ed25519 key pair.
+Your identification has been saved in /etc/ssh/ssh_host_ed25519_key
+Your public key has been saved in /etc/ssh/ssh_host_ed25519_key.pub
+The key fingerprint is:
+SHA256:PLo0u+SarCOzRzt53iKEN1jI3gK/p1r5U2yayW0mwKY root@ip-10-42-0-247.ec2.internal
+The key's randomart image is:
++--[ED25519 256]--+
+|                 |
+|                 |
+|..               |
+|o..    .         |
+|o*.  .  S        |
+|ooXo  +. .       |
+| *+B B=          |
+|E.Oo@*++         |
+|o*oX*B*.         |
++----[SHA256]-----+
+Generating public/private ecdsa key pair.
+Your identification has been saved in /etc/ssh/ssh_host_ecdsa_key
+Your public key has been saved in /etc/ssh/ssh_host_ecdsa_key.pub
+The key fingerprint is:
+SHA256:iYGT0I8J+b8rNcakuG0ZAyetf7wKQQHZSxm9HFuq5mM root@ip-10-42-0-247.ec2.internal
+The key's randomart image is:
++---[ECDSA 256]---+
+|.++*             |
+|. *o+o.          |
+| ..*+X.          |
+| .+ @.oo .       |
+|  .B =. S        |
+|  =.+ *          |
+| o.+ B o         |
+|  E.* +          |
+| . o.+oo         |
++----[SHA256]-----+
+Cloud-init v. 22.2.2 running 'modules:config' at Thu, 10 Dec 2026 09:52:29 +0000. Up 5.75 seconds.
+Cloud-init v. 22.2.2 running 'modules:final' at Thu, 10 Dec 2026 09:52:30 +0000. Up 6.10 seconds.
++ shutdown -h +720
+Shutdown scheduled for Thu 2026-12-10 21:52:30 UTC, use 'shutdown -c' to cancel.
+++ lsblk -dpno NAME,MODEL
+++ awk '/Instance Storage/ {print $1; exit}'
++ disk=/dev/nvme0n1
++ [[ -n /dev/nvme0n1 ]]
++ mkfs.xfs -f /dev/nvme0n1
+meta-data=/dev/nvme0n1           isize=512    agcount=8, agsize=57983398 blks
+         =                       sectsz=512   attr=2, projid32bit=1
+         =                       crc=1        finobt=1, sparse=1, rmapbt=0
+         =                       reflink=1    bigtime=1 inobtcount=1 nrext64=0
+         =                       exchange=0  
+data     =                       bsize=4096   blocks=463867184, imaxpct=5
+         =                       sunit=0      swidth=0 blks
+naming   =version 2              bsize=4096   ascii-ci=0, ftype=1, parent=0
+log      =internal log           bsize=4096   blocks=226497, version=2
+         =                       sectsz=512   sunit=0 blks, lazy-count=1
+realtime =none                   extsz=4096   blocks=0, rtextents=0
+Discarding blocks...Done.
++ mkdir -p /mnt/nvme
++ mount -o noatime /dev/nvme0n1 /mnt/nvme
++ dnf install -y docker git
+Amazon Linux 2023 repository                     74 MB/s |  92 MB     00:01    
+Amazon Linux 2023 Kernel Livepatch repository   1.2 MB/s | 122 kB     00:00    
+Dependencies resolved.
+================================================================================
+ Package                 Arch    Version                     Repository    Size
+================================================================================
+Installing:
+ docker                  x86_64  25.0.18-1.amzn2023.0.4      amazonlinux   49 M
+ git                     x86_64  2.50.1-1.amzn2023.0.2       amazonlinux   50 k
+Installing dependencies:
+ container-selinux       noarch  4:2.245.0-1.amzn2023        amazonlinux   58 k
+ containerd              x86_64  2.3.7-1.amzn2023.0.4        amazonlinux   24 M
+ git-core                x86_64  2.50.1-1.amzn2023.0.2       amazonlinux  4.9 M
+ git-core-doc            noarch  2.50.1-1.amzn2023.0.2       amazonlinux  2.8 M
+ iptables-libs           x86_64  1.8.8-3.amzn2023.0.2        amazonlinux  401 k
+ iptables-nft            x86_64  1.8.8-3.amzn2023.0.2        amazonlinux  183 k
+ libcgroup               x86_64  3.0-1.amzn2023.0.1          amazonlinux   75 k
+ libnetfilter_conntrack  x86_64  1.0.8-2.amzn2023.0.2        amazonlinux   58 k
+ libnfnetlink            x86_64  1.0.1-19.amzn2023.0.2       amazonlinux   30 k
+ libnftnl                x86_64  1.2.2-2.amzn2023.0.2        amazonlinux   84 k
+ perl-Error              noarch  1:0.17030-2.amzn2023.0.1    amazonlinux   42 k
+ perl-File-Find          noarch  1.37-477.amzn2023.0.11      amazonlinux   26 k
+ perl-Git                noarch  2.50.1-1.amzn2023.0.2       amazonlinux   38 k
+ perl-TermReadKey        x86_64  2.38-9.amzn2023.0.3         amazonlinux   36 k
+ perl-lib                x86_64  0.65-477.amzn2023.0.11      amazonlinux   15 k
+ pigz                    x86_64  2.5-1.amzn2023.0.4          amazonlinux   83 k
+ runc                    x86_64  1.4.3-1.amzn2023.0.3        amazonlinux  3.7 M
+
+Transaction Summary
+================================================================================
+Install  19 Packages
+
+Total download size: 85 M
+Installed size: 331 M
+Downloading Packages:
+(1/19): container-selinux-2.245.0-1.amzn2023.no 2.5 MB/s |  58 kB     00:00    
+(2/19): git-2.50.1-1.amzn2023.0.2.x86_64.rpm    1.9 MB/s |  50 kB     00:00    
+(3/19): git-core-2.50.1-1.amzn2023.0.2.x86_64.r  67 MB/s | 4.9 MB     00:00    
+(4/19): git-core-doc-2.50.1-1.amzn2023.0.2.noar  55 MB/s | 2.8 MB     00:00    
+(5/19): iptables-libs-1.8.8-3.amzn2023.0.2.x86_  14 MB/s | 401 kB     00:00    
+(6/19): iptables-nft-1.8.8-3.amzn2023.0.2.x86_6 6.4 MB/s | 183 kB     00:00    
+(7/19): containerd-2.3.7-1.amzn2023.0.4.x86_64.  71 MB/s |  24 MB     00:00    
+(8/19): libcgroup-3.0-1.amzn2023.0.1.x86_64.rpm 698 kB/s |  75 kB     00:00    
+(9/19): libnetfilter_conntrack-1.0.8-2.amzn2023 2.2 MB/s |  58 kB     00:00    
+(10/19): libnfnetlink-1.0.1-19.amzn2023.0.2.x86 1.1 MB/s |  30 kB     00:00    
+(11/19): libnftnl-1.2.2-2.amzn2023.0.2.x86_64.r 3.4 MB/s |  84 kB     00:00    
+(12/19): perl-Error-0.17030-2.amzn2023.0.1.noar 1.7 MB/s |  42 kB     00:00    
+(13/19): perl-File-Find-1.37-477.amzn2023.0.11. 1.2 MB/s |  26 kB     00:00    
+(14/19): perl-Git-2.50.1-1.amzn2023.0.2.noarch. 1.5 MB/s |  38 kB     00:00    
+(15/19): perl-TermReadKey-2.38-9.amzn2023.0.3.x 1.4 MB/s |  36 kB     00:00    
+(16/19): perl-lib-0.65-477.amzn2023.0.11.x86_64 670 kB/s |  15 kB     00:00    
+(17/19): pigz-2.5-1.amzn2023.0.4.x86_64.rpm     3.1 MB/s |  83 kB     00:00    
+(18/19): runc-1.4.3-1.amzn2023.0.3.x86_64.rpm    65 MB/s | 3.7 MB     00:00    
+(19/19): docker-25.0.18-1.amzn2023.0.4.x86_64.r  71 MB/s |  49 MB     00:00    
+--------------------------------------------------------------------------------
+Total                                           116 MB/s |  85 MB     00:00     
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                        1/1 
+  Installing       : runc-1.4.3-1.amzn2023.0.3.x86_64                      1/19 
+  Installing       : git-core-2.50.1-1.amzn2023.0.2.x86_64                 2/19 
+  Installing       : git-core-doc-2.50.1-1.amzn2023.0.2.noarch             3/19 
+  Installing       : containerd-2.3.7-1.amzn2023.0.4.x86_64                4/19 
+  Running scriptlet: containerd-2.3.7-1.amzn2023.0.4.x86_64                4/19 
+  Installing       : pigz-2.5-1.amzn2023.0.4.x86_64                        5/19 
+  Installing       : perl-lib-0.65-477.amzn2023.0.11.x86_64                6/19 
+  Installing       : perl-TermReadKey-2.38-9.amzn2023.0.3.x86_64           7/19 
+  Installing       : perl-File-Find-1.37-477.amzn2023.0.11.noarch          8/19 
+  Installing       : perl-Error-1:0.17030-2.amzn2023.0.1.noarch            9/19 
+  Installing       : perl-Git-2.50.1-1.amzn2023.0.2.noarch                10/19 
+  Installing       : git-2.50.1-1.amzn2023.0.2.x86_64                     11/19 
+  Installing       : libnftnl-1.2.2-2.amzn2023.0.2.x86_64                 12/19 
+  Installing       : libnfnetlink-1.0.1-19.amzn2023.0.2.x86_64            13/19 
+  Installing       : libnetfilter_conntrack-1.0.8-2.amzn2023.0.2.x86_64   14/19 
+  Installing       : iptables-libs-1.8.8-3.amzn2023.0.2.x86_64            15/19 
+  Installing       : iptables-nft-1.8.8-3.amzn2023.0.2.x86_64             16/19 
+  Running scriptlet: iptables-nft-1.8.8-3.amzn2023.0.2.x86_64             16/19 
+  Installing       : libcgroup-3.0-1.amzn2023.0.1.x86_64                  17/19 
+  Running scriptlet: container-selinux-4:2.245.0-1.amzn2023.noarch        18/19 
+  Installing       : container-selinux-4:2.245.0-1.amzn2023.noarch        18/19 
+  Running scriptlet: container-selinux-4:2.245.0-1.amzn2023.noarch        18/19 
+  Running scriptlet: docker-25.0.18-1.amzn2023.0.4.x86_64                 19/19 
+  Installing       : docker-25.0.18-1.amzn2023.0.4.x86_64                 19/19 
+  Running scriptlet: docker-25.0.18-1.amzn2023.0.4.x86_64                 19/19 
+Created symlink /etc/systemd/system/sockets.target.wants/docker.socket → /usr/lib/systemd/system/docker.socket.
+
+  Running scriptlet: container-selinux-4:2.245.0-1.amzn2023.noarch        19/19 
+  Running scriptlet: docker-25.0.18-1.amzn2023.0.4.x86_64                 19/19 
+  Verifying        : container-selinux-4:2.245.0-1.amzn2023.noarch         1/19 
+  Verifying        : containerd-2.3.7-1.amzn2023.0.4.x86_64                2/19 
+  Verifying        : docker-25.0.18-1.amzn2023.0.4.x86_64                  3/19 
+  Verifying        : git-2.50.1-1.amzn2023.0.2.x86_64                      4/19 
+  Verifying        : git-core-2.50.1-1.amzn2023.0.2.x86_64                 5/19 
+  Verifying        : git-core-doc-2.50.1-1.amzn2023.0.2.noarch             6/19 
+  Verifying        : iptables-libs-1.8.8-3.amzn2023.0.2.x86_64             7/19 
+  Verifying        : iptables-nft-1.8.8-3.amzn2023.0.2.x86_64              8/19 
+  Verifying        : libcgroup-3.0-1.amzn2023.0.1.x86_64                   9/19 
+  Verifying        : libnetfilter_conntrack-1.0.8-2.amzn2023.0.2.x86_64   10/19 
+  Verifying        : libnfnetlink-1.0.1-19.amzn2023.0.2.x86_64            11/19 
+  Verifying        : libnftnl-1.2.2-2.amzn2023.0.2.x86_64                 12/19 
+  Verifying        : perl-Error-1:0.17030-2.amzn2023.0.1.noarch           13/19 
+  Verifying        : perl-File-Find-1.37-477.amzn2023.0.11.noarch         14/19 
+  Verifying        : perl-Git-2.50.1-1.amzn2023.0.2.noarch                15/19 
+  Verifying        : perl-TermReadKey-2.38-9.amzn2023.0.3.x86_64          16/19 
+  Verifying        : perl-lib-0.65-477.amzn2023.0.11.x86_64               17/19 
+  Verifying        : pigz-2.5-1.amzn2023.0.4.x86_64                       18/19 
+  Verifying        : runc-1.4.3-1.amzn2023.0.3.x86_64                     19/19================================================================================
+WARNING:
+  A newer release of "Amazon Linux" is available.
+
+  Available Versions:
+
+  Version 2023.12.20261204:
+    Run the following command to upgrade to 2023.12.20261204:
+
+      dnf upgrade --releasever=2023.12.20261204
+
+    Release notes:
+     https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes-2023.12.20261204.html
+
+  Version 2023.12.20261209:
+    Run the following command to upgrade to 2023.12.20261209:
+
+      dnf upgrade --releasever=2023.12.20261209
+
+    Release notes:
+     https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes-2023.12.20261209.html
+
+================================================================================
+ 
+
+Installed:
+  container-selinux-4:2.245.0-1.amzn2023.noarch                                 
+  containerd-2.3.7-1.amzn2023.0.4.x86_64                                        
+  docker-25.0.18-1.amzn2023.0.4.x86_64                                          
+  git-2.50.1-1.amzn2023.0.2.x86_64                                              
+  git-core-2.50.1-1.amzn2023.0.2.x86_64                                         
+  git-core-doc-2.50.1-1.amzn2023.0.2.noarch                                     
+  iptables-libs-1.8.8-3.amzn2023.0.2.x86_64                                     
+  iptables-nft-1.8.8-3.amzn2023.0.2.x86_64                                      
+  libcgroup-3.0-1.amzn2023.0.1.x86_64                                           
+  libnetfilter_conntrack-1.0.8-2.amzn2023.0.2.x86_64                            
+  libnfnetlink-1.0.1-19.amzn2023.0.2.x86_64                                     
+  libnftnl-1.2.2-2.amzn2023.0.2.x86_64                                          
+  perl-Error-1:0.17030-2.amzn2023.0.1.noarch                                    
+  perl-File-Find-1.37-477.amzn2023.0.11.noarch                                  
+  perl-Git-2.50.1-1.amzn2023.0.2.noarch                                         
+  perl-TermReadKey-2.38-9.amzn2023.0.3.x86_64                                   
+  perl-lib-0.65-477.amzn2023.0.11.x86_64                                        
+  pigz-2.5-1.amzn2023.0.4.x86_64                                                
+  runc-1.4.3-1.amzn2023.0.3.x86_64                                              
+
+Complete!
++ systemctl enable --now docker
+Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /usr/lib/systemd/system/docker.service.
++ touch /var/lib/cloud/instance/engine-ready
+Cloud-init v. 22.2.2 finished at Thu, 10 Dec 2026 09:53:26 +0000. Datasource DataSourceEc2.  Up 62.16 seconds

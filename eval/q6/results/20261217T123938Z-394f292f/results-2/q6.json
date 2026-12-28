@@ -1,0 +1,133 @@
+{
+  "missing": [
+    "M/flat/1000",
+    "D/flat/1000",
+    "I/flat/1000",
+    "M/flat/10000",
+    "D/flat/10000",
+    "I/flat/10000",
+    "M/flat/100000",
+    "D/flat/100000",
+    "I/flat/100000",
+    "M/flat/1000000",
+    "D/flat/1000000",
+    "I/flat/1000000",
+    "M/partitioned/1000000",
+    "D/partitioned/1000000",
+    "I/partitioned/1000000"
+  ],
+  "stats": {
+    "D/flat/1000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 9906.093462,
+      "clean_ci": [
+        9683.493496,
+        9953.080291
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 2700.980448,
+      "delete_ms": 7239.250099999999,
+      "list_requests": 6.0,
+      "list_requests_min": 6,
+      "find_requests": 15.0,
+      "find_requests_max": 15,
+      "delete_requests": 1000.0,
+      "read_bytes": 3389882.0,
+      "pg_exec_ms": null
+    },
+    "I/flat/1000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 1934.523889,
+      "clean_ci": [
+        1922.373526,
+        3230.421967
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 1015.708942,
+      "delete_ms": 918.8149470000001,
+      "list_requests": 4.0,
+      "list_requests_min": 4,
+      "find_requests": 12.0,
+      "find_requests_max": 12,
+      "delete_requests": 1.0,
+      "read_bytes": 863804.0,
+      "pg_exec_ms": null
+    },
+    "D/flat/100000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 18100.139862,
+      "clean_ci": [
+        17911.80869,
+        18873.983922
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 11032.920692,
+      "delete_ms": 7273.507564,
+      "list_requests": 105.0,
+      "list_requests_min": 105,
+      "find_requests": 114.0,
+      "find_requests_max": 114,
+      "delete_requests": 1000.0,
+      "read_bytes": 37758040.0,
+      "pg_exec_ms": null
+    },
+    "I/flat/100000": {
+      "runs": 3,
+      "failed": 0,
+      "clean_ms": 9597.726953,
+      "clean_ci": [
+        9016.193285,
+        9887.917302
+      ],
+      "ci_coverage": 0.75,
+      "find_ms": 8254.990854,
+      "delete_ms": 901.4348269999991,
+      "list_requests": 103.0,
+      "list_requests_min": 103,
+      "find_requests": 118.0,
+      "find_requests_max": 118,
+      "delete_requests": 1.0,
+      "read_bytes": 38899860.0,
+      "pg_exec_ms": null
+    }
+  },
+  "ratios": {},
+  "register_cost": null,
+  "verdicts": {
+    "H1": {
+      "find_requests_max": null,
+      "clean_growth": null,
+      "pass": false
+    },
+    "H2": {
+      "find_growth": {
+        "D": null,
+        "I": null
+      },
+      "list_requests_short": [
+        "D/flat/10000",
+        "D/flat/1000000",
+        "I/flat/10000",
+        "I/flat/1000000"
+      ],
+      "pass": false
+    },
+    "H3": {
+      "ratios": {
+        "D/flat/1000000": null,
+        "I/flat/1000000": null,
+        "D/partitioned/1000000": null,
+        "I/partitioned/1000000": null
+      },
+      "pass": false
+    },
+    "H4": {
+      "runs": 20,
+      "wrong": [],
+      "pass": false
+    }
+  }
+}

@@ -1,0 +1,327 @@
+{
+  "levels": [
+    1,
+    10,
+    100,
+    1000
+  ],
+  "complete": true,
+  "stats": {
+    "M/1": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 2.8673315,
+      "median_ci": [
+        2.853769,
+        2.8804999999999996
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 3.1431312,
+      "p99_ms": 3.26631361,
+      "p99_ci": [
+        2.6836160000000002,
+        3.569798
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 3.569798,
+      "stage_ms": null,
+      "request_ms": null,
+      "pg_calls": 1.0,
+      "pg_exec_ms": 2.010863999999856,
+      "client_pg_bytes": 1053.0,
+      "client_s3_bytes": 0.0,
+      "server_pg_bytes": null,
+      "server_s3_bytes": null,
+      "client_s3_requests": null,
+      "drift_ms_per_commit": -1.719138003449805e-05
+    },
+    "M/10": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 5.398282,
+      "median_ci": [
+        5.272624,
+        5.495795
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 6.11552,
+      "p99_ms": 6.439804409999999,
+      "p99_ci": [
+        4.290063,
+        15.441524
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 15.441524,
+      "stage_ms": null,
+      "request_ms": null,
+      "pg_calls": 1.0,
+      "pg_exec_ms": 4.2630724999980885,
+      "client_pg_bytes": 6873.0,
+      "client_s3_bytes": 0.0,
+      "server_pg_bytes": null,
+      "server_s3_bytes": null,
+      "client_s3_requests": null,
+      "drift_ms_per_commit": 0.009061397595439884
+    },
+    "M/100": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 22.275072,
+      "median_ci": [
+        21.589099,
+        22.821261
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 26.48291705,
+      "p99_ms": 26.923561639999996,
+      "p99_ci": [
+        16.328439,
+        27.222722
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 27.222722,
+      "stage_ms": null,
+      "request_ms": null,
+      "pg_calls": 1.0,
+      "pg_exec_ms": 20.304951000001893,
+      "client_pg_bytes": 64397.0,
+      "client_s3_bytes": 0.0,
+      "server_pg_bytes": null,
+      "server_s3_bytes": null,
+      "client_s3_requests": null,
+      "drift_ms_per_commit": 0.04845523339158478
+    },
+    "M/1000": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 214.22587650000003,
+      "median_ci": [
+        213.643386,
+        214.95184
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 228.6649702,
+      "p99_ms": 369.58088439999995,
+      "p99_ci": [
+        205.79277100000002,
+        374.069317
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 374.069317,
+      "stage_ms": null,
+      "request_ms": null,
+      "pg_calls": 1.0,
+      "pg_exec_ms": 207.35879100000238,
+      "client_pg_bytes": 640829.0,
+      "client_s3_bytes": 0.0,
+      "server_pg_bytes": null,
+      "server_s3_bytes": null,
+      "client_s3_requests": null,
+      "drift_ms_per_commit": 0.07062394253356391
+    },
+    "P/1": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 227.93599999999998,
+      "median_ci": [
+        225.92,
+        230.527
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 286.70619999999997,
+      "p99_ms": 341.16483,
+      "p99_ci": [
+        187.87,
+        372.438
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 372.438,
+      "stage_ms": 155.7015,
+      "request_ms": 68.662,
+      "pg_calls": 20.0,
+      "pg_exec_ms": 0.201,
+      "client_pg_bytes": null,
+      "client_s3_bytes": null,
+      "server_pg_bytes": 10280.0,
+      "server_s3_bytes": 378038.5,
+      "client_s3_requests": 4.0,
+      "drift_ms_per_commit": 0.026791161029025738
+    },
+    "P/10": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 877.7215,
+      "median_ci": [
+        866.645,
+        890.382
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 998.2914499999997,
+      "p99_ms": 1062.1412199999982,
+      "p99_ci": [
+        759.241,
+        1443.972
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 1443.972,
+      "stage_ms": 194.875,
+      "request_ms": 674.5535,
+      "pg_calls": 146.0,
+      "pg_exec_ms": 1.4925000000000002,
+      "client_pg_bytes": null,
+      "client_s3_bytes": null,
+      "server_pg_bytes": 78242.5,
+      "server_s3_bytes": 3789076.0,
+      "client_s3_requests": 40.0,
+      "drift_ms_per_commit": 0.4092477904447605
+    },
+    "P/100": {
+      "commits": 200,
+      "failed": 0,
+      "median_ms": 9691.2775,
+      "median_ci": [
+        9590.366,
+        9793.624
+      ],
+      "median_ci_coverage": 0.9519985339461678,
+      "p95_ms": 10613.470599999999,
+      "p99_ms": 11758.692189999998,
+      "p99_ci": [
+        6725.366,
+        14420.898
+      ],
+      "p99_ci_coverage": 0.8660203251420383,
+      "max_ms": 14420.898,
+      "stage_ms": 2778.0475,
+      "request_ms": 6935.2305,
+      "pg_calls": 1469.5,
+      "pg_exec_ms": 14.963,
+      "client_pg_bytes": null,
+      "client_s3_bytes": null,
+      "server_pg_bytes": 791241.5,
+      "server_s3_bytes": 37856914.0,
+      "client_s3_requests": 400.0,
+      "drift_ms_per_commit": 8.141578165454126
+    },
+    "P/1000": {
+      "commits": 200,
+      "failed": 1,
+      "median_ms": 92356.817,
+      "median_ci": [
+        91536.908,
+        92818.056
+      ],
+      "median_ci_coverage": 0.9508835355245072,
+      "p95_ms": 97602.0493,
+      "p99_ms": 99933.47882,
+      "p99_ci": [
+        81504.154,
+        103306.393
+      ],
+      "p99_ci_coverage": 0.864666995092968,
+      "max_ms": 103306.393,
+      "stage_ms": 20869.071,
+      "request_ms": 71425.726,
+      "pg_calls": 14984.0,
+      "pg_exec_ms": 184.274,
+      "client_pg_bytes": null,
+      "client_s3_bytes": null,
+      "server_pg_bytes": 8053060.0,
+      "server_s3_bytes": 378546933.0,
+      "client_s3_requests": 4000.0,
+      "drift_ms_per_commit": 39.54036517933043
+    }
+  },
+  "ratios": {
+    "1": {
+      "ratio": 79.49412197368876,
+      "ci": [
+        78.68558158144228,
+        80.46847123628783
+      ]
+    },
+    "10": {
+      "ratio": 162.59274709991067,
+      "ci": [
+        158.85452822833676,
+        167.18042276804988
+      ]
+    },
+    "100": {
+      "ratio": 435.07278001166503,
+      "ci": [
+        424.49092131006284,
+        448.89718987224694
+      ]
+    },
+    "1000": {
+      "ratio": 431.118866258904,
+      "ci": [
+        427.5760933239743,
+        434.04429625583333
+      ]
+    }
+  },
+  "quotient": {
+    "quotient": 5.4232798042803365,
+    "ci": [
+      5.347592221743529,
+      5.488414001368262
+    ]
+  },
+  "slopes_ms_per_table": {
+    "M": 0.21172049615923694,
+    "P": 92.20539133446871
+  },
+  "verdicts": {
+    "H1": {
+      "pass": true,
+      "blocks": 8,
+      "wrong": []
+    },
+    "H2": {
+      "pass": true,
+      "ratios": {
+        "1": {
+          "ratio": 79.49412197368876,
+          "ci": [
+            78.68558158144228,
+            80.46847123628783
+          ]
+        },
+        "10": {
+          "ratio": 162.59274709991067,
+          "ci": [
+            158.85452822833676,
+            167.18042276804988
+          ]
+        },
+        "100": {
+          "ratio": 435.07278001166503,
+          "ci": [
+            424.49092131006284,
+            448.89718987224694
+          ]
+        },
+        "1000": {
+          "ratio": 431.118866258904,
+          "ci": [
+            427.5760933239743,
+            434.04429625583333
+          ]
+        }
+      }
+    },
+    "H3": {
+      "pass": true,
+      "quotient": {
+        "quotient": 5.4232798042803365,
+        "ci": [
+          5.347592221743529,
+          5.488414001368262
+        ]
+      }
+    }
+  },
+  "statistic": "median per system and level, with the 95 % CI of the median from order statistics; p99 with its own order-statistic interval"
+}

@@ -1,0 +1,92 @@
+[13:19:45] session 20261203T131945Z-ab6cf81a at ab6cf81a05683391c54f7367ef8eddb76f24b34a, levels 1,10,100
+[13:19:45] harness image: build, save, upload
+[13:21:01] image archive sha256 b7e54f46b1f9ded1e856442243b2e0ed601157209027d43adbfad3dcff5ead84, 358M, in s3://metalake-eval-<account>-results/q1/20261203T131945Z-ab6cf81a/image/
+[13:21:01] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+
+Error: failed to upload state: operation error S3: PutObject, https response error StatusCode: 400, RequestID: W6TP4WBXYKN1RF18, HostID: qHuAxdX/Wjlroozod5AiRlqzzOsWkO7w+RM+PmLo5fB820Q0lDnP938cX7OrHdj28xkGSQTvSKkPxbHqE5ZVIeD7j3kWvxr9, api error ExpiredToken: The provided token has expired.
+
+
+Error: Failed to save state
+
+Error saving state: failed to upload state: operation error S3: PutObject,
+https response error StatusCode: 400, RequestID: XTDCR4TP524S1XJ9, HostID:
+R88Ij1F5GF1T5ahADn300vp3TjU/CbfAhJp+UWI/ZXiHBs4LjUzFHe+9bVX873k2ND6BngbQ3hKlduIoPek7K0t+vAhigFmK,
+api error ExpiredToken: The provided token has expired.
+
+Error: Failed to persist state to backend
+
+The error shown above has prevented Terraform from writing the updated state
+to the configured backend. To allow for recovery, the state has been written
+to the file "errored.tfstate" in the current working directory.
+
+Running "terraform apply" again at this point will create a forked state,
+making it harder to recover.
+
+To retry writing this state, use the following command:
+    terraform state push errored.tfstate
+
+
+Error: waiting for RDS DB Instance (metalake-eval-q1) create: operation error RDS: DescribeDBInstances, https response error StatusCode: 403, RequestID: 918bfb48-cd6f-45eb-b451-4943451f97e8, api error ExpiredToken: The security token included in the request is expired
+
+  with aws_db_instance.catalog,
+  on catalog.tf line 35, in resource "aws_db_instance" "catalog":
+  35: resource "aws_db_instance" "catalog" {
+
+
+Error: Error releasing the state lock
+
+Error message: unable to retrieve file from S3 bucket
+'metalake-eval-<account>-state' with key
+'testbed/terraform.tfstate.tflock': operation error S3: GetObject, https
+response error StatusCode: 400, RequestID: XTD0PZJQVXW0757S, HostID:
++eTOqKTtwAndIsJncyjtIQGfqI+SUvRCUMadIytQkB8NZRcgWbgKQW9jzazVNbE98/8BPETW87T9ZqOC4dyrDUeBdQSzWUY4,
+api error ExpiredToken: The provided token has expired.
+
+Terraform acquires a lock when accessing your state to prevent others
+running Terraform to potentially modify the state at the same time. An
+error occurred while releasing this lock. This could mean that the lock
+did or did not release properly. If the lock didn't release properly,
+Terraform may not be able to run future commands since it'll appear as if
+the lock is held.
+
+In this scenario, please call the "force-unlock" command to unlock the
+state manually. This is a very dangerous operation since if it is done
+erroneously it could result in two people modifying state at the same time.
+Only call this command if you're certain that the unlock above failed and
+that no one else is holding a lock.
+aws_db_instance.catalog: Still creating... [05m20s elapsed]
+aws_db_instance.catalog: Still creating... [05m30s elapsed]
+aws_db_instance.catalog: Still creating... [05m40s elapsed]
+[13:28:12] fetching s3:///q1/20261203T131945Z-ab6cf81a/
+fatal error: Parameter validation failed:
+Invalid bucket name "": Bucket name must match the regex "^[a-zA-Z0-9.\-_]{1,255}$" or be an ARN matching the regex "^arn:(aws).*:(s3|s3-object-lambda):[a-z\-0-9]*:[0-9]{12}:accesspoint[/:][a-zA-Z0-9\-.]{1,63}$|^arn:(aws).*:s3-outposts:[a-z\-0-9]+:[0-9]{12}:outpost[/:][a-zA-Z0-9\-]{1,63}[/:]accesspoint[/:][a-zA-Z0-9\-]{1,63}$"
+[13:28:15] MISSING locally: session.log q1.jsonl image/q1-harness.tar.gz.loaded-sha256 results/q1.json results/q1.md ended.json
+[13:28:15] testbed: destroy
+
+Error: Error acquiring the state lock
+
+Error message: operation error S3: PutObject, https response error
+StatusCode: 412, RequestID: VJFF8V4HMM4D37RJ, HostID:
+16mJvljW+fZYxcjF8LC1WX8CqDv5FHTt2RptYZESzpBZB3JyqP/AttJ+OBn3FlXR1LvVIaXhA9/txkr/4K30pNyJf3zXeDUQ,
+api error PreconditionFailed: At least one of the pre-conditions you
+specified did not hold
+Lock Info:
+  ID:        f51722bd-7c6f-8636-e138-ed6c51c303b3
+  Path:      metalake-eval-<account>-state/testbed/terraform.tfstate
+  Operation: OperationTypeApply
+  Who:       DESKTOP-9ODD63N\PC@DESKTOP-9ODD63N
+  Version:   1.17.2
+  Created:   2026-12-03 13:22:04.0206941 +0000 UTC
+  Info:      
+
+
+Terraform acquires a state lock to protect the state from being written
+by multiple users at the same time. Please resolve the issue above and try
+again. For most commands, you can disable locking with the "-lock=false"
+flag, but this is not recommended.
+[13:28:32] testbed instances left: 0; databases left: 1
+upload failed: eval\q1\results\20261203T131945Z-ab6cf81a\driver.log to s3:///q1/20261203T131945Z-ab6cf81a/driver.log Parameter validation failed:
+Invalid bucket name "": Bucket name must match the regex "^[a-zA-Z0-9.\-_]{1,255}$" or be an ARN matching the regex "^arn:(aws).*:(s3|s3-object-lambda):[a-z\-0-9]*:[0-9]{12}:accesspoint[/:][a-zA-Z0-9\-.]{1,63}$|^arn:(aws).*:s3-outposts:[a-z\-0-9]+:[0-9]{12}:outpost[/:][a-zA-Z0-9\-]{1,63}[/:]accesspoint[/:][a-zA-Z0-9\-]{1,63}$"

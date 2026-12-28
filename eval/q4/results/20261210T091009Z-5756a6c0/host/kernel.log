@@ -1,0 +1,691 @@
+Dec 10 09:52:24 localhost kernel: Linux version 6.18.62-127.181.amzn2023.x86_64 (mockbuild@ip-10-0-97-214) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP PREEMPT_DYNAMIC Fri Nov 27 01:40:00 UTC 2026
+Dec 10 09:52:24 localhost kernel: Command line: BOOT_IMAGE=(hd0,gpt1)/boot/vmlinuz-6.18.62-127.181.amzn2023.x86_64 root=UUID=c4cac9c1-ce9a-4453-9a55-66cfa26dbced ro console=tty0 console=ttyS0,115200n8 nvme_core.io_timeout=4294967295 rd.emergency=poweroff rd.shell=0 selinux=1 security=selinux quiet
+Dec 10 09:52:24 localhost kernel: KASLR disabled
+Dec 10 09:52:24 localhost kernel: x86/CPU: Model not found in latest microcode list
+Dec 10 09:52:24 localhost kernel: BIOS-provided physical RAM map:
+Dec 10 09:52:24 localhost kernel: BIOS-e820: [mem 0x0000000000000000-0x000000000009dfff] usable
+Dec 10 09:52:24 localhost kernel: BIOS-e820: [mem 0x000000000009e000-0x000000000009ffff] reserved
+Dec 10 09:52:24 localhost kernel: BIOS-e820: [mem 0x00000000000e0000-0x00000000000fffff] reserved
+Dec 10 09:52:24 localhost kernel: BIOS-e820: [mem 0x0000000000100000-0x000000007fffffff] usable
+Dec 10 09:52:24 localhost kernel: BIOS-e820: [mem 0x00000000fc000000-0x00000000ffffffff] reserved
+Dec 10 09:52:24 localhost kernel: BIOS-e820: [mem 0x0000000100000000-0x0000000fbfffffff] usable
+Dec 10 09:52:24 localhost kernel: NX (Execute Disable) protection: active
+Dec 10 09:52:24 localhost kernel: APIC: Static calls initialized
+Dec 10 09:52:24 localhost kernel: SMBIOS 2.7 present.
+Dec 10 09:52:24 localhost kernel: DMI: Xen HVM domU, BIOS 4.11.amazon 08/24/2006
+Dec 10 09:52:24 localhost kernel: DMI: Memory slots populated: 4/4
+Dec 10 09:52:24 localhost kernel: Hypervisor detected: Xen HVM
+Dec 10 09:52:24 localhost kernel: Xen version 4.11.
+Dec 10 09:52:24 localhost kernel: platform_pci_unplug: Netfront and the Xen platform PCI driver have been compiled for this kernel: unplug emulated NICs.
+Dec 10 09:52:24 localhost kernel: platform_pci_unplug: Blkfront and the Xen platform PCI driver have been compiled for this kernel: unplug emulated disks.
+                                  You might have to change the root device
+                                  from /dev/hd[a-d] to /dev/xvd[a-d]
+                                  in your root= kernel command line option
+Dec 10 09:52:24 localhost kernel: HVMOP_pagetable_dying not supported
+Dec 10 09:52:24 localhost kernel: tsc: Detected 2298.998 MHz processor
+Dec 10 09:52:24 localhost kernel: e820: update [mem 0x00000000-0x00000fff] usable ==> reserved
+Dec 10 09:52:24 localhost kernel: e820: remove [mem 0x000a0000-0x000fffff] usable
+Dec 10 09:52:24 localhost kernel: last_pfn = 0xfc0000 max_arch_pfn = 0x400000000
+Dec 10 09:52:24 localhost kernel: MTRR map: 4 entries (3 fixed + 1 variable; max 19), built from 8 variable MTRRs
+Dec 10 09:52:24 localhost kernel: x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+Dec 10 09:52:24 localhost kernel: last_pfn = 0x80000 max_arch_pfn = 0x400000000
+Dec 10 09:52:24 localhost kernel: found SMP MP-table at [mem 0x000fbb70-0x000fbb7f]
+Dec 10 09:52:24 localhost kernel: Using GB pages for direct mapping
+Dec 10 09:52:24 localhost kernel: RAMDISK: [mem 0x35707000-0x36b7afff]
+Dec 10 09:52:24 localhost kernel: ACPI: Early table checksum verification disabled
+Dec 10 09:52:24 localhost kernel: ACPI: RSDP 0x00000000000EA020 000024 (v02 Xen   )
+Dec 10 09:52:24 localhost kernel: ACPI: XSDT 0x00000000FC00D4F0 00005C (v01 Xen    HVM      00000000 HVML 00000000)
+Dec 10 09:52:24 localhost kernel: ACPI: FACP 0x00000000FC00D3F0 0000F4 (v04 Xen    HVM      00000000 HVML 00000000)
+Dec 10 09:52:24 localhost kernel: ACPI: DSDT 0x00000000FC001000 00BD14 (v02 Xen    HVM      00000000 INTL 20090123)
+Dec 10 09:52:24 localhost kernel: ACPI: FACS 0x00000000FC00D2F0 000040
+Dec 10 09:52:24 localhost kernel: ACPI: FACS 0x00000000FC00D2F0 000040
+Dec 10 09:52:24 localhost kernel: ACPI: SSDT 0x00000000FC00CD20 000033 (v02 Xen    HVM      00000000 INTL 20090123)
+Dec 10 09:52:24 localhost kernel: ACPI: SSDT 0x00000000FC00CD60 000031 (v02 Xen    HVM      00000000 INTL 20090123)
+Dec 10 09:52:24 localhost kernel: ACPI: APIC 0x00000000FC00CDA0 0000D8 (v02 Xen    HVM      00000000 HVML 00000000)
+Dec 10 09:52:24 localhost kernel: ACPI: HPET 0x00000000FC00D280 000038 (v01 Xen    HVM      00000000 HVML 00000000)
+Dec 10 09:52:24 localhost kernel: ACPI: WAET 0x00000000FC00D2C0 000028 (v01 Xen    HVM      00000000 HVML 00000000)
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving FACP table memory at [mem 0xfc00d3f0-0xfc00d4e3]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving DSDT table memory at [mem 0xfc001000-0xfc00cd13]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving FACS table memory at [mem 0xfc00d2f0-0xfc00d32f]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving FACS table memory at [mem 0xfc00d2f0-0xfc00d32f]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving SSDT table memory at [mem 0xfc00cd20-0xfc00cd52]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving SSDT table memory at [mem 0xfc00cd60-0xfc00cd90]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving APIC table memory at [mem 0xfc00cda0-0xfc00ce77]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving HPET table memory at [mem 0xfc00d280-0xfc00d2b7]
+Dec 10 09:52:24 localhost kernel: ACPI: Reserving WAET table memory at [mem 0xfc00d2c0-0xfc00d2e7]
+Dec 10 09:52:24 localhost kernel: No NUMA configuration found
+Dec 10 09:52:24 localhost kernel: Faking a node at [mem 0x0000000000000000-0x0000000fbfffffff]
+Dec 10 09:52:24 localhost kernel: NODE_DATA(0) allocated [mem 0xfbffd5280-0xfbfffffff]
+Dec 10 09:52:24 localhost kernel: nitro_enclaves: AWSNitroEnclaves EFI table absent, skipping CMA reservation
+Dec 10 09:52:24 localhost kernel: Zone ranges:
+Dec 10 09:52:24 localhost kernel:   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+Dec 10 09:52:24 localhost kernel:   DMA32    [mem 0x0000000001000000-0x00000000ffffffff]
+Dec 10 09:52:24 localhost kernel:   Normal   [mem 0x0000000100000000-0x0000000fbfffffff]
+Dec 10 09:52:24 localhost kernel:   Device   empty
+Dec 10 09:52:24 localhost kernel: Movable zone start for each node
+Dec 10 09:52:24 localhost kernel: Early memory node ranges
+Dec 10 09:52:24 localhost kernel:   node   0: [mem 0x0000000000001000-0x000000000009dfff]
+Dec 10 09:52:24 localhost kernel:   node   0: [mem 0x0000000000100000-0x000000007fffffff]
+Dec 10 09:52:24 localhost kernel:   node   0: [mem 0x0000000100000000-0x0000000fbfffffff]
+Dec 10 09:52:24 localhost kernel: Initmem setup node 0 [mem 0x0000000000001000-0x0000000fbfffffff]
+Dec 10 09:52:24 localhost kernel: On node 0, zone DMA: 1 pages in unavailable ranges
+Dec 10 09:52:24 localhost kernel: On node 0, zone DMA: 98 pages in unavailable ranges
+Dec 10 09:52:24 localhost kernel: ACPI: PM-Timer IO Port: 0xb008
+Dec 10 09:52:24 localhost kernel: IOAPIC[0]: apic_id 1, version 17, address 0xfec00000, GSI 0-47
+Dec 10 09:52:24 localhost kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+Dec 10 09:52:24 localhost kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 low level)
+Dec 10 09:52:24 localhost kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 low level)
+Dec 10 09:52:24 localhost kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 low level)
+Dec 10 09:52:24 localhost kernel: ACPI: Using ACPI (MADT) for SMP configuration information
+Dec 10 09:52:24 localhost kernel: ACPI: HPET id: 0x8086a201 base: 0xfed00000
+Dec 10 09:52:24 localhost kernel: TSC deadline timer available
+Dec 10 09:52:24 localhost kernel: CPU topo: Max. logical packages:   1
+Dec 10 09:52:24 localhost kernel: CPU topo: Max. logical dies:       1
+Dec 10 09:52:24 localhost kernel: CPU topo: Max. dies per package:   1
+Dec 10 09:52:24 localhost kernel: CPU topo: Max. threads per core:   2
+Dec 10 09:52:24 localhost kernel: CPU topo: Num. cores per package:     4
+Dec 10 09:52:24 localhost kernel: CPU topo: Num. threads per package:   8
+Dec 10 09:52:24 localhost kernel: CPU topo: Allowing 8 present CPUs plus 7 hotplug CPUs
+Dec 10 09:52:24 localhost kernel: PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+Dec 10 09:52:24 localhost kernel: PM: hibernation: Registered nosave memory: [mem 0x0009e000-0x000fffff]
+Dec 10 09:52:24 localhost kernel: PM: hibernation: Registered nosave memory: [mem 0x80000000-0xffffffff]
+Dec 10 09:52:24 localhost kernel: [mem 0x80000000-0xfbffffff] available for PCI devices
+Dec 10 09:52:24 localhost kernel: Booting paravirtualized kernel on Xen HVM
+Dec 10 09:52:24 localhost kernel: clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+Dec 10 09:52:24 localhost kernel: setup_percpu: NR_CPUS:8192 nr_cpumask_bits:15 nr_cpu_ids:15 nr_node_ids:1
+Dec 10 09:52:24 localhost kernel: percpu: Embedded 60 pages/cpu s208896 r8192 d28672 u262144
+Dec 10 09:52:24 localhost kernel: pcpu-alloc: s208896 r8192 d28672 u262144 alloc=1*2097152
+Dec 10 09:52:24 localhost kernel: pcpu-alloc: [0] 00 01 02 03 04 05 06 07 [0] 08 09 10 11 12 13 14 -- 
+Dec 10 09:52:24 localhost kernel: xen: PV spinlocks enabled
+Dec 10 09:52:24 localhost kernel: PV qspinlock hash table entries: 256 (order: 0, 4096 bytes, linear)
+Dec 10 09:52:24 localhost kernel: Kernel command line: BOOT_IMAGE=(hd0,gpt1)/boot/vmlinuz-6.18.62-127.181.amzn2023.x86_64 root=UUID=c4cac9c1-ce9a-4453-9a55-66cfa26dbced ro console=tty0 console=ttyS0,115200n8 nvme_core.io_timeout=4294967295 rd.emergency=poweroff rd.shell=0 selinux=1 security=selinux quiet
+Dec 10 09:52:24 localhost kernel: random: crng init done
+Dec 10 09:52:24 localhost kernel: printk: log buffer data + meta data: 2097152 + 7340032 = 9437184 bytes
+Dec 10 09:52:24 localhost kernel: Dentry cache hash table entries: 8388608 (order: 14, 67108864 bytes, linear)
+Dec 10 09:52:24 localhost kernel: Inode-cache hash table entries: 4194304 (order: 13, 33554432 bytes, linear)
+Dec 10 09:52:24 localhost kernel: software IO TLB: area num 16.
+Dec 10 09:52:24 localhost kernel: Fallback order for Node 0: 0 
+Dec 10 09:52:24 localhost kernel: Built 1 zonelists, mobility grouping on.  Total pages: 15990685
+Dec 10 09:52:24 localhost kernel: Policy zone: Normal
+Dec 10 09:52:24 localhost kernel: mem auto-init: stack:off, heap alloc:off, heap free:off
+Dec 10 09:52:24 localhost kernel: SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=15, Nodes=1
+Dec 10 09:52:24 localhost kernel: Kernel/User page tables isolation: enabled
+Dec 10 09:52:24 localhost kernel: ftrace: allocating 48022 entries in 188 pages
+Dec 10 09:52:24 localhost kernel: ftrace: allocated 188 pages with 5 groups
+Dec 10 09:52:24 localhost kernel: Dynamic Preempt: none
+Dec 10 09:52:24 localhost kernel: rcu: Preemptible hierarchical RCU implementation.
+Dec 10 09:52:24 localhost kernel: rcu:         RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=15.
+Dec 10 09:52:24 localhost kernel:         Trampoline variant of Tasks RCU enabled.
+Dec 10 09:52:24 localhost kernel:         Rude variant of Tasks RCU enabled.
+Dec 10 09:52:24 localhost kernel:         Tracing variant of Tasks RCU enabled.
+Dec 10 09:52:24 localhost kernel: rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+Dec 10 09:52:24 localhost kernel: rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=15
+Dec 10 09:52:24 localhost kernel: RCU Tasks: Setting shift to 4 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=15.
+Dec 10 09:52:24 localhost kernel: RCU Tasks Rude: Setting shift to 4 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=15.
+Dec 10 09:52:24 localhost kernel: RCU Tasks Trace: Setting shift to 4 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=15.
+Dec 10 09:52:24 localhost kernel: NR_IRQS: 524544, nr_irqs: 952, preallocated irqs: 16
+Dec 10 09:52:24 localhost kernel: xen:events: Using 2-level ABI
+Dec 10 09:52:24 localhost kernel: xen:events: Xen HVM callback vector for event delivery is enabled
+Dec 10 09:52:24 localhost kernel: rcu: srcu_init: Setting srcu_struct sizes based on contention.
+Dec 10 09:52:24 localhost kernel: clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+Dec 10 09:52:24 localhost kernel: Console: colour VGA+ 80x25
+Dec 10 09:52:24 localhost kernel: printk: legacy console [tty0] enabled
+Dec 10 09:52:24 localhost kernel: Cannot get hvm parameter CONSOLE_EVTCHN (18): -22!
+Dec 10 09:52:24 localhost kernel: printk: legacy console [ttyS0] enabled
+Dec 10 09:52:24 localhost kernel: ACPI: Core revision 20250807
+Dec 10 09:52:24 localhost kernel: clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 30580167144 ns
+Dec 10 09:52:24 localhost kernel: APIC: Switch to symmetric I/O mode setup
+Dec 10 09:52:24 localhost kernel: x2apic: IRQ remapping doesn't support X2APIC mode
+Dec 10 09:52:24 localhost kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=0 pin2=0
+Dec 10 09:52:24 localhost kernel: clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x212382909f1, max_idle_ns: 440795240034 ns
+Dec 10 09:52:24 localhost kernel: Calibrating delay loop (skipped), value calculated using timer frequency.. 4597.99 BogoMIPS (lpj=22989980)
+Dec 10 09:52:24 localhost kernel: Last level iTLB entries: 4KB 64, 2MB 8, 4MB 8
+Dec 10 09:52:24 localhost kernel: Last level dTLB entries: 4KB 64, 2MB 32, 4MB 32, 1GB 4
+Dec 10 09:52:24 localhost kernel: mitigations: Enabled attack vectors: user_kernel, user_user, guest_host, guest_guest, SMT mitigations: auto
+Dec 10 09:52:24 localhost kernel: Speculative Store Bypass: Vulnerable
+Dec 10 09:52:24 localhost kernel: Spectre V2 : Mitigation: Retpolines
+Dec 10 09:52:24 localhost kernel: ITS: Mitigation: Aligned branch/return thunks
+Dec 10 09:52:24 localhost kernel: MDS: Vulnerable: Clear CPU buffers attempted, no microcode
+Dec 10 09:52:24 localhost kernel: MMIO Stale Data: Vulnerable: Clear CPU buffers attempted, no microcode
+Dec 10 09:52:24 localhost kernel: Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+Dec 10 09:52:24 localhost kernel: Spectre V2 : Spectre v2 / SpectreRSB: Filling RSB on context switch and VMEXIT
+Dec 10 09:52:24 localhost kernel: active return thunk: its_return_thunk
+Dec 10 09:52:24 localhost kernel: x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+Dec 10 09:52:24 localhost kernel: x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+Dec 10 09:52:24 localhost kernel: x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+Dec 10 09:52:24 localhost kernel: x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+Dec 10 09:52:24 localhost kernel: x86/fpu: Enabled xstate features 0x7, context size is 832 bytes, using 'standard' format.
+Dec 10 09:52:24 localhost kernel: Freeing SMP alternatives memory: 40K
+Dec 10 09:52:24 localhost kernel: pid_max: default: 32768 minimum: 301
+Dec 10 09:52:24 localhost kernel: LSM: initializing lsm=lockdown,capability,landlock,yama,safesetid,selinux,bpf,ima
+Dec 10 09:52:24 localhost kernel: landlock: Up and running.
+Dec 10 09:52:24 localhost kernel: Yama: becoming mindful.
+Dec 10 09:52:24 localhost kernel: SELinux:  Initializing.
+Dec 10 09:52:24 localhost kernel: LSM support for eBPF active
+Dec 10 09:52:24 localhost kernel: Mount-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+Dec 10 09:52:24 localhost kernel: Mountpoint-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+Dec 10 09:52:24 localhost kernel: clocksource: xen: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+Dec 10 09:52:24 localhost kernel: Xen: using vcpuop timer interface
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 0
+Dec 10 09:52:24 localhost kernel: smpboot: CPU0: Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz (family: 0x6, model: 0x4f, stepping: 0x1)
+Dec 10 09:52:24 localhost kernel: cpu 0 spinlock event irq 53
+Dec 10 09:52:24 localhost kernel: Performance Events: unsupported CPU family 6 model 79 no PMU driver, software events only.
+Dec 10 09:52:24 localhost kernel: signal: max sigframe size: 1776
+Dec 10 09:52:24 localhost kernel: Estimated ratio of average max frequency by base frequency (times 1024): 1202
+Dec 10 09:52:24 localhost kernel: rcu: Hierarchical SRCU implementation.
+Dec 10 09:52:24 localhost kernel: rcu:         Max phase no-delay instances is 1000.
+Dec 10 09:52:24 localhost kernel: Timer migration: 2 hierarchy levels; 8 children per group; 2 crossnode level
+Dec 10 09:52:24 localhost kernel: smp: Bringing up secondary CPUs ...
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 1
+Dec 10 09:52:24 localhost kernel: smpboot: x86: Booting SMP configuration:
+Dec 10 09:52:24 localhost kernel: .... node  #0, CPUs:        #1
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 2
+Dec 10 09:52:24 localhost kernel:   #2
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 3
+Dec 10 09:52:24 localhost kernel:   #3
+Dec 10 09:52:24 localhost kernel: cpu 1 spinlock event irq 69
+Dec 10 09:52:24 localhost kernel: cpu 2 spinlock event irq 70
+Dec 10 09:52:24 localhost kernel: cpu 3 spinlock event irq 71
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 4
+Dec 10 09:52:24 localhost kernel:   #4
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 5
+Dec 10 09:52:24 localhost kernel:   #5
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 6
+Dec 10 09:52:24 localhost kernel:   #6
+Dec 10 09:52:24 localhost kernel: installing Xen timer for CPU 7
+Dec 10 09:52:24 localhost kernel:   #7
+Dec 10 09:52:24 localhost kernel: cpu 4 spinlock event irq 92
+Dec 10 09:52:24 localhost kernel: MDS CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/mds.html for more details.
+Dec 10 09:52:24 localhost kernel: MMIO Stale Data CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/processor_mmio_stale_data.html for more details.
+Dec 10 09:52:24 localhost kernel: cpu 5 spinlock event irq 93
+Dec 10 09:52:24 localhost kernel: cpu 6 spinlock event irq 94
+Dec 10 09:52:24 localhost kernel: cpu 7 spinlock event irq 95
+Dec 10 09:52:24 localhost kernel: smp: Brought up 1 node, 8 CPUs
+Dec 10 09:52:24 localhost kernel: smpboot: Total of 8 processors activated (36783.96 BogoMIPS)
+Dec 10 09:52:24 localhost kernel: node 0 deferred pages initialised in 40ms
+Dec 10 09:52:24 localhost kernel: Memory: 62708788K/63962740K available (14983K kernel code, 9483K rwdata, 11592K rodata, 3964K init, 6024K bss, 1244804K reserved, 0K cma-reserved)
+Dec 10 09:52:24 localhost kernel: devtmpfs: initialized
+Dec 10 09:52:24 localhost kernel: x86/mm: Memory block size: 128MB
+Dec 10 09:52:24 localhost kernel: posixtimers hash table entries: 8192 (order: 5, 131072 bytes, linear)
+Dec 10 09:52:24 localhost kernel: futex hash table entries: 4096 (262144 bytes on 1 NUMA nodes, total 256 KiB, linear).
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_NETLINK/PF_ROUTE protocol family
+Dec 10 09:52:24 localhost kernel: DMA: preallocated 4096 KiB GFP_KERNEL pool for atomic allocations
+Dec 10 09:52:24 localhost kernel: DMA: preallocated 4096 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+Dec 10 09:52:24 localhost kernel: DMA: preallocated 4096 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+Dec 10 09:52:24 localhost kernel: audit: initializing netlink subsys (disabled)
+Dec 10 09:52:24 localhost kernel: audit: type=2000 audit(1796896344.426:1): state=initialized audit_enabled=0 res=1
+Dec 10 09:52:24 localhost kernel: thermal_sys: Registered thermal governor 'fair_share'
+Dec 10 09:52:24 localhost kernel: thermal_sys: Registered thermal governor 'step_wise'
+Dec 10 09:52:24 localhost kernel: thermal_sys: Registered thermal governor 'user_space'
+Dec 10 09:52:24 localhost kernel: cpuidle: using governor ladder
+Dec 10 09:52:24 localhost kernel: cpuidle: using governor menu
+Dec 10 09:52:24 localhost kernel: acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+Dec 10 09:52:24 localhost kernel: PCI: Using configuration type 1 for base access
+Dec 10 09:52:24 localhost kernel: FIPS140: Attempting BTF injection, btf_size=76985
+Dec 10 09:52:24 localhost kernel: FIPS140: Injected embedded BTF data, size 76985
+Dec 10 09:52:24 localhost kernel: FIPS140 BTF MODULE_STATE_COMING: processing BTF registration
+Dec 10 09:52:24 localhost kernel: loading FIPS 140 Kernel Cryptographic Module
+Dec 10 09:52:24 localhost kernel: FIPS 140: run_initcalls starting
+Dec 10 09:52:24 localhost kernel: kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+Dec 10 09:52:24 localhost kernel: HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+Dec 10 09:52:24 localhost kernel: HugeTLB: 16380 KiB vmemmap can be freed for a 1.00 GiB page
+Dec 10 09:52:24 localhost kernel: HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+Dec 10 09:52:24 localhost kernel: HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+Dec 10 09:52:24 localhost kernel: ACPI: Added _OSI(Module Device)
+Dec 10 09:52:24 localhost kernel: ACPI: Added _OSI(Processor Device)
+Dec 10 09:52:24 localhost kernel: ACPI: Added _OSI(Processor Aggregator Device)
+Dec 10 09:52:24 localhost kernel: ACPI: 3 ACPI AML tables successfully acquired and loaded
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=16 -> irq=9 (gsi=9)
+Dec 10 09:52:24 localhost kernel: ACPI: Interpreter enabled
+Dec 10 09:52:24 localhost kernel: ACPI: PM: (supports S0 S4 S5)
+Dec 10 09:52:24 localhost kernel: ACPI: Using IOAPIC for interrupt routing
+Dec 10 09:52:24 localhost kernel: PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+Dec 10 09:52:24 localhost kernel: PCI: Using E820 reservations for host bridge windows
+Dec 10 09:52:24 localhost kernel: ACPI: Enabled 2 GPEs in block 00 to 0F
+Dec 10 09:52:24 localhost kernel: ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+Dec 10 09:52:24 localhost kernel: acpi PNP0A03:00: _OSC: OS supports [ASPM ClockPM Segments MSI HPX-Type3]
+Dec 10 09:52:24 localhost kernel: acpi PNP0A03:00: _OSC: not requesting OS control; OS requires [ExtendedConfig ASPM ClockPM MSI]
+Dec 10 09:52:24 localhost kernel: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [0] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [3] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [4] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [5] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [6] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [7] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [8] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [9] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [10] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [11] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [12] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [13] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [14] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [15] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [16] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [17] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [18] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [19] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [20] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [21] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [22] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [23] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [24] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [25] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [26] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [27] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [28] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [29] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [30] registered
+Dec 10 09:52:24 localhost kernel: acpiphp: Slot [31] registered
+Dec 10 09:52:24 localhost kernel: PCI host bridge to bus 0000:00
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: root bus resource [mem 0x80000000-0xffffffff window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: root bus resource [bus 00-ff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:00.0: [8086:1237] type 00 class 0x060000 conventional PCI endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.0: [8086:7000] type 00 class 0x060100 conventional PCI endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.1: [8086:7010] type 00 class 0x010180 conventional PCI endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.1: BAR 4 [io  0xc000-0xc00f]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.1: BAR 0 [io  0x01f0-0x01f7]: legacy IDE quirk
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.1: BAR 1 [io  0x03f6]: legacy IDE quirk
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.1: BAR 2 [io  0x0170-0x0177]: legacy IDE quirk
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.1: BAR 3 [io  0x0376]: legacy IDE quirk
+Dec 10 09:52:24 localhost kernel: * Found PM-Timer Bug on the chipset. Due to workarounds for a bug,
+                                  * this clock source is slow. Consider trying other clock sources
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.3: [8086:7113] type 00 class 0x068000 conventional PCI endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.3: quirk: [io  0xb000-0xb03f] claimed by PIIX4 ACPI
+Dec 10 09:52:24 localhost kernel: pci 0000:00:02.0: [1013:00b8] type 00 class 0x030000 conventional PCI endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:02.0: BAR 0 [mem 0xf8000000-0xf9ffffff pref]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:02.0: BAR 1 [mem 0xfbfff000-0xfbffffff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:02.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:03.0: [1d0f:ec20] type 00 class 0x020000 PCIe Endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:03.0: BAR 0 [mem 0xfbff8000-0xfbff9fff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:03.0: BAR 1 [mem 0xfbffa000-0xfbffbfff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:03.0: BAR 2 [mem 0xfbe00000-0xfbefffff pref]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:03.0: enabling Extended Tags
+Dec 10 09:52:24 localhost kernel: pci 0000:00:04.0: [1d0f:cd01] type 00 class 0x010802 PCIe Endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:04.0: BAR 0 [mem 0xfbff4000-0xfbff7fff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:04.0: BAR 2 [mem 0xfbffc000-0xfbffdfff pref]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:04.0: enabling Extended Tags
+Dec 10 09:52:24 localhost kernel: pci 0000:00:1f.0: [5853:0001] type 00 class 0xff8000 conventional PCI endpoint
+Dec 10 09:52:24 localhost kernel: pci 0000:00:1f.0: BAR 0 [io  0xc100-0xc1ff]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:1f.0: BAR 1 [mem 0xfa000000-0xfaffffff pref]
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=17 -> irq=8 (gsi=8)
+Dec 10 09:52:24 localhost kernel: ACPI: PCI: Interrupt link LNKA configured for IRQ 5
+Dec 10 09:52:24 localhost kernel: ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+Dec 10 09:52:24 localhost kernel: ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+Dec 10 09:52:24 localhost kernel: ACPI: PCI: Interrupt link LNKD configured for IRQ 5
+Dec 10 09:52:24 localhost kernel: xen:balloon: Initialising balloon driver
+Dec 10 09:52:24 localhost kernel: iommu: Default domain type: Translated
+Dec 10 09:52:24 localhost kernel: iommu: DMA domain TLB invalidation policy: lazy mode
+Dec 10 09:52:24 localhost kernel: pps_core: LinuxPPS API ver. 1 registered
+Dec 10 09:52:24 localhost kernel: pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+Dec 10 09:52:24 localhost kernel: PTP clock support registered
+Dec 10 09:52:24 localhost kernel: EDAC MC: Ver: 3.0.0
+Dec 10 09:52:24 localhost kernel: NetLabel: Initializing
+Dec 10 09:52:24 localhost kernel: NetLabel:  domain hash size = 128
+Dec 10 09:52:24 localhost kernel: NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+Dec 10 09:52:24 localhost kernel: NetLabel:  unlabeled traffic allowed by default
+Dec 10 09:52:24 localhost kernel: PCI: Using ACPI for IRQ routing
+Dec 10 09:52:24 localhost kernel: PCI: pci_cache_line_size set to 64 bytes
+Dec 10 09:52:24 localhost kernel: e820: reserve RAM buffer [mem 0x0009e000-0x0009ffff]
+Dec 10 09:52:24 localhost kernel: hpet: 3 channels of 0 reserved for per-cpu timers
+Dec 10 09:52:24 localhost kernel: hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+Dec 10 09:52:24 localhost kernel: hpet0: 3 comparators, 64-bit 62.500000 MHz counter
+Dec 10 09:52:24 localhost kernel: clocksource: Switched to clocksource tsc-early
+Dec 10 09:52:24 localhost kernel: VFS: Disk quotas dquot_6.6.0
+Dec 10 09:52:24 localhost kernel: VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+Dec 10 09:52:24 localhost kernel: pnp: PnP ACPI init
+Dec 10 09:52:24 localhost kernel: system 00:00: [mem 0x00000000-0x0009ffff] could not be reserved
+Dec 10 09:52:24 localhost kernel: system 00:01: [io  0x08a0-0x08a3] has been reserved
+Dec 10 09:52:24 localhost kernel: system 00:01: [io  0x0cc0-0x0ccf] has been reserved
+Dec 10 09:52:24 localhost kernel: system 00:01: [io  0x04d0-0x04d1] has been reserved
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=18 -> irq=12 (gsi=12)
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=19 -> irq=1 (gsi=1)
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=20 -> irq=6 (gsi=6)
+Dec 10 09:52:24 localhost kernel: pnp 00:04: [dma 2]
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=21 -> irq=4 (gsi=4)
+Dec 10 09:52:24 localhost kernel: system 00:06: [io  0x10c0-0x1141] has been reserved
+Dec 10 09:52:24 localhost kernel: system 00:06: [io  0xb044-0xb047] has been reserved
+Dec 10 09:52:24 localhost kernel: pnp: PnP ACPI: found 7 devices
+Dec 10 09:52:24 localhost kernel: clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_INET protocol family
+Dec 10 09:52:24 localhost kernel: IP idents hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+Dec 10 09:52:24 localhost kernel: tcp_listen_portaddr_hash hash table entries: 32768 (order: 7, 524288 bytes, linear)
+Dec 10 09:52:24 localhost kernel: Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+Dec 10 09:52:24 localhost kernel: TCP established hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+Dec 10 09:52:24 localhost kernel: TCP bind hash table entries: 65536 (order: 9, 2097152 bytes, linear)
+Dec 10 09:52:24 localhost kernel: TCP: Hash tables configured (established 524288 bind 65536)
+Dec 10 09:52:24 localhost kernel: MPTCP token hash table entries: 65536 (order: 9, 1572864 bytes, linear)
+Dec 10 09:52:24 localhost kernel: UDP hash table entries: 32768 (order: 9, 2097152 bytes, linear)
+Dec 10 09:52:24 localhost kernel: UDP-Lite hash table entries: 32768 (order: 9, 2097152 bytes, linear)
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_UNIX/PF_LOCAL protocol family
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_XDP protocol family
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+Dec 10 09:52:24 localhost kernel: pci_bus 0000:00: resource 7 [mem 0x80000000-0xffffffff window]
+Dec 10 09:52:24 localhost kernel: pci 0000:00:01.0: PIIX3: Enabling Passive Release
+Dec 10 09:52:24 localhost kernel: pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+Dec 10 09:52:24 localhost kernel: PCI: CLS 0 bytes, default 64
+Dec 10 09:52:24 localhost kernel: PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+Dec 10 09:52:24 localhost kernel: software IO TLB: mapped [mem 0x000000007c000000-0x0000000080000000] (64MB)
+Dec 10 09:52:24 localhost kernel: Initialise system trusted keyrings
+Dec 10 09:52:24 localhost kernel: Trying to unpack rootfs image as initramfs...
+Dec 10 09:52:24 localhost kernel: Key type asymmetric registered
+Dec 10 09:52:24 localhost kernel: Asymmetric key parser 'x509' registered
+Dec 10 09:52:24 localhost kernel: clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x212382909f1, max_idle_ns: 440795240034 ns
+Dec 10 09:52:24 localhost kernel: clocksource: Switched to clocksource tsc
+Dec 10 09:52:24 localhost kernel: Key type blacklist registered
+Dec 10 09:52:24 localhost kernel: workingset: timestamp_bits=36 max_order=24 bucket_order=0
+Dec 10 09:52:24 localhost kernel: SGI XFS with ACLs, security attributes, quota, no debug enabled
+Dec 10 09:52:24 localhost kernel: integrity: Platform Keyring initialized
+Dec 10 09:52:24 localhost kernel: integrity: Machine keyring initialized
+Dec 10 09:52:24 localhost kernel: cryptd: max_cpu_qlen set to 1000
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_ALG protocol family
+Dec 10 09:52:24 localhost kernel: Block layer SCSI generic (bsg) driver version 0.4 loaded (major 248)
+Dec 10 09:52:24 localhost kernel: io scheduler mq-deadline registered
+Dec 10 09:52:24 localhost kernel: io scheduler kyber registered
+Dec 10 09:52:24 localhost kernel: io scheduler bfq registered
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=22 -> irq=47 (gsi=47)
+Dec 10 09:52:24 localhost kernel: xen:grant_table: Grant tables using version 1 layout
+Dec 10 09:52:24 localhost kernel: Grant table initialized
+Dec 10 09:52:24 localhost kernel: Cannot get hvm parameter CONSOLE_EVTCHN (18): -22!
+Dec 10 09:52:24 localhost kernel: Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+Dec 10 09:52:24 localhost kernel: 00:05: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+Dec 10 09:52:24 localhost kernel: xen_netfront: Initialising Xen virtual ethernet driver
+Dec 10 09:52:24 localhost kernel: nvme nvme0: pci function 0000:00:04.0
+Dec 10 09:52:24 localhost kernel: xen: --> pirq=23 -> irq=32 (gsi=32)
+Dec 10 09:52:24 localhost kernel: rtc_cmos PNP0B00:00: registered as rtc0
+Dec 10 09:52:24 localhost kernel: rtc_cmos PNP0B00:00: setting system clock to 2026-12-10T09:52:24 UTC (1796896344)
+Dec 10 09:52:24 localhost kernel: rtc_cmos PNP0B00:00: alarms up to one day, 114 bytes nvram, hpet irqs
+Dec 10 09:52:24 localhost kernel: intel_pstate: Intel P-state driver initializing
+Dec 10 09:52:24 localhost kernel: hid: raw HID events driver (C) Jiri Kosina
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_INET6 protocol family
+Dec 10 09:52:24 localhost kernel: blkfront: xvda: barrier or flush: disabled; persistent grants: enabled; indirect descriptors: enabled; bounce buffer: enabled
+Dec 10 09:52:24 localhost kernel: Segment Routing with IPv6
+Dec 10 09:52:24 localhost kernel: In-situ OAM (IOAM) with IPv6
+Dec 10 09:52:24 localhost kernel: NET: Registered PF_PACKET protocol family
+Dec 10 09:52:24 localhost kernel: Loading compiled-in X.509 certificates
+Dec 10 09:52:24 localhost kernel: nvme nvme0: 15/0/0 default/read/poll queues
+Dec 10 09:52:24 localhost kernel: GPT:Primary header thinks Alt. header is not at the end of the disk.
+Dec 10 09:52:24 localhost kernel: GPT:16777215 != 62914559
+Dec 10 09:52:24 localhost kernel: GPT:Alternate GPT header not at the end of the disk.
+Dec 10 09:52:24 localhost kernel: GPT:16777215 != 62914559
+Dec 10 09:52:24 localhost kernel: GPT: Use GNU Parted to correct GPT errors.
+Dec 10 09:52:24 localhost kernel:  xvda: xvda1 xvda127 xvda128
+Dec 10 09:52:24 localhost kernel: Loaded X.509 cert 'Amazon.com: Amazon Linux Kernel Signing Key: bd0e511a872a7b71d7eddf9e2b5458f4cbaa58dd'
+Dec 10 09:52:24 localhost kernel: FIPS 140: run_initcalls finished
+Dec 10 09:52:24 localhost kernel: IPI shorthand broadcast: enabled
+Dec 10 09:52:24 localhost kernel: sched_clock: Marking stable (473253962, 4411173)->(497952118, -20286983)
+Dec 10 09:52:24 localhost kernel: registered taskstats version 1
+Dec 10 09:52:24 localhost kernel: FIPS140 BTF registration completed
+Dec 10 09:52:24 localhost kernel: Demotion targets for Node 0: null
+Dec 10 09:52:24 localhost kernel: Key type .fscrypt registered
+Dec 10 09:52:24 localhost kernel: Key type fscrypt-provisioning registered
+Dec 10 09:52:24 localhost kernel: ima: No TPM chip found, activating TPM-bypass!
+Dec 10 09:52:24 localhost kernel: ima: Allocated hash algorithm: sha256
+Dec 10 09:52:24 localhost kernel: ima: No architecture policies found
+Dec 10 09:52:24 localhost kernel: Freeing initrd memory: 20944K
+Dec 10 09:52:24 localhost kernel: clk: Disabling unused clocks
+Dec 10 09:52:24 localhost kernel: Freeing unused decrypted memory: 2028K
+Dec 10 09:52:24 localhost kernel: Freeing unused kernel image (initmem) memory: 3964K
+Dec 10 09:52:24 localhost kernel: Write protecting the kernel read-only data: 30720k
+Dec 10 09:52:24 localhost kernel: Freeing unused kernel image (text/rodata gap) memory: 1400K
+Dec 10 09:52:24 localhost kernel: Freeing unused kernel image (rodata/data gap) memory: 2744K
+Dec 10 09:52:24 localhost kernel: Run /init as init process
+Dec 10 09:52:24 localhost kernel:   with arguments:
+Dec 10 09:52:24 localhost kernel:     /init
+Dec 10 09:52:24 localhost kernel:   with environment:
+Dec 10 09:52:24 localhost kernel:     HOME=/
+Dec 10 09:52:24 localhost kernel:     TERM=linux
+Dec 10 09:52:24 localhost systemd[1]: systemd 252.23-15.amzn2023 running in system mode (+PAM +AUDIT +SELINUX -APPARMOR +IMA +SMACK +SECCOMP -GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN -IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 -BZIP2 -LZ4 +XZ +ZLIB -ZSTD +BPF_FRAMEWORK +XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+Dec 10 09:52:24 localhost systemd[1]: Detected virtualization xen.
+Dec 10 09:52:24 localhost systemd[1]: Detected architecture x86-64.
+Dec 10 09:52:24 localhost systemd[1]: Running in initrd.
+Dec 10 09:52:24 localhost systemd[1]: No hostname configured, using default hostname.
+Dec 10 09:52:24 localhost systemd[1]: Hostname set to <localhost>.
+Dec 10 09:52:24 localhost systemd[1]: Initializing machine ID from VM UUID.
+Dec 10 09:52:24 localhost systemd[1]: Queued start job for default target initrd.target.
+Dec 10 09:52:24 localhost systemd[1]: Started systemd-ask-password-console.path - Dispatch Password Requests to Console Directory Watch.
+Dec 10 09:52:24 localhost systemd[1]: Expecting device dev-disk-by\x2duuid-c4cac9c1\x2dce9a\x2d4453\x2d9a55\x2d66cfa26dbced.device - /dev/disk/by-uuid/c4cac9c1-ce9a-4453-9a55-66cfa26dbced...
+Dec 10 09:52:24 localhost systemd[1]: Reached target initrd-usr-fs.target - Initrd /usr File System.
+Dec 10 09:52:24 localhost systemd[1]: Reached target local-fs.target - Local File Systems.
+Dec 10 09:52:24 localhost systemd[1]: Reached target paths.target - Path Units.
+Dec 10 09:52:24 localhost systemd[1]: Reached target slices.target - Slice Units.
+Dec 10 09:52:24 localhost systemd[1]: Reached target swap.target - Swaps.
+Dec 10 09:52:24 localhost systemd[1]: Reached target timers.target - Timer Units.
+Dec 10 09:52:24 localhost systemd[1]: Listening on systemd-journald-audit.socket - Journal Audit Socket.
+Dec 10 09:52:24 localhost systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+Dec 10 09:52:24 localhost systemd[1]: Listening on systemd-journald.socket - Journal Socket.
+Dec 10 09:52:24 localhost systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+Dec 10 09:52:24 localhost systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+Dec 10 09:52:24 localhost systemd[1]: Reached target sockets.target - Socket Units.
+Dec 10 09:52:24 localhost systemd[1]: kmod-static-nodes.service - Create List of Static Device Nodes was skipped because of an unmet condition check (ConditionFileNotEmpty=/lib/modules/6.18.62-127.181.amzn2023.x86_64/modules.devname).
+Dec 10 09:52:24 localhost systemd[1]: Starting systemd-journald.service - Journal Service...
+Dec 10 09:52:24 localhost systemd[1]: systemd-modules-load.service - Load Kernel Modules was skipped because no trigger condition checks were met.
+Dec 10 09:52:24 localhost systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+Dec 10 09:52:24 localhost systemd[1]: Starting systemd-sysusers.service - Create System Users...
+Dec 10 09:52:24 localhost systemd[1]: Starting systemd-vconsole-setup.service - Setup Virtual Console...
+Dec 10 09:52:24 localhost systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+Dec 10 09:52:24 localhost systemd[1]: Finished systemd-sysusers.service - Create System Users.
+Dec 10 09:52:24 localhost systemd[1]: Starting systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev...
+Dec 10 09:52:24 localhost systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.680:2): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=systemd-tmpfiles-setup-dev comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:24 localhost systemd[1]: Started systemd-journald.service - Journal Service.
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.690:3): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=systemd-journald comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.690:4): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=systemd-tmpfiles-setup comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.710:5): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=systemd-vconsole-setup comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.760:6): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=dracut-cmdline comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:24 localhost kernel: audit: type=1334 audit(1796896344.760:7): prog-id=6 op=LOAD
+Dec 10 09:52:24 localhost kernel: audit: type=1334 audit(1796896344.760:8): prog-id=7 op=LOAD
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.780:9): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=systemd-udevd comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:24 localhost kernel: audit: type=1130 audit(1796896344.790:10): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=kernel msg='unit=dracut-pre-trigger comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+Dec 10 09:52:25 localhost kernel: XFS (xvda1): Mounting V5 Filesystem c4cac9c1-ce9a-4453-9a55-66cfa26dbced
+Dec 10 09:52:25 localhost kernel: XFS (xvda1): Ending clean mount
+Dec 10 09:52:26 localhost systemd-journald[699]: Received SIGTERM from PID 1 (systemd).
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission firmware_load in class system not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission kexec_image_load in class system not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission kexec_initramfs_load in class system not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission policy_load in class system not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission x509_certificate_load in class system not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class file not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class dir not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class lnk_file not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class chr_file not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class blk_file not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class sock_file not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class fifo_file not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission nlmsg in class netlink_route_socket not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission nlmsg in class netlink_tcpdiag_socket not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission nlmsg in class netlink_xfrm_socket not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission nlmsg in class netlink_audit_socket not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission watch_mountns in class anon_inode not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Permission allowed in class io_uring not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux:  Class user_namespace not defined in policy.
+Dec 10 09:52:26 localhost kernel: SELinux: the above unknown classes and permissions will be allowed
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability network_peer_controls=1
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability open_perms=1
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability extended_socket_class=1
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability always_check_network=0
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability cgroup_seclabel=1
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability nnp_nosuid_transition=1
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability genfs_seclabel_symlinks=1
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability ioctl_skip_cloexec=0
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability userspace_initial_context=0
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability netlink_xperm=0
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability netif_wildcard=0
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability genfs_seclabel_wildcard=0
+Dec 10 09:52:26 localhost kernel: SELinux:  policy capability functionfs_seclabel=0
+Dec 10 09:52:26 localhost systemd[1]: Successfully loaded SELinux policy in 135.163ms.
+Dec 10 09:52:26 localhost systemd[1]: Relabelled /dev, /dev/shm, /run, /sys/fs/cgroup in 17.741ms.
+Dec 10 09:52:26 localhost systemd[1]: systemd 252.23-15.amzn2023 running in system mode (+PAM +AUDIT +SELINUX -APPARMOR +IMA +SMACK +SECCOMP -GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN -IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 -BZIP2 -LZ4 +XZ +ZLIB -ZSTD +BPF_FRAMEWORK +XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+Dec 10 09:52:26 localhost systemd[1]: Detected virtualization xen.
+Dec 10 09:52:26 localhost systemd[1]: Detected architecture x86-64.
+Dec 10 09:52:26 localhost systemd[1]: Initializing machine ID from VM UUID.
+Dec 10 09:52:26 localhost systemd[1]: Installed transient /etc/machine-id file.
+Dec 10 09:52:26 localhost systemd[1]: bpf-lsm: LSM BPF program attached
+Dec 10 09:52:26 localhost zram_generator::config[1995]: zram0: system has too much memory (61278MB), limit is 800MB, ignoring.
+Dec 10 09:52:26 localhost systemd[1]: /usr/lib/systemd/system/acpid.socket:6: ListenStream= references a path below legacy directory /var/run/, updating /var/run/acpid.socket → /run/acpid.socket; please update the unit file accordingly.
+Dec 10 09:52:26 localhost systemd[1]: initrd-switch-root.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Stopped initrd-switch-root.service - Switch Root.
+Dec 10 09:52:26 localhost systemd[1]: systemd-journald.service: Scheduled restart job, restart counter is at 1.
+Dec 10 09:52:26 localhost systemd[1]: Created slice system-getty.slice - Slice /system/getty.
+Dec 10 09:52:26 localhost systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+Dec 10 09:52:26 localhost systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+Dec 10 09:52:26 localhost systemd[1]: Created slice system-sshd\x2dkeygen.slice - Slice /system/sshd-keygen.
+Dec 10 09:52:26 localhost systemd[1]: Created slice user.slice - User and Session Slice.
+Dec 10 09:52:26 localhost systemd[1]: Started systemd-ask-password-console.path - Dispatch Password Requests to Console Directory Watch.
+Dec 10 09:52:26 localhost systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+Dec 10 09:52:26 localhost systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+Dec 10 09:52:26 localhost systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+Dec 10 09:52:26 localhost systemd[1]: Reached target cryptsetup.target - Local Encrypted Volumes.
+Dec 10 09:52:26 localhost systemd[1]: Stopped target initrd-switch-root.target - Switch Root.
+Dec 10 09:52:26 localhost systemd[1]: Stopped target initrd-fs.target - Initrd File Systems.
+Dec 10 09:52:26 localhost systemd[1]: Stopped target initrd-root-fs.target - Initrd Root File System.
+Dec 10 09:52:26 localhost systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+Dec 10 09:52:26 localhost systemd[1]: Reached target paths.target - Path Units.
+Dec 10 09:52:26 localhost systemd[1]: Reached target slices.target - Slice Units.
+Dec 10 09:52:26 localhost systemd[1]: Reached target swap.target - Swaps.
+Dec 10 09:52:26 localhost systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+Dec 10 09:52:26 localhost systemd[1]: Listening on systemd-coredump.socket - Process Core Dump Socket.
+Dec 10 09:52:26 localhost systemd[1]: Listening on systemd-initctl.socket - initctl Compatibility Named Pipe.
+Dec 10 09:52:26 localhost systemd[1]: Listening on systemd-networkd.socket - Network Service Netlink Socket.
+Dec 10 09:52:26 localhost systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+Dec 10 09:52:26 localhost systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+Dec 10 09:52:26 localhost systemd[1]: Listening on systemd-userdbd.socket - User Database Manager Socket.
+Dec 10 09:52:26 localhost systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+Dec 10 09:52:26 localhost systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+Dec 10 09:52:26 localhost systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+Dec 10 09:52:26 localhost systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+Dec 10 09:52:26 localhost systemd[1]: Mounting tmp.mount - Temporary Directory /tmp...
+Dec 10 09:52:26 localhost systemd[1]: auth-rpcgss-module.service - Kernel Module supporting RPCSEC_GSS was skipped because of an unmet condition check (ConditionPathExists=/etc/krb5.keytab).
+Dec 10 09:52:26 localhost systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+Dec 10 09:52:26 localhost systemd[1]: Starting modprobe@configfs.service - Load Kernel Module configfs...
+Dec 10 09:52:26 localhost systemd[1]: Starting modprobe@dm_mod.service - Load Kernel Module dm_mod...
+Dec 10 09:52:26 localhost systemd[1]: Starting modprobe@drm.service - Load Kernel Module drm...
+Dec 10 09:52:26 localhost systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+Dec 10 09:52:26 localhost systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+Dec 10 09:52:26 localhost systemd[1]: Starting modprobe@loop.service - Load Kernel Module loop...
+Dec 10 09:52:26 localhost systemd[1]: Starting nfs-convert.service - Preprocess NFS configuration convertion...
+Dec 10 09:52:26 localhost systemd[1]: Starting systemd-fsck-root.service - File System Check on Root Device...
+Dec 10 09:52:26 localhost systemd[1]: Stopped systemd-journald.service - Journal Service.
+Dec 10 09:52:26 localhost systemd[1]: Starting systemd-journald.service - Journal Service...
+Dec 10 09:52:26 localhost systemd[1]: systemd-modules-load.service - Load Kernel Modules was skipped because no trigger condition checks were met.
+Dec 10 09:52:26 localhost systemd[1]: Starting systemd-network-generator.service - Generate network units from Kernel command line...
+Dec 10 09:52:26 localhost systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+Dec 10 09:52:26 localhost systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+Dec 10 09:52:26 localhost kernel: loop: module loaded
+Dec 10 09:52:26 localhost systemd[1]: Mounted dev-hugepages.mount - Huge Pages File System.
+Dec 10 09:52:26 localhost systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+Dec 10 09:52:26 localhost systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+Dec 10 09:52:26 localhost systemd[1]: Mounted sys-kernel-tracing.mount - Kernel Trace File System.
+Dec 10 09:52:26 localhost systemd[1]: Mounted tmp.mount - Temporary Directory /tmp.
+Dec 10 09:52:26 localhost systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+Dec 10 09:52:26 localhost systemd[1]: modprobe@configfs.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished modprobe@configfs.service - Load Kernel Module configfs.
+Dec 10 09:52:26 localhost systemd[1]: modprobe@drm.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished modprobe@drm.service - Load Kernel Module drm.
+Dec 10 09:52:26 localhost systemd[1]: modprobe@efi_pstore.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished modprobe@efi_pstore.service - Load Kernel Module efi_pstore.
+Dec 10 09:52:26 localhost systemd[1]: modprobe@loop.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished modprobe@loop.service - Load Kernel Module loop.
+Dec 10 09:52:26 localhost systemd[1]: nfs-convert.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished nfs-convert.service - Preprocess NFS configuration convertion.
+Dec 10 09:52:26 localhost systemd[1]: Finished systemd-network-generator.service - Generate network units from Kernel command line.
+Dec 10 09:52:26 localhost kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+Dec 10 09:52:26 localhost kernel: device-mapper: uevent: version 1.0.3
+Dec 10 09:52:26 localhost kernel: device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+Dec 10 09:52:26 localhost systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
+Dec 10 09:52:26 localhost kernel: fuse: init (API version 7.45)
+Dec 10 09:52:26 localhost systemd[1]: modprobe@dm_mod.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished modprobe@dm_mod.service - Load Kernel Module dm_mod.
+Dec 10 09:52:26 localhost systemd[1]: modprobe@fuse.service: Deactivated successfully.
+Dec 10 09:52:26 localhost systemd[1]: Finished modprobe@fuse.service - Load Kernel Module fuse.
+Dec 10 09:52:26 localhost systemd[1]: Mounted sys-kernel-config.mount - Kernel Configuration File System.
+Dec 10 09:52:26 localhost systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+Dec 10 09:52:26 localhost systemd[1]: systemd-repart.service - Repartition Root Disk was skipped because no trigger condition checks were met.
+Dec 10 09:52:26 localhost systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+Dec 10 09:52:26 localhost systemd[1]: Started systemd-journald.service - Journal Service.
+Dec 10 09:52:26 localhost systemd-journald[2017]: Received client request to flush runtime journal.
+Dec 10 09:52:26 localhost kernel: input: Power Button as /devices/platform/LNXPWRBN:00/input/input0
+Dec 10 09:52:26 localhost kernel: ACPI: button: Power Button [PWRF]
+Dec 10 09:52:26 localhost kernel: input: Sleep Button as /devices/platform/LNXSLPBN:00/input/input1
+Dec 10 09:52:26 localhost kernel: ACPI: button: Sleep Button [SLPF]
+Dec 10 09:52:26 localhost kernel: i8042: PNP: PS/2 Controller [PNP0303:PS2K,PNP0f13:PS2M] at 0x60,0x64 irq 1,12
+Dec 10 09:52:26 localhost kernel: i8042: Warning: Keylock active
+Dec 10 09:52:26 localhost kernel: serio: i8042 KBD port at 0x60,0x64 irq 1
+Dec 10 09:52:26 localhost kernel: serio: i8042 AUX port at 0x60,0x64 irq 12
+Dec 10 09:52:27 localhost kernel: RPC: Registered named UNIX socket transport module.
+Dec 10 09:52:27 localhost kernel: RPC: Registered udp transport module.
+Dec 10 09:52:27 localhost kernel: RPC: Registered tcp transport module.
+Dec 10 09:52:27 localhost kernel: RPC: Registered tcp-with-tls transport module.
+Dec 10 09:52:27 localhost kernel: RPC: Registered tcp NFSv4.1 backchannel transport module.
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0: Elastic Network Adapter (ENA) v2.17.4g
+Dec 10 09:52:27 localhost kernel: SCSI subsystem initialized
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0: ENA device version: 0.10
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0: ENA controller version: 0.0.1 implementation version 1
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0: Forcing large headers and decreasing maximum TX queue size to 512
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0: ENA Large LLQ is enabled
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0: Elastic Network Adapter (ENA) found at mem fbff8000, mac addr 02:ff:e1:f9:ac:45
+Dec 10 09:52:27 localhost kernel: libata version 3.00 loaded.
+Dec 10 09:52:27 localhost kernel: scsi host0: ata_piix
+Dec 10 09:52:27 localhost kernel: scsi host1: ata_piix
+Dec 10 09:52:27 localhost kernel: ata1: PATA max MWDMA2 cmd 0x1f0 ctl 0x3f6 bmdma 0xc000 irq 14 lpm-pol 0
+Dec 10 09:52:27 localhost kernel: ata2: PATA max MWDMA2 cmd 0x170 ctl 0x376 bmdma 0xc008 irq 15 lpm-pol 0
+Dec 10 09:52:27 localhost kernel: ena 0000:00:03.0 ens3: renamed from eth0
+Dec 10 09:52:27 localhost zram_generator::config[3483]: zram0: system has too much memory (61278MB), limit is 800MB, ignoring.
+Dec 10 09:52:36 ip-10-42-0-247.ec2.internal kernel: XFS (nvme0n1): Mounting V5 Filesystem b79e6637-9088-4d53-b42e-59c475af622b
+Dec 10 09:52:36 ip-10-42-0-247.ec2.internal kernel: XFS (nvme0n1): Ending clean mount
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission firmware_load in class system not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission kexec_image_load in class system not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission kexec_initramfs_load in class system not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission policy_load in class system not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission x509_certificate_load in class system not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class file not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class dir not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class lnk_file not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class chr_file not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class blk_file not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class sock_file not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class fifo_file not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission nlmsg in class netlink_route_socket not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission nlmsg in class netlink_tcpdiag_socket not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission nlmsg in class netlink_xfrm_socket not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission nlmsg in class netlink_audit_socket not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission watch_mountns in class anon_inode not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Permission allowed in class io_uring not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Class user_namespace not defined in policy.
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux: the above unknown classes and permissions will be allowed
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  Converting 326 SID table entries...
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability network_peer_controls=1
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability open_perms=1
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability extended_socket_class=1
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability always_check_network=0
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability cgroup_seclabel=1
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability nnp_nosuid_transition=1
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability genfs_seclabel_symlinks=1
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability ioctl_skip_cloexec=0
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability userspace_initial_context=0
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability netlink_xperm=0
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability netif_wildcard=0
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability genfs_seclabel_wildcard=0
+Dec 10 09:53:09 ip-10-42-0-247.ec2.internal kernel: SELinux:  policy capability functionfs_seclabel=0
+Dec 10 09:53:23 ip-10-42-0-247.ec2.internal zram_generator::config[4790]: zram0: system has too much memory (61278MB), limit is 800MB, ignoring.
+Dec 10 09:53:25 ip-10-42-0-247.ec2.internal zram_generator::config[7018]: zram0: system has too much memory (61278MB), limit is 800MB, ignoring.
+Dec 10 09:53:25 ip-10-42-0-247.ec2.internal kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+Dec 10 09:53:25 ip-10-42-0-247.ec2.internal kernel: Bridge firewalling registered
+Dec 10 09:53:25 ip-10-42-0-247.ec2.internal kernel: Initializing XFRM netlink socket
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered blocking state
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered disabled state
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: vethcc7aa8b: entered allmulticast mode
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: vethcc7aa8b: entered promiscuous mode
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: eth0: renamed from vethb45037c
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered blocking state
+Dec 10 10:40:51 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered forwarding state
+Dec 10 15:39:15 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered disabled state
+Dec 10 15:39:15 ip-10-42-0-247.ec2.internal kernel: vethb45037c: renamed from eth0
+Dec 10 15:39:15 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered disabled state
+Dec 10 15:39:15 ip-10-42-0-247.ec2.internal kernel: vethcc7aa8b (unregistering): left allmulticast mode
+Dec 10 15:39:15 ip-10-42-0-247.ec2.internal kernel: vethcc7aa8b (unregistering): left promiscuous mode
+Dec 10 15:39:15 ip-10-42-0-247.ec2.internal kernel: docker0: port 1(vethcc7aa8b) entered disabled state

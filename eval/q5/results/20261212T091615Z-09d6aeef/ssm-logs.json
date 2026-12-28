@@ -1,0 +1,1 @@
+{"commands": ["docker logs q5-polaris > /mnt/nvme/q5/service/polaris.log 2>&1 || true", "docker logs q5-counters > /mnt/nvme/q5/service/counters.log 2>&1 || true", "aws s3 sync --region us-east-1 --only-show-errors /mnt/nvme/q5/service s3://metalake-eval-<account>-results/q5/20261212T091615Z-09d6aeef/service"], "executionTimeout": ["600"]}

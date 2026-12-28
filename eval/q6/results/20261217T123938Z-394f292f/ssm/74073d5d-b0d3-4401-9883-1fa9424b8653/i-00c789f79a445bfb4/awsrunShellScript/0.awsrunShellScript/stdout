@@ -1,0 +1,34 @@
+[12:54:27] session 20261217T123938Z-394f292f, commit 394f292f87abdd976f52ada707fbf595e6ade4f4, pilot options: --sizes 1000,100000 --layouts flat --runs 3 --warmup 2 then --sizes 1000,100000 --layouts flat --runs 3 --warmup 2 --systems D,I --listing-tasks 8 --shuffle-partitions 8 then --sizes 1000,100000 --layouts flat --runs 3 --warmup 2 --systems I --shuffle-partitions 8 --prefix-listing flat
+[12:54:27] harness image, archive sha256 6465d77548239e15e421b0e190c73c4033a19ea3b71989d16ddef8ccfc495e98
+[12:54:56] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+off
+NOTICE:  role "q6probe" does not exist, skipping
+[12:55:15] runner: --sizes 1000,100000 --layouts flat --runs 3 --warmup 2
+seed Cell(system='M', layout='flat', files=1000): ok
+seed Cell(system='D', layout='flat', files=1000): ok
+seed Cell(system='I', layout='flat', files=1000): ok
+seed Cell(system='M', layout='flat', files=100000): ok
+seed Cell(system='D', layout='flat', files=100000): ok
+seed Cell(system='I', layout='flat', files=100000): ok
+block Cell(system='M', layout='flat', files=100000): complete
+block Cell(system='I', layout='flat', files=100000): complete
+block Cell(system='D', layout='flat', files=1000): complete
+block Cell(system='I', layout='flat', files=1000): complete
+block Cell(system='D', layout='flat', files=100000): complete
+block Cell(system='M', layout='flat', files=1000): complete
+[13:08:32] analysis
+[13:08:33] runner-2: --seeded --sizes 1000,100000 --layouts flat --runs 3 --warmup 2 --systems D,I --listing-tasks 8 --shuffle-partitions 8
+block Cell(system='I', layout='flat', files=100000): complete
+block Cell(system='I', layout='flat', files=1000): complete
+block Cell(system='D', layout='flat', files=100000): complete
+block Cell(system='D', layout='flat', files=1000): complete
+[13:14:56] analysis-2
+[13:14:57] runner-3: --seeded --sizes 1000,100000 --layouts flat --runs 3 --warmup 2 --systems I --shuffle-partitions 8 --prefix-listing flat
+block Cell(system='I', layout='flat', files=100000): complete
+block Cell(system='I', layout='flat', files=1000): complete
+[13:17:21] analysis-3
+[13:17:22] ended: s3://metalake-eval-<account>-results/q6/20261217T123938Z-394f292f
+[13:17:22] session exits with status 0

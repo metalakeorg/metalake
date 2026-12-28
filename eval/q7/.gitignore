@@ -1,0 +1,2 @@
+results/*/image/*.tar.gz
+results/*/runs/**/*.arrow

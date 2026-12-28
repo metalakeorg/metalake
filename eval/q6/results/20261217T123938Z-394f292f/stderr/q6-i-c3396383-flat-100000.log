@@ -1,0 +1,20 @@
+WARNING: Using incubator modules: jdk.incubator.vector
+13:08:36 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+13:08:58 WARN TaskSetManager: Stage 6 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:08:59 WARN TaskSetManager: Stage 7 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:08:59 WARN TaskSetManager: Stage 10 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:16 WARN TaskSetManager: Stage 17 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:17 WARN TaskSetManager: Stage 18 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:17 WARN TaskSetManager: Stage 21 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:33 WARN TaskSetManager: Stage 28 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:33 WARN TaskSetManager: Stage 29 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:33 WARN TaskSetManager: Stage 32 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:49 WARN TaskSetManager: Stage 39 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:50 WARN TaskSetManager: Stage 40 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:09:50 WARN TaskSetManager: Stage 43 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:10:05 WARN TaskSetManager: Stage 50 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:10:06 WARN TaskSetManager: Stage 51 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
+13:10:06 WARN TaskSetManager: Stage 54 contains a task of very large size (10071 KiB). The maximum recommended task size is 1000 KiB.
