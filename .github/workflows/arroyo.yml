@@ -1,0 +1,55 @@
+name: arroyo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arroyo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  metalake-arroyo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: crates/metalake-arroyo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: protoc, as Arroyo's CI installs it
+        run: |
+          wget -q https://github.com/protocolbuffers/protobuf/releases/download/v21.8/protoc-21.8-linux-x86_64.zip
+          unzip -q protoc-21.8-linux-x86_64.zip -d /tmp/protoc
+          sudo mv /tmp/protoc/bin/protoc /usr/local/bin
+      - name: The toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/metalake-arroyo -> target
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Its patches are Arroyo's at its rev
+        run: bash ../../ci/arroyo-patch.sh
+      - name: Its lock holds Arrow at 58.4
+        run: bash ../../ci/arroyo-lock.sh --check
+      - name: Format
+        run: cargo fmt --check
+      - name: Lints
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: A Postgres for the source's tests, as sql/test.sh starts one
+        run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust \
+            postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1 \
+            -c track_commit_timestamp=on -c fsync=off
+          until docker exec pg pg_isready -q -U postgres; do sleep 1; done
+      - name: Tests
+        env:
+          DATABASE_URL: host=localhost user=postgres dbname=postgres
+        run: cargo test --locked

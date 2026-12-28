@@ -1,0 +1,76 @@
+use datafusion::error::Result;
+use metalake_errors::InvalidEngineUrl;
+use metalake_errors_transport::{codec::datafusion::tunnel, report::Report};
+
+pub(crate) const DEFAULT_PORT: u16 = 50050;
+
+pub(crate) fn host_port(url: &str) -> Result<(String, u16)> {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split('/').next().unwrap_or(rest);
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(inside) => {
+            let (address, after) = inside.split_once(']').ok_or_else(|| {
+                tunnel(Report::new(
+                    InvalidEngineUrl::new("ballista").url(url).part("host").malformed(),
+                ))
+            })?;
+            let port = match after {
+                "" => None,
+                after => Some(after.strip_prefix(':').ok_or_else(|| {
+                    tunnel(Report::new(
+                        InvalidEngineUrl::new("ballista").url(url).part("host").malformed(),
+                    ))
+                })?),
+            };
+            (format!("[{address}]"), port)
+        }
+        None => match authority.rsplit_once(':') {
+            Some((host, port)) => (host.to_string(), Some(port)),
+            None => (authority.to_string(), None),
+        },
+    };
+    if host.is_empty() || host == "[]" {
+        return Err(tunnel(Report::new(
+            InvalidEngineUrl::new("ballista").url(url).missing_host(),
+        )));
+    }
+    let port = match port {
+        Some(port) => port.parse().map_err(|e| {
+            tunnel(Report::new(
+                InvalidEngineUrl::new("ballista")
+                    .url(url)
+                    .part("port")
+                    .value(port)
+                    .cause(metalake_errors::Cause::of(e))
+                    .malformed(),
+            ))
+        })?,
+        None => DEFAULT_PORT,
+    };
+    Ok((host, port))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts_ports_and_brackets() {
+        let at = |url| host_port(url).unwrap();
+        assert_eq!(at("df://scheduler:50060"), ("scheduler".into(), 50060));
+        assert_eq!(at("df://scheduler"), ("scheduler".into(), DEFAULT_PORT));
+        assert_eq!(at("10.0.0.5:7000"), ("10.0.0.5".into(), 7000));
+        assert_eq!(at("df://[::1]"), ("[::1]".into(), DEFAULT_PORT));
+        assert_eq!(at("df://[::1]:7000"), ("[::1]".into(), 7000));
+        assert_eq!(at("df://[fd00::5]:7000/x"), ("[fd00::5]".into(), 7000));
+        for wrong in [
+            "df://scheduler:port",
+            "df://[::1",
+            "df://[::1]x",
+            "df://:7000",
+            "df://[]",
+        ] {
+            assert!(host_port(wrong).is_err(), "{wrong}");
+        }
+    }
+}

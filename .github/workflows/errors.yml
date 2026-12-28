@@ -1,0 +1,80 @@
+name: errors
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/metalake-errors/**
+      - crates/metalake-errors-gen/**
+      - crates/metalake-errors-transport/**
+      - crates/metalake-py/python/metalake/_conditions.py
+      - .github/workflows/errors.yml
+  pull_request:
+    paths:
+      - crates/metalake-errors/**
+      - crates/metalake-errors-gen/**
+      - crates/metalake-errors-transport/**
+      - crates/metalake-py/python/metalake/_conditions.py
+      - .github/workflows/errors.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: errors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  errors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Tests generated from conditions.toml
+        run: |
+          python crates/metalake-errors/tests/vectores.py
+          cargo fmt -p metalake-errors
+          git diff --exit-code crates/metalake-errors/tests
+      - name: Transport outputs from transport.toml
+        run: |
+          T=crates/metalake-errors-transport
+          cargo run -q -p metalake-errors-gen -- transport --check \
+            --conditions crates/metalake-errors/conditions.toml --vocabulary crates/metalake-errors/vocabulary.toml \
+            --concepts crates/metalake-errors/concepts.toml --transport $T/transport.toml --glossary $T/glossary.toml \
+            --python crates/metalake-py/python/metalake/_conditions.py --ts $T/generated/conditions.ts --sql $T/generated/raise.sql \
+            --vectors $T/vectores.json
+      - name: Format
+        run: cargo fmt -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport --check
+      - name: Clippy
+        run: >-
+          cargo clippy -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport
+          --features metalake-errors-transport/python-embed,metalake-errors-transport/parquet --all-targets -- -D warnings
+      - name: Tests
+        run: >-
+          cargo test -p metalake-errors-gen -p metalake-errors -p metalake-errors-transport
+          --features metalake-errors-transport/python-embed,metalake-errors-transport/parquet
+      - name: Transport in Python, TypeScript and SQL
+        run: |
+          E=crates/metalake-errors-transport/ejemplares
+          python $E/python/test_errors.py
+          python $E/python/test_vectors.py
+          node $E/ts/test.ts
+          python $E/sql/probar.py
+          python $E/sql/probar_vectores.py crates/metalake-errors-transport/generated/raise.sql
+          python $E/sql/probar_todas.py crates/metalake-errors-transport/generated/raise.sql $E/sql/render.sql \
+            crates/metalake-errors/conditions.toml
+      - name: Documentation
+        run: cargo doc --no-deps -p metalake-errors -p metalake-errors-gen -p metalake-errors-transport
+        env:
+          RUSTDOCFLAGS: -D warnings

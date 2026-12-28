@@ -1,0 +1,1726 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MetaLake UI",
+    "description": "The API of `metalake ui` (ADR 0007 §4.1)",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    },
+    "version": "1"
+  },
+  "paths": {
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "The lake's marks as it changes, as server-sent events: a `mark` now, then one each time the lake's differs, for as\nlong as the request is open. A `fault` ends them; the frontend asks again.",
+        "operationId": "events",
+        "responses": {
+          "200": {
+            "description": "Events `mark`, and a last `fault` if one comes",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mark"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be watched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notebook": {
+      "get": {
+        "tags": [
+          "notebook"
+        ],
+        "summary": "Whether this `metalake` can give a Notebook: a Python, and JupyterLab in it; and the line that installs it. Looked\nat each time, so that an install while the UI runs is seen.",
+        "operationId": "notebook_state",
+        "responses": {
+          "200": {
+            "description": "What the Notebook can do here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notebook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notebook/start": {
+      "post": {
+        "tags": [
+          "notebook"
+        ],
+        "summary": "Starts the UI's JupyterLab, unless it runs already, and answers once it serves; what the Notebook can do then.",
+        "operationId": "notebook_start",
+        "responses": {
+          "200": {
+            "description": "JupyterLab serves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notebook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "From another origin than the UI's own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JupyterLab did not start, with why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Every branch and tag.",
+        "operationId": "refs",
+        "responses": {
+          "200": {
+            "description": "Every branch and tag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ref"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs/{ref}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "A ref: what it is, what it holds, and its schemas, each with what it holds.",
+        "operationId": "ref_details",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "description": "The branch or tag, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs/{ref}/commits": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "A ref's commits, the latest first.",
+        "operationId": "commits",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "description": "The branch or tag, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many, the latest first: 50 when absent, 1,000 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its commits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Commit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A limit out of bounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs/{ref}/schemas/{schema}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "A schema of a ref, by its levels: its properties, and its tables, each with what it holds.",
+        "operationId": "schema_details",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "description": "The branch or tag, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schema",
+            "in": "path",
+            "description": "The schema, its levels joined by U+001F, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The schema",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref or schema",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs/{ref}/tables": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "The tables a ref sees at its head.",
+        "operationId": "tables",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "description": "The branch or tag, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its tables",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Table"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs/{ref}/tables/{schema}/{table}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "A table of a ref: its columns, its layout, how much it holds, and its Iceberg metadata.",
+        "operationId": "table_details",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "description": "The branch or tag, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schema",
+            "in": "path",
+            "description": "The table's schema, its levels joined by U+001F, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "table",
+            "in": "path",
+            "description": "The table's name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref or table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refs/{ref}/tables/{schema}/{table}/snapshots": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "A table's snapshots on a ref, the latest first.",
+        "operationId": "snapshots",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "description": "The branch or tag, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schema",
+            "in": "path",
+            "description": "The table's schema, its levels joined by U+001F, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "table",
+            "in": "path",
+            "description": "The table's name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many, the latest first: 50 when absent, 1,000 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its snapshots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Snapshot"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A limit out of bounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such ref or table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql": {
+      "post": {
+        "tags": [
+          "sql"
+        ],
+        "summary": "Runs statements on the lake, as `metalake sql` and Python's `lake.sql` do, through the same session: a read at the\npoint it is run, a write committed. The rows of the last statement come as an Arrow IPC stream, so that each value\nkeeps its type, and at most as many as asked: a statement that answered more says so. A request the browser drops\ndrops the statement, which stops reading.",
+        "operationId": "sql",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Statement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The first rows of the last statement",
+            "headers": {
+              "metalake-rows": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "How many rows it holds"
+              },
+              "metalake-truncated": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "Whether the statement answered more"
+              }
+            },
+            "content": {
+              "application/vnd.apache.arrow.stream": {}
+            }
+          },
+          "400": {
+            "description": "A statement that is wrong, or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "From another origin than the UI's own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A write that conflicts with another; nothing changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The statement failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql/run": {
+      "post": {
+        "tags": [
+          "sql"
+        ],
+        "summary": "Runs a text's statements on one session, as a SQL editor does, and answers each as it ends: one line of NDJSON per\nstatement, in order, as soon as it is known. A read's first rows come as Arrow IPC in base64, at most as many as\nasked. The first statement that fails is the last that runs; each after it is answered as skipped. A text that\ncannot be split into statements fails as a whole, before any runs. A request the browser drops stops the run.",
+        "operationId": "sql_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Statement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One line per statement, as each ends",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No statement, or a text that cannot be split",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "From another origin than the UI's own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "tags": [
+          "lake"
+        ],
+        "summary": "What the lake is: its catalog, its warehouse, its versions and its refs.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "description": "What the lake is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The lake could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The connection to its Postgres was lost",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "tags": [
+          "api"
+        ],
+        "summary": "The API's version.",
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "description": "The API's version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Without the run's token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Column": {
+        "type": "object",
+        "description": "A column of a table, nested ones included.",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "required"
+        ],
+        "properties": {
+          "default": {
+            "description": "What a write that does not name it gives it."
+          },
+          "doc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The column it is a field of, for a nested one."
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type, as Iceberg writes it."
+          }
+        }
+      },
+      "Commit": {
+        "type": "object",
+        "description": "A commit of a ref.",
+        "required": [
+          "seq",
+          "operation"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "description": "What it did: `append`, `update`, `merge`, `branch`…"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "IcebergState": {
+        "type": "object",
+        "description": "Where a table's Iceberg metadata stands, for a table set to write it on commit.",
+        "required": [
+          "behind"
+        ],
+        "properties": {
+          "behind": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its commits that metadata does not serve yet."
+          },
+          "head": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The table's latest snapshot on the ref."
+          },
+          "metadata": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The latest metadata file."
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the first of those was committed."
+          },
+          "written": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The sequence its latest metadata file serves."
+          }
+        }
+      },
+      "Mark": {
+        "type": "object",
+        "description": "The lake's state, as far as telling that it changed needs: when either moves, what is shown of it is read again.",
+        "required": [
+          "seq",
+          "recent",
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many refs were deleted."
+          },
+          "recent": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many commits it has among its latest sequences: one that lands after a later one moves it."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its latest commit's sequence: a commit, a merge and a new ref each move it."
+          }
+        }
+      },
+      "Named": {
+        "type": "object",
+        "description": "A ref, by its name and its kind.",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`branch` or `tag`."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Notebook": {
+        "type": "object",
+        "description": "Whether this `metalake` can give a Notebook (ADR 0008).",
+        "required": [
+          "python",
+          "jupyterlab",
+          "running",
+          "install"
+        ],
+        "properties": {
+          "install": {
+            "type": "string",
+            "description": "The line that installs what the Notebook needs into that Python."
+          },
+          "jupyterlab": {
+            "type": "boolean",
+            "description": "Whether that Python imports JupyterLab and the kernel."
+          },
+          "open": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the page opens it while it runs: its path, with its token once."
+          },
+          "python": {
+            "type": "boolean",
+            "description": "Whether it runs in a Python: a `metalake` pip installed does, one built alone does not."
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether the UI's JupyterLab runs now."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "A failure as the API answers it: its condition's problem object (RFC 9457), which the transport's `ui-api`\ncodec writes. Described here for the spec alone: the body is the codec's.",
+        "required": [
+          "type",
+          "detail",
+          "instance",
+          "condition",
+          "params",
+          "sqlstate",
+          "kind",
+          "retry",
+          "class",
+          "frames",
+          "site",
+          "causes"
+        ],
+        "properties": {
+          "causes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "What caused it, as problems."
+          },
+          "class": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string",
+            "description": "The condition's name: `NAME` or `NAME.REASON`."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The condition's message."
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "What it went through, innermost first."
+          },
+          "instance": {
+            "type": "string",
+            "description": "This failure's own identifier."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`usage`, `conflict`, `failed` or `unknown`."
+          },
+          "params": {
+            "type": "object",
+            "description": "Its parameters, by name, in their wire form.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "retry": {
+            "type": "string",
+            "description": "Whether the same request may be made again: `never`, `call` or `backoff`."
+          },
+          "site": {
+            "type": "string",
+            "description": "Where it was raised."
+          },
+          "sqlstate": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "`urn:metalake:condition:` and the condition's name."
+          }
+        }
+      },
+      "Ref": {
+        "type": "object",
+        "description": "A branch or a tag.",
+        "required": [
+          "name",
+          "kind",
+          "created_seq",
+          "protected"
+        ],
+        "properties": {
+          "created_seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The sequence it was made at."
+          },
+          "fork_seq": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The sequence of its parent it was made at."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`branch` or `tag`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ref it was made from, if any: `main` has none."
+          },
+          "protected": {
+            "type": "boolean",
+            "description": "Whether it may be deleted."
+          }
+        }
+      },
+      "RefDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Ref"
+          },
+          {
+            "type": "object",
+            "required": [
+              "size",
+              "schemas"
+            ],
+            "properties": {
+              "schemas": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SchemaSummary"
+                }
+              },
+              "size": {
+                "$ref": "#/components/schemas/Size"
+              },
+              "warehouse": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Where the lake's files are."
+              }
+            }
+          }
+        ],
+        "description": "A ref, what it holds, and its schemas, as the Catalog's view of it shows them."
+      },
+      "SchemaDetails": {
+        "type": "object",
+        "description": "A schema, its properties, and its tables.",
+        "required": [
+          "namespace",
+          "properties",
+          "size",
+          "tables"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TableSummary"
+            }
+          }
+        }
+      },
+      "SchemaSummary": {
+        "type": "object",
+        "description": "A schema, by its levels, and what it holds. A level may hold a dot: a path names a schema by its levels joined by\nU+001F, as Iceberg's REST catalog does.",
+        "required": [
+          "namespace",
+          "size"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size"
+          }
+        }
+      },
+      "Size": {
+        "type": "object",
+        "description": "How much something holds: its tables, their rows, and their bytes.",
+        "required": [
+          "tables",
+          "rows",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tables": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Snapshot": {
+        "type": "object",
+        "description": "A snapshot of a table on a ref: the table as a commit left it.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "committed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "Statement": {
+        "type": "object",
+        "description": "What to run: a text of statements, in order, each committed before the next, as `metalake sql` runs one.",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The branch every name reads and writes on, which no name says (I7): `demo.t` is `workspace.demo.t` on it. By\ndefault, `main`."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many rows of the last statement to answer, at most [`MOST`]; by default [`LIMIT`].",
+            "minimum": 0
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "description": "What the lake is, as `metalake status` says it.",
+        "required": [
+          "schema",
+          "format_version",
+          "writer_version",
+          "refs"
+        ],
+        "properties": {
+          "format_version": {
+            "type": "string"
+          },
+          "local": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The directory of the lake's own Postgres; absent for a lake on another."
+          },
+          "postgres": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The catalog's Postgres, without its password; absent for a lake with its own."
+          },
+          "protocol_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "description": "Every branch and tag."
+          },
+          "schema": {
+            "type": "string",
+            "description": "The catalog's schema in that Postgres."
+          },
+          "warehouse": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the lake's files are."
+          },
+          "writer_version": {
+            "type": "string"
+          }
+        }
+      },
+      "StepResult": {
+        "type": "object",
+        "description": "One statement of a run, as `POST /api/v1/sql/run` answers it: one line of its NDJSON.",
+        "required": [
+          "index",
+          "sql",
+          "state"
+        ],
+        "properties": {
+          "arrow": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The rows, as an Arrow IPC stream in base64: their schema, then their batches."
+          },
+          "engine": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The engine that runs it, when not the lake's own (`USING`): `duckdb`, or one the lake's file names."
+          },
+          "fault": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Problem",
+                "description": "Why it failed: its condition's problem."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "index": {
+            "type": "integer",
+            "description": "Its place in the text, from 0.",
+            "minimum": 0
+          },
+          "ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How long it took; none for one not run.",
+            "minimum": 0
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ref the run is on once it ran, which `USE BRANCH` moves; none for one not run."
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "A read's first rows: how many it holds.",
+            "minimum": 0
+          },
+          "sql": {
+            "type": "string",
+            "description": "The statement, as written."
+          },
+          "state": {
+            "$ref": "#/components/schemas/StepState"
+          },
+          "truncated": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the read answered more than it holds."
+          },
+          "written": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WrittenResult",
+                "description": "What a write did."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "StepState": {
+        "type": "string",
+        "description": "How a statement of a run ended: it ran, it failed, or it was not run, after one that failed.",
+        "enum": [
+          "ok",
+          "error",
+          "skipped"
+        ]
+      },
+      "Table": {
+        "type": "object",
+        "description": "A table of the catalog, by its namespace's parts and its name.",
+        "required": [
+          "namespace",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TableDetails": {
+        "type": "object",
+        "description": "A table: what it is, how it is laid out, how much it holds, and where its Iceberg metadata stands.",
+        "required": [
+          "namespace",
+          "name",
+          "id",
+          "location",
+          "columns",
+          "rows",
+          "bytes",
+          "files",
+          "inline_files",
+          "deleted_rows",
+          "cluster_key",
+          "properties"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cluster_key": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The columns whose statistics are indexed for pruning."
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            }
+          },
+          "deleted_rows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its files stored in the warehouse."
+          },
+          "iceberg": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IcebergState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "inline_files": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its files kept in the catalog itself, until they are flushed."
+          },
+          "location": {
+            "type": "string",
+            "description": "The prefix its files are written under."
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "partition": {
+            "description": "Its default partition spec, as Iceberg writes one."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its rows: those of its files, less those their deletion vectors delete."
+          },
+          "sort_order": {
+            "description": "Its default sort order, as Iceberg writes one."
+          }
+        }
+      },
+      "TableSummary": {
+        "type": "object",
+        "description": "A table of a schema: what it holds, and when it last changed.",
+        "required": [
+          "name",
+          "rows",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "changed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When its latest snapshot on the ref was committed."
+          },
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "description": "The API's version.",
+        "required": [
+          "api"
+        ],
+        "properties": {
+          "api": {
+            "type": "integer",
+            "format": "int32",
+            "description": "[`VERSION`]: a frontend built for another refuses this server.",
+            "minimum": 0
+          }
+        }
+      },
+      "WrittenResult": {
+        "type": "object",
+        "description": "What a write did: its commit, none when it changed nothing, and how many rows it wrote.",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "commit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "token": []
+    }
+  ]
+}

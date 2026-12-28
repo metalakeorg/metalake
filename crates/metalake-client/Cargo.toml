@@ -1,0 +1,54 @@
+[package]
+name = "metalake-client"
+version = "0.1.0"
+description = "What MetaLake's faces share: reaching a lake, and every verb as a call that answers values"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+metalake-errors.workspace = true
+metalake-errors-transport = { workspace = true, features = ["datafusion"] }
+metalake = { workspace = true, features = ["s3", "gcs", "azure", "hdfs"] }
+metalake-pg.workspace = true
+metalake-datafusion = { path = "../metalake-datafusion" }
+metalake-local = { path = "../metalake-local" }
+metalake-ballista = { path = "../metalake-ballista", optional = true }
+datafusion = { version = "55.2", default-features = false, features = [
+    "datetime_expressions",
+    "encoding_expressions",
+    "math_expressions",
+    "nested_expressions",
+    "regex_expressions",
+    "string_expressions",
+    "unicode_expressions",
+] }
+futures-util.workspace = true
+object_store = { workspace = true, features = ["http"] }
+serde.workspace = true
+sha2 = "0.11"
+serde_json = { workspace = true, features = ["raw_value"] }
+tokio = { workspace = true, features = ["time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
+base64 = "0.22"
+tonic = { version = "0.14", features = ["tls-ring", "tls-native-roots"] }
+tonic-prost = "0.14"
+prost = "0.14"
+prost-types = "0.14"
+uuid.workspace = true
+toml = "1"
+toml_edit = "0.25"
+url.workspace = true
+
+[features]
+distributed = ["dep:metalake-ballista"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[dev-dependencies]
+arrow-schema.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }

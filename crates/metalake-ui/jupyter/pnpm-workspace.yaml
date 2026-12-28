@@ -1,0 +1,8 @@
+minimumReleaseAge: 20160
+
+nodeLinker: hoisted
+
+allowBuilds:
+  "@fortawesome/fontawesome-free": false
+ignoredBuiltDependencies:
+  - "@fortawesome/fontawesome-free"

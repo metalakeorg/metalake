@@ -1,0 +1,103 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  built:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/wheels.yml/runs?branch=main&event=push&status=success&head_sha=$GITHUB_SHA" \
+            --jq '.workflow_runs[0].id // empty')
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "main's wheels of $GITHUB_SHA: ${run:-none; they are built here}"
+
+  wheels:
+    needs: built
+    if: needs.built.outputs.run == ''
+    uses: ./.github/workflows/wheels.yml
+    secrets: inherit
+
+  testpypi:
+    needs: [built, wheels]
+    if: always() && needs.built.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.wheels.result)
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+          run-id: ${{ needs.built.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: The five wheels, of this version
+        run: |
+          ls dist
+          test "$(ls dist/*.whl | wc -l)" = 5
+          ls dist/*.whl | grep -q -- "-${GITHUB_REF_NAME#v}-"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  from-testpypi:
+    needs: testpypi
+    if: always() && needs.testpypi.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The version, once TestPyPI's index lists it
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for _ in $(seq 40); do
+            if python -m pip download --quiet --no-deps --dest "$RUNNER_TEMP/listed" \
+                 --index-url https://test.pypi.org/simple/ "metalake==$version"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "TestPyPI does not list metalake $version after twenty minutes" && exit 1
+      - name: Install from TestPyPI and run what a person would
+        shell: bash
+        run: bash packaging/e2e.sh "metalake==${GITHUB_REF_NAME#v}" --index-url https://test.pypi.org/simple/
+
+  pypi:
+    needs: [built, from-testpypi]
+    if: always() && needs.from-testpypi.result == 'success'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+          run-id: ${{ needs.built.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: pypa/gh-action-pypi-publish@release/v1

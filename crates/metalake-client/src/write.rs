@@ -1,0 +1,361 @@
+use datafusion::arrow::array::{ArrayRef, RecordBatch};
+use datafusion::arrow::compute::{CastOptions, cast_with_options};
+use datafusion::arrow::datatypes::{DataType, Schema, SchemaRef, TimeUnit};
+use futures_util::{Stream, TryStreamExt};
+use metalake::{FileAdd, Outcome, Ref, Table, TableWriter, Transaction, WriteOptions};
+use serde::Serialize;
+
+use crate::merge::person;
+use crate::{Error, Lake, Result, Session};
+
+pub use metalake::TablePath;
+use metalake_errors::{
+    ArrowWriteFailed, Cause, ColumnNotFound, ColumnTypeMismatch, MissingRowKey, RowKeyViolation, WriteColumnsMismatch,
+};
+
+fn quoted(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+fn merge_text(table: &str, source: &str, schema: &Schema, on: &[String]) -> String {
+    let columns: Vec<String> = schema.fields().iter().map(|f| quoted(f.name())).collect();
+    let matching: Vec<String> = on.iter().map(|k| format!("t.{0} = s.{0}", quoted(k))).collect();
+    let assigned: Vec<String> = schema
+        .fields()
+        .iter()
+        .filter(|f| !on.contains(f.name()))
+        .map(|f| format!("{0} = s.{0}", quoted(f.name())))
+        .collect();
+    let values: Vec<String> = columns.iter().map(|c| format!("s.{c}")).collect();
+    let update = match assigned.is_empty() {
+        true => String::new(),
+        false => format!(" when matched then update set {}", assigned.join(", ")),
+    };
+    format!(
+        "merge into {table} t using {source} s on {}{update} when not matched then insert ({}) values ({})",
+        matching.join(" and "),
+        columns.join(", "),
+        values.join(", ")
+    )
+}
+
+#[derive(Debug, Default)]
+pub struct Details {
+    pub author: Option<String>,
+    pub message: Option<String>,
+    pub idempotent: Option<(String, i64)>,
+}
+
+impl Details {
+    pub(crate) fn asked(self) -> (Option<String>, Option<String>, Option<(String, i64)>) {
+        (person(self.author), self.message, self.idempotent)
+    }
+
+    fn on(self, mut transaction: Transaction) -> Transaction {
+        if let Some(author) = person(self.author) {
+            transaction = transaction.author(author);
+        }
+        if let Some(message) = self.message {
+            transaction = transaction.message(message);
+        }
+        if let Some((app, version)) = self.idempotent {
+            transaction = transaction.idempotent(app, version);
+        }
+        transaction
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Written {
+    pub commit: Option<i64>,
+    pub rows: u64,
+    pub applied: bool,
+    pub inserted: u64,
+    pub updated: u64,
+}
+
+impl Written {
+    pub(crate) fn of_statement(outcome: Option<Outcome>, rows: u64) -> Self {
+        match outcome {
+            Some(outcome) => Self::of(outcome, rows),
+            None => Self::nothing(),
+        }
+    }
+
+    fn nothing() -> Self {
+        Self {
+            commit: None,
+            rows: 0,
+            applied: false,
+            inserted: 0,
+            updated: 0,
+        }
+    }
+
+    pub(crate) fn merged(self, inserted: u64, updated: u64) -> Self {
+        Self {
+            inserted,
+            updated,
+            ..self
+        }
+    }
+
+    fn of(outcome: Outcome, rows: u64) -> Self {
+        match outcome {
+            Outcome::Committed(seq) => Self {
+                commit: Some(seq),
+                rows,
+                applied: true,
+                inserted: rows,
+                updated: 0,
+            },
+            Outcome::AlreadyApplied(seq) => Self {
+                commit: Some(seq),
+                ..Self::nothing()
+            },
+        }
+    }
+}
+
+fn allowed(from: &DataType, to: &DataType) -> bool {
+    use DataType::*;
+    fn fineness(unit: &TimeUnit) -> u8 {
+        match unit {
+            TimeUnit::Second => 0,
+            TimeUnit::Millisecond => 1,
+            TimeUnit::Microsecond => 2,
+            TimeUnit::Nanosecond => 3,
+        }
+    }
+    let int = |t: &DataType| t.is_integer();
+    match (from, to) {
+        (a, b) if a == b => true,
+        (Null, _) => true,
+        (Utf8View | LargeUtf8, Utf8) | (BinaryView | LargeBinary, Binary) => true,
+        (List(a) | LargeList(a), List(b)) => allowed(a.data_type(), b.data_type()),
+        (Struct(a), Struct(b)) => {
+            a.len() == b.len()
+                && b.iter().all(|f| {
+                    let found = a.iter().find(|g| g.name() == f.name());
+                    found.is_some_and(|g| allowed(g.data_type(), f.data_type()))
+                })
+        }
+        (a, b) if int(a) && int(b) => true,
+        (Float32, Float64) => true,
+        (Decimal128(_, a), Decimal128(_, b)) => a <= b,
+        (Timestamp(a, x), Timestamp(b, y)) => x.is_some() == y.is_some() && fineness(a) <= fineness(b),
+        _ => false,
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Adapter {
+    schema: SchemaRef,
+    columns: Vec<usize>,
+}
+
+impl Adapter {
+    pub(crate) fn new(given: &Schema, table: &SchemaRef) -> Result<Self> {
+        let names = |s: &Schema| s.fields().iter().map(|f| f.name().clone()).collect::<Vec<_>>();
+        let (have, want) = (names(given), names(table));
+        let missing: Vec<&String> = want.iter().filter(|n| !have.contains(n)).collect();
+        let extra: Vec<&String> = have.iter().filter(|n| !want.contains(n)).collect();
+        if !missing.is_empty() || !extra.is_empty() {
+            return Err(Error::new(WriteColumnsMismatch::new(
+                format!("{extra:?}"),
+                format!("{missing:?}"),
+            )));
+        }
+        let mut columns = Vec::with_capacity(want.len());
+        for field in table.fields() {
+            let (at, column) = given.column_with_name(field.name()).expect("no column is missing");
+            if !allowed(column.data_type(), field.data_type()) {
+                return Err(Error::new(ColumnTypeMismatch::new(
+                    field.name(),
+                    column.data_type().to_string().to_string(),
+                    field.data_type().to_string(),
+                )));
+            }
+            columns.push(at);
+        }
+        Ok(Self {
+            schema: table.clone(),
+            columns,
+        })
+    }
+
+    pub(crate) fn adapt(&self, batch: &RecordBatch) -> Result<RecordBatch> {
+        let strict = CastOptions {
+            safe: false,
+            ..CastOptions::default()
+        };
+        let columns = self
+            .schema
+            .fields()
+            .iter()
+            .zip(&self.columns)
+            .map(|(field, at)| {
+                let column = batch.column(*at);
+                cast_with_options(column, field.data_type(), &strict)
+                    .map_err(|e| Error::new(ArrowWriteFailed::new(Cause::of(e))))
+            })
+            .collect::<Result<Vec<ArrayRef>>>()?;
+        RecordBatch::try_new(self.schema.clone(), columns).map_err(|e| Error::new(ArrowWriteFailed::new(Cause::of(e))))
+    }
+}
+
+struct Staged {
+    on: Ref,
+    table: Table,
+    files: Vec<FileAdd>,
+    rows: u64,
+}
+
+impl Lake {
+    async fn stage<S>(&self, path: &TablePath, given: &Schema, mut batches: S) -> Result<Staged>
+    where
+        S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
+    {
+        let (on, table) = self.table(path).await?;
+        on.writable()?;
+        let adapter = Adapter::new(given, table.schema())?;
+        let mut writer = TableWriter::new(&self.catalog, &table, self.storage()?, WriteOptions::default())?;
+        let mut rows = 0;
+        while let Some(batch) = batches.try_next().await? {
+            if batch.num_rows() == 0 {
+                continue;
+            }
+            rows += batch.num_rows() as u64;
+            writer.write(&adapter.adapt(&batch)?).await?;
+        }
+        let files = writer.finish().await?;
+        Ok(Staged { on, table, files, rows })
+    }
+
+    pub async fn append<S>(&self, path: &TablePath, given: &Schema, batches: S, details: Details) -> Result<Written>
+    where
+        S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
+    {
+        let staged = self.stage(path, given, batches).await?;
+        if staged.files.is_empty() {
+            return Ok(Written::nothing());
+        }
+        let transaction = staged.on.transaction().append(staged.files);
+        Ok(Written::of(details.on(transaction).commit().await?, staged.rows))
+    }
+
+    pub async fn overwrite<S>(&self, path: &TablePath, given: &Schema, batches: S, details: Details) -> Result<Written>
+    where
+        S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
+    {
+        let staged = self.stage(path, given, batches).await?;
+        let transaction = staged.on.transaction().append(staged.files);
+        let transaction = transaction.replaces(&staged.table).await?;
+        Ok(Written::of(details.on(transaction).commit().await?, staged.rows))
+    }
+
+    pub async fn upsert<S>(
+        &self,
+        session: &Session,
+        path: &TablePath,
+        given: &Schema,
+        mut batches: S,
+        on: &[String],
+        details: Details,
+    ) -> Result<Written>
+    where
+        S: Stream<Item = Result<RecordBatch>> + Unpin + Send,
+    {
+        if on.is_empty() {
+            return Err(Error::new(MissingRowKey::new(path.to_string())));
+        }
+        let (branch, table) = self.table(path).await?;
+        branch.writable()?;
+        let schema = table.schema().clone();
+        if let Some(unknown) = on.iter().find(|k| schema.column_with_name(k).is_none()) {
+            return Err(Error::new(
+                ColumnNotFound::new(unknown)
+                    .table(schema.to_string())
+                    .path(path.to_string()),
+            ));
+        }
+        let adapter = Adapter::new(given, &schema)?;
+        let mut rows = Vec::new();
+        while let Some(batch) = batches.try_next().await? {
+            if batch.num_rows() > 0 {
+                rows.push(adapter.adapt(&batch)?);
+            }
+        }
+        if rows.is_empty() {
+            return Ok(Written::nothing());
+        }
+        for key in on {
+            if rows
+                .iter()
+                .any(|b| b.column_by_name(key).is_some_and(|c| c.null_count() > 0))
+            {
+                return Err(Error::new(
+                    RowKeyViolation::new(
+                        rows.iter()
+                            .map(|b| i64::try_from(b.num_rows()).unwrap_or(i64::MAX))
+                            .sum::<i64>(),
+                    )
+                    .key(std::iter::once(key.to_string()))
+                    .nulls(),
+                ));
+            }
+        }
+
+        let source = session.source(schema.clone(), rows)?;
+        let keys: Vec<String> = on.iter().map(|k| quoted(k)).collect();
+        let repeated = format!(
+            "select 1 from {} group by {} having count(*) > 1",
+            source.name(),
+            keys.join(", ")
+        );
+        if session.has_rows(&repeated).await? {
+            return Err(Error::new(RowKeyViolation::new(0).key(on.iter().cloned()).duplicates()));
+        }
+        let text = merge_text(&path.quoted(), &source.name(), &schema, on);
+        session.merge(&text, &path.on, details).await
+    }
+
+    pub async fn table(&self, path: &TablePath) -> Result<(Ref, Table)> {
+        let on = self.find_ref(&path.on).await?;
+        let namespace: Vec<&str> = path.namespace.iter().map(String::as_str).collect();
+        let table = on.table(&namespace, &path.name).await?;
+        Ok((on, table))
+    }
+
+    pub async fn key_version(&self, on: &str, app_id: &str) -> Result<Option<i64>> {
+        self.find_ref(on).await?.key_version(app_id).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allowed_casts() {
+        use DataType::*;
+        assert!(allowed(&Utf8View, &Utf8) && allowed(&LargeUtf8, &Utf8) && allowed(&Null, &Int64));
+        assert!(allowed(&Int32, &Int64) && allowed(&Int64, &Int32) && allowed(&Float32, &Float64));
+        assert!(allowed(&Decimal128(38, 2), &Decimal128(10, 2)));
+        assert!(allowed(
+            &Timestamp(TimeUnit::Microsecond, None),
+            &Timestamp(TimeUnit::Nanosecond, None)
+        ));
+        assert!(!allowed(&Float64, &Int64), "1.5 would become 1");
+        assert!(!allowed(&Float64, &Float32) && !allowed(&Utf8, &Int64) && !allowed(&Int64, &Utf8));
+        assert!(!allowed(&Decimal128(10, 3), &Decimal128(10, 2)), "it would round");
+        assert!(!allowed(
+            &Timestamp(TimeUnit::Nanosecond, None),
+            &Timestamp(TimeUnit::Microsecond, None)
+        ));
+        assert!(!allowed(
+            &Timestamp(TimeUnit::Microsecond, Some("UTC".into())),
+            &Timestamp(TimeUnit::Microsecond, None)
+        ));
+    }
+}

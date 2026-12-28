@@ -1,0 +1,1 @@
+doc-valid-idents = ["MetaLake", "DataFusion", "DuckDB", "JupyterLab", "PostgreSQL", "TypeScript", ".."]

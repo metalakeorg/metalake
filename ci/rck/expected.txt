@@ -1,0 +1,47 @@
+testConcurrentReplaceTransactionPartitionSpec()           §19
+testConcurrentReplaceTransactionPartitionSpecConflict()   §19
+testConcurrentReplaceTransactionSchema()                  §19
+testConcurrentReplaceTransactionSchemaConflict()          §19
+testCompleteCreateOrReplaceTransactionReplace()           §19
+testCompleteReplaceTransaction()                          §19
+testCreateOrReplaceReplaceTransactionReplace()            §19
+testDefaultTablePropertiesReplaceTransaction()            §19
+testMetadataFileLocationsRemovalAfterCommit()             §19
+testOverrideTablePropertiesReplaceTransaction()           §19
+testRemoveUnusedSchemas(boolean)[2]                       §19
+testRemoveUnusedSpec(boolean)[2]                          §19
+testReplaceTransaction()                                  §19
+testUpdateTableOrderThenRevert()                          §19
+testUpdateTableSchemaConflict()                           §19
+testUpdateTableSchemaThenRevert()                         §19
+testUpdateTableSortOrder()                                §19
+testUpdateTableSortOrderServerSideRetry()                 §19
+testUpdateTableSpecConflict()                             §19
+testUpdateTableSpecThenRevert()                           §19
+testUpdateTransaction()                                   §19
+
+testConcurrentReplaceTransactions()                       §19
+testConcurrentReplaceTransactionPartitionSpec2()          §19
+testConcurrentReplaceTransactionSchema2()                 §19
+testConcurrentReplaceTransactionSortOrder()               §19
+testConcurrentReplaceTransactionSortOrderConflict()       §19
+
+testCompleteCreateTransactionMultipleSchemas()            REST-7
+
+testRemoveUnusedSchemas(boolean)[1]                       ICE-6
+testRemoveUnusedSpec(boolean)[1]                          ICE-6
+
+createTableTransaction(int)[1]                            ICE-1
+createTableTransaction(int)[3]                            ICE-1
+replaceTableTransaction(int)[1]                           ICE-1
+testCreateTableWithDefaultColumnValue()                   ICE-1
+
+testReplaceTableKeepsSnapshotLog()                        ICE-1
+
+testCompleteCreateTransactionV2()                         ICE-1
+
+testRegisterTable()                                       REST-1
+testRegisterExistingTable()                               REST-1
+testCatalogWithCustomMetricsReporter()                    REST-1
+
+testLoadTableWithMissingMetadataFile(Path)                REST-6
