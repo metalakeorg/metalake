@@ -1,0 +1,204 @@
+[meta]
+id = "q6"
+title = "Orphan file cleanup with table size"
+question = "What is the cost of identifying and deleting 1,000 orphan files as a table grows from 10^3 to 10^6 files, in MetaLake, Delta Lake and Iceberg?"
+status = "frozen"
+registered = "2026-12-17"
+metalake = "0.14.0"
+delta = "4.5.0"
+iceberg = "1.12.0"
+spark = "4.1.4"
+harness_commit = "4ecb071606c23469473c84164bf46dd4d0913251"
+frozen = "2026-12-17"
+
+[[hypothesis]]
+id = "H1"
+name = "no table listing in MetaLake"
+claim = "MetaLake identifies orphan files without requests to S3, and its cleanup latency is nearly constant with table size."
+measure = ["find_requests", "t_clean_ms"]
+pass = "find_requests = 0 in every run, and the median t_clean_ms at 10^6 files is at most 1.5 times the median at 10^3"
+refuted_by = "a request to S3 before the first delete, or a growth factor above the threshold"
+rests_on = "CMT-10: a writer registers each file before the upload. RET-7: the orphan files are the expired intents without a referencing row"
+note = "t_find_ms is expected to increase with table size, as each path is looked up in an index of the files of the table. In a laptop trial, on a simplified copy of the four tables, the query took 13 ms at 10^3 files and 28 ms at 10^6"
+
+[[hypothesis]]
+id = "H2"
+name = "cleanup cost increasing in Delta Lake and Iceberg"
+claim = "Delta Lake and Iceberg identify orphan files by listing the directory of the table and reading its metadata. Their cost increases with table size."
+measure = ["list_requests", "t_find_ms"]
+pass = "in both systems, list_requests >= files / 1,000 at every size, and the median t_find_ms at 10^6 files is at least 10 times the median at 10^3"
+refuted_by = "a growth factor below the threshold in either system, or a run with fewer LIST requests"
+rests_on = "S3 returns at most 1,000 objects per LIST request"
+
+[[hypothesis]]
+id = "H3"
+name = "lower cleanup latency in MetaLake"
+claim = "At 10^6 files, the cleanup of the same 1,000 orphan files has a lower latency in MetaLake than in Delta Lake and in Iceberg."
+measure = ["t_clean_ms"]
+pass = "median(D) / median(M) > 1 and median(I) / median(M) > 1 at 10^6 files, in both layouts, with the lower end of each 95 % bootstrap CI > 1"
+refuted_by = "a ratio at or below 1, or a CI that contains 1"
+note = "There is no prediction for smaller sizes. All ratios are reported."
+
+[[hypothesis]]
+id = "H4"
+name = "correctness in the three systems"
+claim = "Every cleanup deletes the 1,000 orphan files and no live files."
+measure = ["orphans_left", "live_deleted"]
+pass = "orphans_left = live_deleted = 0 in every run of the three systems"
+refuted_by = "a remaining orphan file or a missing live object, in any run"
+
+[design]
+independent = "number of live data files of the table"
+sizes = [1000, 10000, 100000, 1000000]
+orphans = 1000
+seed = 20261217
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8" }
+file = { rows = 1000000, bytes = 100000000 }
+statistics = "identical in the three formats, as in Q2: row count, null counts (0) and min/max of every column"
+data_objects = "objects of 1 KB. Unlike in Q2, the objects exist in storage, as Delta Lake and Iceberg list them. No cleanup opens a data file, and the cost of a LIST request is independent of object size"
+commit_batch = 100000
+names = "random, with the same format for live and orphan files. The orphan files are distributed over the whole listing"
+where_recorded = { metalake = "one row of data_file per live file, and one row of intent per orphan file", delta = "one log entry per live file, and no record of orphan files", iceberg = "one manifest entry per live file, and no record of orphan files" }
+
+[[design.layout]]
+id = "flat"
+sizes = [1000, 10000, 100000, 1000000]
+directories = "all data of the table in one directory, as in Q2: an unpartitioned table"
+
+[[design.layout]]
+id = "partitioned"
+sizes = [1000000]
+directories = "100 partitions of 10,000 files each, with the orphan files evenly distributed. Delta Lake and Iceberg list directories in parallel, the best case for both systems. The layout is part of H3 and H4, without a measurement of growth"
+
+[[design.case]]
+id = "M"
+name = "metalake"
+client = "MetaLake Rust client at tag v0.14.0"
+command = "catalog.maintenance().orphans(storage), the operation of `metalake maintain orphans`"
+work = "orphans() returns the expired intents without a referencing row. DeleteObjects deletes 1,000 paths per request. forget_intents() deletes the intent rows"
+lake = "one lake per size and layout, with a single table, as the scope of orphans() is the whole lake"
+
+[[design.case]]
+id = "D"
+name = "delta"
+client = "Delta Lake 4.5.0 on Spark 4.1.4, in local mode with all cores of the host"
+command = "VACUUM <table> RETAIN 0 HOURS, in full mode"
+work = "lists the directory of the table, reads the list of referenced files from the log, and deletes the unreferenced objects"
+best_case = [
+  "[design.spark]",
+  "a checkpoint of the log at the last version",
+  "spark.databricks.delta.vacuum.parallelDelete.enabled = true. With the default, false, the driver deletes the files sequentially",
+  "the state of the table cached in memory across runs, as in a long-running process",
+]
+not_lite = "VACUUM LITE does not list the directory and selects the files from the log. The log has no entries for uncommitted files, and VACUUM LITE leaves all orphan files"
+
+[[design.case]]
+id = "I"
+name = "iceberg"
+client = "Iceberg 1.12.0 on Spark 4.1.4, in local mode with all cores of the host; S3FileIO; JdbcCatalog in the PostgreSQL instance of the catalog"
+command = "SparkActions.deleteOrphanFiles(table).olderThan(<the run's start>), the action of the remove_orphan_files procedure. The procedure rejects an interval of less than 24 hours"
+work = "lists the location of the table, reads all manifests, and deletes the unreferenced objects"
+best_case = [
+  "[design.spark]",
+  "s3.delete.batch-size = 1000, the limit of S3. The default is 250",
+]
+
+[design.spark]
+shuffle_partitions = 8
+listing_tasks = 8
+
+[design.timing]
+boundary = "t_clean_ms spans from the call of the command to its return, after the deletion of the last orphan file. For M, the latency includes the deletion of the intent rows"
+split = "t_find_ms spans from the call to the first delete request to S3, and t_delete_ms is the remaining time. The definition is the same for the three systems, from the request log"
+before_clock = "the process is running, with open sessions and pools. The cold start of Spark is excluded"
+process = "one process per block, reused for all runs of the block"
+
+[procedure]
+seeding = [
+  "for each system, size and layout, upload the live objects under a separate prefix. No system lists the files of another system",
+  "register the same files in the table, in commits of commit_batch files",
+]
+seeding_check = "abort unless the table contains n files and its prefix contains n data objects with the same names"
+orphans_each_run = [
+  "upload 1,000 objects under the prefix of the table, with names generated from the seed and the run",
+  "M: register the intents before the upload with register_intents(), as the MetaLake writer does. A ttl of 1 s ensures the expiration of the intents",
+  "wait for wait_seconds before the measurement, as S3 timestamps have a resolution of one second. All orphan files are then older than the cutoff",
+]
+wait_seconds = 5
+warmup_runs = 3
+runs = 10
+order = "blocks of (system, size, layout) in random order, with the design seed. The runs of a block are sequential"
+run_timeout_minutes = 30
+
+[retention]
+defaults = { metalake = "1 hour", delta = "7 days", iceberg = "3 days" }
+in_the_experiment = "none in the three systems, as there are no concurrent writes to the tables"
+settings = { metalake = "intent_ttl of 1 s", delta = "RETAIN 0 HOURS, spark.databricks.delta.retentionDurationCheck.enabled = false", iceberg = "olderThan(<the run's start>)" }
+
+[measures]
+t_clean_ms = "cleanup latency per run, as defined in design.timing.boundary"
+t_find_ms = "part of t_clean_ms before the first delete request"
+t_delete_ms = "part of t_clean_ms from the first delete request"
+list_requests = "LIST requests to S3 before the first delete, as S3A sends further LIST requests during the deletion. For D and I, the counter is an interceptor in the AWS SDK shared by S3A and S3FileIO. For M, the counter is a wrapper of the object store of the client"
+find_requests = "all requests to S3 before the first delete"
+read_bytes = "bytes received by the client from S3 per run: TCP bytes on port 443 in the network namespace of the client (nftables)"
+delete_requests = "DELETE and DeleteObjects requests per run"
+pg_exec_ms = "M: execution time in PostgreSQL per run (pg_stat_statements, this role only)"
+orphans_left = "orphan files of the run under the prefix, from a listing after the run"
+live_deleted = "live objects missing under the prefix, from a comparison of the same listing with the seeded names"
+
+[register_cost]
+registers = 1000
+commits = 200
+t_register_ms = "latency of register_intents() for one path, in `registers` sequential calls, in the lake of 10^6 files"
+t_commit_ms = "latency of commit() for one file, with and without a registered intent, in `commits` alternating calls of each type, in the same lake"
+
+[validity]
+invalid_run = "a run that fails, times out, or starts with a number of orphan files other than 1,000"
+retry = "an invalid run is repeated once. A block with fewer than 10 valid runs is reported as incomplete"
+violation = "the deletion of a live object stops the session. The session retains the prefix and the logs"
+exclusions = "only invalid runs are excluded. Outliers are not removed"
+deviations = "all deviations from this pre-registration are declared in [[deviation]] before the measured run and reported with the results"
+
+[analysis]
+statistic = "median per block"
+interval = "CI of the median from order statistics. With 10 runs, the interval spans from the 2nd to the 9th value, with a coverage of 97.9 %"
+ratio_interval = "95 % bootstrap CI of median(D) / median(M) and median(I) / median(M) at every size and layout, with 10,000 resamples and the design seed"
+verdict = "each hypothesis passes or fails by its criterion. All four verdicts are reported"
+figures = [
+  "F1: cleanup latency of 1,000 orphan files vs. number of files of the table, for M, D and I, log-log; flat layout",
+  "T1: LIST requests, bytes read, t_find_ms, t_delete_ms and t_clean_ms at 10^6 files, in both layouts",
+]
+
+[scope]
+limits = [
+  "MetaLake identifies orphan files in the PostgreSQL instance of the catalog, on a second host of 8 vCPU. Iceberg only requests the location of the current table metadata from this instance, and Delta Lake only uses the engine host. The pg_exec_ms of M is reported",
+  "Iceberg clients register no intents for writes through the REST service of MetaLake. The cleanup of their orphan files also requires a listing in MetaLake (RET-7b, `maintain strays`)",
+  "a writer failure during a multipart upload leaves uploaded parts, which are not objects. None of the three systems deletes the parts. An S3 lifecycle rule deletes the parts",
+]
+out = [
+  "expired files of earlier table versions. Each system identifies these files in its own metadata",
+  "an inventory instead of a listing, supported by Iceberg as file_list_view. Another system maintains the inventory, and the inventory is as old as its last report",
+  "a variable number of orphan files, concurrent cleanup of several tables, and concurrent writers",
+  "Spark clusters with several workers",
+]
+
+[open]
+items = []
+settled = [
+  "metalake 0.14.0: the main branch has no changes in the code of the cleanup (maintain.rs, orphans(), forget_intents()). On main, the files of an unfinished write are retained for 24 hours instead of 1. Q6 does not wait for either period",
+  "Spark settings: 8 tasks for the listing of VACUUM and 8 shuffle partitions, one per vCPU of the host. At 10^5 files, these settings reduce the time of VACUUM from 37.2 s to 18.1 s. The time of Iceberg decreases from 11.0 s to 9.6 s",
+  "Iceberg listing: through Hadoop, the default. At 10^5 files, Iceberg takes 9.5 s with the listing by prefix and 9.6 s with the default",
+  "the factor of 10 in H2 is unchanged. From 10^3 to 10^5 files, t_find_ms grew by a factor of 4.1 in Delta Lake and 8.1 in Iceberg, about 80 us per file. The extrapolation to 10^6 files gives factors of about 30 and 70",
+  "run_timeout_minutes remains 30. At the same rate, a run takes about 1.5 minutes at 10^6 files",
+  "the session takes about 3 hours, including seeding. The limit of the host is 12",
+]
+
+[environment]
+region = "us-east-1, single availability zone"
+engine_host = "EC2 i3.2xlarge (8 vCPU on 4 cores, 61 GiB), Amazon Linux 2023: the three clients, run one at a time"
+catalog_host = "RDS for PostgreSQL 17.12, db.r7g.2xlarge (8 vCPU, 64 GiB), Single-AZ: the MetaLake lakes and the JdbcCatalog of Iceberg, in separate databases"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, accessed through a gateway endpoint; the data bucket, with one prefix per system, size and layout under q6/"
+testbed = "eval/infra/testbed without changes and without a service host"
+software = "metalake 0.14.0 (tag v0.14.0); Delta Lake 4.5.0 and Iceberg 1.12.0 on Spark 4.1.4, with Hadoop 3.4.2; the harness image is pinned by the SHA-256 of its archive, recorded with every block"

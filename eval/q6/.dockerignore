@@ -1,0 +1,6 @@
+tool/target/
+spark/target/
+results/
+__pycache__/
+*.pyc
+.pytest_cache/

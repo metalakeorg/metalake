@@ -1,0 +1,23 @@
+[13:03:10] session 20261203T130310Z-dc056675 at dc05667596e3ca057af76f7fed8e5e9cdf030651, levels 1,10,100
+[13:03:10] harness image: build, save, upload
+[13:04:21] image sha256:4dbd06a9dc20061127e510f5cced9609c4c7bc056f6a203b614399ef06aeb7ed, 358M, in s3://metalake-eval-<account>-results/q1/20261203T130310Z-dc056675/image/
+[13:04:21] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-05d6e89bddb50b1df"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[13:13:13] engine host i-05d6e89bddb50b1df: waiting for SSM
+[13:13:15] launching the session
+[13:13:19] SSM command c2885aa9-bc4b-4930-958d-58330e38181b; outputs in s3://metalake-eval-<account>-results/q1/20261203T130310Z-dc056675/
+[13:13:26] status InProgress | 
+[13:14:31] status Failed | [13:13:31] session exits with status 1
+[13:14:31] the session did not succeed: fetching what it wrote and destroying the testbed
+[13:14:32] fetching s3://metalake-eval-<account>-results/q1/20261203T130310Z-dc056675/
+[13:14:35] MISSING locally: q1.jsonl results/q1.json results/q1.md ended.json
+[13:14:35] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[13:17:35] testbed instances left: 0; databases left: 0
+upload failed: eval\q1\results\20261203T130310Z-dc056675\driver.log to s3://metalake-eval-<account>-results/q1/20261203T130310Z-dc056675/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.

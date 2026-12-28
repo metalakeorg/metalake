@@ -1,0 +1,226 @@
+[19:13:49] session 20261224T191349Z-6495135a at 6495135a0eaca0d64e241f504527b8d9ebf08d8b, step trial
+[19:13:49] harness image: build, save, upload
+[19:19:57] image archive sha256 2c74ee69671c0ab065eb00f6f790bed0609c88660ef9bace9eda1361db3c7b0e, 299M, in s3://metalake-eval-<account>-results/q7/20261224T191349Z-6495135a/image/
+[19:19:57] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-032cf54ace6f5c348"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[19:28:20] engine host i-032cf54ace6f5c348: waiting for SSM
+[19:28:23] launching the session
+[19:28:27] SSM command 2cae979d-8eba-4606-88d5-5f61e9cdb164; outputs in s3://metalake-eval-<account>-results/q7/20261224T191349Z-6495135a/
+[19:28:33] status InProgress | 
+[19:29:40] status InProgress | [19:29:03] director: trial
+[19:30:45] status InProgress | [19:29:03] director: trial
+[19:31:51] status InProgress | [19:29:03] director: trial
+[19:32:57] status InProgress | [19:29:03] director: trial
+[19:34:02] status InProgress | [19:29:03] director: trial
+[19:35:08] status InProgress | [19:29:03] director: trial
+[19:36:14] status InProgress | [19:29:03] director: trial
+[19:37:20] status InProgress | [19:29:03] director: trial
+[19:38:26] status InProgress | [19:29:03] director: trial
+[19:39:31] status InProgress | [19:29:03] director: trial
+[19:40:37] status InProgress | [19:29:03] director: trial
+[19:41:43] status InProgress | [19:29:03] director: trial
+[19:42:49] status InProgress | [19:29:03] director: trial
+[19:43:55] status InProgress | [19:29:03] director: trial
+[19:45:01] status InProgress | [19:29:03] director: trial
+[19:46:07] status InProgress | [19:29:03] director: trial
+[19:47:12] status InProgress | [19:29:03] director: trial
+[19:48:18] status InProgress | [19:29:03] director: trial
+[19:49:24] status InProgress | [19:29:03] director: trial
+[19:50:30] status InProgress | [19:29:03] director: trial
+[19:51:36] status InProgress | [19:29:03] director: trial
+[19:52:42] status InProgress | [19:29:03] director: trial
+[19:53:47] status InProgress | [19:29:03] director: trial
+[19:54:53] status InProgress | [19:29:03] director: trial
+[19:55:59] status InProgress | [19:29:03] director: trial
+[19:57:04] status InProgress | [19:29:03] director: trial
+[19:58:10] status InProgress | [19:29:03] director: trial
+[19:59:16] status InProgress | [19:29:03] director: trial
+[20:00:22] status InProgress | [19:29:03] director: trial
+[20:01:28] status InProgress | [19:29:03] director: trial
+[20:02:34] status InProgress | [19:29:03] director: trial
+[20:03:40] status InProgress | [19:29:03] director: trial
+[20:04:45] status InProgress | [19:29:03] director: trial
+[20:05:51] status InProgress | [19:29:03] director: trial
+[20:06:57] status InProgress | [19:29:03] director: trial
+[20:08:03] status InProgress | [19:29:03] director: trial
+[20:09:08] status InProgress | [19:29:03] director: trial
+[20:10:14] status InProgress | [19:29:03] director: trial
+[20:11:20] status InProgress | [19:29:03] director: trial
+[20:12:25] status InProgress | [19:29:03] director: trial
+[20:13:32] status InProgress | [19:29:03] director: trial
+[20:14:37] status InProgress | [19:29:03] director: trial
+[20:15:43] status InProgress | [19:29:03] director: trial
+[20:16:49] status InProgress | [19:29:03] director: trial
+[20:17:55] status InProgress | [19:29:03] director: trial
+[20:19:00] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:20:06] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:21:12] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:22:18] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:23:24] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:24:30] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:25:36] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:26:41] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:27:47] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:28:53] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:29:59] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:31:04] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:32:10] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:33:16] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:34:22] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:35:28] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:36:34] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:37:39] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:38:45] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:39:51] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:40:57] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:42:03] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:43:08] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:44:14] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:45:20] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:46:26] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:47:32] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:48:38] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:49:44] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:50:49] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:51:55] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:53:00] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:54:06] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:55:12] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:56:18] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:57:24] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:58:30] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[20:59:36] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:00:41] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:01:46] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:02:52] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:03:58] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:05:03] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:06:08] status InProgress | pass 01-warmup-A: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:07:14] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:08:20] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:09:26] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:10:32] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:11:38] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:12:43] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:13:48] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:14:54] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:16:00] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:17:05] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:18:11] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:19:17] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:20:23] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:21:28] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:22:34] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:23:40] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:24:46] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:25:50] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:26:56] status InProgress | pass 02-warmup-A-again1: 86 of 99 queries, not whole (timed out after 1800 s), INVALID, failed [67, 72]
+[21:28:02] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:29:07] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:30:14] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:31:19] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:32:25] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:33:31] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:34:37] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:35:43] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:36:48] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:37:53] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:38:59] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:40:05] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:41:10] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:42:17] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:43:23] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:44:28] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:45:34] status InProgress | pass 03-warmup-A-again2: 97 of 97 queries, 1253.6 s, valid
+[21:46:40] status Pending | 
+[21:47:47] status Pending | 
+[21:48:52] status Pending | 
+[21:49:58] status Pending | 
+[21:51:04] status Pending | 
+[21:52:10] status Pending | 
+[21:53:15] status Pending | 
+[21:54:21] status Pending | 
+[21:55:26] status Pending | 
+[21:56:32] status Pending | 
+[21:57:37] status Pending | 
+[21:58:42] status Pending | 
+[21:59:48] status Pending | 
+[22:00:53] status Pending | 
+[22:01:58] status Pending | 
+[22:03:03] status Pending | 
+[22:04:08] status Pending | 
+[22:05:12] status Pending | 
+[22:06:17] status Pending | 
+[22:07:22] status Pending | 
+[22:08:27] status Pending | 
+[22:09:33] status Pending | 
+[22:10:39] status Pending | 
+[22:11:44] status Pending | 
+[22:12:50] status Pending | 
+[22:13:56] status Pending | 
+[22:15:01] status Pending | 
+[22:16:07] status Pending | 
+[22:17:12] status Pending | 
+[22:18:18] status Pending | 
+[22:19:23] status Pending | 
+[22:20:29] status Pending | 
+[22:21:35] status InProgress | pass 08-alone-B: 1 of 1 queries, 46.5 s, valid
+[22:22:41] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:23:46] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:24:51] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:25:57] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:27:02] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:28:08] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:29:13] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:30:18] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:31:25] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:32:30] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:33:36] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:34:42] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:35:48] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:36:54] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:38:00] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:39:06] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:40:11] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:41:17] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:42:22] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:43:28] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:44:34] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:45:40] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:46:45] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:47:51] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:49:02] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:50:13] status InProgress | pass 09-alone-A: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:51:18] status InProgress | pass 10-alone-B: 0 of 1 queries, not whole (timed out after 1800 s), INVALID, failed [72]
+[22:52:24] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[22:53:30] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[22:54:35] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[22:55:41] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[22:56:47] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[22:57:52] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[22:58:57] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:00:03] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:01:09] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:02:15] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:03:21] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:04:26] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:05:32] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:06:38] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:07:44] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:08:50] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:09:56] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:11:02] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:12:07] status InProgress | plans 11-plans-A and 12-plans-B: 1 of 103 differ: ['q61']
+[23:13:14] status Success | [23:12:14] session exits with status 0
+[23:13:14] fetching s3://metalake-eval-<account>-results/q7/20261224T191349Z-6495135a/
+[23:14:24] every output fetched and present
+[23:14:24] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[23:17:37] testbed instances left: 0; databases left: 0
+upload failed: eval\q7\results\20261224T191349Z-6495135a\driver.log to s3://metalake-eval-<account>-results/q7/20261224T191349Z-6495135a/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.

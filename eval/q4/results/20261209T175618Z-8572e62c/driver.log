@@ -1,0 +1,293 @@
+[17:56:18] session 20261209T175618Z-8572e62c at 8572e62c0206638f50fc4d2c8e4905b27a1a44d3, levels 1,10,100,1000, resuming 20261209T102842Z-0e13abed
+[17:56:18] harness image: build, save, upload
+[17:57:43] image archive sha256 f10eb1ec8a17f5bb8e08bc87d73b5d5f08434c202ccf91dea4d65aa21f457b7e, 358M, in s3://metalake-eval-<account>-results/q4/20261209T175618Z-8572e62c/image/
+[17:57:45] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-0714282d16543b508"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[18:06:10] engine host i-0714282d16543b508: waiting for SSM
+[18:06:13] launching the session
+[18:06:16] SSM command d212c492-d8f1-45b4-b88a-7de18edc9db9; outputs in s3://metalake-eval-<account>-results/q4/20261209T175618Z-8572e62c/
+[18:06:23] status InProgress | 
+[18:07:29] status InProgress | [18:06:49] level 1 GB: generate
+[18:08:35] status InProgress | [18:08:11] level 10 GB: generate
+[18:09:41] status InProgress | [18:09:06] level 10 GB: seed
+[18:10:47] status InProgress | [18:09:06] level 10 GB: seed
+[18:11:52] status InProgress | [18:11:10] level 100 GB: generate
+[18:12:58] status InProgress | [18:11:10] level 100 GB: generate
+[18:14:04] status InProgress | [18:11:10] level 100 GB: generate
+[18:15:11] status InProgress | [18:11:10] level 100 GB: generate
+[18:16:17] status InProgress | [18:15:08] level 100 GB: seed
+[18:17:23] status InProgress | {"table": "bench.t_100gb", "registered": 1000, "refused": [], "footers_stored": 1000, "files": 1000, "footers": 1000, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+[18:18:29] status InProgress | [18:17:10] level 1000 GB: generate
+[18:19:36] status InProgress | [18:17:10] level 1000 GB: generate
+[18:20:42] status InProgress | [18:17:10] level 1000 GB: generate
+[18:21:48] status InProgress | [18:17:10] level 1000 GB: generate
+[18:22:54] status InProgress | [18:17:10] level 1000 GB: generate
+[18:24:01] status InProgress | [18:17:10] level 1000 GB: generate
+[18:25:07] status InProgress | [18:17:10] level 1000 GB: generate
+[18:26:13] status InProgress | [18:17:10] level 1000 GB: generate
+[18:27:19] status InProgress | [18:17:10] level 1000 GB: generate
+[18:28:26] status InProgress | [18:17:10] level 1000 GB: generate
+[18:29:32] status InProgress | [18:17:10] level 1000 GB: generate
+[18:30:38] status InProgress | [18:17:10] level 1000 GB: generate
+[18:31:44] status InProgress | [18:17:10] level 1000 GB: generate
+[18:32:50] status InProgress | [18:17:10] level 1000 GB: generate
+[18:33:56] status InProgress | [18:17:10] level 1000 GB: generate
+[18:35:02] status InProgress | [18:17:10] level 1000 GB: generate
+[18:36:08] status InProgress | [18:17:10] level 1000 GB: generate
+[18:37:14] status InProgress | [18:17:10] level 1000 GB: generate
+[18:38:21] status InProgress | [18:17:10] level 1000 GB: generate
+[18:39:27] status InProgress | [18:17:10] level 1000 GB: generate
+[18:40:33] status InProgress | [18:17:10] level 1000 GB: generate
+[18:41:39] status InProgress | [18:17:10] level 1000 GB: generate
+[18:42:48] status InProgress | [18:17:10] level 1000 GB: generate
+[18:43:54] status InProgress | [18:17:10] level 1000 GB: generate
+[18:45:00] status InProgress | [18:17:10] level 1000 GB: generate
+[18:46:06] status InProgress | [18:17:10] level 1000 GB: generate
+[18:47:12] status InProgress | [18:17:10] level 1000 GB: generate
+[18:48:19] status InProgress | [18:17:10] level 1000 GB: generate
+[18:49:25] status InProgress | [18:17:10] level 1000 GB: generate
+[18:50:31] status InProgress | [18:17:10] level 1000 GB: generate
+[18:51:38] status InProgress | [18:17:10] level 1000 GB: generate
+[18:52:44] status InProgress | [18:17:10] level 1000 GB: generate
+[18:53:50] status InProgress | [18:52:20] level 1000 GB: seed
+[18:54:56] status InProgress | [18:54:06] resuming session 20261209T102842Z-0e13abed's log
+[18:56:02] status InProgress | [18:54:08] runner
+[18:57:08] status InProgress | [18:54:08] runner
+[18:58:14] status InProgress | [18:54:08] runner
+[18:59:20] status InProgress | [18:54:08] runner
+[19:00:26] status InProgress | [18:54:08] runner
+[19:01:32] status InProgress | [18:54:08] runner
+[19:02:38] status InProgress | [18:54:08] runner
+[19:03:44] status InProgress | [18:54:08] runner
+[19:04:50] status InProgress | [18:54:08] runner
+[19:05:56] status InProgress | [18:54:08] runner
+[19:07:02] status InProgress | [18:54:08] runner
+[19:08:08] status InProgress | [18:54:08] runner
+[19:09:14] status InProgress | [18:54:08] runner
+[19:10:21] status InProgress | [18:54:08] runner
+[19:11:27] status InProgress | [18:54:08] runner
+[19:12:33] status InProgress | [18:54:08] runner
+[19:13:39] status InProgress | [18:54:08] runner
+[19:14:44] status InProgress | [18:54:08] runner
+[19:15:51] status InProgress | [18:54:08] runner
+[19:16:57] status InProgress | [18:54:08] runner
+[19:18:03] status InProgress | [18:54:08] runner
+[19:19:09] status InProgress | [18:54:08] runner
+[19:20:15] status InProgress | [18:54:08] runner
+[19:21:21] status InProgress | [18:54:08] runner
+[19:22:27] status InProgress | [18:54:08] runner
+[19:23:33] status InProgress | [18:54:08] runner
+[19:24:39] status InProgress | [18:54:08] runner
+[19:25:45] status InProgress | [18:54:08] runner
+[19:26:50] status InProgress | [18:54:08] runner
+[19:27:56] status InProgress | [18:54:08] runner
+[19:29:02] status InProgress | [18:54:08] runner
+[19:30:08] status InProgress | [18:54:08] runner
+[19:31:14] status InProgress | [18:54:08] runner
+[19:32:20] status InProgress | [18:54:08] runner
+[19:33:26] status InProgress | [18:54:08] runner
+[19:34:31] status InProgress | [18:54:08] runner
+[19:35:37] status InProgress | [18:54:08] runner
+[19:36:43] status InProgress | [18:54:08] runner
+[19:37:49] status InProgress | [18:54:08] runner
+[19:38:55] status InProgress | [18:54:08] runner
+[19:40:00] status InProgress | [18:54:08] runner
+[19:41:06] status InProgress | [18:54:08] runner
+[19:42:12] status InProgress | [18:54:08] runner
+[19:43:19] status InProgress | [18:54:08] runner
+[19:44:25] status InProgress | [18:54:08] runner
+[19:45:31] status InProgress | [18:54:08] runner
+[19:46:37] status InProgress | [18:54:08] runner
+[19:47:43] status InProgress | [18:54:08] runner
+[19:48:49] status InProgress | [18:54:08] runner
+[19:49:55] status InProgress | [18:54:08] runner
+[19:51:00] status InProgress | [18:54:08] runner
+[19:52:06] status InProgress | [18:54:08] runner
+[19:53:12] status InProgress | [18:54:08] runner
+[19:54:19] status InProgress | [18:54:08] runner
+[19:55:24] status InProgress | [18:54:08] runner
+[19:56:30] status InProgress | [18:54:08] runner
+[19:57:36] status InProgress | [18:54:08] runner
+[19:58:42] status InProgress | [18:54:08] runner
+[19:59:48] status InProgress | [18:54:08] runner
+[20:00:54] status InProgress | [18:54:08] runner
+[20:02:00] status InProgress | [18:54:08] runner
+[20:03:05] status InProgress | [18:54:08] runner
+[20:04:11] status InProgress | [18:54:08] runner
+[20:05:18] status InProgress | [18:54:08] runner
+[20:06:24] status InProgress | [18:54:08] runner
+[20:07:30] status InProgress | [18:54:08] runner
+[20:08:36] status InProgress | [18:54:08] runner
+[20:09:42] status InProgress | [18:54:08] runner
+[20:10:48] status InProgress | [18:54:08] runner
+[20:11:54] status InProgress | [18:54:08] runner
+[20:13:00] status InProgress | [18:54:08] runner
+[20:14:06] status InProgress | [18:54:08] runner
+[20:15:12] status InProgress | [18:54:08] runner
+[20:16:19] status InProgress | [18:54:08] runner
+[20:17:25] status InProgress | [18:54:08] runner
+[20:18:30] status InProgress | [18:54:08] runner
+[20:19:36] status InProgress | [18:54:08] runner
+[20:20:42] status InProgress | [18:54:08] runner
+[20:21:47] status InProgress | [18:54:08] runner
+[20:22:53] status InProgress | [18:54:08] runner
+[20:23:59] status InProgress | [18:54:08] runner
+[20:25:04] status InProgress | [18:54:08] runner
+[20:26:10] status InProgress | [18:54:08] runner
+[20:27:16] status InProgress | [18:54:08] runner
+[20:28:21] status InProgress | [18:54:08] runner
+[20:29:27] status InProgress | [18:54:08] runner
+[20:30:33] status InProgress | [18:54:08] runner
+[20:31:39] status InProgress | [18:54:08] runner
+[20:32:45] status InProgress | [18:54:08] runner
+[20:33:51] status InProgress | [18:54:08] runner
+[20:34:57] status InProgress | [18:54:08] runner
+[20:36:03] status InProgress | [18:54:08] runner
+[20:37:09] status InProgress | [18:54:08] runner
+[20:38:15] status InProgress | [18:54:08] runner
+[20:39:21] status InProgress | [18:54:08] runner
+[20:40:27] status InProgress | [18:54:08] runner
+[20:41:33] status InProgress | [18:54:08] runner
+[20:42:39] status InProgress | [18:54:08] runner
+[20:43:45] status InProgress | [18:54:08] runner
+[20:44:51] status InProgress | [18:54:08] runner
+[20:45:57] status InProgress | [18:54:08] runner
+[20:47:02] status InProgress | [18:54:08] runner
+[20:48:07] status InProgress | [18:54:08] runner
+[20:49:15] status InProgress | [18:54:08] runner
+[20:50:22] status InProgress | [18:54:08] runner
+[20:51:27] status InProgress | [18:54:08] runner
+[20:52:33] status InProgress | [18:54:08] runner
+[20:53:39] status InProgress | [18:54:08] runner
+[20:54:43] status InProgress | [18:54:08] runner
+[20:55:49] status InProgress | [18:54:08] runner
+[20:56:55] status InProgress | [18:54:08] runner
+[20:58:01] status InProgress | [18:54:08] runner
+[20:59:06] status InProgress | [18:54:08] runner
+[21:00:13] status InProgress | [18:54:08] runner
+[21:01:19] status InProgress | [18:54:08] runner
+[21:02:25] status InProgress | [18:54:08] runner
+[21:03:35] status InProgress | [18:54:08] runner
+[21:04:40] status InProgress | [18:54:08] runner
+[21:05:46] status InProgress | [18:54:08] runner
+[21:06:53] status InProgress | [18:54:08] runner
+[21:07:59] status InProgress | [18:54:08] runner
+[21:09:05] status InProgress | [18:54:08] runner
+[21:10:12] status InProgress | [18:54:08] runner
+[21:11:18] status InProgress | [18:54:08] runner
+[21:12:23] status InProgress | [18:54:08] runner
+[21:13:31] status InProgress | [18:54:08] runner
+[21:14:36] status InProgress | [18:54:08] runner
+[21:15:41] status InProgress | [18:54:08] runner
+[21:16:47] status InProgress | [18:54:08] runner
+[21:17:52] status InProgress | [18:54:08] runner
+[21:18:59] status InProgress | [18:54:08] runner
+[21:20:04] status InProgress | [18:54:08] runner
+[21:21:10] status InProgress | [18:54:08] runner
+[21:22:16] status InProgress | [18:54:08] runner
+[21:23:21] status InProgress | [18:54:08] runner
+[21:24:28] status InProgress | [18:54:08] runner
+[21:25:34] status InProgress | [18:54:08] runner
+[21:26:39] status InProgress | [18:54:08] runner
+[21:27:46] status InProgress | [18:54:08] runner
+[21:28:51] status InProgress | [18:54:08] runner
+[21:29:57] status InProgress | [18:54:08] runner
+[21:31:03] status InProgress | [18:54:08] runner
+[21:32:10] status InProgress | [18:54:08] runner
+[21:33:15] status InProgress | [18:54:08] runner
+[21:34:21] status InProgress | [18:54:08] runner
+[21:35:27] status InProgress | [18:54:08] runner
+[21:36:33] status InProgress | [18:54:08] runner
+[21:37:38] status InProgress | [18:54:08] runner
+[21:38:44] status InProgress | [18:54:08] runner
+[21:39:50] status InProgress | [18:54:08] runner
+[21:40:56] status InProgress | [18:54:08] runner
+[21:42:01] status InProgress | [18:54:08] runner
+[21:43:05] status InProgress | [18:54:08] runner
+[21:44:11] status InProgress | [18:54:08] runner
+[21:45:16] status InProgress | [18:54:08] runner
+[21:46:21] status InProgress | [18:54:08] runner
+[21:47:26] status InProgress | [18:54:08] runner
+[21:48:31] status InProgress | [18:54:08] runner
+[21:49:37] status InProgress | [18:54:08] runner
+[21:50:42] status InProgress | [18:54:08] runner
+[21:51:47] status InProgress | [18:54:08] runner
+[21:52:53] status InProgress | [18:54:08] runner
+[21:53:58] status InProgress | [18:54:08] runner
+[21:55:03] status InProgress | [18:54:08] runner
+[21:56:08] status InProgress | [18:54:08] runner
+[21:57:14] status InProgress | [18:54:08] runner
+[21:58:19] status InProgress | [18:54:08] runner
+[21:59:25] status InProgress | [18:54:08] runner
+[22:00:30] status InProgress | [18:54:08] runner
+[22:01:35] status InProgress | [18:54:08] runner
+[22:02:40] status InProgress | [18:54:08] runner
+[22:03:46] status InProgress | [18:54:08] runner
+[22:04:51] status InProgress | [18:54:08] runner
+[22:05:56] status InProgress | [18:54:08] runner
+[22:07:02] status InProgress | [18:54:08] runner
+[22:08:07] status InProgress | [18:54:08] runner
+[22:09:16] status InProgress | [18:54:08] runner
+[22:10:22] status InProgress | [18:54:08] runner
+[22:11:27] status InProgress | [18:54:08] runner
+[22:12:32] status InProgress | [18:54:08] runner
+[22:13:38] status InProgress | [18:54:08] runner
+[22:14:44] status InProgress | [18:54:08] runner
+[22:15:50] status InProgress | [18:54:08] runner
+[22:16:56] status InProgress | [18:54:08] runner
+[22:18:02] status InProgress | [18:54:08] runner
+[22:19:07] status InProgress | [18:54:08] runner
+[22:20:12] status InProgress | [18:54:08] runner
+[22:21:18] status InProgress | [18:54:08] runner
+[22:22:23] status InProgress | [18:54:08] runner
+[22:23:28] status InProgress | [18:54:08] runner
+[22:24:33] status InProgress | [18:54:08] runner
+[22:25:40] status InProgress | [18:54:08] runner
+[22:26:46] status InProgress | [18:54:08] runner
+[22:27:52] status Pending | 
+[22:28:59] status Pending | 
+[22:30:05] status Pending | 
+[22:31:12] status Pending | 
+[22:32:17] status Pending | 
+[22:33:23] status Pending | 
+[22:34:29] status Pending | 
+[22:35:35] status Pending | 
+[22:36:41] status Pending | 
+[22:37:46] status Pending | 
+[22:38:51] status Pending | 
+[22:39:57] status Pending | 
+[22:41:02] status Pending | 
+[22:42:07] status Pending | 
+[22:43:13] status Pending | 
+[22:44:18] status Pending | 
+[22:45:22] status Pending | 
+[22:46:27] status Pending | 
+[22:47:32] status Pending | 
+[22:48:37] status Pending | 
+[22:49:43] status Pending | 
+[22:50:48] status Pending | 
+[22:51:53] status Pending | 
+[22:52:59] status Pending | 
+[22:54:03] status Pending | 
+[22:55:09] status Pending | 
+[22:56:15] status Pending | 
+[22:57:20] status Pending | 
+[22:58:25] status Pending | 
+[22:59:30] status Pending | 
+[23:00:36] status Pending | 
+[23:01:41] status Pending | 
+[23:02:46] status Pending | 
+[23:03:51] status Pending | 
+[23:04:57] status Pending | 
+[08:55:27] fetching s3://metalake-eval-<account>-results/q4/20261209T175618Z-8572e62c/
+[08:55:32] MISSING locally: results/q4.json results/q4.md ended.json
+[08:55:32] testbed: destroy
+
+Destroy complete! Resources: 22 destroyed.
+[08:58:08] testbed instances left: 0; databases left: 0
+upload failed: results\20261209T175618Z-8572e62c\driver.log to s3://metalake-eval-<account>-results/q4/20261209T175618Z-8572e62c/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.

@@ -1,0 +1,26 @@
+[14:00:20] session 20261203T135022Z-e3e65e96, commit e3e65e96a684b8d00250044e3364298e1a43fb61, levels 1,10,100
+[14:00:20] harness image, archive sha256 779f698a7b813adde276f00dba2afcdfae467b5b757853862e338f90b1d91a6e
+[14:00:42] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+NOTICE:  role "q1probe" does not exist, skipping
+[14:00:52] level 1 GB: generate
+{"level": "1gb", "target_bytes": 1000000000, "bytes": 999775318, "rows": 29557600, "expected": {"sum_id": 436825844101200, "sum_x": 14778059.045772903, "sum_y": 15493215074855, "sum_length_s": 472921600}}
+[14:01:02] level 1 GB: seed
+{"table": "bench.t_1gb", "registered": 200, "refused": [], "footers_stored": 200, "files": 200, "footers": 200, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+[14:01:14] level 10 GB: generate
+{"level": "10gb", "target_bytes": 10000000000, "bytes": 9999440201, "rows": 295784800, "expected": {"sum_id": 43744323807627600, "sum_x": 147894543.56538585, "sum_y": 155064530000372, "sum_length_s": 4732556800}}
+[14:01:46] level 10 GB: seed
+{"table": "bench.t_10gb", "registered": 200, "refused": [], "footers_stored": 200, "files": 200, "footers": 200, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+[14:02:00] level 100 GB: generate
+{"level": "100gb", "target_bytes": 100000000000, "bytes": 99996685971, "rows": 2958056000, "expected": {"sum_id": 4375047648088972000, "sum_x": 1479005445.5931015, "sum_y": 1550862730047204, "sum_length_s": 47328896000}}
+[14:06:05] level 100 GB: seed
+{"table": "bench.t_100gb", "registered": 200, "refused": [], "footers_stored": 200, "files": 200, "footers": 200, "inline_files": 0, "unknown_paths": [], "footer_mismatches": [], "ok": true}
+{"levels": ["1gb", "10gb", "100gb"], "footer_min": 2162, "footer_max": 2271, "spread": 109, "ok": true}
+[14:06:20] runner
+{"log": "/work/sessions/20261203T135022Z-e3e65e96/q1.jsonl", "seconds": 3291.6}
+[15:01:12] analysis
+{"H1": true, "H2": true, "H3": true}
+[15:01:14] ended: s3://metalake-eval-<account>-results/q1/20261203T135022Z-e3e65e96
+[15:01:14] session exits with status 0

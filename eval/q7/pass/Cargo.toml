@@ -1,0 +1,22 @@
+[package]
+name = "q7-pass"
+version = "0.1.0"
+description = "Q7: one pass of TPC-DS's 99 queries, by DataFusion on Parquet files (A) or on MetaLake's tables (B)"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.1", features = ["s3", "gcs"] }
+metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.1" }
+datafusion = "=55.2.0"
+object_store = "=0.13.2"
+futures = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[profile.release]
+debug = false

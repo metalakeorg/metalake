@@ -1,0 +1,133 @@
+[meta]
+id = "q4"
+title = "Scalability with data size: catalog overhead from 1 GB to 1 TB"
+question = "Do the catalog cost per query and the overhead of MetaLake over a baseline without a catalog remain constant as the data scanned grows from 1 GB to 1 TB?"
+status = "frozen"
+registered = "2026-12-09"
+metalake = "0.9.0"
+replicates = "q1"
+harness_commit = "aebb42b8842633a11fb24280960a3660c1160400"
+frozen = "2026-12-09"
+
+[replication]
+from_q1 = [
+  "levels: 1, 10, 100 and 1,000 GB (Q1: 1, 10 and 100)",
+  "files: 1,000 per level (Q1: 200), with sizes from 1 MB to 1 GB",
+  "H1: pg_bytes may vary by up to 10 % across levels (Q1: 5 %). The varints of a footer increase in length with the row and byte counts. In the pilot, footers grew by 8.5 % from files of 1 MB to files of 1 GB (2,103 to 2,281 bytes)",
+  "H2: an upper bound of 4 MiB per query (Q1: 1 MiB), for 1,000 footers of about 2.2 kB",
+  "validity: at 1 TB, sum(id) is about 4.4e20 and overflows int64, and the sum of DataFusion wraps. The sum is verified exactly, modulo 2^64",
+  "procedure: a run timeout of 120 minutes (Q1: 30). At the 0.5 GB/s of Q1, a scan of 1 TB takes about 35 minutes",
+  "load check: footer sizes within 10 % across levels, as set by deviation 1 of Q1 before its measured run",
+]
+
+[[hypothesis]]
+id = "H1"
+name = "constant catalog cost"
+claim = "The catalog cost per query is independent of data size."
+measure = ["pg_calls", "pg_bytes"]
+pass = "pg_calls per query is equal at every level; max/min of the median pg_bytes across levels <= 1.10"
+refuted_by = "different pg_calls between levels, or a variation of the median pg_bytes above 10 %"
+
+[[hypothesis]]
+id = "H2"
+name = "upper bound"
+claim = "The catalog transfers metadata within a fixed upper bound per query, and no table data."
+measure = ["pg_bytes", "inline_files"]
+pass = "pg_bytes <= 4194304 in every valid run of case B; inline_files = 0"
+refuted_by = "any valid run of case B above 4 MiB on the PostgreSQL connection"
+
+[[hypothesis]]
+id = "H3"
+name = "overhead"
+claim = "The query time with MetaLake is within 5 % of the baseline, the same engine reading the same files without a catalog."
+measure = ["t_total_ms"]
+pass = "at 1 TB, median(B) / median(A) <= 1.05"
+refuted_by = "a ratio of medians above 1.05 at 1 TB"
+
+[design]
+independent = "data size of the table"
+levels_gb = [1, 10, 100, 1000]
+files = 1000
+row_groups_per_file = 4
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8, 16 hex characters" }
+values = "id sequential from 0; x uniform in [0, 1); y uniform in [0, 2^20); s uniform hex"
+compression = "snappy"
+dictionary = false
+seed = 20261203
+query = "SELECT sum(id), sum(x), sum(y), sum(length(s)) FROM bench.t"
+query_rule = "the query reads every column. File statistics cannot answer any aggregate"
+
+[[design.case]]
+id = "A"
+name = "baseline"
+engine = "DataFusion 55.2.0, object_store 0.13.2, parquet 59.3.2 (the versions of metalake 0.9.0)"
+plan = "the engine receives the 1,000 file paths from the generator"
+
+[[design.case]]
+id = "B"
+name = "metalake"
+engine = "MetaLake Rust client at tag v0.9.0 (Session::run), the source of metalake 0.9.0 on PyPI"
+plan = "plan() in PostgreSQL returns the files and the footers (FTR-1)"
+
+[design.timing]
+process = "q1-scan: one process runs both cases. The process opens one MetaLake session and one baseline context per level, once"
+boundary = "from the submission of the SQL text to the receipt of the last Arrow batch, in both cases"
+
+[procedure]
+load = [
+  "generate the 1,000 files of each level and upload them to S3",
+  "register the files in place as bench.t_<level>gb (lake.register)",
+  "store the footers in the catalog, as the MetaLake writer does at commit, here with add_footers (FTR-1). In 0.9.0, lake.maintain('footers') only processes files without a footer_size, and register records the footer_size",
+]
+load_check = "abort unless the table has 1,000 registered files, 1,000 footer rows and 0 inline files, and the footer sizes across levels are within 10 % of the smallest"
+session = "one MetaLake session, opened once before the first measured run"
+warmup_runs = 1
+runs = 6
+order = "measured runs in random order across case, level and repetition, with the design seed"
+run_timeout_minutes = 120
+cache_state = "warm session. Every run fetches the data from S3 again"
+
+[measures]
+t_total_ms = "wall-clock time at the client, from query submission to the last batch"
+pg_calls = "statements sent by the client to PostgreSQL during the run, from the pg_stat_statements delta with track = top. Statements nested in protocol functions are not counted separately, as the count would vary with the plan cache. The time of a nested statement is included in the time of its caller"
+pg_rows = "rows returned by PostgreSQL during the run (pg_stat_statements delta)"
+pg_exec_ms = "execution time in PostgreSQL during the run (pg_stat_statements delta)"
+pg_bytes = "TCP bytes to and from port 5432, in both directions, counted on the engine host (kernel counters)"
+s3_bytes = "TCP bytes to and from port 443, in both directions, counted on the engine host (kernel counters)"
+inline_files = "inline data files of the table (INL-1), counted once after the load phase"
+checksum = "the four sums returned by the query"
+
+[validity]
+invalid_run = "a run with a checksum different from the expected sums of the generator. Integer sums must match exactly, with sum(id) modulo 2^64 for the int64 overflow, and sum(x) within a relative tolerance of 1e-9"
+retry = "an invalid or failed run is repeated once. A cell with fewer than 6 valid runs is reported as incomplete"
+exclusions = "only invalid runs are excluded. Outliers are not removed"
+deviations = "all deviations from this pre-registration are reported with the results"
+
+[analysis]
+statistic = "median per case and level"
+interval = "95 % CI of the median from order statistics. With 6 runs, the interval is [min, max], with a coverage of 96.9 %"
+ratio_interval = "95 % bootstrap CI of median(B) / median(A), with 10,000 resamples and the design seed"
+verdict = "each hypothesis passes or fails by its criterion. All three verdicts are reported"
+figures = [
+  "F1: network traffic per query with PostgreSQL (port 5432) and S3 (port 443) vs. data size, log-log",
+  "F2: query time (t_total_ms) of A and B vs. data size, medians with intervals",
+]
+
+[environment]
+region = "us-east-1, single availability zone"
+engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
+catalog_host = "RDS for PostgreSQL 17, db.r7g.2xlarge, Single-AZ"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, accessed through a gateway endpoint"
+software = "metalake 0.9.0 from PyPI, as in Q1; generator with pyarrow 26.0.1 and numpy 2.5.5; the harness image is pinned by its digest, recorded with every run"
+
+[[deviation]]
+id = 1
+date = "2026-12-09"
+section = "procedure.session"
+frozen = "one MetaLake session, opened once before any measured run; one AWS session runs the whole matrix"
+now = "A new AWS session on a new testbed resumes a stopped session. The log of the new session starts with the log of the previous session. The runner retains the valid measured runs, as implemented in runner.py. The new session loads the same files of the data bucket into a new catalog. The runner is started up to three times in a session, each time from its log. The session records the memory of the host every minute, the Docker events, and the logs of the kernel, Docker and the SSM agent"
+observed = "Session 20261209T102842Z-0e13abed completed the generation, the load phase and the load check at every level. The runner was killed with status 137, without a traceback, at 16:38 UTC, after 5 h 12 min. The session had completed the 8 warm-up runs and 20 of the 48 measured runs, all valid"
+cause = "The lifetime limit of the testbed. The engine host shuts down and terminates 6 h after boot (eval/infra/testbed, max_lifetime_minutes = 360), and a session of Q4 takes about 13 h. The cause was identified after the resuming session, 20261209T175618Z-8572e62c. This session stopped in the same way at 00:05 UTC, 6 h after boot, with 36 of the 48 measured runs valid. The memory of its host did not exceed 8.2 GiB of 60"
+lifetime = "From the session after 20261209T175618Z-8572e62c, the lifetime of the engine host is 12 h, the maximum of the testbed"
+effect = "The 20 runs remain valid. Two resuming sessions execute the other 28 runs, 16 and 12, each with a separate warm-up per case and level. The hypotheses, thresholds, query, cases and analysis are unchanged. The runs of one cell can use up to three catalogs with the same files and footers"

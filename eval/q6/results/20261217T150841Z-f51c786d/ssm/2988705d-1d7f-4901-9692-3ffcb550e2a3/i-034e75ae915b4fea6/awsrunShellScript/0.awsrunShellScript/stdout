@@ -1,0 +1,42 @@
+[15:44:37] session 20261217T150841Z-f51c786d, commit f51c786d0ae4d7abc77d544fe81aaddd90f39af4, pilot options: none, as designed
+[15:44:37] harness image, archive sha256 5a2e0162585c28fa3bd8221dc2570caf800dd00c84588ebf68b194fe4f4f8b1c
+[15:45:07] catalog
+PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+on
+top
+off
+NOTICE:  role "q6probe" does not exist, skipping
+[15:45:25] runner: as designed
+seed Cell(system='M', layout='flat', files=1000): ok
+seed Cell(system='D', layout='flat', files=1000): ok
+seed Cell(system='I', layout='flat', files=1000): ok
+seed Cell(system='M', layout='flat', files=10000): ok
+seed Cell(system='D', layout='flat', files=10000): ok
+seed Cell(system='I', layout='flat', files=10000): ok
+seed Cell(system='M', layout='flat', files=100000): ok
+seed Cell(system='D', layout='flat', files=100000): ok
+seed Cell(system='I', layout='flat', files=100000): ok
+seed Cell(system='M', layout='flat', files=1000000): ok
+seed Cell(system='D', layout='flat', files=1000000): ok
+seed Cell(system='I', layout='flat', files=1000000): ok
+seed Cell(system='M', layout='partitioned', files=1000000): ok
+seed Cell(system='D', layout='partitioned', files=1000000): ok
+seed Cell(system='I', layout='partitioned', files=1000000): ok
+block Cell(system='D', layout='partitioned', files=1000000): complete
+block Cell(system='I', layout='partitioned', files=1000000): complete
+block Cell(system='M', layout='flat', files=10000): complete
+block Cell(system='I', layout='flat', files=100000): complete
+block Cell(system='D', layout='flat', files=100000): complete
+block Cell(system='D', layout='flat', files=1000000): complete
+block Cell(system='M', layout='partitioned', files=1000000): complete
+block Cell(system='I', layout='flat', files=1000): complete
+block Cell(system='I', layout='flat', files=1000000): complete
+block Cell(system='D', layout='flat', files=10000): complete
+block Cell(system='M', layout='flat', files=1000): complete
+block Cell(system='M', layout='flat', files=100000): complete
+block Cell(system='I', layout='flat', files=10000): complete
+block Cell(system='M', layout='flat', files=1000000): complete
+block Cell(system='D', layout='flat', files=1000): complete
+[18:04:44] analysis
+[18:04:46] ended: s3://metalake-eval-<account>-results/q6/20261217T150841Z-f51c786d
+[18:04:46] session exits with status 0

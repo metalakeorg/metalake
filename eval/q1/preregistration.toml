@@ -1,0 +1,119 @@
+[meta]
+id = "q1"
+title = "Separation of the control plane and the data path"
+question = "Does PostgreSQL remain outside the data path of a MetaLake table scan?"
+status = "frozen"
+registered = "2026-12-03"
+metalake = "0.9.0"
+harness_commit = "68450ec2b82f50871d2da1db37447f2d8945c3db"
+
+[[hypothesis]]
+id = "H1"
+name = "constant catalog cost"
+claim = "The work of PostgreSQL per query does not increase with the bytes scanned."
+measure = ["pg_calls", "pg_bytes"]
+pass = "pg_calls per query is equal at every level; max/min of the median pg_bytes across levels <= 1.05"
+refuted_by = "different pg_calls between levels, or a variation of the median pg_bytes above 5 %"
+
+[[hypothesis]]
+id = "H2"
+name = "upper bound"
+claim = "PostgreSQL transfers a bounded amount of metadata per query and no table data."
+measure = ["pg_bytes", "inline_files"]
+pass = "pg_bytes <= 1048576 in every valid run of case B; inline_files = 0"
+refuted_by = "any valid run of case B above 1 MiB on the PostgreSQL connection"
+
+[[hypothesis]]
+id = "H3"
+name = "parity"
+claim = "MetaLake matches the scan performance of the same engine reading the same files without a catalog."
+measure = ["t_total_ms"]
+pass = "at 100 GB, median(B) / median(A) <= 1.05"
+refuted_by = "a ratio of medians above 1.05 at 100 GB"
+
+[design]
+independent = "data size of the table"
+levels_gb = [1, 10, 100]
+files = 200
+row_groups_per_file = 4
+columns = { id = "int64", x = "float64", y = "int64", s = "utf8, 16 hex characters" }
+values = "id sequential from 0; x uniform in [0, 1); y uniform in [0, 2^20); s uniform hex"
+compression = "snappy"
+dictionary = false
+seed = 20261203
+query = "SELECT sum(id), sum(x), sum(y), sum(length(s)) FROM bench.t"
+query_rule = "the query reads every column. File statistics cannot answer any aggregate"
+
+[[design.case]]
+id = "A"
+name = "baseline"
+engine = "DataFusion 55.2.0, object_store 0.13.2, parquet 59.3.2 (the versions of metalake 0.9.0)"
+plan = "the engine receives the 200 file paths from the generator"
+
+[[design.case]]
+id = "B"
+name = "metalake"
+engine = "MetaLake Rust client at tag v0.9.0 (Session::run), the source of metalake 0.9.0 on PyPI"
+plan = "plan() in PostgreSQL returns the files and the footers (FTR-1)"
+
+[design.timing]
+process = "q1-scan: one process runs both cases. The process opens one MetaLake session and one baseline context per level, once"
+boundary = "from the submission of the SQL text to the receipt of the last Arrow batch, in both cases"
+
+[procedure]
+seeding = [
+  "generate the 200 files of each level and upload them to S3",
+  "register the files in place as bench.t_<level>gb (lake.register)",
+  "store the footers in the catalog, as the MetaLake writer does at commit, here with add_footers (FTR-1). In 0.9.0, lake.maintain('footers') only processes files without a footer_size, and register records the footer_size",
+]
+seeding_check = "abort unless the table has 200 registered files, 200 footer rows and 0 inline files, and the footer sizes across levels are within 10 % of the smallest (deviation 1)"
+session = "one MetaLake session, opened once before the first measured run"
+warmup_runs = 1
+runs = 6
+order = "measured runs in random order across case, level and repetition, with the design seed"
+run_timeout_minutes = 30
+cache_state = "warm session. Every run fetches the data from S3 again"
+
+[measures]
+t_total_ms = "wall-clock time at the client, from query submission to the last batch"
+pg_calls = "statements sent by the client to PostgreSQL during the run, from the pg_stat_statements delta with track = top. Statements nested in protocol functions are not counted separately, as the count would vary with the plan cache. The time of a nested statement is included in the time of its caller"
+pg_rows = "rows returned by PostgreSQL during the run (pg_stat_statements delta)"
+pg_exec_ms = "execution time in PostgreSQL during the run (pg_stat_statements delta)"
+pg_bytes = "TCP bytes to and from port 5432, in both directions, counted on the engine host (kernel counters)"
+s3_bytes = "TCP bytes to and from port 443, in both directions, counted on the engine host (kernel counters)"
+inline_files = "inline data files of the table (INL-1), counted once after seeding"
+checksum = "the four sums returned by the query"
+
+[validity]
+invalid_run = "a run with a checksum different from the expected sums of the generator. Integer sums must match exactly, and sum(x) within a relative tolerance of 1e-9"
+retry = "an invalid or failed run is repeated once. A cell with fewer than 6 valid runs is reported as incomplete"
+exclusions = "only invalid runs are excluded. Outliers are not removed"
+deviations = "all deviations from this pre-registration are reported with the results"
+
+[analysis]
+statistic = "median per case and level"
+interval = "95 % CI of the median from order statistics. With 6 runs, the interval is [min, max], with a coverage of 96.9 %"
+ratio_interval = "95 % bootstrap CI of median(B) / median(A), with 10,000 resamples and the design seed"
+verdict = "each hypothesis passes or fails by its criterion. All three verdicts are reported"
+figures = [
+  "F1: bytes per query on port 5432 and on port 443 vs. level, log-log",
+  "F2: t_total_ms of A and B vs. level, medians with intervals",
+]
+
+[environment]
+region = "us-east-1, single availability zone"
+engine_host = "EC2 i3.2xlarge, Amazon Linux 2023"
+catalog_host = "RDS for PostgreSQL 17, db.r7g.2xlarge, Single-AZ"
+catalog_parameters = { track_commit_timestamp = "on", shared_preload_libraries = "pg_stat_statements", "pg_stat_statements.track" = "top" }
+storage = "S3 Standard in the same region, accessed through a gateway endpoint"
+software = "metalake 0.9.0 from PyPI; generator with pyarrow 26.0.1 and numpy 2.5.5; the harness image is pinned by its digest, recorded with every run"
+
+[[deviation]]
+id = 1
+date = "2026-12-03"
+section = "procedure.seeding_check"
+frozen = "footer sizes within 64 bytes across levels"
+now = "footer sizes within 10 % of the smallest across levels"
+observed = "footers of 2,162 B (1 GB), 2,202 B (10 GB) and 2,271 B (100 GB). The range is 109 B, or 5.04 %. The footer size is constant within each level"
+cause = "The Parquet footer encodes row counts, offsets and sizes as varints. The encoded length of these fields increases with file size. The limit of 64 bytes was derived from the small files of the pilot, which did not cover the file sizes of the levels"
+effect = "The session stopped at the check, before the first measured run. The hypotheses and thresholds are unchanged, including H1. The measure of H1 now includes this increase, about 21.8 kB per query"

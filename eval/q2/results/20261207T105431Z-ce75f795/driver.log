@@ -1,0 +1,99 @@
+[10:54:32] session 20261207T105431Z-ce75f795 at ce75f795348a1fabbe47bd99446a5e29a9a8ab62, sizes 1000,10000,100000,1000000,10000000
+[10:54:32] harness image: build, save, upload
+[11:20:29] image archive sha256 a5768b4c6a1f72a04c06680d341dc36486c28ceb90bcf7627ef0c787da896b0d, 270M, in s3://metalake-eval-<account>-results/q2/20261207T105431Z-ce75f795/image/
+[11:20:29] testbed: init, plan, apply
+To perform exactly these actions, run the following command to apply:
+    terraform apply "testbed.tfplan"
+Releasing state lock. This may take a few moments...
+engine_instance_id = "i-0146588212f910d44"
+region = "us-east-1"
+results_bucket = "metalake-eval-<account>-results"
+[11:30:26] engine host i-0146588212f910d44: waiting for SSM
+[11:30:29] launching the session
+[11:30:33] SSM command 4a424d1b-cb51-42c1-9224-e47520df7d97; outputs in s3://metalake-eval-<account>-results/q2/20261207T105431Z-ce75f795/
+[11:30:40] status InProgress | 
+[11:31:45] status InProgress | [11:31:26] size 1000000: seed and check
+[11:32:52] status InProgress | [11:31:26] size 1000000: seed and check
+[11:33:58] status InProgress | [11:31:26] size 1000000: seed and check
+[11:35:04] status InProgress | seeded in 202 s, ok True
+[11:36:10] status InProgress | [11:34:49] size 10000000: seed and check
+[11:37:15] status InProgress | [11:34:49] size 10000000: seed and check
+[11:38:21] status InProgress | [11:34:49] size 10000000: seed and check
+[11:39:27] status InProgress | [11:34:49] size 10000000: seed and check
+[11:40:34] status InProgress | [11:34:49] size 10000000: seed and check
+[11:41:39] status InProgress | [11:34:49] size 10000000: seed and check
+[11:42:45] status InProgress | [11:34:49] size 10000000: seed and check
+[11:43:51] status InProgress | [11:34:49] size 10000000: seed and check
+[11:44:57] status InProgress | [11:34:49] size 10000000: seed and check
+[11:46:03] status InProgress | [11:34:49] size 10000000: seed and check
+[11:47:09] status InProgress | [11:34:49] size 10000000: seed and check
+[11:48:15] status InProgress | [11:34:49] size 10000000: seed and check
+[11:49:20] status InProgress | [11:34:49] size 10000000: seed and check
+[11:50:27] status InProgress | [11:34:49] size 10000000: seed and check
+[11:51:33] status InProgress | [11:34:49] size 10000000: seed and check
+[11:52:39] status InProgress | [11:34:49] size 10000000: seed and check
+[11:53:45] status InProgress | [11:34:49] size 10000000: seed and check
+[11:54:52] status InProgress | [11:34:49] size 10000000: seed and check
+[11:55:57] status InProgress | [11:34:49] size 10000000: seed and check
+[11:57:03] status InProgress | [11:34:49] size 10000000: seed and check
+[11:58:09] status InProgress | [11:34:49] size 10000000: seed and check
+[11:59:15] status InProgress | [11:34:49] size 10000000: seed and check
+[12:00:21] status InProgress | [11:34:49] size 10000000: seed and check
+[12:01:27] status InProgress | [11:34:49] size 10000000: seed and check
+[12:02:33] status InProgress | [11:34:49] size 10000000: seed and check
+[12:03:39] status InProgress | [11:34:49] size 10000000: seed and check
+[12:04:45] status InProgress | [11:34:49] size 10000000: seed and check
+[12:05:51] status InProgress | [11:34:49] size 10000000: seed and check
+[12:06:57] status InProgress | [11:34:49] size 10000000: seed and check
+[12:08:02] status InProgress | [11:34:49] size 10000000: seed and check
+[12:09:08] status InProgress | [11:34:49] size 10000000: seed and check
+[12:10:14] status InProgress | [11:34:49] size 10000000: seed and check
+[12:11:20] status InProgress | [11:34:49] size 10000000: seed and check
+[12:12:27] status InProgress | [12:11:50] runner
+[12:13:33] status InProgress | [12:11:50] runner
+[12:14:39] status InProgress | [12:11:50] runner
+[12:15:45] status InProgress | [12:11:50] runner
+[12:16:51] status InProgress | [12:11:50] runner
+[12:17:58] status InProgress | [12:11:50] runner
+[12:19:04] status InProgress | [12:11:50] runner
+[12:20:09] status InProgress | [12:11:50] runner
+[12:21:15] status InProgress | [12:11:50] runner
+[12:22:21] status InProgress | [12:11:50] runner
+[12:23:27] status InProgress | [12:11:50] runner
+[12:24:33] status InProgress | [12:11:50] runner
+[12:25:39] status InProgress | [12:11:50] runner
+[12:26:45] status InProgress | [12:11:50] runner
+[12:27:50] status InProgress | [12:11:50] runner
+[12:28:56] status InProgress | [12:11:50] runner
+[12:30:02] status InProgress | [12:11:50] runner
+[12:31:08] status InProgress | [12:11:50] runner
+[12:32:14] status InProgress | [12:11:50] runner
+[12:33:20] status InProgress | [12:11:50] runner
+[12:34:27] status InProgress | [12:11:50] runner
+[12:35:33] status InProgress | [12:11:50] runner
+[12:36:38] status InProgress | [12:11:50] runner
+[12:37:44] status InProgress | [12:11:50] runner
+[12:38:50] status InProgress | [12:11:50] runner
+[12:39:56] status InProgress | [12:11:50] runner
+[12:41:02] status InProgress | [12:11:50] runner
+[12:42:08] status InProgress | [12:11:50] runner
+[12:43:14] status InProgress | [12:11:50] runner
+[12:44:20] status InProgress | [12:11:50] runner
+[12:45:26] status InProgress | [12:11:50] runner
+[12:46:32] status InProgress | [12:11:50] runner
+[12:47:38] status InProgress | [12:11:50] runner
+[12:48:44] status InProgress | [12:11:50] runner
+[12:49:50] status InProgress | [12:11:50] runner
+[12:50:56] status InProgress | [12:11:50] runner
+[12:52:02] status InProgress | [12:11:50] runner
+[12:53:08] status InProgress | [12:11:50] runner
+[12:54:14] status InProgress | [12:11:50] runner
+[12:55:20] status InProgress | [12:54:36] session exits with status 0
+[12:56:26] status Success | [12:54:36] session exits with status 0
+[12:56:27] fetching s3://metalake-eval-<account>-results/q2/20261207T105431Z-ce75f795/
+[12:56:31] every output fetched and present
+[12:56:31] testbed: destroy
+
+Destroy complete! Resources: 23 destroyed.
+[13:01:35] testbed instances left: 0; databases left: 0
+upload failed: eval\q2\results\20261207T105431Z-ce75f795\driver.log to s3://metalake-eval-<account>-results/q2/20261207T105431Z-ce75f795/driver.log AWS_ERROR_NO_PERMISSION: User does not have permission to perform the requested action.
