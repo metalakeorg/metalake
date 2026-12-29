@@ -1,4 +1,4 @@
-metalake==0.10.1
+metalake==0.1
 numpy==2.5.5
 matplotlib==3.11.2
 psycopg[binary]==3.3.9

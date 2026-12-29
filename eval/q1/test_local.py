@@ -66,7 +66,7 @@ def test_plans_print(scan, lake):
         print(f"\n--- {case}\n{answer['plan']}")
 
 
-def test_versions_are_metalake_0_9_0s():
+def test_versions_are_the_preregistered_ones():
     tree = subprocess.run(
         ["cargo", "tree", "--locked", "-e", "normal", "--prefix", "none"],
         cwd=HERE / "scan", capture_output=True, text=True, check=True,

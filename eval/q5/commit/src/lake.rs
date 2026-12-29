@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::Error;
 
-pub const NAMESPACE: [&str; 2] = ["default", "bench"];
+pub const NAMESPACE: [&str; 2] = ["workspace", "bench"];
 const ROWS: i64 = 1_000_000;
 const BYTES: i64 = 100_000_000;
 const S_MIN: &str = "0000000000000000";

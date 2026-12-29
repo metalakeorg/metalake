@@ -221,7 +221,7 @@ dependencies = [
  "arrow-schema",
  "arrow-select",
  "flatbuffers",
- "lz4_flex",
+ "lz4_flex 0.14.0",
  "zstd 0.13.4",
 ]
 
@@ -1367,6 +1367,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "datafusion-orc"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "637382f27aa0c7d6f30ca18a3e37d46bdf427aa83e1b0366083dc38e362dae99"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "datafusion",
+ "futures",
+ "futures-util",
+ "orc-rust",
+ "tokio",
+]
+
+[[package]]
 name = "datafusion-physical-expr"
 version = "55.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1668,6 +1683,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4443176a9f2c162692bd3d352d745ef9413eec5782a80d8fd6f8a1ac692a07f7"
 
 [[package]]
+name = "fallible-streaming-iterator"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1958,12 +1979,12 @@ dependencies = [
  "log",
  "md-5 0.11.0",
  "once_cell",
- "prost",
+ "prost 0.14.5",
  "rand 0.10.3",
  "regex",
  "roxmltree",
  "socket2",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "uuid",
  "whoami",
@@ -2028,12 +2049,12 @@ dependencies = [
  "log",
  "num-traits",
  "once_cell",
- "prost",
+ "prost 0.14.5",
  "rand 0.10.3",
  "regex",
  "roxmltree",
  "socket2",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "url",
@@ -2052,7 +2073,7 @@ dependencies = [
  "futures",
  "hdfs-native",
  "object_store",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -2402,7 +2423,7 @@ dependencies = [
  "jni-sys",
  "log",
  "simd_cesu8",
- "thiserror",
+ "thiserror 2.0.21",
  "walkdir",
  "windows-link",
 ]
@@ -2609,11 +2630,30 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "lz4_flex"
+version = "0.11.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13591d77a9b6d941f7e6fcade7f9dfd9e801308752bde50c0a9bb5852778c22c"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
+name = "lz4_flex"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ecbdfe44b1bd960b68170b417450a628c43f7cf56bb3c5317e61cb230ee7f226"
 dependencies = [
  "twox-hash",
+]
+
+[[package]]
+name = "lzokay-native"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96ab312376eec4f900987620048ff27d8bdc7a8095b717963cafb80ffc873905"
+dependencies = [
+ "byteorder",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -2651,7 +2691,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "metalake"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.9.0#0a363312d931d0d2e497bde823b5ab435a33333b"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -2662,6 +2702,8 @@ dependencies = [
  "futures-util",
  "hdfs-native-object-store",
  "hmac",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-pg",
  "object_store",
  "parquet",
@@ -2671,7 +2713,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "url",
  "uuid",
@@ -2679,18 +2721,20 @@ dependencies = [
 
 [[package]]
 name = "metalake-client"
-version = "0.9.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.9.0#0a363312d931d0d2e497bde823b5ab435a33333b"
+version = "0.1.0"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
 dependencies = [
  "base64 0.22.1",
  "datafusion",
  "futures-util",
  "metalake",
  "metalake-datafusion",
+ "metalake-errors",
+ "metalake-errors-transport",
  "metalake-local",
  "metalake-pg",
  "object_store",
- "prost",
+ "prost 0.14.5",
  "prost-types",
  "reqwest 0.12.28",
  "serde",
@@ -2709,13 +2753,16 @@ dependencies = [
 [[package]]
 name = "metalake-datafusion"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.9.0#0a363312d931d0d2e497bde823b5ab435a33333b"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
 dependencies = [
  "async-trait",
  "datafusion",
  "datafusion-datasource",
+ "datafusion-orc",
  "futures-util",
  "metalake",
+ "metalake-errors",
+ "metalake-errors-transport",
  "object_store",
  "serde_json",
  "tokio",
@@ -2724,28 +2771,64 @@ dependencies = [
 ]
 
 [[package]]
+name = "metalake-errors"
+version = "0.0.0"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
+dependencies = [
+ "metalake-errors-gen",
+ "serde_json",
+]
+
+[[package]]
+name = "metalake-errors-gen"
+version = "0.0.0"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
+dependencies = [
+ "regex",
+ "toml_edit",
+]
+
+[[package]]
+name = "metalake-errors-transport"
+version = "0.0.0"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
+dependencies = [
+ "arrow-schema",
+ "datafusion-common",
+ "metalake-errors",
+ "metalake-errors-gen",
+ "parquet",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "metalake-local"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.9.0#0a363312d931d0d2e497bde823b5ab435a33333b"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
 dependencies = [
+ "metalake-errors",
+ "metalake-errors-transport",
  "postgresql_archive",
- "thiserror",
+ "thiserror 2.0.21",
  "uuid",
 ]
 
 [[package]]
 name = "metalake-pg"
 version = "0.0.0"
-source = "git+https://github.com/metalakeorg/metalake?tag=v0.9.0#0a363312d931d0d2e497bde823b5ab435a33333b"
+source = "git+https://github.com/metalakeorg/metalake?tag=v0.1#1e4b471de3b62337bdfd45be541afe319036067d"
 dependencies = [
  "deadpool-postgres",
  "futures-util",
+ "metalake-errors",
+ "metalake-errors-transport",
  "postgres-types",
  "rustls",
  "rustls-native-certs",
  "serde",
  "serde_json",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-postgres",
  "tokio-postgres-rustls",
@@ -2777,6 +2860,20 @@ dependencies = [
  "libc",
  "wasi 0.11.1+wasi-snapshot-preview1",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "num"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23"
+dependencies = [
+ "num-bigint 0.4.8",
+ "num-complex",
+ "num-integer",
+ "num-iter",
+ "num-rational",
+ "num-traits",
 ]
 
 [[package]]
@@ -2814,6 +2911,27 @@ version = "0.1.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
 dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "num-iter"
+version = "0.1.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c92800bd69a1eac91786bcfe9da64a897eb72911b8dc3095decbd07429e8048b"
+dependencies = [
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
+name = "num-rational"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824"
+dependencies = [
+ "num-bigint 0.4.8",
+ "num-integer",
  "num-traits",
 ]
 
@@ -2885,7 +3003,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_urlencoded",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "url",
@@ -2905,6 +3023,33 @@ name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
+
+[[package]]
+name = "orc-rust"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e54c163f843c4f0fcfca65b9b73ca6f93c37c8e86736d5a1e578c6e843eed0a0"
+dependencies = [
+ "arrow",
+ "async-trait",
+ "bytemuck",
+ "bytes",
+ "chrono",
+ "chrono-tz",
+ "fallible-streaming-iterator",
+ "flate2",
+ "futures",
+ "futures-util",
+ "log",
+ "lz4_flex 0.11.7",
+ "lzokay-native",
+ "num",
+ "prost 0.13.5",
+ "snafu",
+ "snap",
+ "tokio",
+ "zstd 0.13.4",
+]
 
 [[package]]
 name = "parking_lot"
@@ -2950,7 +3095,7 @@ dependencies = [
  "futures",
  "half",
  "hashbrown 0.17.1",
- "lz4_flex",
+ "lz4_flex 0.14.0",
  "num-bigint 0.5.1",
  "num-integer",
  "num-traits",
@@ -3158,12 +3303,35 @@ dependencies = [
 
 [[package]]
 name = "prost"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2796faa41db3ec313a31f7624d9286acf277b52de526150b7e69f3debf891ee5"
+dependencies = [
+ "bytes",
+ "prost-derive 0.13.5",
+]
+
+[[package]]
+name = "prost"
 version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9f016da56b311cff4659f5e7335c4d5fda5ca86cae4f48b8ce1cf3335246a7d"
 dependencies = [
  "bytes",
- "prost-derive",
+ "prost-derive 0.14.5",
+]
+
+[[package]]
+name = "prost-derive"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
+dependencies = [
+ "anyhow",
+ "itertools 0.14.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3185,7 +3353,7 @@ version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96e89651c132da91958fd6092a2f7262c2c36c08df4f68af0bb3591caacbbb45"
 dependencies = [
- "prost",
+ "prost 0.14.5",
 ]
 
 [[package]]
@@ -3237,7 +3405,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "web-time",
@@ -3259,7 +3427,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror",
+ "thiserror 2.0.21",
  "tinyvec",
  "tracing",
  "web-time",
@@ -3513,7 +3681,7 @@ dependencies = [
  "http",
  "reqwest 0.13.5",
  "serde",
- "thiserror",
+ "thiserror 2.0.21",
  "tower-service",
 ]
 
@@ -3532,7 +3700,7 @@ dependencies = [
  "reqwest 0.13.5",
  "reqwest-middleware",
  "retry-policies",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "wasmtimer",
@@ -3902,6 +4070,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 
 [[package]]
+name = "snafu"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e84b3f4eacbf3a1ce05eac6763b4d629d60cbc94d632e4092c54ade71f1e1a2"
+dependencies = [
+ "snafu-derive",
+]
+
+[[package]]
+name = "snafu-derive"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1c97747dbf44bb1ca44a561ece23508e99cb592e862f22222dcf42f51d1e451"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "snap"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4059,11 +4248,31 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
+dependencies = [
+ "thiserror-impl 1.0.69",
+]
+
+[[package]]
+name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
 dependencies = [
- "thiserror-impl",
+ "thiserror-impl 2.0.21",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -4318,7 +4527,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eba464054e2226f182a34489b8b079bf4c6e3e7ab5fd7fc30e024f24aa92a484"
 dependencies = [
  "bytes",
- "prost",
+ "prost 0.14.5",
  "tonic",
 ]
 

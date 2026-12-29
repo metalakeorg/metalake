@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::Error;
 
-pub const NAMESPACE: [&str; 2] = ["default", "bench"];
+pub const NAMESPACE: [&str; 2] = ["workspace", "bench"];
 pub const PLAN_TABLE: &str = "plan";
 pub const PLAN_FILES: u64 = 1_000_000;
 pub const HOT_TABLE: &str = "hot";

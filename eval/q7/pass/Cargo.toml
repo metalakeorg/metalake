@@ -10,8 +10,8 @@ publish = false
 [workspace]
 
 [dependencies]
-metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.1", features = ["s3", "gcs"] }
-metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.14.1" }
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1", features = ["s3", "gcs"] }
+metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1" }
 datafusion = "=55.2.0"
 object_store = "=0.13.2"
 futures = "0.3"

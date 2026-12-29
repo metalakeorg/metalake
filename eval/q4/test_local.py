@@ -43,7 +43,7 @@ def scan(lake):
 
 def test_load_as_registered(lake):
     for report in lake["loaded"].values():
-        assert report["ok"] and report["files"] == 200 and report["footers"] == 200 and report["inline_files"] == 0
+        assert report["ok"] and report["files"] == 1000 and report["footers"] == 1000 and report["inline_files"] == 0
     assert seed.across(lake["out"], lake["labels"])["ok"]
 
 
@@ -66,7 +66,7 @@ def test_plans_print(scan, lake):
         print(f"\n--- {case}\n{answer['plan']}")
 
 
-def test_versions_are_metalake_0_9_0s():
+def test_versions_are_the_preregistered_ones():
     tree = subprocess.run(
         ["cargo", "tree", "--locked", "-e", "normal", "--prefix", "none"],
         cwd=HERE / "scan", capture_output=True, text=True, check=True,

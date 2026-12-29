@@ -37,7 +37,7 @@ def table_name(label: str) -> str:
 def resolved(c: psycopg.Connection, schema: str, name: str) -> tuple[int, str]:
     (ref,) = c.execute(f'select ref_id from "{schema}".refs where name = %s', ("main",)).fetchone()
     row = c.execute(
-        f'select table_id from "{schema}".table_named(%s, %s, %s)', (ref, ["default", "bench"], name)
+        f'select table_id from "{schema}".table_named(%s, %s, %s)', (ref, ["workspace", "bench"], name)
     ).fetchone()
     if row is None:
         raise SystemExit(f"bench.{name} is not on main")

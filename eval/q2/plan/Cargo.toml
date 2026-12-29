@@ -10,10 +10,10 @@ publish = false
 [workspace]
 
 [dependencies]
-metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.1", features = ["s3"] }
-metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.1" }
-metalake-datafusion = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.1" }
-metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.1" }
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1", features = ["s3"] }
+metalake-client = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1" }
+metalake-datafusion = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1" }
+metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1" }
 tokio-postgres = "0.7"
 deltalake-core = { version = "=1.1.5", features = ["datafusion"] }
 datafusion = "=55.2.0"

@@ -10,8 +10,8 @@ publish = false
 [workspace]
 
 [dependencies]
-metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.2" }
-metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.10.2" }
+metalake = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1" }
+metalake-pg = { git = "https://github.com/metalakeorg/metalake", tag = "v0.1" }
 tokio-postgres = "0.7"
 arrow-schema = ">=58.4, <60"
 base64 = "0.22"

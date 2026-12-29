@@ -6,7 +6,7 @@ import os
 import pytest
 
 import runner
-from test_probes import image_built
+from test_probes import KEEPALIVE, image_built
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("Q1_PROBE") or not image_built(), reason="no local stand-in (local-up.sh) or no q1-harness"
@@ -62,7 +62,7 @@ def test_every_line_carries_its_measures(session):
             for key in ("t_total_ns", "pg_calls", "pg_rows", "pg_exec_ms", "pg_bytes", "s3_bytes", "row"):
                 assert key in r, (key, r)
             if r["case"] == "A":
-                assert r["pg_bytes"] == 0 and r["pg_calls"] == 0, r
+                assert r["pg_calls"] == 0 and r["pg_bytes"] % KEEPALIVE == 0, r
 
 
 def test_a_second_session_resumes(session):
